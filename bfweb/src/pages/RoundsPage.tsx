@@ -188,7 +188,7 @@ function Exchange({ rep }: { rep: RoundReport }) {
   return (
     <Card title="Kill exchange" note={`${tot.blue} by Blue · ${tot.red} by Red`}>
       <ResponsiveContainer width="100%" height={190}>
-        <BarChart data={data} stackOffset="sign" margin={{ left: -14, right: 6, top: 6, bottom: 0 }} barCategoryGap={2}>
+        <BarChart data={data} stackOffset="sign" margin={{ left: 0, right: 6, top: 6, bottom: 0 }} barCategoryGap={2}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} minTickGap={28} />
           <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={40} tickFormatter={(v: number) => String(Math.abs(v))} />
@@ -483,7 +483,7 @@ function LvExchange({ rep }: { rep: RoundReport }) {
         <SideSum side="r" v={tot.red} unit="kills" />
       </div>
       <ResponsiveContainer width="100%" height={200}>
-        <BarChart data={data} stackOffset="sign" margin={{ left: -14, right: 6, top: 6, bottom: 0 }} barCategoryGap={2}>
+        <BarChart data={data} stackOffset="sign" margin={{ left: 0, right: 6, top: 6, bottom: 0 }} barCategoryGap={2}>
           <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 4" />
           <XAxis dataKey="label" tick={lvTick} axisLine={false} tickLine={false} minTickGap={28} />
           <YAxis tick={lvTick} axisLine={false} tickLine={false} allowDecimals={false} width={40} tickFormatter={(v: number) => String(Math.abs(v))} />

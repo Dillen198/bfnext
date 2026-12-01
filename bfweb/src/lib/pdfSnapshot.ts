@@ -56,6 +56,99 @@ function blank(ctx: CanvasRenderingContext2D, w: number, h: number): boolean {
 
 const skip = (n: Node) => !(n instanceof Element && n.hasAttribute(NO_PDF))
 
+// ── Web fonts ────────────────────────────────────────────────────────────────
+//
+// The snapshot is an SVG image, which can't load anything, so every web font
+// it uses has to be inside it. html-to-image can find them itself, but it
+// copies a cross-origin sheet's rules (Google Fonts) into the page's first
+// inline <style>, and a production build has none: the fonts were dropped
+// and the PDF came out in fallback fonts, every width wrong. So we build the
+// @font-face CSS here and hand it over as `fontEmbedCSS`.
+
+interface Face { css: string; base: string }
+
+/** Every @font-face the page's stylesheets declare, with the URL its
+ *  `src` is relative to. A sheet we may not read (another origin) is fetched. */
+async function fontFaces(): Promise<Face[]> {
+  const out: Face[] = []
+  const walk = async (sheet: CSSStyleSheet) => {
+    const base = sheet.href ?? document.baseURI
+    let rules: CSSRuleList
+    try {
+      rules = sheet.cssRules
+    } catch {
+      if (!sheet.href) return
+      const text = await fetch(sheet.href).then(r => (r.ok ? r.text() : ''), () => '')
+      for (const m of text.matchAll(/@font-face\s*{[^}]*}/g)) out.push({ css: m[0], base: sheet.href })
+      return
+    }
+    for (const r of Array.from(rules)) {
+      if (r instanceof CSSFontFaceRule) out.push({ css: r.cssText, base })
+      else if (r instanceof CSSImportRule && r.styleSheet) await walk(r.styleSheet)
+    }
+  }
+  for (const s of Array.from(document.styleSheets)) await walk(s)
+  return out
+}
+
+const familyOf = (css: string) => /font-family:\s*['"]?([^;'"]+)['"]?/.exec(css)?.[1].trim().toLowerCase()
+
+/** Google splits a font into script subsets; ours are Latin text, so keep the
+ *  faces with no unicode-range or one that covers ASCII. */
+const latin = (css: string) => {
+  const range = /unicode-range:\s*([^;}]+)/.exec(css)?.[1]
+  return !range || /U\+0+-0*FF\b/i.test(range)
+}
+
+/** The families `els` draw text in, lower-cased. */
+function familiesUsed(els: HTMLElement[]): Set<string> {
+  const used = new Set<string>()
+  for (const root of els) {
+    for (const e of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
+      for (const f of getComputedStyle(e).fontFamily.split(',')) used.add(f.trim().replace(/^['"]|['"]$/g, '').toLowerCase())
+    }
+  }
+  return used
+}
+
+const dataUrls = new Map<string, Promise<string>>()
+/** `url` as a data: URL, fetched once per page load. */
+function inline(url: string): Promise<string> {
+  let p = dataUrls.get(url)
+  if (!p) {
+    p = fetch(url)
+      .then(r => { if (!r.ok) throw new Error(`${r.status} for ${url}`); return r.blob() })
+      .then(b => new Promise<string>((resolve, reject) => {
+        const fr = new FileReader()
+        fr.onload = () => resolve(String(fr.result))
+        fr.onerror = () => reject(fr.error ?? new Error('read failed'))
+        fr.readAsDataURL(b)
+      }))
+    dataUrls.set(url, p)
+  }
+  return p
+}
+
+/** The @font-face CSS for the fonts `els` use, font files inlined. A font
+ *  that won't download is left out (the PDF falls back for that one). */
+async function fontEmbedCSS(els: HTMLElement[]): Promise<string> {
+  await document.fonts.ready
+  const used = familiesUsed(els)
+  const faces = (await fontFaces()).filter(f => latin(f.css) && used.has(familyOf(f.css) ?? ''))
+  const done = await Promise.all(faces.map(async ({ css, base }) => {
+    const urls = [...css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map(m => m[1]).filter(u => !u.startsWith('data:'))
+    try {
+      let s = css
+      for (const u of urls) s = s.split(u).join(await inline(new URL(u, base).href))
+      return s
+    } catch (e) {
+      console.warn('PDF export: a web font did not download', e)
+      return ''
+    }
+  }))
+  return done.filter(Boolean).join('\n')
+}
+
 /** Let fade-ins finish: the snapshot takes each element's style as it is now.
  *  (Not the endless ones, like the LIVE dot's pulse.) */
 async function settle(el: HTMLElement) {
@@ -99,8 +192,8 @@ async function widenToFit(el: HTMLElement, max = 1800): Promise<() => void> {
  * rasterised the snapshot (a tab in the background), say so rather than
  * save a blank page.
  */
-async function snap(node: HTMLElement, width: number, height: number, scale: number, style: Partial<CSSStyleDeclaration>) {
-  const img = await load(await toSvg(node, { width, height, style, filter: skip }))
+async function snap(node: HTMLElement, width: number, height: number, scale: number, style: Partial<CSSStyleDeclaration>, fonts: string) {
+  const img = await load(await toSvg(node, { width, height, style, filter: skip, fontEmbedCSS: fonts }))
   const c = document.createElement('canvas')
   c.width = Math.round(width * scale)
   c.height = Math.round(height * scale)
@@ -127,6 +220,7 @@ export async function saveElementPdf(el: HTMLElement, filename: string, { header
 } = {}) {
   await settle(el)
   if (header) await settle(header)
+  const fonts = await fontEmbedCSS(header ? [el, header] : [el])
 
   const restore = await widenToFit(el)
   let body: HTMLCanvasElement
@@ -139,10 +233,10 @@ export async function saveElementPdf(el: HTMLElement, filename: string, { header
     const headH = header ? header.offsetHeight : 0
     height = headH + bodyH
     body = await snap(el, width, bodyH, scale,
-      { boxSizing: 'content-box', width: `${el.offsetWidth}px`, padding: `${margin}px`, margin: '0' })
+      { boxSizing: 'content-box', width: `${el.offsetWidth}px`, padding: `${margin}px`, margin: '0' }, fonts)
     head = header
       ? await snap(header, width, headH, scale,
-          { boxSizing: 'border-box', width: `${width}px`, margin: '0', position: 'relative', left: '0', top: '0' })
+          { boxSizing: 'border-box', width: `${width}px`, margin: '0', position: 'relative', left: '0', top: '0' }, fonts)
       : null
   } finally {
     restore()

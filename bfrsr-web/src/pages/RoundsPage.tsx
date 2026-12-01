@@ -167,7 +167,8 @@ function Exchange({ rep }: { rep: RoundReport }) {
   return (
     <Card title="Kill exchange" note={`${tot.blue} by Blue · ${tot.red} by Red`}>
       <ResponsiveContainer width="100%" height={190}>
-        <BarChart data={data} stackOffset="sign" margin={{ left: -14, right: 6, top: 6, bottom: 0 }} barCategoryGap={2}>
+        {/* No negative left margin here: four-digit kill counts (1350) need the axis's whole width. */}
+        <BarChart data={data} stackOffset="sign" margin={{ left: 0, right: 6, top: 6, bottom: 0 }} barCategoryGap={2}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} minTickGap={28} />
           <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} width={40} tickFormatter={(v: number) => String(Math.abs(v))} />
