@@ -888,6 +888,8 @@ With `warehouse.sea_logistics.lanes` and `naval_patrols` set (Levant).
 | 30.7 | Base captured | Capture Latakia (admin) | Its two patrols are withdrawn and sail again as NATO ships | |
 | 30.8 | Carrier course over land | Carrier Waypoint to a mark across a headland from the task force | Refused, "can't steer round land ... about N km out"; the group doesn't move; `[CARRIER_WAYPOINT] refused` in `bflib.txt` | |
 | 30.9 | Carrier course at sea | Carrier Waypoint to a mark with open sea all the way | The group sails to it | |
+| 30.14 | Lanes kept off the coast | Load Levant, drain a lane destination (as 30.2) and read `dcs.log` for `[SEA_LANE]` | Points close to land log `too close to land, sailing via`, legs over a headland log `sailing round via`; on the F10 map the convoy stays at least 500 m offshore and reaches its anchorage | |
+| 30.15 | Stuck convoy called off | Run a convoy aground (admin-teleport it onto a beach, or a lane with no detour) | After ten minutes still, `[SEA_LANE] sea route ... stuck`: within 3 km of the anchorage it unloads, else its load goes back to the naval base | |
 
 ---
 

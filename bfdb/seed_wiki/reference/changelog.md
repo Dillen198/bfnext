@@ -6,6 +6,17 @@ differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
+## v3.7 — unreleased
+
+**Naval convoys stop running aground**
+- Supply convoys sailed their lanes in straight lines and only had a turning
+  point moved when it was actually on land, often to just off the beach. So
+  they cut across headlands or hugged the coast and ran aground, and sat
+  there for up to three hours. Now the route keeps the whole convoy at least
+  500 m offshore and sails round headlands, and a convoy that does get stuck
+  is called off after ten minutes (it unloads if it is close to its
+  anchorage). Warship patrols plan their loops the same way.
+
 ## v3.6 — November 18, 2026
 
 **Order of battle: regiments, battalions and companies**

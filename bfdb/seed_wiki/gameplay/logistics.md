@@ -98,6 +98,12 @@ load is lost; a convoy that can't arrive within
 and its load returns to the naval base. Lanes run along the coast, so expect
 air defences ashore and the escort's own guns.
 
+DCS ships don't steer round land, so the engine plans the route for them:
+every turning point keeps the whole convoy at least 500 m off the shore, and a
+leg that would cut across a headland gets a detour out to sea. A convoy that
+still runs aground and sits still for ten minutes is called off: close to its
+anchorage it unloads there, otherwise its load goes back to the naval base.
+
 **Naval patrols** guard the waters off the naval bases: warship groups sailing
 a fixed loop for whichever side holds the base, and taken over by the other
 side's ships if the base is captured. They defend themselves and the sky
