@@ -1,20 +1,61 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.6**. Each update
+What changed for players, newest first. Current version: **v3.7**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
-## v3.7 — unreleased
+## v3.7 — December 1, 2026
 
-**Stragglers don't freeze a base**
-- One or two soldiers left from an enemy squad kept a base threatened, and
-  its repairs frozen, for as long as they lived, even stuck in trees,
-  under the ground or inside a container where nobody could kill them. A
-  squad now only threatens a base while more than
-  {{cfg:threat_remnant_pct|50}}% of its men are alive. The stragglers still
-  wake the base and its garrison still hunts them. Vehicles count as before.
+**A couple of stuck grunts can't lock your base any more**
+- Before, the last one or two guys from an enemy squad could keep a base
+  under THREAT, with repairs frozen, for as long as they lived. Bugged into
+  a tree line, sunk under the terrain or wedged inside a container, nobody
+  could kill them, and one Caucasus airfield sat frozen for days. Now a squad
+  only counts as a threat while more than {{cfg:threat_remnant_pct|50}}% of
+  its men are alive. The stragglers still wake the base up and the garrison
+  still goes hunting for them. Armour and other vehicles count the same as
+  before.
+
+**No more truck parade at one base**
+- Each AI troop helo that got splashed or turned back on its way to a
+  capturable base sent its squad on by road, and the HQ launched the next
+  helo straight away. One Vulcan left standing at a base in northern Israel
+  ended up pulling 7-8 trucks out of Naqoura. Now a side gets at most
+  {{cfg:helo_insertion.max_efforts_per_objective|2}} troop insertions going
+  at one base at a time, helos in the air and trucks on the road counted
+  together. The HQ won't send another helo while a truck is still driving
+  there, and any trucks still on the road when the base falls turn back.
+
+**Spawn at the FARP you built**
+- A FARP built from crates never showed up in the dynamic spawn list, so you
+  couldn't slot in there. Now it does, once a supply run has dropped
+  helicopters into its warehouse. The pad is still the invisible kind, so
+  there's no painted H: land by the tent, ammo and fuel.
+
+**Surface action groups actually sail**
+- Ordering a surface action group (or Red's sub hunt) from the dashboard got
+  you "Surface action group 1 has been lost" straight away. The ships were
+  being deleted the second they spawned. They sail now.
+
+**No more ghost fleets**
+- After Novorossiysk fell, the Black Sea Fleet's Moskva and Albatros stayed
+  out there invisible: they were swatting CH-47s, but AWACS couldn't see
+  them, they weren't on the F10 map, and Harpoons had nothing to lock. When
+  a fleet changes hands now, every ship still afloat leaves with it. Ships
+  you sank stay sunk when a fleet comes back. And every five minutes the
+  server sweeps for any fleet ship still at sea that it isn't tracking, and
+  removes it.
+
+**Convoys stop beaching themselves**
+- DCS ships go dead straight at their next waypoint and don't steer round
+  land, so supply convoys kept cutting across headlands or hugging the beach
+  and running aground, then sat there for up to three hours. Routes now keep
+  the whole convoy at least 500 m offshore and swing wide round headlands.
+  If a convoy does get stuck and sits dead in the water for ten minutes, it's
+  called off: close to its anchorage it unloads there, otherwise the cargo
+  goes back to the naval base. Warship patrols plan their loops the same way.
 
 ## v3.6 — November 18, 2026
 
