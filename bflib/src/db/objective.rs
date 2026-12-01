@@ -1807,6 +1807,9 @@ impl Db {
                 .collect(),
         };
         let mut is_close_to_enemies: FxHashSet<UnitId> = FxHashSet::default();
+        // Soldiers left over from a squad that has lost most of its men: they
+        // wake a base but no longer threaten it (`threat_remnant_pct`).
+        let remnants = self.threat_remnants();
         let mut check_close_units =
             |units: &Map<UnitId, SpawnedUnit>,
              close_units: &FxHashSet<UnitId>,
@@ -1842,7 +1845,7 @@ impl Db {
                                     dist.sqrt() / 1000.
                                 ));
                             }
-                            if unarmed {
+                            if unarmed || remnants.contains(uid) {
                             } else if air {
                                 // AI aircraft wake a base but don't threaten it:
                                 // threatened locks its slots and stops its repairs,
@@ -2218,6 +2221,42 @@ impl Db {
         }
         self.check_threatened_garrisons(now);
         Ok((became_threatened, became_clear))
+    }
+
+    /// Living infantry whose squad is down to `threat_remnant_pct` or less of
+    /// its original strength, among the units the threat check reads. They
+    /// still wake an objective, but don't hold it threatened: one or two
+    /// soldiers stuck in trees, underground or inside a container would
+    /// otherwise freeze its repairs for as long as they live.
+    pub(crate) fn threat_remnants(&self) -> FxHashSet<UnitId> {
+        let pct = self.ephemeral.cfg.threat_remnant_pct;
+        let mut out = FxHashSet::default();
+        if pct == 0 {
+            return out;
+        }
+        // squad -> remnant?, so a squad is counted once however many of its
+        // soldiers are close to a base
+        let mut squads: FxHashMap<GroupId, bool> = FxHashMap::default();
+        for uid in &self.ephemeral.units_potentially_close_to_enemies {
+            let Some(unit) = self.persisted.units.get(uid) else { continue };
+            if unit.dead || !unit.tags.0.contains(UnitTag::Infantry) {
+                continue;
+            }
+            let remnant = *squads.entry(unit.group).or_insert_with(|| {
+                self.persisted.groups.get(&unit.group).is_some_and(|g| {
+                    let alive = g
+                        .units
+                        .into_iter()
+                        .filter(|u| self.persisted.units.get(u).is_some_and(|u| !u.dead))
+                        .count();
+                    squad_is_remnant(alive, g.units.len(), pct)
+                })
+            });
+            if remnant {
+                out.insert(*uid);
+            }
+        }
+        out
     }
 
     /// A threatened base fights with its own garrison, so that garrison has
@@ -4980,9 +5019,112 @@ fn consolidated_msg(name: &str, removed: usize, kept: usize) -> CompactString {
     }
 }
 
+/// Whether a squad with `alive` of its `total` soldiers left is a remnant
+/// that no longer threatens a base: `pct`% of its strength or less. `pct` 0
+/// never makes one.
+fn squad_is_remnant(alive: usize, total: usize, pct: u8) -> bool {
+    pct > 0 && total > 0 && alive * 100 <= total * pct as usize
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_squad_at_half_strength_or_less_stops_threatening() {
+        // Zobrist's case: a 4-man squad down to 1 or 2 men
+        assert!(squad_is_remnant(1, 4, 50));
+        assert!(squad_is_remnant(2, 4, 50));
+        // more than half left: still a threat
+        assert!(!squad_is_remnant(3, 4, 50));
+        assert!(!squad_is_remnant(4, 4, 50));
+        // a lone soldier who was always alone is a whole squad
+        assert!(!squad_is_remnant(1, 1, 50));
+        assert!(squad_is_remnant(1, 2, 50));
+        // 0 turns it off
+        assert!(!squad_is_remnant(1, 10, 0));
+        assert!(!squad_is_remnant(0, 0, 50));
+    }
+
+    /// A squad of `alive` living and `dead` dead soldiers of `side`, every
+    /// one of them in the set the threat check reads.
+    fn squad(
+        db: &mut Db,
+        side: Side,
+        alive: usize,
+        dead: usize,
+        infantry: bool,
+    ) -> Vec<UnitId> {
+        let gid = GroupId::new();
+        let tag = if infantry { UnitTag::Infantry } else { UnitTag::Armor };
+        let mut units = crate::db::SetS::new();
+        let mut out = vec![];
+        for i in 0..alive + dead {
+            let uid = UnitId::new();
+            let name: String = format!("sq-{gid}-{i}").into();
+            db.persisted.units.insert_cow(
+                uid,
+                SpawnedUnit {
+                    name: name.clone(),
+                    id: uid,
+                    group: gid,
+                    side,
+                    typ: bfprotocols::cfg::Vehicle("Soldier M4".into()),
+                    tags: bfprotocols::cfg::UnitTags(tag.into()),
+                    template_name: name.clone(),
+                    spawn_pos: Vector2::new(0., 0.),
+                    spawn_heading: 0.,
+                    spawn_position: dcso3::Position3::default(),
+                    pos: Vector2::new(0., 0.),
+                    heading: 0.,
+                    position: dcso3::Position3::default(),
+                    dead: i >= alive,
+                    moved: None,
+                    airborne_velocity: None,
+                },
+            );
+            units.insert_cow(uid);
+            db.ephemeral.units_potentially_close_to_enemies.insert(uid);
+            out.push(uid);
+        }
+        let name: String = format!("sq-{gid}").into();
+        db.persisted.groups.insert_cow(
+            gid,
+            SpawnedGroup {
+                id: gid,
+                name: name.clone(),
+                template_name: name,
+                side,
+                kind: Some(dcso3::group::GroupCategory::Ground),
+                class: ObjGroupClass::Other,
+                origin: DeployKind::Objective { origin: ObjectiveId::from(1) },
+                units,
+                tags: bfprotocols::cfg::UnitTags(tag.into()),
+            },
+        );
+        out
+    }
+
+    #[test]
+    fn remnant_soldiers_are_left_out_of_the_threat() {
+        let mut db = Db::default();
+        let whole = squad(&mut db, Side::Red, 4, 0, true);
+        let worn = squad(&mut db, Side::Red, 3, 1, true);
+        let remnant = squad(&mut db, Side::Red, 2, 6, true);
+        let tank = squad(&mut db, Side::Red, 1, 3, false);
+        let r = db.threat_remnants();
+        assert!(whole.iter().all(|u| !r.contains(u)));
+        assert!(worn.iter().all(|u| !r.contains(u)));
+        // the two living soldiers of an 8-man squad; the dead aren't listed
+        assert_eq!(remnant.iter().filter(|u| r.contains(u)).count(), 2);
+        // vehicles are never remnants
+        assert!(tank.iter().all(|u| !r.contains(u)));
+        // threat_remnant_pct 0: every soldier threatens again
+        let mut cfg = (*db.ephemeral.cfg).clone();
+        cfg.threat_remnant_pct = 0;
+        db.ephemeral.cfg = Arc::new(cfg);
+        assert!(db.threat_remnants().is_empty());
+    }
 
     fn troop_origin(player: Ucid) -> DeployKind {
         let spec = bfprotocols::cfg::Cfg::default()

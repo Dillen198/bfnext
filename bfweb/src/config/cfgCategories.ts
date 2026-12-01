@@ -55,7 +55,7 @@ export const CFG_CATEGORIES: CfgCategory[] = [
     key: 'jtac', label: 'JTAC & Targeting', icon: Crosshair,
     fields: [
       'airborne_jtacs', 'jtac_priority', 'artillery', 'artillery_mission_range', 'artillery_min_range', 'alcm_mission_range',
-      'weapon_target_exclusions', 'threatened_distance', 'threatened_cooldown',
+      'weapon_target_exclusions', 'threatened_distance', 'threatened_cooldown', 'threat_remnant_pct',
     ],
   },
   {

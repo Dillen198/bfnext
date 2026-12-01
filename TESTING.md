@@ -172,6 +172,7 @@ They do not cover the DCS runtime (spawns, events, F10 menus, slots), real Disco
 | 7.14 | Special SAM site short-range wake distance | Approach a Roland/SA-15 special SAM site configured in `special_sam_wake_distance` | Site stays culled until well inside the shorter configured distance, not the generic default | |
 | 7.15 | AI aircraft wake distance | Set `ai_air_wake_distance` below `unit_cull_distance` (e.g. 15000), let an AI CAP orbit 20-30 km from an enemy airbase and a special SAM site | The airbase stays culled until the AI comes inside 15 km (`[WAKE]` names the AI unit); the SAM site still wakes at its usual distance; a player still wakes the airbase from `unit_cull_distance` | |
 | 7.16 | Rear-area culling | Set `rear_area_distance` (e.g. 40000), fly an AI flight over an enemy base with no base of yours within 40 km, then over one near the front | The rear base stays culled (no `[WAKE]`); the front base wakes as usual; a rear special SAM site still wakes; a player flying over the rear base still wakes it | |
+| 7.17 | Remnant squad doesn't threaten | Drop a 4-man enemy squad (or deploy one) inside `ground_vehicle_cull_distance` of a damaged base, wait for `[THREAT]`, then kill 2 of the 4 | Base clears `threatened` `threatened_cooldown` s after the second kill and repairs resume; `-admin whythreat <base>` lists the survivors as `remnant (doesn't threaten)`; killing only 1 of 4 keeps it threatened; with `threat_remnant_pct: 0` it stays threatened | |
 
 ---
 

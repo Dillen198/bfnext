@@ -178,6 +178,10 @@ fn default_slot_leave_kill_radius_m() -> f64 {
     15000.0
 }
 
+fn default_threat_remnant_pct() -> u8 {
+    50
+}
+
 fn default_lr_cull_distance() -> u32 {
     80_000
 }
@@ -454,6 +458,14 @@ pub struct Cfg {
     pub threatened_distance: FxHashMap<Vehicle, u32>,
     /// how long before threatened is removed if no enemy can be seen
     pub threatened_cooldown: u32,
+    /// An enemy infantry squad only threatens an objective while more than
+    /// this percentage of its original soldiers are alive. Below it the
+    /// survivors still wake the base, but don't freeze its repairs: one or
+    /// two soldiers stuck in a tree line, underground or inside a container
+    /// can't hold a base threatened for days. 0 turns it off (any living
+    /// soldier threatens). Vehicles are not affected. Default 50.
+    #[serde(default = "default_threat_remnant_pct")]
+    pub threat_remnant_pct: u8,
     /// how far can a crate be from the player and still be
     /// loadable (Meters)
     pub crate_load_distance: u32,

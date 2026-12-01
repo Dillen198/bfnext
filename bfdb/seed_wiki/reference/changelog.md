@@ -6,6 +6,16 @@ differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
+## v3.7 — unreleased
+
+**Stragglers don't freeze a base**
+- One or two soldiers left from an enemy squad kept a base threatened, and
+  its repairs frozen, for as long as they lived, even stuck in trees,
+  under the ground or inside a container where nobody could kill them. A
+  squad now only threatens a base while more than
+  {{cfg:threat_remnant_pct|50}}% of its men are alive. The stragglers still
+  wake the base and its garrison still hunts them. Vehicles count as before.
+
 ## v3.6 — November 18, 2026
 
 **Order of battle: regiments, battalions and companies**

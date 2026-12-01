@@ -188,8 +188,13 @@ An objective is **threatened** while:
 - an armed enemy **ground unit** is within
   {{cfg:ground_vehicle_cull_distance|10000}} m.
 
-Enemy AI aircraft wake a base up but never threaten it. It stays threatened
-until {{cfg:threatened_cooldown|300}} seconds after the last enemy left.
+Enemy AI aircraft wake a base up but never threaten it. Nor does what is left
+of an enemy squad once it is down to {{cfg:threat_remnant_pct|50}}% of its men
+or fewer: a soldier or two stuck in a tree line, under the ground or inside a
+container can't freeze a base's repairs for days. They still wake the base,
+and its garrison still goes after them. Vehicles always count. It stays
+threatened until {{cfg:threatened_cooldown|300}} seconds after the last enemy
+left.
 
 What it does:
 

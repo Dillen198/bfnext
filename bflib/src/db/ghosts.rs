@@ -277,6 +277,9 @@ struct ThreatUnit {
     counted: bool,
     /// Has an entry in `object_id_by_uid` (the engine thinks it's in DCS).
     mapped: bool,
+    /// A soldier from a squad down to `threat_remnant_pct`: wakes the base
+    /// but doesn't threaten it.
+    remnant: bool,
 }
 
 /// Coarse distance for the owner-facing text: enough to go and look, no more.
@@ -724,6 +727,7 @@ impl Db {
         let ground_cull = cfg.ground_vehicle_cull_distance as f64;
         let air_cull = cfg.unit_cull_distance as f64;
         let close = &self.ephemeral.units_potentially_close_to_enemies;
+        let remnants = self.threat_remnants();
         let pos = obj.zone.pos();
         let mut out: SmallVec<[ThreatUnit; 16]> = SmallVec::new();
         let mut consider = |uid: &UnitId| {
@@ -752,6 +756,7 @@ impl Db {
                     unarmed: unit.tags.0.contains(UnitTag::Unarmed),
                     counted: close.contains(uid),
                     mapped: self.ephemeral.object_id_by_uid.contains_key(uid),
+                    remnant: remnants.contains(uid),
                 });
             }
         };
@@ -812,8 +817,10 @@ impl Db {
             return None;
         }
         let units = self.threat_units(obj, false);
-        let ground: SmallVec<[&ThreatUnit; 16]> =
-            units.iter().filter(|u| u.counted && !u.air && !u.unarmed).collect();
+        let ground: SmallVec<[&ThreatUnit; 16]> = units
+            .iter()
+            .filter(|u| u.counted && !u.air && !u.unarmed && !u.remnant)
+            .collect();
         if let Some(nearest) = ground.first() {
             return Some(format_compact!(
                 "FROZEN -- {} enemy ground unit(s) within {:.0} km, nearest {}; clear them to resume repairs",
@@ -930,7 +937,8 @@ impl Db {
         // missed Birth or Dead event gets wrong, which is what this is for.
         let live: SmallVec<[bool; 16]> =
             units.iter().map(|u| self.dcs_live_unit(lua, &u.uid).is_some()).collect();
-        let counted = units.iter().filter(|u| u.counted && !u.unarmed).count();
+        let counted =
+            units.iter().filter(|u| u.counted && !u.unarmed && !u.remnant).count();
         let ghosts = live.iter().filter(|l| !**l).count();
         lines.push(format_compact!(
             "enemy db units in threat reach: {} ({} counted by the threat check, {} with no DCS object)",
@@ -949,7 +957,7 @@ impl Db {
                 .unwrap_or("?");
             let brg = azumith2d_to(pos, unit.pos).to_degrees().round() as i64 % 360;
             lines.push(format_compact!(
-                "  {} grp {} {:?} {:.1} km brg {:03} {}{}{}",
+                "  {} grp {} {:?} {:.1} km brg {:03} {}{}{}{}",
                 unit.typ.0,
                 gname,
                 unit.side,
@@ -963,6 +971,7 @@ impl Db {
                     (false, false) => "GHOST",
                 },
                 if u.unarmed { " unarmed" } else { "" },
+                if u.remnant { " remnant (doesn't threaten)" } else { "" },
                 if u.counted { "" } else { " (not in close set)" }
             ));
         }

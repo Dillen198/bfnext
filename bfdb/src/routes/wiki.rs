@@ -98,6 +98,7 @@ pub(crate) const WIKI_FACT_KEYS: &[&str] = &[
     "takeoff_delay_secs",
     "slot_leave_kill_radius_m",
     "threatened_cooldown",
+    "threat_remnant_pct",
     "crate_load_distance",
     "crate_spread",
     "max_crates",
