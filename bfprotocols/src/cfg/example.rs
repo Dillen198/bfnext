@@ -2411,6 +2411,7 @@ impl Default for Cfg {
             slow_timed_events_freq: 10,
             threatened_distance: default_threatened_distance(),
             threatened_cooldown: 300,
+            threat_remnant_pct: 50,
             crate_load_distance: 50,
             crate_spread: 250,
             artillery_mission_range: 15000,

@@ -425,8 +425,10 @@ below {{cfg:repair_supply_cost|5}}% can't pay and doesn't repair.
 - **Repairs freeze while the enemy is at the base.** The base is threatened
   while an enemy pilot is within threat range with line of sight, or an armed
   enemy ground unit is within {{cfg:ground_vehicle_cull_distance|10000}} m. AI
-  aircraft don't count. It only counts as clear
-  {{cfg:threatened_cooldown|300}} seconds after the last one leaves.
+  aircraft don't count, and neither do the last few soldiers of a squad that
+  has lost most of its men (at or below {{cfg:threat_remnant_pct|50}}% of its
+  strength). It only counts as clear {{cfg:threatened_cooldown|300}} seconds
+  after the last one leaves.
 - **The countdown starts over after every attack.** It runs from the last
   moment an enemy was seen, so a base you hit, left, and came back to has not
   quietly finished its repair while you were away.
