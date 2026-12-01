@@ -6083,6 +6083,12 @@ fn slow_phase_2(
             Err(e) => error!("could not check carrier repairs {e}"),
         }
     });
+    step(lua, ctx, "ghost ships", |ctx| {
+        let ts = ctx.now();
+        if let Err(e) = ctx.db.sweep_ghost_ships(lua, ts) {
+            error!("could not sweep for ghost ships {e:?}")
+        }
+    });
     step(lua, ctx, "carrier capture", |ctx| {
         let ts = ctx.now();
         match ctx.db.check_carrier_group_capture(lua, &ctx.idx, ts) {

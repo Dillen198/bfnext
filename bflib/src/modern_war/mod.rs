@@ -175,7 +175,9 @@ pub(crate) fn comms_jammed(ctx: &Context, side: Side, pos: Vector2) -> bool {
 /// supply trains). The birth handler must leave them alone, the same as
 /// civil traffic.
 pub(crate) fn is_unmanaged(name: &str) -> bool {
-    name.starts_with(boats::USV_PREFIX) || name.starts_with(rail::RAIL_PREFIX)
+    name.starts_with(boats::USV_PREFIX)
+        || name.starts_with(rail::RAIL_PREFIX)
+        || name.starts_with(crate::command::HUNTER_PREFIX)
 }
 
 /// The slow-tick entry point.

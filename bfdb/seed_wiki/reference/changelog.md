@@ -6,6 +6,22 @@ differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
+## v3.7 — unreleased
+
+**Surface action groups sail**
+- A surface action group (Red: submarine hunt) ordered from the dashboard
+  was destroyed the moment it spawned, and the side heard "Surface action
+  group 1 has been lost" straight away. It now sails.
+
+**No more ghost fleets**
+- When a fleet changed hands with ships still afloat, some of them could
+  stay in the water with no record behind them: they shot down helos, but
+  no AWACS, map or order could see them. That's how Red's Moskva and
+  Albatros outlived Novorossiysk. Every ship still afloat now leaves with
+  the fleet, sunk ships no longer come back when a fleet is put back to sea,
+  and every five minutes the server removes any fleet ship still at sea with
+  no record behind it.
+
 ## v3.6 — November 18, 2026
 
 **Order of battle: regiments, battalions and companies**

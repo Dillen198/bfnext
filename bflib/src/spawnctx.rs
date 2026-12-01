@@ -115,6 +115,8 @@ pub enum Despawn {
     /// Destroy a static object by its DCS object ID. Used when the DCS name may
     /// differ from the bflib name (e.g. after C-130 cargo load/drop renames).
     StaticObject(DcsOid<ClassObject>),
+    /// Destroy one unit by its DCS object ID, whatever group it is in now.
+    Unit(DcsOid<ClassObject>),
 }
 
 #[derive(Debug, Clone)]
@@ -328,6 +330,16 @@ impl<'lua> SpawnCtx<'lua> {
                 match dcso3::object::Object::get_instance(self.lua, &oid) {
                     Ok(obj) => obj.destroy()?,
                     Err(e) => info!("attempt to despawn static by oid {:?} {}", oid, e),
+                }
+                record_perf(&mut perf.despawn, ts);
+                Ok(())
+            }
+            Despawn::Unit(oid) => {
+                // Usually already gone with its group: nothing to say then.
+                if let Ok(obj) = dcso3::object::Object::get_instance(self.lua, &oid)
+                    && let Err(e) = obj.destroy()
+                {
+                    info!("attempt to despawn unit by oid {oid:?} failed: {e:?}");
                 }
                 record_perf(&mut perf.despawn, ts);
                 Ok(())

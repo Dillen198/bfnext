@@ -141,6 +141,7 @@ use dcso3::{
 /// At most this many orders per commander per minute, and this long between
 /// two of them.
 mod orders;
+pub(crate) use orders::HUNTER_PREFIX;
 pub(crate) use orders::{Hunters, tick_hunters};
 
 const ORDERS_PER_MIN: usize = 20;
