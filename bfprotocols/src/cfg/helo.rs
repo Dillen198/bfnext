@@ -124,6 +124,13 @@ pub struct HeloInsertionCfg {
     /// zone centre.
     #[serde(default)]
     pub threat_avoidance: HeloThreatAvoidanceCfg,
+    /// Most troop insertions one side may have going at one objective at
+    /// once, helos in the air and squads on the road counted together. A
+    /// failed helo whose objective already has this many doesn't send its
+    /// squad by road (it is refunded instead), and no new helo is sent there
+    /// until one of them ends. 0 = no limit. Default 2.
+    #[serde(default = "default_helo_max_efforts_per_objective")]
+    pub max_efforts_per_objective: u32,
 }
 
 /// See `HeloInsertionCfg::threat_avoidance`.
@@ -259,6 +266,9 @@ pub(super) fn default_helo_supply_cost() -> i32 {
 }
 pub(super) fn default_helo_supply_per_item() -> u32 {
     50
+}
+pub(super) fn default_helo_max_efforts_per_objective() -> u32 {
+    2
 }
 pub(super) fn default_helo_max_range_m() -> f64 {
     150_000.0

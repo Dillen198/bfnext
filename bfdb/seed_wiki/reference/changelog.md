@@ -6,6 +6,18 @@ differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
+## v3.7 — unreleased
+
+**No more truck columns at one base**
+- Every AI troop helo that was shot down or turned back on its way to a
+  capturable base sent its squad on by road, and the HQ sent the next helo
+  straight away, so a base with one live Vulcan drew seven or eight trucks
+  from the same town. Now a side has at most
+  {{cfg:helo_insertion.max_efforts_per_objective|2}} troop insertions going
+  at one base, helos and trucks together. The HQ waits for a squad on the
+  road before sending another helo there, and trucks still on the road when
+  the base is taken turn back.
+
 ## v3.6 — November 18, 2026
 
 **Order of battle: regiments, battalions and companies**
