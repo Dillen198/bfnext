@@ -128,6 +128,27 @@ class RangeMixin:
         base = self._vs_embed(d["title"], color=color, url=d.get("url"), server=server)
         return self._embed_from_dict({k: v for k, v in d.items() if k != "title"}, base=base)
 
+    def _embed_key(self, ids: dict, server) -> str:
+        """The key `server`'s persisted message is filed under in `ids`: its
+        DCSServerBot instance name ("DCS.redstorm"), which a rename doesn't
+        touch. Filed under the server's name instead, a rename ("Southern
+        Flank 1985" -> "[VS] Vector Strike | Cold War 1985 PvP") found no id,
+        posted a second embed and left the first one frozen in the channel.
+        An id still filed under the name (state from before this) is moved
+        over. `server` may be a name; with no instance to be had, the name."""
+        name = server if isinstance(server, str) else server.name
+        srv = self.bot.servers.get(name) if isinstance(server, str) else server
+        try:
+            key = str(srv.instance.name or "")
+        except AttributeError:
+            key = ""
+        if not key:
+            return name
+        if key not in ids and name in ids:
+            ids[key] = ids.pop(name)
+            self.save_state()
+        return key
+
     async def _upsert_embed(self, ids: dict, key: str, channel, embed: discord.Embed,
                             what: str = "embed", png: bytes | None = None,
                             png_name: str = "image.png", refresh_png: bool = False,
@@ -226,7 +247,8 @@ class RangeMixin:
                 if channel is None:
                     continue
                 embed = await self._build_range_status_embed(server, config)
-                await self._upsert_embed(self.range_status_msg_ids, server.name, channel, embed)
+                await self._upsert_embed(self.range_status_msg_ids, self._embed_key(self.range_status_msg_ids, server),
+                                         channel, embed)
             except asyncio.CancelledError:
                 raise
             except Exception as ex:

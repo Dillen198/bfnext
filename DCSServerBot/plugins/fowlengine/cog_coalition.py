@@ -143,7 +143,7 @@ class CoalitionMixin:
             # every title carries a server name nobody needs.
             instance_label=server.name if len(self.bot.servers) > 1 else "",
         )
-        per_server = self.briefing_msg_ids.setdefault(server.name, {})
+        per_server = self.briefing_msg_ids.setdefault(self._embed_key(self.briefing_msg_ids, server), {})
         await self._upsert_embed(per_server, side, channel, embed, f"{side} briefing")
 
     @update_briefings.before_loop

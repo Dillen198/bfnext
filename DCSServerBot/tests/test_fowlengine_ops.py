@@ -1576,6 +1576,43 @@ def test_deleted_embed_is_replaced_once_and_legacy_id_rehomed():
     assert ids == {"vs2": 9} and ch.sent == [] and ch.edited == [(9, "e")]
 
 
+def _embed_key_fn():
+    import ast
+    src = (PLUGIN / "cog_range.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_embed_key")
+    ns = {}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "cog_range.py", "exec"), ns)
+    return ns["_embed_key"]
+
+
+def _server(name, instance="DCS.redstorm"):
+    return types.SimpleNamespace(name=name, instance=types.SimpleNamespace(name=instance))
+
+
+def test_renamed_server_keeps_editing_its_embed():
+    """A rename used to leave the old status embed frozen and post a second one."""
+    key, upsert = _embed_key_fn(), _upsert_embed_fn()[0]
+    cog, ch = _cog(), _Chan()
+    old, new = _server("Southern Flank 1985"), _server("[VS] Vector Strike | Cold War 1985 PvP")
+    cog.bot = types.SimpleNamespace(servers={old.name: old})
+    ids = {"Southern Flank 1985": 7}                         # state written before the fix
+    asyncio.run(upsert(cog, ids, key(cog, ids, old), ch, "e1"))
+    assert ids == {"DCS.redstorm": 7}                        # re-filed under the instance
+    cog.bot.servers = {new.name: new}
+    asyncio.run(upsert(cog, ids, key(cog, ids, new), ch, "e2"))
+    assert ch.sent == [] and ch.edited == [(7, "e1"), (7, "e2")] and ids == {"DCS.redstorm": 7}
+    # the engine-log tail passes a name: resolved through bot.servers
+    assert key(cog, {}, new.name) == "DCS.redstorm"
+
+
+def test_embed_key_falls_back_to_the_name():
+    key, cog = _embed_key_fn(), _cog()
+    cog.bot = types.SimpleNamespace(servers={})
+    assert key(cog, {}, "vs1") == "vs1"                                  # unknown name
+    assert key(cog, {}, types.SimpleNamespace(name="vs1")) == "vs1"      # no instance
+    assert key(cog, {}, _server("vs1", instance="")) == "vs1"
+
+
 # ---- campaign packs ------------------------------------------------------------------
 
 CFG_V1 = json.dumps({"netidx_base": "/local/fowl/vs1", "shutdown": 10}).encode()

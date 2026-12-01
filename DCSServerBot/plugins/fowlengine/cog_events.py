@@ -723,7 +723,8 @@ class EventsMixin:
         embed = self._vs_embed(f"Live Engine Log — {server_name}", color=discord.Color.dark_gray(),
                                server=server_name)
         embed.description = f"```{body}```"
-        await self._upsert_embed(self.tail_msg_ids, server_name, channel, embed, "engine log tail")
+        await self._upsert_embed(self.tail_msg_ids, self._embed_key(self.tail_msg_ids, server_name), channel, embed,
+                                 "engine log tail")
 
     async def _send_engine_log_alerts(self, channel: discord.abc.Messageable, lines: list):
         body = "\n".join(lines)

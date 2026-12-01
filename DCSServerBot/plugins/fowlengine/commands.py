@@ -72,9 +72,9 @@ class FowlEngine(EventsMixin, CoalitionMixin, PlayerCommandsMixin,
         # (see the per-server sections in fowlengine.yaml) -- so a single
         # shared message id would have each server's tick trying to edit the
         # other's message, and the last writer winning.
-        self.status_msg_ids = {}   # server name -> campaign status embed
-        self.perf_msg_ids = {}     # server name -> performance embed
-        # server name -> consolidated server-info embed message id. Per server
+        self.status_msg_ids = {}   # instance name (_embed_key) -> campaign status embed
+        self.perf_msg_ids = {}     # instance name -> performance embed
+        # instance name -> consolidated server-info embed message id. Per server
         # (like tail_msg_ids), otherwise two DCS servers fight over one message
         # and each overwrites the other's every 2 minutes.
         self.info_msg_ids = {}
@@ -89,7 +89,7 @@ class FowlEngine(EventsMixin, CoalitionMixin, PlayerCommandsMixin,
         # embed is edited in place across bot restarts, and the results feed
         # resumes from the last result it posted instead of replaying history
         # (or silently skipping what arrived while the bot was down).
-        self.range_status_msg_ids = {}   # server name -> range status embed
+        self.range_status_msg_ids = {}   # instance name -> range status embed
         self.range_feed_cursors = {}     # server name -> {"id", "ts", "recent"}
         # War diary feed: server name -> {"posted": [ids], "seen": {id: ts}}.
         # Persisted, so a restart never posts a dispatch twice.
@@ -1014,7 +1014,8 @@ class FowlEngine(EventsMixin, CoalitionMixin, PlayerCommandsMixin,
                 png, upload = await self._status_map(server, config, api_url, objs)
                 if png:
                     embed.set_image(url=f"attachment://{STATUS_MAP_FILE}")
-                delivered = await self._upsert_embed(self.status_msg_ids, server.name, channel, embed,
+                delivered = await self._upsert_embed(self.status_msg_ids, self._embed_key(self.status_msg_ids, server),
+                                                     channel, embed,
                                                      "status embed", png=png, png_name=STATUS_MAP_FILE,
                                                      refresh_png=upload, carries_image=True)
                 if png and upload and delivered:
@@ -1403,7 +1404,8 @@ class FowlEngine(EventsMixin, CoalitionMixin, PlayerCommandsMixin,
                     self.log.error(f"FowlEngine: perf_channel {channel_id} not found or bot lacks access.")
                     continue
 
-                await self._upsert_embed(self.perf_msg_ids, server.name, channel, embed, "performance embed")
+                await self._upsert_embed(self.perf_msg_ids, self._embed_key(self.perf_msg_ids, server), channel, embed,
+                                         "performance embed")
 
             except Exception as ex:
                 if self._bfdb_failed(api_url, f"perf embed for {server.name}", ex):
@@ -1662,7 +1664,8 @@ class FowlEngine(EventsMixin, CoalitionMixin, PlayerCommandsMixin,
                 self.log.error(f"FowlEngine: failed to build server-info embed: {ex}")
                 continue
             try:
-                await self._upsert_embed(self.info_msg_ids, server.name, channel, embed, "server-info embed")
+                await self._upsert_embed(self.info_msg_ids, self._embed_key(self.info_msg_ids, server), channel, embed,
+                                         "server-info embed")
             except Exception as ex:
                 self.log.error(f"FowlEngine: failed to post the server-info embed: {ex}")
 
