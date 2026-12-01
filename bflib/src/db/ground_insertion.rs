@@ -33,7 +33,7 @@ for more details.
 
 use super::{
     Db,
-    logistics::{HeloMission, HeloMissionId},
+    logistics::{HeloMission, HeloMissionId, HeloMissionKind},
 };
 use crate::{
     group, objective,
@@ -293,7 +293,50 @@ fn vehicle_pos(lua: MizLua, group_name: &str) -> Option<Vector2> {
     Some(Vector2::new(pos.x, pos.z))
 }
 
+/// Whether `side` may start one more troop insertion at an objective that
+/// already has `efforts` going: `cap` 0 means no limit.
+pub(crate) fn effort_room(efforts: usize, cap: u32) -> bool {
+    cap == 0 || efforts < cap as usize
+}
+
 impl Db {
+    /// Troop insertions `side` has going at `oid`: helos still on their way
+    /// plus squads on the road. One capturable base can't soak up a stream
+    /// of them (`helo_insertion.max_efforts_per_objective`).
+    pub(crate) fn capture_efforts_toward(&self, side: Side, oid: ObjectiveId) -> usize {
+        let helos = self
+            .ephemeral
+            .active_helo_missions
+            .values()
+            .filter(|m| {
+                m.side == side
+                    && m.destination == oid
+                    && matches!(m.kind, HeloMissionKind::TroopInsertion)
+            })
+            .count();
+        let legs = self
+            .persisted
+            .ground_insertions
+            .into_iter()
+            .filter(|(_, l)| l.side == side && l.destination == oid)
+            .count();
+        helos + legs
+    }
+
+    /// The objectives `side` has a squad driving to, for the HQ: a helo
+    /// that failed and went by road is still an effort under way.
+    pub(crate) fn ground_insertion_targets(
+        &self,
+        side: Side,
+    ) -> SmallVec<[ObjectiveId; 4]> {
+        self.persisted
+            .ground_insertions
+            .into_iter()
+            .filter(|(_, l)| l.side == side)
+            .map(|(_, l)| l.destination)
+            .collect()
+    }
+
     /// Send every failed troop insertion in by road; the ones that can't go
     /// join `refunds`, with why, for `tick_helo_missions` to pay out as usual.
     pub(super) fn divert_to_road(
@@ -310,6 +353,24 @@ impl Db {
         for f in failed {
             if !cfg.ground_fallback.enabled {
                 refunds.push((f.player, f.cost, f.why));
+                continue;
+            }
+            // The failed helo is already off the books: this counts the
+            // others still flying there and the squads already driving.
+            let efforts = self.capture_efforts_toward(f.side, f.destination);
+            if !effort_room(efforts, cfg.max_efforts_per_objective) {
+                info!(
+                    "[HELO_GROUND] {} not sent by road: {efforts} insertion(s) already going there",
+                    f.helo_mission
+                );
+                refunds.push((
+                    f.player,
+                    f.cost,
+                    format_compact!(
+                        "{}; {efforts} other squad(s) are already on their way there",
+                        f.why
+                    ),
+                ));
                 continue;
             }
             match self.start_ground_insertion(lua, &f, &cfg, now) {
@@ -578,6 +639,8 @@ impl Db {
         // (leg, vehicle position) to dismount; (leg, why) to refund.
         let mut arrived: SmallVec<[(GroundInsertion, Vector2); 2]> = SmallVec::new();
         let mut failed: SmallVec<[(GroundInsertion, CompactString); 2]> = SmallVec::new();
+        // (leg, objective name) whose objective is already held
+        let mut done: SmallVec<[(GroundInsertion, CompactString); 2]> = SmallVec::new();
         for id in ids {
             let Some(mut leg) = self.persisted.ground_insertions.get(&id).cloned() else {
                 continue;
@@ -591,6 +654,13 @@ impl Db {
                 continue;
             };
             let dest_name = dest.name.clone();
+            // Taken (or no longer in danger) while the squad was on the
+            // road: there's nothing left for it to do there.
+            if dest.owner() == leg.side && !dest.captureable() {
+                info!("[HELO_GROUND] {} called off, {dest_name} is already held", leg.id);
+                done.push((leg, CompactString::from(dest_name.as_str())));
+                continue;
+            }
             let pos = group!(self, leg.group_id)
                 .ok()
                 .and_then(|g| vehicle_pos(lua, g.name.as_str()));
@@ -710,6 +780,15 @@ impl Db {
             self.end_ground_leg(&leg);
             self.refund_ground_leg(&leg, why, refund_on_loss);
         }
+        for (leg, dest_name) in done {
+            self.end_ground_leg(&leg);
+            self.ephemeral.panel_to_player(
+                &self.persisted,
+                20,
+                &leg.player,
+                format_compact!("{dest_name} is already held -- your squad on the road there turned back"),
+            );
+        }
         Ok(())
     }
 
@@ -803,9 +882,95 @@ fn default_arrive_m() -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db::logistics::HeloMissionState;
 
     fn v(x: f64, y: f64) -> Vector2 {
         Vector2::new(x, y)
+    }
+
+    fn t0() -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339("2026-11-30T18:50:00Z").unwrap().with_timezone(&Utc)
+    }
+
+    fn helo(db: &mut Db, n: u32, side: Side, dest: i64, kind: HeloMissionKind) {
+        let id = format_compact!("HELO_{n}");
+        db.ephemeral.active_helo_missions.insert(
+            id.clone(),
+            HeloMission {
+                id,
+                group_id: GroupId::new(),
+                kind,
+                origin: ObjectiveId::from(1),
+                destination: ObjectiveId::from(dest),
+                side,
+                player: Ucid::default(),
+                cost: 0,
+                spawn_time: t0(),
+                state: HeloMissionState::InTransit,
+                last_pos: v(0., 0.),
+                last_check: t0(),
+                deadline: None,
+                launch_pos: None,
+                airborne_at: None,
+                ground_fuel: None,
+            },
+        );
+    }
+
+    fn leg(db: &mut Db, n: u32, side: Side, dest: i64) {
+        let id = format_compact!("GROUND_HELO_{n}");
+        db.persisted.ground_insertions.insert_cow(
+            id.clone(),
+            GroundInsertion {
+                id,
+                helo_mission: format_compact!("HELO_{n}"),
+                group_id: GroupId::new(),
+                side,
+                player: Ucid::default(),
+                cost: 0,
+                troop: "Assault Squad".into(),
+                origin: ObjectiveId::from(1),
+                destination: ObjectiveId::from(dest),
+                spawn_time: t0(),
+                deadline: t0() + Duration::hours(1),
+                route_m: 20_000.,
+                last_pos: v(0., 0.),
+                last_check: t0(),
+                anchor_pos: v(0., 0.),
+                anchor_time: t0(),
+            },
+        );
+    }
+
+    #[test]
+    fn helos_and_road_squads_count_toward_one_objective() {
+        // Mayo's report: every failed helo at one base left a truck on the
+        // road, 7-8 of them at once.
+        let mut db = Db::default();
+        let base = ObjectiveId::from(7);
+        helo(&mut db, 1, Side::Red, 7, HeloMissionKind::TroopInsertion);
+        leg(&mut db, 2, Side::Red, 7);
+        // not counted: another objective, the other side, a supply run
+        leg(&mut db, 3, Side::Red, 8);
+        leg(&mut db, 4, Side::Blue, 7);
+        helo(
+            &mut db,
+            5,
+            Side::Red,
+            7,
+            HeloMissionKind::ResourceDelivery { transfers: vec![] },
+        );
+        assert_eq!(db.capture_efforts_toward(Side::Red, base), 2);
+        assert_eq!(db.capture_efforts_toward(Side::Blue, base), 1);
+        // at the default cap of 2 nothing more goes there, helo or truck
+        assert!(!effort_room(2, 2));
+        assert!(effort_room(1, 2));
+        // 0 = no cap
+        assert!(effort_room(50, 0));
+        // the HQ sees the squad on the road as an effort under way
+        let t: Vec<_> = db.ground_insertion_targets(Side::Red).into_iter().collect();
+        assert_eq!(t.len(), 2);
+        assert!(t.contains(&base));
     }
 
     #[test]

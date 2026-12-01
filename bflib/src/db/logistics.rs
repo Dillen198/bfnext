@@ -6261,6 +6261,13 @@ impl Db {
         if dest_obj.owner() == side && !dest_obj.captureable() {
             bail!("{} is already yours and isn't under threat", dest_obj.name);
         }
+        let efforts = self.capture_efforts_toward(side, destination);
+        if !super::ground_insertion::effort_room(efforts, cfg.max_efforts_per_objective) {
+            bail!(
+                "{} already has {efforts} troop insertion(s) on the way, wait for one to land",
+                dest_obj.name
+            );
+        }
         let dest_pos = dest_obj.pos();
         let origin = self
             .nearest_helo_launch_field(lua, side, dest_pos, Some(destination))
