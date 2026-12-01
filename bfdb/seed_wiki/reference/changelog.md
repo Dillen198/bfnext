@@ -17,6 +17,12 @@ a linked page says otherwise, the later one is right.
   and just hangs in a low hover over the zone for 45 seconds, it drops the
   load from the hover, like a sling load.
 
+**FARP slots pulled for now**
+- Spawning at a crate-built FARP (new in v3.7) could crash your game the
+  moment you picked a side, so it's switched off again while we sort it
+  out. You can still fly in and out of your FARP, rearm and refuel there as
+  before; you just can't start a sortie from it.
+
 ## v3.7 — December 1, 2026
 
 **A couple of stuck grunts can't lock your base any more**

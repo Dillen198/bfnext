@@ -203,17 +203,6 @@ impl<'lua> SpawnCtx<'lua> {
                 .get(1)
                 .context("getting pad unit")?;
             pad_unit.set_pos(pos).context("setting pad pos")?;
-            // The mission editor keeps a heliport's dynamic-spawn switches
-            // in its warehouse, not in the unit table cloned here, so the pad
-            // this puts down came without them: nobody could slot in at a
-            // crate-built FARP. A heliport static takes them in its own
-            // table (as MOOSE's SPAWNSTATIC:InitFARP does).
-            let category = pad_unit.raw_get::<Option<std::string::String>>("category")?;
-            for (key, on) in pad_spawn_flags(category.as_deref()) {
-                pad_unit
-                    .raw_set(*key, *on)
-                    .with_context(|| format!("setting pad {key}"))?;
-            }
             drop(pad_unit);
             pad
         };
@@ -382,31 +371,5 @@ impl<'lua> SpawnCtx<'lua> {
             },
         )?;
         Ok(())
-    }
-}
-
-/// What a FARP pad template's unit table needs set for players to slot in
-/// there and AI to start from it: only a heliport static has them; a mobile
-/// pad (a ship) is left as it is.
-fn pad_spawn_flags(category: Option<&str>) -> &'static [(&'static str, bool)] {
-    match category {
-        Some("Heliports") => &[("dynamicSpawn", true), ("allowHotStart", true)],
-        _ => &[],
-    }
-}
-
-#[cfg(test)]
-mod pad_tests {
-    use super::pad_spawn_flags;
-
-    #[test]
-    fn a_crate_built_farp_pad_takes_dynamic_spawns() {
-        // DEP?FARPPAD0-3 are "Invisible FARP" heliport statics
-        let flags = pad_spawn_flags(Some("Heliports"));
-        assert!(flags.contains(&("dynamicSpawn", true)));
-        assert!(flags.contains(&("allowHotStart", true)));
-        // a ship pad, or anything else, is left alone
-        assert!(pad_spawn_flags(Some("Ships")).is_empty());
-        assert!(pad_spawn_flags(None).is_empty());
     }
 }
