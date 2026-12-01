@@ -352,6 +352,7 @@ They do not cover the DCS runtime (spawns, events, F10 menus, slots), real Disco
 | 12.18 | Warehouse supply increase | After delivery, check warehouse | `-admin log-warehouse objective <airbase>` (or the `query-warehouse` RPC) shows increased fuel/ammo | |
 | 12.19 | DCS warehouse sync | After engine delivery, check DCS F10 rearm menu | Fuel/ammo available for rearming at that airbase | |
 | 12.20 | Capture efforts capped per objective | Make an enemy base capturable but leave one AAA gun near it; let the HQ (or F10 Helo Missions) send troop helos and let the gun shoot them down | At most `helo_insertion.max_efforts_per_objective` (2) helos + road trucks go at it at once: a failed helo past the cap logs `[HELO_GROUND] ... not sent by road`, F10 refuses with `already has N troop insertion(s) on the way`, the HQ sends no new helo while a truck is driving; capture the base and any trucks still driving log `called off` and disappear | |
+| 12.21 | Slot in at a crate-built FARP | Build a FARP from crates (Levant or Red Storm), wait for a hub delivery to stock helicopters, then open the dynamic-spawn list as a helo pilot; restart the mission and look again | The FARP's pad (`DEP?FARPPADn`) is listed for dynamic spawn with hot start allowed, before and after the restart; an AI troop or supply helo sent there lands on it | |
 
 ---
 
