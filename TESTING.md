@@ -895,6 +895,8 @@ With `warehouse.sea_logistics.lanes` and `naval_patrols` set (Levant).
 | 30.11 | Fleet flip takes every ship | Red Storm: sink some of Black Sea Fleet's escorts, then `-admin capture Novorossiysk blue` | Every Red ship still afloat leaves the map (`[CARRIER_CAPTURE]`, no survivors in the F10 view or Mission Editor tacview); a Blue task force takes its place | |
 | 30.12 | Sunk ships stay sunk | Sink 2 of a fleet's ships, then make it respawn (repair, or capture and recapture) | `[CARRIER_SPAWN] ... spawning N of M ships, the rest are sunk`; no `not matched to any persisted unit` | |
 | 30.13 | Ghost ship sweep | With a carrier group live, `-admin` kill one of its ships in the db only (or reproduce the flip above on an old build's save) | `[GHOST_SHIP] ... is at sea with no live db record`, then five minutes later `removing ...` and the ship is gone | |
+| 30.14 | Lanes kept off the coast | Load Levant, drain a lane destination (as 30.2) and read `dcs.log` for `[SEA_LANE]` | Points close to land log `too close to land, sailing via`, legs over a headland log `sailing round via`; on the F10 map the convoy stays at least 500 m offshore and reaches its anchorage | |
+| 30.15 | Stuck convoy called off | Run a convoy aground (admin-teleport it onto a beach, or a lane with no detour) | After ten minutes still, `[SEA_LANE] sea route ... stuck`: within 3 km of the anchorage it unloads, else its load goes back to the naval base | |
 
 ---
 

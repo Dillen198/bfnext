@@ -534,6 +534,32 @@ fn convoy_stalled(
     pos: Vector2,
     now: DateTime<Utc>,
 ) -> bool {
+    convoy_stalled_for(anchor, moved_at, pos, now, STALL_SECS)
+}
+
+/// A ship that hasn't moved `STALL_MOVE_M` in this long is aground. Longer
+/// than a road convoy's: ships are slow to get under way.
+const SEA_STALL_SECS: i64 = 600;
+/// A ship stuck this close to its anchorage unloads there.
+const SEA_STALL_ARRIVED_M: f64 = 3_000.;
+
+/// What becomes of a ship stuck `left` metres from its anchorage.
+fn sea_stall_end(left: f64) -> TransportEnd {
+    if left <= SEA_STALL_ARRIVED_M {
+        TransportEnd::Delivered
+    } else {
+        TransportEnd::Returned
+    }
+}
+
+/// `convoy_stalled` with its own quiet time.
+fn convoy_stalled_for(
+    anchor: &mut Option<Vector2>,
+    moved_at: &mut Option<DateTime<Utc>>,
+    pos: Vector2,
+    now: DateTime<Utc>,
+    secs: i64,
+) -> bool {
     let from = *anchor.get_or_insert(pos);
     let since = *moved_at.get_or_insert(now);
     if (pos - from).norm() >= STALL_MOVE_M {
@@ -541,7 +567,7 @@ fn convoy_stalled(
         *moved_at = Some(now);
         false
     } else {
-        now - since >= Duration::seconds(STALL_SECS)
+        now - since >= Duration::seconds(secs)
     }
 }
 
@@ -881,6 +907,13 @@ pub struct SeaLogisticsRoute {
     /// carrier.
     #[serde(default)]
     pub path: Vec<Vector2>,
+    /// Where the lead ship last made real progress, and when (see
+    /// `convoy_stalled`): a ship run aground is called off instead of
+    /// sitting there until `max_transit_minutes`.
+    #[serde(default)]
+    pub stall_anchor: Option<Vector2>,
+    #[serde(default)]
+    pub stall_since: Option<DateTime<Utc>>,
 }
 
 impl SeaLogisticsRoute {
@@ -1814,16 +1847,150 @@ pub(crate) fn ship_route(
         .collect()
 }
 
-/// `lane` with every point in open water: one on land is moved to the
-/// nearest water (see `sea_spot`), with a warning naming `what`.
-fn water_path(lua: MizLua, lane: &[Vector2], what: &str) -> Vec<Vector2> {
+/// `lane` as ships `reach` metres from their group's centre can sail it
+/// (see `plan_sea_path`), with a warning naming `what` for every change.
+fn water_path(lua: MizLua, lane: &[Vector2], reach: f64, what: &str) -> Vec<Vector2> {
     let Ok(land) = Land::singleton(lua) else {
         return lane.to_vec();
     };
     let water = |p: Vector2| {
         matches!(land.get_surface_type(LuaVec2(p)), Ok(dcso3::land::SurfaceType::Water))
     };
-    snap_to_water(lane, water, what)
+    plan_sea_path(&snap_to_water(lane, water, what), reach, &water, what)
+}
+
+/// Least clearance from the shore a ship route keeps, even for a single
+/// ship. DCS ships steam straight at their waypoint and don't steer round
+/// land: a lane that skims the coast, or a point moved just off the beach,
+/// put convoys aground.
+const SEA_SHORE_CLEARANCE_M: f64 = 500.;
+/// How far a route checks along a leg between samples.
+const SEA_LEG_STEP_M: f64 = 400.;
+/// Most detour points added to one lane.
+const SEA_MAX_DETOURS: usize = 8;
+
+/// Open water at `p` with room round it (`room`, see `formation_room`).
+fn sea_clear(p: Vector2, room: &[Vector2], water: &impl Fn(Vector2) -> bool) -> bool {
+    water(p) && room.iter().all(|o| water(p + o * 1.2))
+}
+
+/// Where the leg `a`-`b` first comes too close to land for `room`, checked
+/// every `SEA_LEG_STEP_M` after `a`, or `None` if it is clear all the way.
+fn leg_aground(
+    a: Vector2,
+    b: Vector2,
+    room: &[Vector2],
+    water: &impl Fn(Vector2) -> bool,
+) -> Option<Vector2> {
+    let len = (b - a).norm();
+    if len < 1. {
+        return None;
+    }
+    let dir = (b - a) / len;
+    let mut d = SEA_LEG_STEP_M.min(len);
+    loop {
+        let p = a + dir * d;
+        if !sea_clear(p, room, water) {
+            return Some(p);
+        }
+        if d >= len {
+            return None;
+        }
+        d = (d + SEA_LEG_STEP_M).min(len);
+    }
+}
+
+/// A sea lane ships can actually sail. Every point after the first is moved
+/// out to where the whole formation (`reach` metres round its centre, at
+/// least `SEA_SHORE_CLEARANCE_M`) has open water; the first is the ship
+/// start's (`ship_start`). A leg that runs over a headland or along the
+/// beach gets a detour point offshore, abeam of where it hits, on the side
+/// that clears it. A leg no detour within 20 km fixes is left as it is,
+/// with a warning.
+fn plan_sea_path(
+    lane: &[Vector2],
+    reach: f64,
+    water: &impl Fn(Vector2) -> bool,
+    what: &str,
+) -> Vec<Vector2> {
+    let room = formation_room(reach.max(SEA_SHORE_CLEARANCE_M));
+    let mut pts: Vec<Vector2> = lane
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            if i == 0 || sea_clear(*p, &room, water) {
+                return *p;
+            }
+            match super::objective::sea_spot(*p, &room, water) {
+                Some(q) => {
+                    warn!(
+                        "[SEA_LANE] {what}: ({:.0}, {:.0}) is too close to land, sailing via ({:.0}, {:.0})",
+                        p.x, p.y, q.x, q.y
+                    );
+                    q
+                }
+                None => *p,
+            }
+        })
+        .collect();
+    let mut detours = 0;
+    let mut i = 0;
+    while i + 1 < pts.len() {
+        let (a, b) = (pts[i], pts[i + 1]);
+        let Some(hit) = leg_aground(a, b, &room, water) else {
+            i += 1;
+            continue;
+        };
+        if detours >= SEA_MAX_DETOURS {
+            warn!(
+                "[SEA_LANE] {what}: the leg to ({:.0}, {:.0}) runs aground at ({:.0}, {:.0}); out of detours",
+                b.x, b.y, hit.x, hit.y
+            );
+            i += 1;
+            continue;
+        }
+        let dir = (b - a).normalize();
+        let abeam = Vector2::new(-dir.y, dir.x);
+        // Abeam of the grounding, nearest first, either side: one that
+        // reaches both ends cleanly is best; else one the run to it clears,
+        // and the rest of the leg is looked at again from there.
+        let mut partial = None;
+        let mut full = None;
+        'search: for k in 1..=10 {
+            let off = k as f64 * 2_000.;
+            for q in [hit + abeam * off, hit - abeam * off] {
+                if !sea_clear(q, &room, water)
+                    || leg_aground(a, q, &room, water).is_some()
+                {
+                    continue;
+                }
+                if leg_aground(q, b, &room, water).is_none() {
+                    full = Some(q);
+                    break 'search;
+                }
+                partial.get_or_insert(q);
+            }
+        }
+        match full.or(partial) {
+            Some(q) => {
+                warn!(
+                    "[SEA_LANE] {what}: the leg to ({:.0}, {:.0}) runs aground at ({:.0}, {:.0}), sailing round via ({:.0}, {:.0})",
+                    b.x, b.y, hit.x, hit.y, q.x, q.y
+                );
+                pts.insert(i + 1, q);
+                detours += 1;
+                i += 1;
+            }
+            None => {
+                warn!(
+                    "[SEA_LANE] {what}: the leg to ({:.0}, {:.0}) runs aground at ({:.0}, {:.0}) and no detour within 20 km clears it",
+                    b.x, b.y, hit.x, hit.y
+                );
+                i += 1;
+            }
+        }
+    }
+    pts
 }
 
 fn snap_to_water(
@@ -1877,6 +2044,29 @@ fn put_to_sea(
     super::objective::sea_spot(p, room, water)
 }
 
+/// How far ship group `template`'s ships sit from its centre, where AtPos
+/// puts it.
+fn template_reach(
+    spctx: &crate::spawnctx::SpawnCtx,
+    idx: &dcso3::env::miz::MizIndex,
+    side: Side,
+    template: &str,
+) -> f64 {
+    spctx
+        .get_template_ref(idx, dcso3::env::miz::GroupKind::Any, side, template)
+        .and_then(|t| {
+            let ps: SmallVec<[Vector2; 8]> = t
+                .group
+                .units()?
+                .into_iter()
+                .filter_map(|u| u.ok().and_then(|u| u.pos().ok()))
+                .collect();
+            let c = dcso3::centroid2d(ps.iter().copied());
+            Ok(ps.iter().map(|q| (q - c).norm()).fold(0., f64::max))
+        })
+        .unwrap_or(0.)
+}
+
 /// Where ship group `template` puts to sea near `p` (see `put_to_sea`). A
 /// naval base's own position is usually ashore, and a convoy started there
 /// failed with "you can't spawn this unit on land".
@@ -1895,20 +2085,7 @@ fn ship_start(
     let water = |q: Vector2| {
         matches!(land.get_surface_type(LuaVec2(q)), Ok(dcso3::land::SurfaceType::Water))
     };
-    // how far the template's ships sit from its centre, where AtPos puts it
-    let reach = spctx
-        .get_template_ref(idx, dcso3::env::miz::GroupKind::Any, side, template)
-        .and_then(|t| {
-            let ps: SmallVec<[Vector2; 8]> = t
-                .group
-                .units()?
-                .into_iter()
-                .filter_map(|u| u.ok().and_then(|u| u.pos().ok()))
-                .collect();
-            let c = dcso3::centroid2d(ps.iter().copied());
-            Ok(ps.iter().map(|q| (q - c).norm()).fold(0., f64::max))
-        })
-        .unwrap_or(0.);
+    let reach = template_reach(spctx, idx, side, template);
     match put_to_sea(p, &formation_room(reach), water) {
         Some(q) => q,
         None => {
@@ -4702,6 +4879,35 @@ impl Db {
                             }
                         };
                         let unload_at = route.path.last().copied().unwrap_or(dest_pos);
+                        let stalled = convoy_stalled_for(
+                            &mut route.stall_anchor,
+                            &mut route.stall_since,
+                            route.last_pos,
+                            ts,
+                            SEA_STALL_SECS,
+                        );
+                        let left = (route.last_pos - unload_at).norm();
+                        if stalled && left > delivery_distance {
+                            // Aground (or wedged against another ship) short
+                            // of the anchorage. Close enough to unload counts
+                            // as there; otherwise the load goes home now, not
+                            // after max_transit_minutes.
+                            let end = sea_stall_end(left);
+                            warn!(
+                                "[SEA_LANE] sea route {} stuck {:.1} km short of its anchorage at ({:.0}, {:.0}), {}",
+                                route.id,
+                                left / 1000.,
+                                route.last_pos.x,
+                                route.last_pos.y,
+                                if end == TransportEnd::Delivered {
+                                    "close enough, unloading"
+                                } else {
+                                    "returning its load"
+                                }
+                            );
+                            finished.push((route_id.clone(), side, gid, end));
+                            continue;
+                        }
                         if route.check_delivery(unload_at, delivery_distance) {
                             let dest_name = self
                                 .persisted
@@ -6835,15 +7041,17 @@ impl Db {
         // ships put to sea where there is water for all of them: the naval
         // base itself is usually ashore.
         let what = format!("{origin_name} -> {dest_name}");
-        let mut path: Vec<Vector2> = match lane {
-            Some(lane) => water_path(lua, lane, &what),
-            None => vec![],
-        };
-        let first = path.first().copied().unwrap_or(origin_pos);
+        let first = lane.and_then(|l| l.first().copied()).unwrap_or(origin_pos);
         let start = ship_start(lua, &spawn_ctx, &idx, side, &ship_template, first, &what);
-        if let Some(p) = path.first_mut() {
-            *p = start;
-        }
+        let reach = template_reach(&spawn_ctx, &idx, side, &ship_template);
+        let path: Vec<Vector2> = match lane {
+            Some(lane) if !lane.is_empty() => {
+                let mut lane = lane.to_vec();
+                lane[0] = start;
+                water_path(lua, &lane, reach, &what)
+            }
+            _ => vec![],
+        };
         let first_leg = match path.as_slice() {
             [_, b, ..] => *b - start,
             _ => dest_pos - start,
@@ -6923,6 +7131,8 @@ impl Db {
             last_pos: start,
             last_check: now,
             path,
+            stall_anchor: None,
+            stall_since: None,
         };
 
         self.ephemeral.active_sea_routes.insert(route_id.clone(), route);
@@ -6957,13 +7167,15 @@ impl Db {
         use crate::db::group::DeployKind;
         use crate::spawnctx::{SpawnCtx, SpawnLoc};
         use bfprotocols::cfg::UnitTag;
-        let mut path = water_path(lua, path, what);
         if path.len() < 2 {
             bail!("{what}: a ship route needs two points")
         }
         let spctx = SpawnCtx::new(lua)?;
         let start = ship_start(lua, &spctx, idx, side, template, path[0], what);
+        let mut path = path.to_vec();
         path[0] = start;
+        let path =
+            water_path(lua, &path, template_reach(&spctx, idx, side, template), what);
         let leg = path[1] - start;
         let gid = self.add_group(
             &spctx,
@@ -8982,6 +9194,52 @@ mod tests {
         assert_eq!(path[0], lane[0], "a point at sea stays put");
         assert!(path[1].x > 0., "the one on land is moved offshore: {:?}", path[1]);
         assert!((path[1] - lane[1]).norm() <= 6_000., "and not far: {:?}", path[1]);
+    }
+
+    #[test]
+    fn a_lane_over_a_headland_sails_round_it() {
+        // Sea everywhere but a headland: land for -4 < y < 4 km, x < 10 km.
+        let water = |p: Vector2| !(p.x < 10_000. && p.y.abs() < 4_000.);
+        // straight across the headland from south to north
+        let lane = [Vector2::new(0., -20_000.), Vector2::new(0., 20_000.)];
+        let path = plan_sea_path(&lane, 300., &water, "test");
+        assert!(path.len() > 2, "no detour: {path:?}");
+        let room = formation_room(SEA_SHORE_CLEARANCE_M);
+        for w in path.windows(2) {
+            assert_eq!(leg_aground(w[0], w[1], &room, &water), None, "{path:?}");
+        }
+        assert_eq!(path.first(), lane.first());
+        assert_eq!(path.last(), lane.last());
+    }
+
+    #[test]
+    fn a_lane_point_skimming_the_beach_moves_out() {
+        // Coast along x = 0, land for x < 0. The anchorage is 100 m off the
+        // beach: in water, but a 400 m formation would be aground.
+        let water = |p: Vector2| p.x > 0.;
+        let lane = [Vector2::new(10_000., 0.), Vector2::new(100., 20_000.)];
+        let path = plan_sea_path(&lane, 400., &water, "test");
+        let end = *path.last().unwrap();
+        assert!(end.x > 400. * 1.2, "anchorage still on the beach: {end:?}");
+        // a lane well out at sea is left alone
+        let open = [Vector2::new(10_000., 0.), Vector2::new(10_000., 30_000.)];
+        assert_eq!(plan_sea_path(&open, 400., &water, "test"), open.to_vec());
+    }
+
+    #[test]
+    fn a_ship_aground_is_called_off() {
+        let t0 = Utc::now();
+        let (mut anchor, mut since) = (None, None);
+        let p = Vector2::new(0., 0.);
+        assert!(!convoy_stalled_for(&mut anchor, &mut since, p, t0, SEA_STALL_SECS));
+        // five minutes stopped is not yet aground for a ship
+        let t5 = t0 + Duration::minutes(5);
+        assert!(!convoy_stalled_for(&mut anchor, &mut since, p, t5, SEA_STALL_SECS));
+        let t10 = t0 + Duration::minutes(10);
+        assert!(convoy_stalled_for(&mut anchor, &mut since, p, t10, SEA_STALL_SECS));
+        // stuck at the anchorage unloads; far short of it returns the load
+        assert!(sea_stall_end(2_000.) == TransportEnd::Delivered);
+        assert!(sea_stall_end(20_000.) == TransportEnd::Returned);
     }
 
     #[test]
