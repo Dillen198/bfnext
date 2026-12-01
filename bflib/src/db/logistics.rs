@@ -1049,6 +1049,38 @@ pub struct HeloMission {
     /// no fuel in it starts nothing.
     #[serde(default)]
     pub ground_fuel: Option<f32>,
+    /// Since when it has hung in a low hover inside the destination zone
+    /// without touching down (see `hover_delivery`).
+    #[serde(skip)]
+    pub low_hover_since: Option<DateTime<Utc>>,
+}
+
+/// Lowest a hovering helo counts as down at its destination, metres above
+/// the ground, and slowest, metres a second.
+const HOVER_DELIVERY_AGL_M: f64 = 15.;
+const HOVER_DELIVERY_SPEED_MPS: f64 = 3.;
+/// How long such a hover has to last.
+const HOVER_DELIVERY_SECS: i64 = 45;
+
+/// Whether a helo `agl` metres up moving at `speed` inside its destination
+/// zone has hovered there long enough to count as delivered, tracking when
+/// that hover began in `since`. The AI often won't put a helicopter down at
+/// a tight spot (a field FARP, a clearing in the trees) and hangs there
+/// instead, a few metres up, until it gives up and flies home: what it
+/// carries is handed over from the hover, as a sling load or a fast rope
+/// would be.
+fn hover_delivery(
+    since: &mut Option<DateTime<Utc>>,
+    agl: f64,
+    speed: f64,
+    now: DateTime<Utc>,
+) -> bool {
+    if agl > HOVER_DELIVERY_AGL_M || speed > HOVER_DELIVERY_SPEED_MPS {
+        *since = None;
+        return false;
+    }
+    let t = *since.get_or_insert(now);
+    now - t >= chrono::Duration::seconds(HOVER_DELIVERY_SECS)
 }
 
 /// How long a helo mission may sit on the ground at its launch field before
@@ -1104,11 +1136,41 @@ impl HeloMission {
                         } else if self.airborne_at.is_none() {
                             self.ground_fuel = unit.get_fuel().ok();
                         }
+                        let dist = (self.last_pos - destination_pos).norm();
                         if !in_air {
-                            let dist = (self.last_pos - destination_pos).norm();
                             if dist <= landing_radius {
                                 self.state = HeloMissionState::Delivered;
                             }
+                        } else if dist <= landing_radius
+                            && self.airborne_at.is_some()
+                            && let (Ok(p), Ok(v), Ok(land)) = (
+                                unit.get_point(),
+                                unit.get_velocity(),
+                                dcso3::land::Land::singleton(lua),
+                            )
+                        {
+                            let ground = land
+                                .get_height(dcso3::LuaVec2(Vector2::new(p.x, p.z)))
+                                .unwrap_or(p.y);
+                            let speed = Vector2::new(v.x, v.z).norm();
+                            if hover_delivery(
+                                &mut self.low_hover_since,
+                                p.y - ground,
+                                speed,
+                                now,
+                            ) {
+                                info!(
+                                    "[HELO_MISSION] {} hovering {:.0}m up {:.0}m from its destination \
+                                     for {}s without landing, delivering from the hover",
+                                    self.id,
+                                    p.y - ground,
+                                    dist,
+                                    HOVER_DELIVERY_SECS
+                                );
+                                self.state = HeloMissionState::Delivered;
+                            }
+                        } else {
+                            self.low_hover_since = None;
                         }
                     }
                     self.state
@@ -6274,7 +6336,17 @@ impl Db {
                 &[],
             ),
         };
-        let land_pos = smart.as_ref().map(|s| s.land_pos).unwrap_or(dest_pos);
+        // A FARP gets its own landing spot even with threat avoidance off:
+        // the zone centre is the pad, ringed by the FARP's own tent, ammo
+        // and fuel.
+        let land_pos = smart
+            .as_ref()
+            .map(|s| s.land_pos)
+            .or_else(|| match &to {
+                Some(_) => None,
+                None => self.farp_land_pos(&land, &destination),
+            })
+            .unwrap_or(dest_pos);
 
         // Terrain elevation at the destination: a Land waypoint's altitude is
         // the ground it lands on, not sea level.
@@ -6426,6 +6498,7 @@ impl Db {
             launch_pos: Some(launch_pos),
             airborne_at: None,
             ground_fuel: None,
+            low_hover_since: None,
         };
         info!(
             "[HELO_MISSION] {} dispatched from {} to {}",
@@ -9433,7 +9506,26 @@ mod tests {
             launch_pos: Some(Vector2::new(0., 0.)),
             airborne_at: None,
             ground_fuel: fuel,
+            low_hover_since: None,
         }
+    }
+
+    #[test]
+    fn a_helo_hanging_low_over_a_farp_delivers() {
+        let t0 = Utc::now();
+        let s = |n: i64| t0 + chrono::Duration::seconds(n);
+        let mut since = None;
+        // 8 m up, barely moving, inside the zone: counts after 45 s
+        assert!(!hover_delivery(&mut since, 8., 1., s(0)));
+        assert!(!hover_delivery(&mut since, 8., 1., s(30)));
+        assert!(hover_delivery(&mut since, 8., 1., s(50)));
+        // climbing away or flying through resets it
+        let mut since = None;
+        assert!(!hover_delivery(&mut since, 8., 1., s(0)));
+        assert!(!hover_delivery(&mut since, 60., 1., s(30)));
+        assert!(!hover_delivery(&mut since, 8., 1., s(50)));
+        assert!(!hover_delivery(&mut since, 8., 20., s(60)));
+        assert!(since.is_none());
     }
 
     #[test]

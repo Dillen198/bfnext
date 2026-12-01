@@ -913,6 +913,7 @@ mod tests {
                 launch_pos: None,
                 airborne_at: None,
                 ground_fuel: None,
+                low_hover_since: None,
             },
         );
     }

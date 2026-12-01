@@ -1,10 +1,21 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.7**. Each update
+What changed for players, newest first. Current version: **v3.8**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
+
+## v3.8 — December 1, 2026
+
+**Supply helos land at your FARP**
+- AI supply and troop helos sent to a crate-built FARP picked a landing spot
+  up to 400 m out from the pad, which at a FARP in a field is usually trees.
+  They'd hover over it, give up and fly home with the cargo still on board.
+  Now they come in to the FARP itself: on the pad, or right beside it clear
+  of the tent, ammo and fuel. And if the AI still won't put the skids down
+  and just hangs in a low hover over the zone for 45 seconds, it drops the
+  load from the hover, like a sling load.
 
 ## v3.7 — December 1, 2026
 

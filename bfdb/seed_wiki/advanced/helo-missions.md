@@ -185,7 +185,12 @@ for safety. Then:
 3. **Landing spot.** It puts down at the spot in the zone **farthest from known
    enemies** that is flat, on land and clear of units — still well inside the
    zone, so the troops count for the capture. With nothing known about, that is
-   the middle, as always.
+   the middle, as always. A **FARP** is different: the helo puts down on the
+   pad, or right beside it clear of the tent, ammo and fuel, because that is
+   the clearing the FARP was built in.
+   If the AI still won't touch down and just hangs in a low hover (under 15 m,
+   nearly still) inside the zone for 45 seconds, the load is handed over from
+   the hover, like a sling load or a fast rope.
 4. **In flight.** If it comes under fire, or new air defence is reported across
    the rest of its route, it **re-plans from where it is** and you are told. At
    most {{cfg:helo_insertion.threat_avoidance.max_replans|4}} times per mission,
