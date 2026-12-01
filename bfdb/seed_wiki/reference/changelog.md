@@ -6,6 +6,14 @@ differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
+## v3.7 — unreleased
+
+**Slot in at a FARP you built**
+- A FARP built from crates put its landing pad down without the switch that
+  lets players spawn there, so it never showed in the dynamic-spawn list. It
+  does now, once the FARP has helicopters in stock. The pad is still
+  invisible, so there is no painted H to aim for.
+
 ## v3.6 — November 18, 2026
 
 **Order of battle: regiments, battalions and companies**

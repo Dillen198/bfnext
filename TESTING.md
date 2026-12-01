@@ -350,6 +350,7 @@ They do not cover the DCS runtime (spawns, events, F10 menus, slots), real Disco
 | 12.17 | Sea route | Naval route configured (if applicable) | Ships move route; supply delivered on arrival | |
 | 12.18 | Warehouse supply increase | After delivery, check warehouse | `-admin log-warehouse objective <airbase>` (or the `query-warehouse` RPC) shows increased fuel/ammo | |
 | 12.19 | DCS warehouse sync | After engine delivery, check DCS F10 rearm menu | Fuel/ammo available for rearming at that airbase | |
+| 12.21 | Slot in at a crate-built FARP | Build a FARP from crates (Levant or Red Storm), wait for a hub delivery to stock helicopters, then open the dynamic-spawn list as a helo pilot; restart the mission and look again | The FARP's pad (`DEP?FARPPADn`) is listed for dynamic spawn with hot start allowed, before and after the restart; an AI troop or supply helo sent there lands on it | |
 
 ---
 
