@@ -225,6 +225,12 @@ You have captured CVN Group with its aircraft! Carrier at 50% health
 CVN Group has been captured by the enemy!
 ```
 
+Every ship the old owner still had afloat leaves the map when it changes
+hands; none of them sails on. The server also looks for ships of a carrier
+group that are still in the water with no record behind them (no map, no
+radar picture, no order can see those) every five minutes, and removes one
+when it finds it twice in a row.
+
 The [Capture Advisor](../f10-menu/objectives.md) states what is outstanding.
 Read the full sequence in [Capturing Objectives](./capturing-objectives.md).
 

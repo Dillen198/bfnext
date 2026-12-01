@@ -52,7 +52,8 @@ use dcso3::{
     env::miz::{GroupKind, MizIndex},
     land::Land,
     net::Ucid,
-    object::DcsObject,
+    object::{DcsObject, DcsOid},
+    unit::{ClassUnit, Unit},
     warehouse::LiquidType,
 };
 use enumflags2::BitFlags;
@@ -4408,13 +4409,33 @@ impl Db {
                 // "BCARRIER"), not the "-<gid>" bflib name, so despawn by
                 // that name -- object_id_by_gid may not have tracked the
                 // ships that DCS spawned from the raw template.
+                // `push_despawn_live`: these ships are at sea, a repair
+                // respawn still queued for them must not cancel this out.
                 if let Some(live_oid) = self.ephemeral.object_id_by_gid.get(gid) {
-                    self.ephemeral.push_despawn(*gid, Despawn::Group(live_oid.clone()));
+                    self.ephemeral
+                        .push_despawn_live(*gid, Despawn::Group(live_oid.clone()));
                 } else if let Some(group) = self.persisted.groups.get(gid) {
-                    self.ephemeral.push_despawn(
+                    self.ephemeral.push_despawn_live(
                         *gid,
                         Despawn::GroupByName(group.template_name.to_string()),
                     );
+                }
+                // And every ship afloat by its own object id. The group
+                // despawn alone missed when its id had gone stale (another
+                // task force spawned under the same DCS group name), and the
+                // survivors sailed on with no db record: Zobrist's Moskva
+                // and Albatros after Novorossiysk fell.
+                if let Some(group) = self.persisted.groups.get(gid) {
+                    for uid in &group.units {
+                        let afloat =
+                            self.persisted.units.get(uid).is_some_and(|u| !u.dead);
+                        if afloat
+                            && let Some(o) = self.ephemeral.object_id_by_uid.get(uid)
+                        {
+                            let o = o.clone().erased();
+                            self.ephemeral.push_despawn_live(*gid, Despawn::Unit(o));
+                        }
+                    }
                 }
                 // Mark all units dead in our DB
                 if let Some(group) = self.persisted.groups.get(gid) {
@@ -4638,6 +4659,88 @@ impl Db {
             obj_name, owner, template
         );
         Ok(true)
+    }
+
+    /// Remove carrier-template ships that DCS still has but the db holds
+    /// dead or doesn't know at all. Those shoot, but no radar picture, map,
+    /// order or capture can see them, so nothing else ever cleans them up.
+    /// A ship has to be found that way on two sweeps in a row
+    /// (`GHOST_SHIP_SWEEP_SECS` apart) before it goes, so one caught between
+    /// a spawn and its registration is left alone. Returns how many went.
+    pub fn sweep_ghost_ships(
+        &mut self,
+        lua: MizLua,
+        now: DateTime<Utc>,
+    ) -> Result<usize> {
+        if self
+            .ephemeral
+            .ghost_ship_sweep
+            .is_some_and(|t| now - t < Duration::seconds(GHOST_SHIP_SWEEP_SECS))
+        {
+            return Ok(0);
+        }
+        self.ephemeral.ghost_ship_sweep = Some(now);
+        // DCS names a carrier task force after its bare miz template.
+        let names: FxHashSet<&str> = self
+            .persisted
+            .objectives
+            .into_iter()
+            .filter(|(_, o)| o.kind.is_carrier_group())
+            .flat_map(|(_, o)| o.groups.into_iter().flat_map(|(_, g)| g.into_iter()))
+            .filter_map(|gid| self.persisted.groups.get(gid))
+            .map(|g| g.template_name.as_str())
+            .collect();
+        if names.is_empty() {
+            self.ephemeral.ghost_ships.clear();
+            return Ok(0);
+        }
+        let coalition = dcso3::coalition::Coalition::singleton(lua)?;
+        let mut watch: FxHashSet<DcsOid<ClassUnit>> = FxHashSet::default();
+        let mut remove: SmallVec<[(Unit, CompactString); 2]> = SmallVec::new();
+        for side in [Side::Red, Side::Blue, Side::Neutral] {
+            for group in coalition.get_groups(side)? {
+                let group = group?;
+                let gname = group.get_name()?;
+                if !names.contains(gname.as_str()) {
+                    continue;
+                }
+                for unit in group.get_units()? {
+                    let unit = unit?;
+                    let oid = unit.object_id()?;
+                    let tracked = self
+                        .ephemeral
+                        .uid_by_object_id
+                        .get(&oid)
+                        .and_then(|uid| self.persisted.units.get(uid))
+                        .is_some_and(|u| !u.dead);
+                    let what = format_compact!(
+                        "{side:?} {} '{}' of {gname}",
+                        unit.as_object()?.get_type_name()?,
+                        unit.get_name()?
+                    );
+                    match ghost_ship_step(
+                        tracked,
+                        self.ephemeral.ghost_ships.contains(&oid),
+                    ) {
+                        GhostShipStep::Keep => (),
+                        GhostShipStep::Watch => {
+                            info!("[GHOST_SHIP] {what} is at sea with no live db record");
+                            watch.insert(oid);
+                        }
+                        GhostShipStep::Remove => remove.push((unit, what)),
+                    }
+                }
+            }
+        }
+        self.ephemeral.ghost_ships = watch;
+        let n = remove.len();
+        for (unit, what) in remove {
+            warn!("[GHOST_SHIP] removing {what}: still at sea with no live db record");
+            if let Err(e) = unit.destroy() {
+                warn!("[GHOST_SHIP] could not remove {what}: {e:?}");
+            }
+        }
+        Ok(n)
     }
 
     /// Spawn missing task forces for any carrier objective that is owned by a
@@ -5026,6 +5129,27 @@ fn squad_is_remnant(alive: usize, total: usize, pct: u8) -> bool {
     pct > 0 && total > 0 && alive * 100 <= total * pct as usize
 }
 
+/// How often `sweep_ghost_ships` looks for carrier ships the db has lost.
+const GHOST_SHIP_SWEEP_SECS: i64 = 300;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GhostShipStep {
+    Keep,
+    Watch,
+    Remove,
+}
+
+/// What a ghost-ship sweep does with one carrier-template ship in DCS:
+/// leave a tracked one, watch an untracked one the first time and remove it
+/// the second.
+fn ghost_ship_step(tracked: bool, seen_last_sweep: bool) -> GhostShipStep {
+    match (tracked, seen_last_sweep) {
+        (true, _) => GhostShipStep::Keep,
+        (false, false) => GhostShipStep::Watch,
+        (false, true) => GhostShipStep::Remove,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -5124,6 +5248,17 @@ mod tests {
         cfg.threat_remnant_pct = 0;
         db.ephemeral.cfg = Arc::new(cfg);
         assert!(db.threat_remnants().is_empty());
+    }
+
+    #[test]
+    fn an_untracked_carrier_ship_goes_on_the_second_sweep() {
+        // a ship the db holds alive: never touched
+        assert_eq!(ghost_ship_step(true, false), GhostShipStep::Keep);
+        assert_eq!(ghost_ship_step(true, true), GhostShipStep::Keep);
+        // the db lost it (dead, or never registered): watched once, then
+        // removed if it's still there five minutes later
+        assert_eq!(ghost_ship_step(false, false), GhostShipStep::Watch);
+        assert_eq!(ghost_ship_step(false, true), GhostShipStep::Remove);
     }
 
     fn troop_origin(player: Ucid) -> DeployKind {

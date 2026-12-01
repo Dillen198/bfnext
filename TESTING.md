@@ -891,6 +891,10 @@ With `warehouse.sea_logistics.lanes` and `naval_patrols` set (Levant).
 | 30.7 | Base captured | Capture Latakia (admin) | Its two patrols are withdrawn and sail again as NATO ships | |
 | 30.8 | Carrier course over land | Carrier Waypoint to a mark across a headland from the task force | Refused, "can't steer round land ... about N km out"; the group doesn't move; `[CARRIER_WAYPOINT] refused` in `bflib.txt` | |
 | 30.9 | Carrier course at sea | Carrier Waypoint to a mark with open sea all the way | The group sails to it | |
+| 30.10 | Surface action group sails | Dashboard → order a surface action group (Blue) or submarine hunt (Red) to a sea point | The ships spawn and sail; no `born with no player in it` for `HUNTER ...` in `dcs.log`; no "has been lost" until they are actually sunk | |
+| 30.11 | Fleet flip takes every ship | Red Storm: sink some of Black Sea Fleet's escorts, then `-admin capture Novorossiysk blue` | Every Red ship still afloat leaves the map (`[CARRIER_CAPTURE]`, no survivors in the F10 view or Mission Editor tacview); a Blue task force takes its place | |
+| 30.12 | Sunk ships stay sunk | Sink 2 of a fleet's ships, then make it respawn (repair, or capture and recapture) | `[CARRIER_SPAWN] ... spawning N of M ships, the rest are sunk`; no `not matched to any persisted unit` | |
+| 30.13 | Ghost ship sweep | With a carrier group live, `-admin` kill one of its ships in the db only (or reproduce the flip above on an old build's save) | `[GHOST_SHIP] ... is at sea with no live db record`, then five minutes later `removing ...` and the ship is gone | |
 
 ---
 

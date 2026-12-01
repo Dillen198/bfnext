@@ -527,6 +527,10 @@ pub struct Ephemeral {
     /// repair. Divides the repair timer (see check_carrier_repairs). Not
     /// persisted -- a repair spanning a restart just reverts to base speed.
     pub(crate) carrier_repair_crates: FxHashMap<ObjectiveId, u32>,
+    /// Carrier-template ships in DCS with no live db unit, seen on the last
+    /// sweep (`sweep_ghost_ships`), and when that sweep ran.
+    pub(super) ghost_ships: FxHashSet<DcsOid<ClassUnit>>,
+    pub(super) ghost_ship_sweep: Option<DateTime<Utc>>,
     /// When the last emergency repair crate landed at each objective, for
     /// its per-objective cooldown. Not persisted -- a restart clears it.
     pub(crate) emergency_repair_last: FxHashMap<ObjectiveId, DateTime<Utc>>,
@@ -741,6 +745,8 @@ impl Default for Ephemeral {
             restart_notices: Vec::new(),
             last_under_attack_notif: FxHashMap::default(),
             carrier_repair_crates: FxHashMap::default(),
+            ghost_ships: FxHashSet::default(),
+            ghost_ship_sweep: None,
             emergency_repair_last: FxHashMap::default(),
             capture_total_secs: FxHashMap::default(),
             intel_db: IntelDatabase::default(),
@@ -1375,6 +1381,18 @@ impl Ephemeral {
         });
         let e = (gid, ds);
         if !queued_spawn && !self.despawnq.contains(&e) {
+            self.despawnq.push_back(e)
+        }
+    }
+
+    /// `push_despawn` for a group known to be live in DCS: a spawn still
+    /// queued for it (a repair) is dropped, but the despawn goes ahead, where
+    /// `push_despawn` would take the two to cancel out and leave the live
+    /// group standing.
+    pub fn push_despawn_live(&mut self, gid: GroupId, ds: Despawn) {
+        self.spawnq.retain(|sp_gid| sp_gid != &gid);
+        let e = (gid, ds);
+        if !self.despawnq.contains(&e) {
             self.despawnq.push_back(e)
         }
     }
@@ -2320,6 +2338,46 @@ impl Ephemeral {
 
             // Must disable lateActivation in the clone so coalition.addGroup() spawns it immediately.
             miz_template.group.set("lateActivation", false)?;
+
+            // Leave the sunk ships out. addGroup spawns every unit in the
+            // table, and one the db holds dead came back at its miz position
+            // with no db record ("not matched to any persisted unit"): a
+            // ship that shoots, but that no radar picture, map or order can
+            // see, and that no capture or despawn ever touches again.
+            {
+                let units: mlua::Table = miz_template.group.raw_get("units")?;
+                let mut all: Vec<(std::string::String, mlua::Table)> = vec![];
+                for u in units.clone().sequence_values::<mlua::Table>() {
+                    let u = u?;
+                    let name: std::string::String = u.raw_get("name")?;
+                    all.push((name, u));
+                }
+                let keep =
+                    live_template_units(all.iter().map(|(n, _)| n.as_str()), |n| {
+                        by_tname.contains_key(n)
+                    });
+                if keep.len() < all.len() {
+                    for i in 1..=all.len() {
+                        units.raw_set(i, mlua::Value::Nil)?;
+                    }
+                    for (slot, i) in keep.iter().enumerate() {
+                        units.raw_set(slot + 1, all[*i].1.clone())?;
+                    }
+                    info!(
+                        "[CARRIER_SPAWN] {} spawning {} of {} ships, the rest are sunk",
+                        group.template_name,
+                        keep.len(),
+                        all.len()
+                    );
+                }
+                if keep.is_empty() {
+                    info!(
+                        "[CARRIER_SPAWN] {} has no ship afloat, nothing to spawn",
+                        group.template_name
+                    );
+                    return Ok(None);
+                }
+            }
 
             // Set each unit's position in the cloned template to the saved position.
             // Also update the group centroid and route waypoints to prevent circling.
@@ -3728,5 +3786,34 @@ mod clock_tests {
         e.clock.advance(31. * 60.);
         assert!(!e.ramp_blocked(&oid));
         assert_eq!(e.now(), t0 + Duration::minutes(31));
+    }
+}
+
+/// Which units of a carrier template to spawn, by index: the ones `alive`
+/// says the db holds afloat.
+fn live_template_units<'a>(
+    names: impl IntoIterator<Item = &'a str>,
+    alive: impl Fn(&str) -> bool,
+) -> Vec<usize> {
+    names.into_iter().enumerate().filter(|(_, n)| alive(n)).map(|(i, _)| i).collect()
+}
+
+#[cfg(test)]
+mod carrier_spawn_tests {
+    use super::*;
+
+    /// Zobrist's Black Sea Fleet: three of five ships sunk. Only the two
+    /// afloat go back into DCS, the sunk ones don't return as untracked
+    /// ghosts.
+    #[test]
+    fn sunk_ships_stay_out_of_a_respawned_task_force() {
+        let names = ["MOSCOW", "REZKY", "REZKY-2", "ALBATROS", "ELNYA"];
+        let afloat = ["MOSCOW", "ALBATROS"];
+        let keep = live_template_units(names, |n| afloat.contains(&n));
+        assert_eq!(keep, vec![0, 3]);
+        // all sunk: nothing to spawn
+        assert!(live_template_units(names, |_| false).is_empty());
+        // none sunk: the whole template
+        assert_eq!(live_template_units(names, |_| true).len(), 5);
     }
 }

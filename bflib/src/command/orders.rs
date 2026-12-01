@@ -1029,6 +1029,13 @@ fn sail(
     Ok(())
 }
 
+/// Group and unit name prefix of the ships a surface action group or a
+/// submarine hunt sends out. They live outside the campaign db, so the birth
+/// handler leaves them alone (`modern_war::is_unmanaged`): taken for empty
+/// dynamic slots, they were destroyed the moment they spawned and the order
+/// reported "has been lost" straight away.
+pub(crate) const HUNTER_PREFIX: &str = "HUNTER ";
+
 fn spawn_hunter(
     lua: MizLua,
     side: Side,
@@ -1119,7 +1126,7 @@ fn hunt(
         .ok_or_else(|| format_compact!("no open water near {home_name} to sail from"))?;
     ctx.hunters.seq += 1;
     let id = ctx.hunters.seq;
-    let name = format!("HUNTER {side:?} {id}");
+    let name = format!("{HUNTER_PREFIX}{side:?} {id}");
     let speed = h.speed_kts.max(5.) * KTS;
     spawn_hunter(lua, side, &name, &types, start, to, speed).map_err(err)?;
     let label = if side == Side::Red {
@@ -1292,6 +1299,18 @@ pub(super) fn hunter_assets(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hunter_ships_are_left_alone_at_birth() {
+        // the unit names spawn_hunter gives, Blue's surface action group and
+        // Red's submarine hunt
+        use dcso3::coalition::Side;
+        for side in [Side::Blue, Side::Red] {
+            let unit = format!("{}{side:?} 3-1", super::HUNTER_PREFIX);
+            assert!(crate::modern_war::is_unmanaged(&unit), "{unit}");
+        }
+        assert!(!crate::modern_war::is_unmanaged("RCARRIER-1"));
+    }
+
     use super::{copy_size, purchasable, vehicles_per_copy, why_not_room};
     use bfprotocols::cfg::{Deployable, PurchasedFormationCfg};
     use fxhash::FxHashMap;
