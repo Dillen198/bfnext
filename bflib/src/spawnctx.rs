@@ -168,11 +168,20 @@ impl<'lua> SpawnCtx<'lua> {
             .ok_or_else(|| anyhow!("no such trigger zone {name}"))
     }
 
+    /// Put the pad of a built FARP down at `pos`, from template
+    /// `pad_template`, as a heliport of its own called `name`.
+    ///
+    /// Its own name, and no unit or group id from the template: re-added
+    /// under the template's name, the pad sat beside the mission's own
+    /// template pad as a second heliport of the same name. Harmless until
+    /// v3.7 made the copy a dynamic-spawn point, when clients picking that
+    /// side crashed building the slot list (two spawn pads, one name).
     pub fn move_farp_pad(
         &self,
         idx: &MizIndex,
         side: Side,
         pad_template: &str,
+        name: &str,
         pos: Vector2,
     ) -> Result<Spawned> {
         let pad = {
@@ -203,6 +212,20 @@ impl<'lua> SpawnCtx<'lua> {
                 .get(1)
                 .context("getting pad unit")?;
             pad_unit.set_pos(pos).context("setting pad pos")?;
+            pad.group.raw_set("name", name)?;
+            pad.group.raw_set("groupId", mlua::Value::Nil)?;
+            pad_unit.raw_set("name", name)?;
+            pad_unit.raw_set("unitId", mlua::Value::Nil)?;
+            // The mission editor keeps a heliport's dynamic-spawn switches
+            // in its warehouse, not in the unit table cloned here; a
+            // heliport static takes them in its own table (as MOOSE's
+            // SPAWNSTATIC:InitFARP does).
+            let category = pad_unit.raw_get::<Option<std::string::String>>("category")?;
+            for (key, on) in pad_spawn_flags(category.as_deref()) {
+                pad_unit
+                    .raw_set(*key, *on)
+                    .with_context(|| format!("setting pad {key}"))?;
+            }
             drop(pad_unit);
             pad
         };
@@ -371,5 +394,42 @@ impl<'lua> SpawnCtx<'lua> {
             },
         )?;
         Ok(())
+    }
+}
+
+/// What a FARP pad's unit table needs set for players to slot in there:
+/// only a heliport static has them; a mobile pad (a ship) is left as it is.
+fn pad_spawn_flags(category: Option<&str>) -> &'static [(&'static str, bool)] {
+    match category {
+        Some("Heliports") => &[("dynamicSpawn", true), ("allowHotStart", true)],
+        _ => &[],
+    }
+}
+
+/// The DCS name of the pad of the FARP called `farp` (objective id `id`):
+/// its own, never its template's, and never reused by a later FARP of the
+/// same name, whose pad might otherwise be removed in its place.
+pub(crate) fn farp_pad_name(farp: &str, id: i64) -> std::string::String {
+    format!("{farp} pad #{id}")
+}
+
+#[cfg(test)]
+mod pad_tests {
+    use super::{farp_pad_name, pad_spawn_flags};
+
+    #[test]
+    fn a_farp_pad_is_a_spawn_point_under_its_own_name() {
+        let flags = pad_spawn_flags(Some("Heliports"));
+        assert!(flags.contains(&("dynamicSpawn", true)));
+        assert!(flags.contains(&("allowHotStart", true)));
+        assert!(pad_spawn_flags(Some("Ships")).is_empty());
+        assert!(pad_spawn_flags(None).is_empty());
+        // never the template's name, and two FARPs that share an objective
+        // name (one deleted, then another built) don't share a pad name
+        let a = farp_pad_name("farp 37S 0", 41);
+        let b = farp_pad_name("farp 37S 0", 57);
+        assert_ne!(a, b);
+        assert!(!a.starts_with("DEP"));
+        assert_eq!(a, "farp 37S 0 pad #41");
     }
 }

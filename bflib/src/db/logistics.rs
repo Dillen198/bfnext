@@ -2594,8 +2594,13 @@ impl Db {
         for (liq, _) in &obj.warehouse.liquids {
             warehouse.set_liquid_amount(*liq, 0).context("emptying fat cow")?;
         }
-        let pad = match &obj.kind {
-            ObjectiveKind::Farp { pad_template, .. } => pad_template.clone(),
+        let pad: String = match &obj.kind {
+            ObjectiveKind::Farp { pad_template, mobile: true, .. } => {
+                pad_template.clone()
+            }
+            ObjectiveKind::Farp { .. } => {
+                crate::spawnctx::farp_pad_name(&obj.name, obj.id.inner()).into()
+            }
             _ => bail!("not a farp"),
         };
         Airbase::get_by_name(lua, pad.clone())
@@ -8746,8 +8751,13 @@ impl Db {
         {
             return Ok(ab);
         }
-        let name = match &obj.kind {
-            ObjectiveKind::Farp { pad_template, .. } => pad_template.clone(),
+        let name: String = match &obj.kind {
+            ObjectiveKind::Farp { pad_template, mobile: true, .. } => {
+                pad_template.clone()
+            }
+            ObjectiveKind::Farp { .. } => {
+                crate::spawnctx::farp_pad_name(&obj.name, obj.id.inner()).into()
+            }
             _ => obj.name.clone(),
         };
         let obj_name = obj.name.clone();

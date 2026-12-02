@@ -6,6 +6,16 @@ differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
+## v3.9 — unreleased
+
+**FARP slots are back, without the crash**
+- Spawning at a crate-built FARP is on again. Last time the FARP's pad
+  turned up twice in your game's list of helipads under one name, and
+  picking a side crashed the game while it built the slot list. Each FARP's
+  pad now has its own name (`farp <grid> <n> pad #<id>` in the spawn list),
+  and the pad is cleared away when the FARP goes, so it can't be left
+  behind as a stray spawn point.
+
 ## v3.8 — December 1, 2026
 
 **Supply helos land at your FARP**

@@ -1051,8 +1051,14 @@ impl Db {
             }
         }
         self.ephemeral.slot_info.retain(|_, si| &si.objective != oid);
-        if let ObjectiveKind::Farp { spec: _, mobile: _, pad_template } = obj.kind {
+        if let ObjectiveKind::Farp { spec: _, mobile, pad_template } = obj.kind {
             self.ephemeral.return_pad_template(&pad_template);
+            // Its pad is a heliport of its own (`farp_pad_name`): nothing
+            // reuses the name, so it has to go, or it stays a spawn point.
+            if !mobile {
+                let pad = crate::spawnctx::farp_pad_name(&obj.name, obj.id.inner());
+                self.ephemeral.push_despawn(GroupId::new(), Despawn::Static(pad.into()));
+            }
         }
         self.persisted.farps.remove_cow(oid);
         self.persisted.fat_cow_expiry.remove_cow(oid);
@@ -1317,19 +1323,21 @@ impl Db {
             owner: obj.owner,
             pos: llpos,
         });
+        let name_for_pad = name.clone();
         self.persisted.objectives.insert_cow(oid, obj);
         self.persisted.objectives_by_name.insert_cow(name, oid);
         self.persisted.farps.insert_cow(oid);
-        // move the pad to the new location
+        // put the pad down at the new location, under its own name
+        let pad_name = crate::spawnctx::farp_pad_name(&name_for_pad, oid.inner());
         spctx
-            .move_farp_pad(idx, side, pad_template.as_str(), pos)
+            .move_farp_pad(idx, side, pad_template.as_str(), &pad_name, pos)
             .context("moving farp pad")?;
-        let airbase = Airbase::get_by_name(spctx.lua(), pad_template.clone())
-            .with_context(|| format_compact!("getting airbase {pad_template}"))?;
+        let airbase = Airbase::get_by_name(spctx.lua(), pad_name.as_str().into())
+            .with_context(|| format_compact!("getting airbase {pad_name}"))?;
         airbase.set_coalition(side)?;
-        let airbase = airbase.object_id().with_context(|| {
-            format_compact!("getting airbase {pad_template} object id")
-        })?;
+        let airbase = airbase
+            .object_id()
+            .with_context(|| format_compact!("getting airbase {pad_name} object id"))?;
         self.ephemeral.airbase_by_oid.insert(oid, airbase);
         self.init_farp_warehouse(&oid).context("initializing farp warehouse")?;
         // A Fat Cow is stocked once, from what it flew in with;
