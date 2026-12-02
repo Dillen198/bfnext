@@ -922,6 +922,23 @@ A `cfg.dismount` type (BTR-82A, BMP-2, M-2 Bradley, ...). See `bflib/src/db/carr
 
 ---
 
+## 32. Campaign ATC (milatc on the campaign)
+
+`campaignAtc` in `gci.json` (see `gci.sample.json`), whisper configured. See `bfdb/src/milatc/campaign.rs`.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 32.1 | On the air | Start bfdb, read its log | `blue ATC: <field> (runways only)` per held field, then `... ATC on the air: <field> ATIS 300.0, ...`; SRS client list shows Blue ATC / Red ATC; the old `atc` tower says it was not started | |
+| 32.2 | ATIS | Tune a field's ATIS (block + 0.0) | Information letter, wind spoken MAGNETIC (matches F10 ATIS / the text ATIS within a few degrees), runway in use | |
+| 32.3 | Taxi | Cold start, call "<field> Ground, <callsign>, request taxi" | "Runway NN, taxi to and hold short of runway NN" with wind and altimeter, and the text shown on screen | |
+| 32.4 | Takeoff and departure | Call holding short / ready on Tower, take off, climb | Cleared for takeoff; handed to Departure; released to GCI ("contact Magic 251.0") | |
+| 32.5 | Arrival | From 30 nm out, call Approach, ask for a PAR | Vectors (magnetic headings), then Final's talkdown; Tower clears you to land; Ground after rollout | |
+| 32.6 | Optional | Taxi onto the runway and take off without calling anyone | Nobody calls you out; nothing on screen | |
+| 32.7 | Capture | Capture an enemy airfield | Its controllers come on the air for your side on the same frequencies; off the air for the side that lost it | |
+| 32.8 | Wrong side | As red, tune a blue field's tower | Nothing heard; a red call there gets no answer | |
+
+---
+
 ## Sign-off Table
 
 | Section | Tested By | Date | Pass/Fail | Notes |
@@ -972,3 +989,4 @@ A `cfg.dismount` type (BTR-82A, BMP-2, M-2 Bradley, ...). See `bflib/src/db/carr
 | 29. Wingmen | | | | |
 | 30. Naval Convoys and Patrols | | | | |
 | 31. Troops in Vehicles | | | | |
+| 32. Campaign ATC | | | | |

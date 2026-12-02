@@ -293,6 +293,8 @@ fn airfield(lua: MizLua, f: &Field, c: &Clouds) -> AtcAirfield {
         runways,
         active_runway: None,
         brc: None,
+        ends: vec![],
+        magvar_deg: 0.,
         wind_from_deg: wf.round() as u16 % 360,
         wind_speed_kts: wk.round() as u16,
         qnh_inhg: qnh * 0.029_53,

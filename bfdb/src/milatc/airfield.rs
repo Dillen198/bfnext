@@ -64,7 +64,7 @@ impl Facility for Airfield {
             if !self.missing_logged {
                 self.missing_logged = true;
                 log::warn!(
-                    "[{}] range ATC: {} is not in the engine's picture (has: {})",
+                    "[{}] ATC: {} is not in the engine's picture (has: {})",
                     self.inst,
                     self.ctl.ap.dcs_name,
                     pic.atc
@@ -90,13 +90,13 @@ impl Facility for Airfield {
                 let shift = self.ctl.ap.alignment(&dcs);
                 match self.ctl.ap.align(&dcs) {
                     Some(m) => log::info!(
-                        "[{}] range ATC: {} ({}) taxi network aligned to DCS ({m:.0} m shift)",
+                        "[{}] ATC: {} ({}) taxi network aligned to DCS ({m:.0} m shift)",
                         self.inst,
                         self.ctl.ap.callsign,
                         self.ctl.ap.icao
                     ),
                     None => log::warn!(
-                        "[{}] range ATC: {} ({}) taxi network is {} off the DCS runways ({}); taxi routes are given from the unshifted network",
+                        "[{}] ATC: {} ({}) taxi network is {} off the DCS runways ({}); taxi routes are given from the unshifted network",
                         self.inst,
                         self.ctl.ap.callsign,
                         self.ctl.ap.icao,

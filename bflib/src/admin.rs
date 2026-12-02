@@ -294,6 +294,12 @@ pub enum AdminCommand {
     QueryAtc {
         side: Side,
     },
+    /// Show a player the text of an ATC transmission addressed to them
+    /// (bfdb's spoken controllers subtitle what they say).
+    AtcText {
+        unit_id: i64,
+        text: std::string::String,
+    },
     /// The unit range database harvested out of the running DCS install,
     /// tagged with its version so bfdb can snapshot and diff it across updates.
     QueryUnitDb,
@@ -3258,6 +3264,7 @@ impl AdminCommand {
                 | Self::QueryGci { .. }
                 | Self::QueryCas { .. }
                 | Self::QueryAtc { .. }
+                | Self::AtcText { .. }
                 | Self::QueryUnitDb
                 | Self::ResolvePlayerId { .. }
                 | Self::EwrToggle { .. }
@@ -3978,6 +3985,15 @@ fn run_admin_command(
                 Ok(json) => rep.out.push(NetIdxValue::from(json)),
                 Err(e) => reply_err!("failed to serialize atc picture: {e:?}"),
             }
+        }
+        AdminCommand::AtcText { unit_id, text } => {
+            ctx.db.ephemeral.msgs().panel_to_unit(
+                10,
+                false,
+                dcso3::env::miz::UnitId::from(unit_id),
+                text,
+            );
+            reply_ok!("ok")
         }
         AdminCommand::QueryCas { side } => {
             let picture = query_cas(ctx, lua, side);

@@ -40,6 +40,7 @@
 
 pub(crate) mod airfield;
 pub(crate) mod airport;
+pub(crate) mod campaign;
 pub(crate) mod carrier;
 pub(crate) mod controller;
 pub(crate) mod facility;
@@ -481,7 +482,10 @@ impl Pool {
 
 /// Everything the runtime shares between the facilities.
 struct Ctx {
+    /// The board key (see [`Setup::board`]).
     inst_id: String,
+    what: &'static str,
+    client_name: &'static str,
     gci: crate::gci::GciConfig,
     coalition: u8,
     eam: String,
@@ -544,9 +548,9 @@ impl Ctx {
                 None => {
                     let n = pool.clients.len();
                     let name = if n == 0 {
-                        "Range ATC".to_string()
+                        self.client_name.to_string()
                     } else {
-                        format!("Range ATC {}", n + 1)
+                        format!("{} {}", self.client_name, n + 1)
                     };
                     match srs::SrsClient::start(
                         &self.gci.srs_host,
@@ -569,8 +573,9 @@ impl Ctx {
                         }
                         Err(e) => {
                             log::error!(
-                                "[{}] range ATC: SRS client '{name}' failed: {e:#}",
-                                self.inst_id
+                                "[{}] {}: SRS client '{name}' failed: {e:#}",
+                                self.inst_id,
+                                self.what
                             );
                             return;
                         }
@@ -617,8 +622,9 @@ impl Ctx {
         // keep the airfield's positions in their natural order on the site
         infos.sort_by_key(|i| Pos::EVERY.iter().position(|p| *p == i.position));
         log::info!(
-            "[{}] range ATC: {} on the air: {}",
+            "[{}] {}: {} on the air: {}",
             self.inst_id,
+            self.what,
             f.name(),
             infos
                 .iter()
@@ -659,71 +665,82 @@ impl Ctx {
             }
         }
         log::info!(
-            "[{}] range ATC: {} off the air",
+            "[{}] {}: {} off the air",
             self.inst_id,
+            self.what,
             st.ctl.lock().unwrap().name()
         );
     }
 }
 
-/// Run the range's controllers for one instance until the process exits.
-pub(crate) async fn run(
-    inst: EngineHost,
-    gci: crate::gci::GciConfig,
-    cfg: RangeAtcConfig,
-) {
-    if !cfg.enabled {
-        return;
+/// Who sounds like whom (reads model folders / asks Windows for voices).
+async fn build_cast(
+    tag: &str,
+    gci: &crate::gci::GciConfig,
+    voices: &HashMap<Pos, VoiceCfg>,
+    tts: Option<&NeuralCfg>,
+) -> Option<Arc<Cast>> {
+    let (g, v, n) = (gci.clone(), voices.clone(), tts.cloned());
+    match tokio::task::spawn_blocking(move || Cast::build(&g, &v, n.as_ref())).await {
+        Ok(c) => Some(Arc::new(c)),
+        Err(e) => {
+            log::error!("[{tag}] ATC: voice casting failed: {e}");
+            None
+        }
     }
-    let fields = if cfg.fields.is_empty() {
-        vec![FieldCfg::default()]
+}
+
+/// What one set of controllers (the range's, or one coalition's in the
+/// campaign) is set up with.
+struct Setup<'a> {
+    gci: &'a crate::gci::GciConfig,
+    /// The SRS coalition: 1 red, 2 blue.
+    coalition: u8,
+    /// The transcript, audio and live feed key: the instance id on the
+    /// range, "<instance>/<side>" in the campaign.
+    board: String,
+    /// What it is called in the log ("range ATC", "blue ATC").
+    what: &'static str,
+    /// What its SRS clients are called ("Range ATC", "Blue ATC").
+    client_name: &'static str,
+    engine: Engine,
+    cast: Arc<Cast>,
+    llm: Option<&'a llm::LlmCfg>,
+    publish_pilot_audio: bool,
+}
+
+/// Set up the radio pool, speech recognition and the listener that answers
+/// heard calls. Facilities are added to the returned context as they come on
+/// the air.
+fn start(s: Setup) -> (Arc<Ctx>, Option<stt::Stt>) {
+    let eam = if s.coalition == 1 {
+        s.gci.red_eam_password.clone()
     } else {
-        cfg.fields.clone()
+        s.gci.blue_eam_password.clone()
     };
-    let ctl_cfg = CtlCfg {
-        require_clearance: cfg.require_clearance,
-        handoff_out: cfg.handoff_out.as_ref().map(|h| (h.name.clone(), h.mhz)),
-        gca_interval_s: cfg.gca_interval_secs.max(2.),
-        atis_interval_s: cfg.atis_interval_secs.max(20.),
-    };
-    let coalition: u8 = match cfg.coalition.as_deref() {
-        Some(c) if c.eq_ignore_ascii_case("red") => 1,
-        _ => 2,
-    };
-    let eam = if coalition == 1 {
-        gci.red_eam_password.clone()
-    } else {
-        gci.blue_eam_password.clone()
-    };
-    let opus = match srs::Opus::load(gci.opus_dll_path.as_deref()) {
+    let opus = match srs::Opus::load(s.gci.opus_dll_path.as_deref()) {
         Ok(o) => Some(Arc::new(o)),
         Err(e) => {
-            log::error!("[{}] range ATC: could not load opus.dll ({e:#}) — controllers cannot transmit", inst.id);
+            log::error!(
+                "[{}] {}: could not load opus.dll ({e:#}) — controllers cannot transmit",
+                s.board,
+                s.what
+            );
             None
         }
     };
     let stt = stt::Stt::from_cfg(
-        gci.whisper_exe.as_ref(),
-        gci.whisper_model.as_ref(),
-        gci.whisper_server_url.as_deref(),
+        s.gci.whisper_exe.as_ref(),
+        s.gci.whisper_model.as_ref(),
+        s.gci.whisper_server_url.as_deref(),
     );
-    let llm = llm::Llm::from_cfg(cfg.llm.as_ref());
+    let llm = llm::Llm::from_cfg(s.llm);
     let (rx_tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<srs::Transmission>();
-    // Who sounds like whom (reads model folders / asks Windows for voices).
-    let cast = {
-        let (g, v, n) = (gci.clone(), cfg.voices.clone(), cfg.tts.clone());
-        match tokio::task::spawn_blocking(move || Cast::build(&g, &v, n.as_ref())).await {
-            Ok(c) => Arc::new(c),
-            Err(e) => {
-                log::error!("[{}] range ATC: voice casting failed: {e}", inst.id);
-                return;
-            }
-        }
-    };
     log::info!(
-        "[{}] range ATC: voices: {}{}{}",
-        inst.id,
-        cast.describe(),
+        "[{}] {}: voices: {}{}{}",
+        s.board,
+        s.what,
+        s.cast.describe(),
         match &stt {
             Some(s) => format!("; listening via {}", s.describe()),
             None => "; broadcast only (no whisper configured)".into(),
@@ -734,52 +751,28 @@ pub(crate) async fn run(
         }
     );
     let ctx = Arc::new(Ctx {
-        inst_id: inst.id.to_string(),
-        gci: gci.clone(),
-        coalition,
+        inst_id: s.board,
+        what: s.what,
+        client_name: s.client_name,
+        gci: s.gci.clone(),
+        coalition: s.coalition,
         eam,
         opus,
         rx_tx: stt.as_ref().map(|_| rx_tx.clone()),
-        cast,
-        engine: Engine { inst: inst.clone() },
+        cast: s.cast,
+        engine: s.engine,
         pool: Mutex::new(Pool { clients: vec![] }),
         stations: std::sync::RwLock::new(vec![]),
         next_index: std::sync::atomic::AtomicUsize::new(0),
         start: Instant::now(),
         players_on: std::sync::atomic::AtomicBool::new(false),
-        publish_pilot_audio: cfg.publish_pilot_audio,
+        publish_pilot_audio: s.publish_pilot_audio,
     });
-
-    // The airfields, and Range Control, are on the air from the start.
-    for f in &fields {
-        match load_airport(f) {
-            Ok(ap) => {
-                let key = format!("airfield:{}", ap.dcs_name);
-                ctx.add(
-                    key,
-                    Box::new(airfield::Airfield::new(
-                        Controller::new(ap, ctl_cfg.clone()),
-                        &inst.id,
-                    )),
-                );
-            }
-            Err(e) => log::error!(
-                "[{}] range ATC: airfield {:?} not loaded: {e:#}",
-                inst.id,
-                f.data.as_ref().or(None::<&PathBuf>)
-            ),
-        }
-    }
-    let range_cfg = cfg.range_control.clone().unwrap_or_default();
-    if range_cfg.enabled {
-        ctx.add("range".into(), Box::new(rangectl::RangeControl::new(range_cfg)));
-    }
 
     // Heard transmissions.
     if let Some(stt) = stt.clone() {
         let ctx = ctx.clone();
-        let llm = llm.clone();
-        let publish_pilot_audio = cfg.publish_pilot_audio;
+        let publish_pilot_audio = s.publish_pilot_audio;
         tokio::spawn(async move {
             while let Some(mut tr) = rx.recv().await {
                 let Some((index, pos)) = parse_label(&tr.label) else { continue };
@@ -812,6 +805,134 @@ pub(crate) async fn run(
                 });
             }
         });
+    }
+    (ctx, stt)
+}
+
+/// The words every airfield's controllers expect to hear, beyond names.
+const FIELD_VOCABULARY: [&str; 24] = [
+    "request taxi",
+    "holding short",
+    "ready for departure",
+    "request clearance",
+    "initial",
+    "break",
+    "base, gear down",
+    "request PAR",
+    "request ILS",
+    "full stop",
+    "touch and go",
+    "low approach",
+    "closed",
+    "clear of the runway",
+    "squawk",
+    "Alpha",
+    "Bravo",
+    "Charlie",
+    "Delta",
+    "Echo",
+    "Foxtrot",
+    "Golf",
+    "Hotel",
+    "Kilo",
+];
+
+/// Keep whisper primed with what the facilities will hear.
+fn prime(stt: &stt::Stt, stations: &[Arc<Station>]) {
+    let mut words: Vec<String> = vec![];
+    for st in stations {
+        words.extend(st.ctl.lock().unwrap().vocabulary());
+    }
+    words.extend(FIELD_VOCABULARY.map(String::from));
+    stt.set_vocabulary(&words);
+}
+
+/// Feed every station the picture, send what they say, and take off the air
+/// the ones that are done.
+fn update_all(ctx: &Arc<Ctx>, pic: &Picture) -> Vec<Arc<Station>> {
+    let stations: Vec<Arc<Station>> = ctx.stations.read().unwrap().clone();
+    let mut gone = vec![];
+    for st in &stations {
+        let out = {
+            let mut ctl = st.ctl.lock().unwrap();
+            let out = ctl.update(pic);
+            if ctl.gone() {
+                gone.push(st.index);
+            }
+            out
+        };
+        dispatch(st, out);
+    }
+    for i in gone {
+        ctx.remove(i);
+    }
+    stations
+}
+
+/// Run the range's controllers for one instance until the process exits.
+pub(crate) async fn run(
+    inst: EngineHost,
+    gci: crate::gci::GciConfig,
+    cfg: RangeAtcConfig,
+) {
+    if !cfg.enabled {
+        return;
+    }
+    let fields = if cfg.fields.is_empty() {
+        vec![FieldCfg::default()]
+    } else {
+        cfg.fields.clone()
+    };
+    let ctl_cfg = CtlCfg {
+        require_clearance: cfg.require_clearance,
+        handoff_out: cfg.handoff_out.as_ref().map(|h| (h.name.clone(), h.mhz)),
+        gca_interval_s: cfg.gca_interval_secs.max(2.),
+        atis_interval_s: cfg.atis_interval_secs.max(20.),
+        engaged_only: false,
+    };
+    let coalition: u8 = match cfg.coalition.as_deref() {
+        Some(c) if c.eq_ignore_ascii_case("red") => 1,
+        _ => 2,
+    };
+    let Some(cast) = build_cast(&inst.id, &gci, &cfg.voices, cfg.tts.as_ref()).await
+    else {
+        return;
+    };
+    let (ctx, stt) = start(Setup {
+        gci: &gci,
+        coalition,
+        board: inst.id.to_string(),
+        what: "range ATC",
+        client_name: "Range ATC",
+        engine: Engine { inst: inst.clone(), campaign: false },
+        cast,
+        llm: cfg.llm.as_ref(),
+        publish_pilot_audio: cfg.publish_pilot_audio,
+    });
+
+    // The airfields, and Range Control, are on the air from the start.
+    for f in &fields {
+        match load_airport(f) {
+            Ok(ap) => {
+                let key = format!("airfield:{}", ap.dcs_name);
+                ctx.add(
+                    key,
+                    Box::new(airfield::Airfield::new(
+                        Controller::new(ap, ctl_cfg.clone()),
+                        &inst.id,
+                    )),
+                );
+            }
+            Err(e) => log::error!(
+                "[{}] range ATC: airfield {:?} not loaded: {e:#}",
+                inst.id,
+                f.data.as_ref().or(None::<&PathBuf>)
+            ),
+        }
+    }
+    let range_cfg = cfg.range_control.clone().unwrap_or_default();
+    if range_cfg.enabled {
+        ctx.add("range".into(), Box::new(rangectl::RangeControl::new(range_cfg)));
     }
 
     // The pictures.
@@ -885,61 +1006,13 @@ pub(crate) async fn run(
             now,
             mission_s: range.as_ref().and_then(facility::mission_seconds),
         };
-        let stations: Vec<Arc<Station>> = ctx.stations.read().unwrap().clone();
-        let mut gone = vec![];
-        for st in &stations {
-            let out = {
-                let mut ctl = st.ctl.lock().unwrap();
-                let out = ctl.update(&pic);
-                if ctl.gone() {
-                    gone.push(st.index);
-                }
-                out
-            };
-            dispatch(st, out);
-        }
-        for i in gone {
-            ctx.remove(i);
-        }
+        let stations = update_all(&ctx, &pic);
 
         // Keep whisper primed with what it will hear.
         if now - last_vocab > 30. {
             last_vocab = now;
             if let Some(stt) = &stt {
-                let mut words: Vec<String> = vec![];
-                for st in &stations {
-                    words.extend(st.ctl.lock().unwrap().vocabulary());
-                }
-                words.extend(
-                    [
-                        "request taxi",
-                        "holding short",
-                        "ready for departure",
-                        "request clearance",
-                        "initial",
-                        "break",
-                        "base, gear down",
-                        "request PAR",
-                        "request ILS",
-                        "full stop",
-                        "touch and go",
-                        "low approach",
-                        "closed",
-                        "clear of the runway",
-                        "squawk",
-                        "Alpha",
-                        "Bravo",
-                        "Charlie",
-                        "Delta",
-                        "Echo",
-                        "Foxtrot",
-                        "Golf",
-                        "Hotel",
-                        "Kilo",
-                    ]
-                    .map(String::from),
-                );
-                stt.set_vocabulary(&words);
+                prime(stt, &stations);
             }
         }
     }
@@ -1004,16 +1077,29 @@ fn dispatch(st: &Station, out: Vec<Tx>) {
     }
 }
 
-/// The range engine, for the controllers' commands back to DCS.
+/// The engine, for the controllers' commands back to DCS.
 #[derive(Clone)]
 struct Engine {
     inst: EngineHost,
+    /// The campaign's engine: it only takes subtitles (`atc-text`), as its
+    /// controllers command no AI.
+    campaign: bool,
 }
 
 impl Engine {
     async fn command(&self, action: &str, target: &str, text: &str) {
-        let r = tokio::time::timeout(
-            Duration::from_secs(5),
+        let call = if self.campaign {
+            if action != "text" {
+                return;
+            }
+            self.inst.rpc_str(
+                "atc-text",
+                vec![
+                    ("unit", netidx::publisher::Value::from(target.to_string())),
+                    ("text", netidx::publisher::Value::from(text.to_string())),
+                ],
+            )
+        } else {
             self.inst.rpc_str(
                 "range-atc",
                 vec![
@@ -1021,9 +1107,9 @@ impl Engine {
                     ("target", netidx::publisher::Value::from(target.to_string())),
                     ("text", netidx::publisher::Value::from(text.to_string())),
                 ],
-            ),
-        )
-        .await;
+            )
+        };
+        let r = tokio::time::timeout(Duration::from_secs(5), call).await;
         match r {
             Ok(Ok(_)) => {}
             Ok(Err(e)) => log::warn!("milatc: range-atc {action} {target}: {e:?}"),

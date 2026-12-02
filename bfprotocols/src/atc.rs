@@ -49,6 +49,17 @@ pub struct AtcAirfield {
     /// Carrier base recovery course, degrees. Only set for carrier groups.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brc: Option<u16>,
+    /// Every runway end with its threshold, for controllers that work from
+    /// the field's geometry (the campaign's full ATC). `heading` here is the
+    /// TRUE landing direction, unlike `runways`. The training range leaves
+    /// this empty: its `runways` already carry thresholds and true headings.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ends: Vec<AtcRunway>,
+    /// Magnetic variation at the field, degrees east. The campaign's bearings
+    /// (`wind_from_deg`, `runways[].heading`) are magnetic; add this to get
+    /// true. Zero on the training range, whose bearings are true.
+    #[serde(default)]
+    pub magvar_deg: f64,
 
     // ── weather ────────────────────────────────────────────────────────────
     /// Surface wind, direction it blows *from*.

@@ -114,5 +114,31 @@
       }
     },
     "atisExclude": []
+  },
+  "_section_campaign_atc": "======== FULL MILITARY ATC (campaign) ========",
+  "_campaign_atc_note": "Every field a coalition holds gets ATIS, Clearance, Ground, Tower, Departure, Approach and PAR Final, each on its own frequency, answering by voice (needs whisper above). When enabled it REPLACES the atc block above (that tower is then not started). Optional for players: controllers only speak to pilots who have called them. Departure hands released traffic to the side's GCI on its first frequency.",
+  "_campaign_atc_freq_note": "Each field gets a block of fieldStepMhz from baseMhz, numbered by field name: ATIS +0.0, Clearance +0.1, Ground +0.2, Tower +0.3, Departure +0.4, Approach +0.5, Final +0.6. A field keeps its block across capture. Check the blocks are clear of your comms plan, and brief them to players. Pin any position under fields.<name>.positions (an empty list switches it off).",
+  "_campaign_atc_data_note": "dataDir: a folder of airfield files (scripts/atc_field_from_osm.py) for real taxi routes. Fields without one taxi 'to and hold short of' the runway.",
+  "campaignAtc": {
+    "enabled": false,
+    "sides": ["blue", "red"],
+    "positions": ["atis", "clearance", "ground", "tower", "departure", "approach", "final"],
+    "freqPlan": {
+      "baseMhz": 300.0,
+      "fieldStepMhz": 1.0
+    },
+    "dataDir": "",
+    "clearanceLimit": "the operating area",
+    "handoffToGci": true,
+    "requireClearance": false,
+    "atisIntervalSecs": 60,
+    "fields": {
+      "Incirlik": {
+        "callsign": "Incirlik",
+        "positions": {
+          "tower": [{ "mhz": 360.1, "modulation": "AM" }]
+        }
+      }
+    }
   }
 }

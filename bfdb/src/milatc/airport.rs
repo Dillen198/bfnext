@@ -16,6 +16,7 @@
 
 use super::Pos;
 use crate::voice::FreqSpec;
+use bfprotocols::atc::AtcRunway;
 use serde::Deserialize;
 use std::{
     cmp::Ordering,
@@ -253,6 +254,68 @@ struct FieldFile {
     arrival: ArrivalProc,
 }
 
+/// Two ends DCS names alike ("13" twice) are parallel runways: the one on
+/// the left of the landing direction becomes "13L", the other "13R".
+fn name_parallels(rs: &mut [FileRunway]) {
+    let n = rs.len();
+    for i in 0..n {
+        if rs[i].name.ends_with(|c: char| c.is_ascii_alphabetic()) {
+            continue;
+        }
+        let same: Vec<usize> = (0..n).filter(|&j| rs[j].name == rs[i].name).collect();
+        if same.len() != 2 {
+            continue;
+        }
+        let (a, b) = (same[0], same[1]);
+        // right of the landing direction is positive; flat earth is plenty
+        // over the width of an airfield
+        let h = rs[a].hdg_true.to_radians();
+        let k_lon = rs[a].thr_lat.to_radians().cos();
+        let side = |r: &FileRunway| {
+            let (n, e) = (r.thr_lat, r.thr_lon * k_lon);
+            -n * h.sin() + e * h.cos()
+        };
+        let (l, r) = if side(&rs[a]) < side(&rs[b]) { (a, b) } else { (b, a) };
+        let base = rs[l].name.clone();
+        rs[l].name = format!("{base}L");
+        rs[r].name = format!("{base}R");
+    }
+}
+
+/// Give each end its strip's name, "06R/24L": its partner is the end
+/// pointing the other way whose threshold lies a runway length ahead.
+fn pair_ends(rs: &mut [FileRunway]) {
+    let k_lat = 111_132.;
+    let pos = |r: &FileRunway| {
+        P2::new(r.thr_lat * k_lat, r.thr_lon * 111_320. * r.thr_lat.to_radians().cos())
+    };
+    let names: Vec<String> = (0..rs.len())
+        .map(|i| {
+            let far = pos(&rs[i]).offset(rs[i].hdg_true, rs[i].length_m);
+            let other = (0..rs.len())
+                .filter(|&j| {
+                    j != i && angdiff(rs[j].hdg_true, rs[i].hdg_true + 180.).abs() < 20.
+                })
+                .min_by(|&a, &b| pos(&rs[a]).dist(far).total_cmp(&pos(&rs[b]).dist(far)))
+                .filter(|&j| pos(&rs[j]).dist(far) < 0.25 * rs[i].length_m.max(400.));
+            match other {
+                Some(j) => {
+                    let (a, b) = (&rs[i].name, &rs[j].name);
+                    if a <= b {
+                        format!("{a}/{b}")
+                    } else {
+                        format!("{b}/{a}")
+                    }
+                }
+                None => rs[i].name.clone(),
+            }
+        })
+        .collect();
+    for (r, n) in rs.iter_mut().zip(names) {
+        r.pair = n;
+    }
+}
+
 // ─── the airport ───────────────────────────────────────────────────────────
 
 /// One runway end.
@@ -358,7 +421,71 @@ pub(crate) struct Airport {
 
 impl Airport {
     pub(crate) fn from_json(json: &str) -> anyhow::Result<Self> {
-        let f: FieldFile = serde_json::from_str(json)?;
+        Self::from_file(serde_json::from_str(json)?)
+    }
+
+    /// An airfield with no file: its runways from DCS and nothing else. No
+    /// taxi network, holds or ramps, so Ground taxis "to and hold short of"
+    /// the runway, and the pattern and approach altitudes are set from the
+    /// field's elevation. `ends` is every runway end with its threshold and
+    /// TRUE landing heading (the campaign picture's `ends`).
+    pub(crate) fn from_runways(
+        dcs_name: &str,
+        callsign: &str,
+        elev_ft: i32,
+        ends: &[AtcRunway],
+        clearance_limit: &str,
+    ) -> anyhow::Result<Self> {
+        let mut rs: Vec<FileRunway> = ends
+            .iter()
+            .filter_map(|e| {
+                Some(FileRunway {
+                    name: e.name.trim().to_uppercase(),
+                    pair: String::new(),
+                    thr_lat: e.thr_lat?,
+                    thr_lon: e.thr_lon?,
+                    hdg_true: e.heading as f64,
+                    length_m: e.length_m as f64,
+                    width_m: e.width_m as f64,
+                })
+            })
+            .collect();
+        anyhow::ensure!(!rs.is_empty(), "{dcs_name}: DCS reports no runway thresholds");
+        name_parallels(&mut rs);
+        pair_ends(&mut rs);
+        let round_up = |ft: i32, to: i32| (ft + to - 1).div_euclid(to) * to;
+        let elev = elev_ft.max(0);
+        let departure = DepartureProc {
+            clearance_limit: clearance_limit.to_string(),
+            initial_alt_ft: round_up(elev + 3000, 1000),
+            ..Default::default()
+        };
+        let arrival = ArrivalProc {
+            pattern_alt_ft: round_up(elev + 1500, 100),
+            approach_alt_ft: round_up(elev + 2500, 500),
+            ..Default::default()
+        };
+        let mut ap = Self::from_file(FieldFile {
+            icao: String::new(),
+            dcs_name: dcs_name.to_string(),
+            callsign: callsign.to_string(),
+            runways: rs,
+            nodes: vec![],
+            edges: vec![],
+            holds: vec![],
+            ramps: vec![],
+            positions: HashMap::new(),
+            runway_use: HashMap::new(),
+            departure,
+            arrival,
+        })?;
+        // DCS's own thresholds: nothing to line up
+        ap.aligned = Some(P2::default());
+        ap.elev_ft = elev_ft;
+        Ok(ap)
+    }
+
+    fn from_file(f: FieldFile) -> anyhow::Result<Self> {
         anyhow::ensure!(!f.runways.is_empty(), "airfield file has no runways");
         let lat0 = f.runways[0].thr_lat;
         let lon0 = f.runways[0].thr_lon;

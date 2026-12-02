@@ -182,6 +182,13 @@ pub(crate) struct GciConfig {
     /// settings.
     #[serde(default)]
     pub range_atc: Option<crate::milatc::RangeAtcConfig>,
+    /// The full military ATC on the campaign: every field a coalition holds
+    /// gets ATIS, Clearance, Ground, Tower, Departure, Approach and PAR Final
+    /// (see `crate::milatc::campaign`). Shares this file's SRS, TTS and
+    /// whisper settings. When enabled it replaces the `atc` block's simpler
+    /// tower, which is then not started.
+    #[serde(default)]
+    pub campaign_atc: Option<crate::milatc::campaign::CampaignAtcConfig>,
     /// Discord webhook URL. When set, every GCI call is also posted there as a
     /// text transcript, both coalitions in one channel, tagged 🔵/🔴. Create it
     /// in a channel's Integrations → Webhooks.

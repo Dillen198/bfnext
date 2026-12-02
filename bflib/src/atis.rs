@@ -625,6 +625,131 @@ fn designator_num(name: &str) -> Option<i32> {
     digits.parse().ok().filter(|n| (1..=36).contains(n))
 }
 
+/// The designator parts of a DCS runway name: "13L-31R" -> ["13L", "31R"].
+fn name_parts(raw_name: Option<&str>) -> Vec<compact_str::CompactString> {
+    raw_name
+        .map(|n| {
+            n.split(['-', '/', ' '])
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty() && part_num(s).is_some())
+                .map(compact_str::CompactString::from)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// One runway end as the full ATC needs it: where its threshold is.
+pub(crate) struct EndGeometry {
+    pub name: compact_str::CompactString,
+    /// Landing direction, degrees true.
+    pub hdg_true: f64,
+    /// Threshold, DCS x (north) and z (east), metres.
+    pub thr_x: f64,
+    pub thr_z: f64,
+    pub length_m: f64,
+    pub width_m: f64,
+}
+
+/// Which way a runway really points, degrees true. `Runway.course` comes
+/// with an inconsistent sign across terrains, so of the course, its negation
+/// and their reciprocals take the one nearest the heading its designator
+/// implies (`want`).
+fn true_axis(course_deg: f64, want: f64) -> f64 {
+    [course_deg, -course_deg, course_deg + 180.0, 180.0 - course_deg]
+        .into_iter()
+        .map(|c| c.rem_euclid(360.0))
+        .min_by(|a, b| angle_diff(*a, want).total_cmp(&angle_diff(*b, want)))
+        .unwrap_or(want)
+}
+
+/// Every runway end of an airbase with its threshold, for the campaign's full
+/// ATC (bfdb's `milatc`), which works from the field's geometry. A runway
+/// shorter than 300 m (a helipad strip) is left out.
+pub(crate) fn runway_end_geometry(
+    lua: MizLua,
+    airbase_id: &DcsOid<ClassAirbase>,
+    magvar_deg: f64,
+) -> Vec<EndGeometry> {
+    let Ok(ab) = Airbase::get_instance(lua, airbase_id) else {
+        return vec![];
+    };
+    let Ok(runways) = ab.get_runways() else {
+        return vec![];
+    };
+    let mut out = vec![];
+    for rwy in runways {
+        let Ok(rwy) = rwy else { continue };
+        let (Ok(course), Ok(c), Ok(len), Ok(width)) =
+            (rwy.course(), rwy.position(), rwy.length(), rwy.width())
+        else {
+            continue;
+        };
+        if len < 300.0 {
+            continue;
+        }
+        let c1 = course.to_degrees().rem_euclid(360.0);
+        let parts = name_parts(rwy.name().ok().as_deref().map(|n| n.as_str()));
+        for (want, name) in end_labels(&parts, c1, magvar_deg) {
+            let h = true_axis(c1, want);
+            let r = h.to_radians();
+            // the threshold is half a runway back from the centre, against
+            // the landing direction
+            out.push(EndGeometry {
+                name,
+                hdg_true: h,
+                thr_x: c.0.x - r.cos() * len / 2.0,
+                thr_z: c.0.z - r.sin() * len / 2.0,
+                length_m: len,
+                width_m: width,
+            });
+        }
+    }
+    out
+}
+
+/// Each end of one DCS runway: (true heading the designator implies,
+/// designator). Designators (the number) come from DCS's runway name when it
+/// has one; each maps to ~num*10 deg magnetic. Only fall back to the raw
+/// course heading (`c1`, true) when there is no usable name.
+fn end_labels(
+    parts: &[compact_str::CompactString],
+    c1: f64,
+    magvar_deg: f64,
+) -> Vec<(f64, compact_str::CompactString)> {
+    if parts.len() == 2 {
+        parts
+            .iter()
+            .filter_map(|p| {
+                part_num(p).map(|n| {
+                    ((n as f64 * 10.0 + magvar_deg).rem_euclid(360.0), p.clone())
+                })
+            })
+            .collect()
+    } else if let Some(n) = parts.first().and_then(|p| part_num(p)) {
+        let recip = ((n + 18 - 1) % 36) + 1;
+        vec![
+            ((n as f64 * 10.0 + magvar_deg).rem_euclid(360.0), parts[0].clone()),
+            (
+                (recip as f64 * 10.0 + magvar_deg).rem_euclid(360.0),
+                format_compact!("{recip:02}"),
+            ),
+        ]
+    } else {
+        [c1, (c1 + 180.0).rem_euclid(360.0)]
+            .into_iter()
+            .map(|h| {
+                (
+                    h,
+                    format_compact!(
+                        "{:02}",
+                        rwy_num_for(true_to_magnetic(h, magvar_deg))
+                    ),
+                )
+            })
+            .collect()
+    }
+}
+
 /// Every runway end DCS reports for the airbase (mission-state getRunways):
 /// (heading_deg, designator, course_aligned). The `course_aligned` flag marks
 /// the end pointing the same way as DCS's own `course` field for that runway
@@ -652,57 +777,14 @@ fn runway_ends(
         let Ok(course) = rwy.course() else { continue };
         let raw_name = rwy.name().ok();
         let c1 = course.to_degrees().rem_euclid(360.0);
-        let parts: Vec<compact_str::CompactString> = raw_name
-            .as_deref()
-            .map(|n| {
-                n.split(['-', '/', ' '])
-                    .map(|s| s.trim())
-                    .filter(|s| !s.is_empty() && part_num(s).is_some())
-                    .map(compact_str::CompactString::from)
-                    .collect()
-            })
-            .unwrap_or_default();
+        let parts = name_parts(raw_name.as_deref().map(|n| n.as_str()));
         // debug, not info: this fires once per runway per airbase on every ATIS
         // regeneration; at info it once made up 86% of the engine log.
         log::debug!(
             "[ATIS_RWY] {ab_name}: runway name={raw_name:?} course={course:.4}rad \
              ({c1:.0}deg) parsed_parts={parts:?}"
         );
-        // Designators (the number) come from DCS's runway name when it has one;
-        // each maps to ~num*10 deg. Only fall back to the raw course heading when
-        // there is no usable name.
-        let named: Vec<(f64, compact_str::CompactString)> = if parts.len() == 2 {
-            parts
-                .iter()
-                .filter_map(|p| {
-                    part_num(p).map(|n| {
-                        ((n as f64 * 10.0 + magvar_deg).rem_euclid(360.0), p.clone())
-                    })
-                })
-                .collect()
-        } else if let Some(n) = parts.first().and_then(|p| part_num(p)) {
-            let recip = ((n + 18 - 1) % 36) + 1;
-            vec![
-                ((n as f64 * 10.0 + magvar_deg).rem_euclid(360.0), parts[0].clone()),
-                (
-                    (recip as f64 * 10.0 + magvar_deg).rem_euclid(360.0),
-                    format_compact!("{recip:02}"),
-                ),
-            ]
-        } else {
-            [c1, (c1 + 180.0).rem_euclid(360.0)]
-                .into_iter()
-                .map(|h| {
-                    (
-                        h,
-                        format_compact!(
-                            "{:02}",
-                            rwy_num_for(true_to_magnetic(h, magvar_deg))
-                        ),
-                    )
-                })
-                .collect()
-        };
+        let named = end_labels(&parts, c1, magvar_deg);
         for (h, label) in named {
             ends.push((h, label, angle_diff(h, c1) <= 90.0));
         }
@@ -1386,6 +1468,23 @@ pub(crate) fn query_atc(
                 active_runway(lua, ab_id, wx.wind_from_deg, wx.wind_speed_kts, magvar)
             })
             .map(|r| r.to_string());
+        // The same ends with their thresholds, true, for the full ATC.
+        let ends: Vec<AtcRunway> = ab
+            .map(|ab_id| runway_end_geometry(lua, ab_id, magvar))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|e| {
+                let (lat, lon) = to_ll(e.thr_x, e.thr_z);
+                AtcRunway {
+                    name: e.name.to_string(),
+                    heading: (e.hdg_true.round() as u16) % 360,
+                    length_m: e.length_m as u32,
+                    width_m: e.width_m as u32,
+                    thr_lat: Some(lat),
+                    thr_lon: Some(lon),
+                }
+            })
+            .collect();
 
         // Dewpoint from temperature and the cloud base (the standard
         // spread/lapse approximation — DCS models no humidity of its own).
@@ -1402,6 +1501,8 @@ pub(crate) fn query_atc(
             runways,
             active_runway,
             brc: is_carrier.then(|| mag(carrier_brc(db, obj.kind()) as f64)),
+            ends,
+            magvar_deg: magvar,
             wind_from_deg: mag(wx.wind_from_deg),
             wind_speed_kts: wx.wind_speed_kts as u16,
             qnh_inhg: wx.qnh_inhg,
