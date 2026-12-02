@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 mod dtc;
 mod mission_edit;
+mod random_time;
 mod unitdb;
 
 #[derive(Args, Clone, Debug, Serialize)]
@@ -78,6 +79,21 @@ struct MizCmd {
     /// local date/time (of the machine running bftools)
     #[clap(long)]
     live_time: bool,
+    /// set the mission's start time at random on every build: a time in
+    /// --day-hours, or with chance --night-chance one in --night-hours. The
+    /// date stays the template's. Not with --live-time
+    #[clap(long, conflicts_with = "live_time")]
+    random_time: bool,
+    /// with --random-time: the chance, 0 to 1, of a night start
+    #[clap(long, default_value_t = 0.3)]
+    night_chance: f64,
+    /// with --random-time: the local times a day start is picked from
+    #[clap(long, default_value = "7-14")]
+    day_hours: random_time::HourWindow,
+    /// with --random-time: the local times a night start is picked from. It
+    /// may run past midnight ("21-3")
+    #[clap(long, default_value = "21-3")]
+    night_hours: random_time::HourWindow,
     /// override the mission's temperature, QNH, wind, clouds and obscurants
     /// with live real-world weather. The surface layer is the real decoded
     /// METAR from --metar-station; the winds aloft come from open-meteo's

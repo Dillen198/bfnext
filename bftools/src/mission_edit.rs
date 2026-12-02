@@ -2651,6 +2651,10 @@ pub fn run(cfg: &MizCmd) -> Result<()> {
         // the local time of the machine running bftools
         livewx::apply_live_time(&base.mission, None).context("applying live time")?;
     }
+    if cfg.random_time {
+        crate::random_time::apply(&base.mission, cfg.night_chance, cfg.day_hours, cfg.night_hours)
+            .context("applying random time")?;
+    }
     if cfg.live_weather {
         let key = cfg
             .checkwx_api_key
