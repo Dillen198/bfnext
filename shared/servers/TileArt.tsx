@@ -1,4 +1,5 @@
 import type { ServerProfile } from './profiles'
+import { ANDERSEN, MARIANAS, TINIAN_RANGE, islandPath } from './marianas'
 
 // A server tile's picture: a small piece of its server's page, for the
 // site's tiles and the wiki's. Styles are in tiles.css beside this.
@@ -20,20 +21,58 @@ export function TileArt({ p }: { p: ServerProfile }) {
       </div>
     )
   }
+  const [gx, gy] = INSET.guam(...ANDERSEN)
+  const [tx, ty] = INSET.north(...TINIAN_RANGE)
   return (
-    <svg className="tile-art" viewBox="0 0 200 120" aria-hidden="true" preserveAspectRatio="xMaxYMid meet">
-      <g className="ta-rose">
-        <circle cx="156" cy="62" r="40" />
-        <circle cx="156" cy="62" r="30" />
-        {Array.from({ length: 36 }, (_, i) => {
-          const a = (i * 10 * Math.PI) / 180
-          const r2 = i % 9 === 0 ? 30 : 36
-          return <line key={i} x1={156 + 40 * Math.sin(a)} y1={62 - 40 * Math.cos(a)} x2={156 + r2 * Math.sin(a)} y2={62 - r2 * Math.cos(a)} />
-        })}
-        <path className="ta-north" d="M156 26 L160 62 L156 58 L152 62 Z" />
+    <svg className="tile-art" viewBox="0 0 300 132" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+      {/* The chart's grid. */}
+      <g className="ta-grid">
+        {[30, 78, 126, 174, 222, 270].map(x => <line key={x} x1={x} y1={0} x2={x} y2={132} />)}
+        {[18, 66, 114].map(y => <line key={y} x1={0} y1={y} x2={300} y2={y} />)}
       </g>
-      <path className="ta-sector" d="M30 20 h44 v30 h-44 z" />
-      <circle className="ta-ring" cx="62" cy="88" r="14" />
+
+      {/* W-517, the warning area south-west of Guam, dashed like special use airspace. */}
+      <path className="ta-sua" d="M-4 104 L44 104 L58 140 L-4 140 Z" />
+      <text className="ta-sua-lbl" x={6} y={116}>W-517</text>
+
+      {/* The islands, with a shallow-water tint round each. */}
+      {ISLANDS.map(i => <path key={`r-${i.name}`} className="ta-reef" d={i.d} />)}
+      {ISLANDS.map(i => <path key={i.name} className="ta-land" d={i.d} />)}
+      {ISLANDS.map(i => i.label && (
+        <text key={`l-${i.name}`} className="ta-lbl" x={i.label[0]} y={i.label[1]} textAnchor={i.anchor}>{i.name}</text>
+      ))}
+
+      {/* Andersen AFB, and the ring round Tinian's target arrays. */}
+      <g className="ta-air">
+        <circle cx={gx} cy={gy} r={3} />
+        <line x1={gx - 2.4} y1={gy + 1.4} x2={gx + 2.4} y2={gy - 1.4} />
+      </g>
+      <circle className="ta-ring" cx={tx} cy={ty} r={15} />
     </svg>
   )
 }
+
+/**
+ * An inset, the way a chart fits a long island chain onto one sheet: each
+ * group drawn to scale and north up, at about 127 to the degree, and the
+ * open sea between the groups shortened. `anchor` (lon, lat) lands at `at`.
+ */
+function inset(anchor: [number, number], at: [number, number]) {
+  return (lon: number, lat: number): [number, number] => [
+    +(at[0] + (lon - anchor[0]) * 123).toFixed(1),
+    +(at[1] - (lat - anchor[1]) * 127).toFixed(1),
+  ]
+}
+const INSET = {
+  guam: inset([144.78, 13.44], [100, 90]),
+  rota: inset([145.2, 14.16], [166, 70]),
+  /** Tinian, Saipan and Aguijan, close enough to keep their own spacing. */
+  north: inset([145.625, 15.015], [218, 44]),
+}
+
+const ISLANDS = MARIANAS.map(i => ({
+  name: i.name,
+  d: islandPath(i.pts, INSET[i.group]),
+  label: i.label && INSET[i.group](...i.label),
+  anchor: i.anchor,
+}))

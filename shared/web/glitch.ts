@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// The dashboards' signal glitch: now and then the page tears into horizontal
+// The signal glitch on the home pages: now and then the page tears into horizontal
 // bands that slide sideways, splits into its red, green and blue, and flashes
 // blocks, rainbow streaks and line fragments over itself, for a fraction of a
 // second -- a feed dropping frames, then catching up.

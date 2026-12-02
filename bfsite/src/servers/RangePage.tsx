@@ -1,9 +1,11 @@
+import { useState, type ReactNode } from 'react'
 import { ArrowRight, ExternalLink } from '@icons'
 import type { ServerProfile } from '../config/servers'
 import { links, wiki } from '../config/campaign'
 import { BrowserName, NoticeBox } from '../components/Bits'
-import { COMPLEX, DECKS, INTRO, LEGEND, MARKINGS, RULES, SECTORS, TANKERS, TRAINER } from '@shared/servers/range'
+import { COMPLEX, DECKS, INTRO, MARKINGS, RULES, TANKERS, TRAINER } from '@shared/servers/range'
 import ServerTiles from './ServerTiles'
+import RangeChart from './RangeChart'
 import '@shared/servers/themes.css'
 import { FONTS, useFonts } from '@shared/servers/fonts'
 import { useServerLive } from './useServerLive'
@@ -11,59 +13,84 @@ import './range.css'
 
 const TOC = [
   ['complex', 'The complex'],
-  ['sectors', 'Sectors'],
+  ['chart', 'Range chart'],
   ['tankers', 'Tankers & decks'],
-  ['story', 'Story'],
+  ['graded', 'What is graded'],
   ['fly', 'Fly'],
 ] as const
 
-/** A compass rose in chart magenta, the way an aeronautical chart draws one. */
-function Rose() {
-  const c = 150
-  return (
-    <svg className="rg-rose" viewBox="0 0 300 300" role="img" aria-label="Compass rose">
-      <circle className="rg-rose-ring" cx={c} cy={c} r="130" />
-      <circle className="rg-rose-ring" cx={c} cy={c} r="104" />
-      {Array.from({ length: 72 }, (_, i) => {
-        const a = (i * 5 * Math.PI) / 180
-        const r2 = i % 18 === 0 ? 100 : i % 2 === 0 ? 118 : 123
-        return <line key={i} className="rg-rose-tick" x1={c + 130 * Math.sin(a)} y1={c - 130 * Math.cos(a)} x2={c + r2 * Math.sin(a)} y2={c - r2 * Math.cos(a)} />
-      })}
-      {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map(d => {
-        const a = (d * Math.PI) / 180
-        return (
-          <text key={d} className="rg-rose-num" x={c + 90 * Math.sin(a)} y={c - 90 * Math.cos(a) + 4}>
-            {d === 0 ? 'N' : String(d / 10).padStart(2, '0')}
-          </text>
-        )
-      })}
-      <path className="rg-rose-north" d={`M${c} ${c - 62} L${c + 8} ${c} L${c} ${c - 8} L${c - 8} ${c} Z`} />
-      <circle className="rg-rose-hub" cx={c} cy={c} r="3" />
-    </svg>
-  )
+/** The tanker tracks as the chart names them. */
+const TRACK_SECTOR: Record<string, string> = {
+  'AR RIO': 'ar-rio', 'AR MIRAGE': 'ar-mirage', 'AR LUXOR': 'ar-luxor', 'AR SHELL': 'ar-shell', Recovery: 'oparea',
 }
+
+/** The frequencies a sortie needs, as a kneeboard card. From the range briefing and layout. */
+const COMMS: { who: string; what: string; where?: string }[] = [
+  { who: 'AWACS', what: 'Overlord 1 · 251.5', where: 'HZ-1 Saipan' },
+  { who: 'JTAC', what: 'Axeman · 133.0 AM · laser 1688', where: 'TN-1 Tinian' },
+  { who: 'CVN-72', what: 'TACAN 72X · ICLS 11 · Link-4 336.0' },
+  { who: 'LHA-1', what: 'TACAN 71X' },
+  { who: 'Recovery', what: 'A-6E · 63Y · 261.0' },
+  { who: 'Frigates', what: 'FFG-7 41X · DDG 42X', where: 'FD-1 Apra' },
+  { who: 'CSAR', what: 'Beacon 350 kHz', where: 'CS-1 South Guam' },
+]
+
+/** Small line drawings in the chart's ink, one per graded drill. */
+const ICON: Record<string, ReactNode> = {
+  bomb: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.2" /></>,
+  carrier: <><path d="M3 15 L17 15 L21 9 L7 9 Z" /><path d="M9 11.2 L15 11.2 M8.4 12.8 L14.4 12.8" /></>,
+  runway: <><path d="M8 3 L6 21 M16 3 L18 21" /><path d="M12 5 V8 M12 11 V14 M12 17 V20" /></>,
+  aar: <><circle cx="15" cy="15" r="5" /><path d="M15 10 V20 M10 15 H20 M3 3 L11.5 11.5" /></>,
+  missile: <><path d="M4 20 L15 9 L18 6 L20 4 L18 8 L15 11 Z" /><path d="M7 14 L4 13 M10 17 L11 20" /></>,
+  sead: <><path d="M5 19 L12 12" /><path d="M6 8 A8 8 0 0 0 16 18 Z" /><path d="M16 4 A6 6 0 0 1 20 8 M15 7 A3 3 0 0 1 17 9" /></>,
+  cas: <><path d="M12 2 V7 M12 17 V22 M2 12 H7 M17 12 H22" /><path d="M12 8 L16 12 L12 16 L8 12 Z" /></>,
+  helo: <><circle cx="12" cy="12" r="9" /><path d="M8.5 7.5 V16.5 M15.5 7.5 V16.5 M8.5 12 H15.5" /></>,
+  low: <><path d="M3 19 C8 19 8 13 12 13 C16 13 16 7 21 7" strokeDasharray="2 2" /><path d="M6 15 V21 M12 9 V15 M18 4 V10" /></>,
+  ship: <><path d="M2 15 L22 15 L19 19 L5 19 Z" /><path d="M8 15 V11 H14 V15 M11 11 V6" /></>,
+  hot: <><path d="M12 3 L14 9 L20 9 L15 13 L17 20 L12 16 L7 20 L9 13 L4 9 L10 9 Z" /></>,
+  ew: <><path d="M13 2 L5 13 H11 L10 22 L19 10 H13 Z" /></>,
+}
+
+/** What the range scores, from the engine's own modules (bfrange/src). */
+const GRADED: { icon: string; title: string; what: string }[] = [
+  { icon: 'bomb', title: 'Bombs and strafe', what: 'Bomb circles, the strafe pit, target arrays, convoys, coordinate and laser targets. Every impact near a station is scored.' },
+  { icon: 'carrier', title: 'Carrier passes', what: 'Every pass graded: the Supercarrier LSO when it calls one, otherwise the range’s groove tracker on glideslope, lineup, AoA and groove time.' },
+  { icon: 'runway', title: 'Every landing', what: 'Touchdown against the aim point and centreline, sink rate, and the approach against a 3° glideslope. Touch-and-goes count.' },
+  { icon: 'aar', title: 'Air refuelling', what: 'Time in trail and in contact behind the tanker, and how steady you held it.' },
+  { icon: 'missile', title: 'Missile defence', what: 'The trainer removes any missile that would have killed you and scores the shot. One that never got close, you defeated. Guns are real.' },
+  { icon: 'sead', title: 'SEAD', what: 'S-1 Rota is a networked IADS: radars dark until it sees you, sites that shut down for ARMs. Every emitter and launcher you kill is scored.' },
+  { icon: 'cas', title: 'CAS with a JTAC', what: 'Ask Axeman for work: time from the nine-line, miss distance, the right target, and danger close.' },
+  { icon: 'helo', title: 'Helicopters', what: 'Precision, confined and pinnacle landings, sling loads and troop drops, and CSAR survivors found by beacon and smoke.' },
+  { icon: 'low', title: 'Low level', what: 'LL-1 round Guam’s coast: gates made, time under the ceiling, how low you got, and how close to the planned time.' },
+  { icon: 'ship', title: 'Anti-ship', what: 'SINKEX hulks and an escorted convoy. Every weapon fired at a ship is scored.' },
+  { icon: 'hot', title: 'Hot zone', what: 'HZ-1 Saipan fights back with red CAP and defences. Each trip in: time inside, kills, shots taken, and whether you came home.' },
+  { icon: 'ew', title: 'GPS jamming', what: 'EW-1 on Tinian: every bomb released inside the jammer is marked GPS denied. Kill the jammer and the sky clears.' },
+]
 
 export default function RangePage({ profile }: { profile: ServerProfile }) {
   useFonts(FONTS.chart)
   const live = useServerLive(profile)
+  const [sector, setSector] = useState<string | null>(null)
+  const showOnChart = (id: string) => {
+    setSector(id)
+    document.getElementById('chart')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   return (
     <div className="srv srv-range">
       <header className="rg-hero">
-        <div className="rg-graticule" aria-hidden="true" />
-        <div className="wrap rg-hero-grid">
-          <div>
-            <div className="rg-eyebrow">VS · Range control · 13°N 145°E</div>
-            <h1 className="rg-title">Training Range<span>Mariana Islands</span></h1>
-            <p className="rg-lede">{INTRO}</p>
-            <div className="rg-chips">
-              <span>No campaign</span><span>No lives</span><span>No points</span><span>Every slot open</span><span>Everything graded</span>
-            </div>
-            <div className="rg-ctas">
-              <a className="rg-btn" href={profile.site.url}>{profile.site.label} <ArrowRight size={14} /></a>
-              <a className="rg-btn ghost" href="#fly">How to join</a>
-            </div>
+        <div className="rg-hero-img" role="img" aria-label="A carrier group under way in heavy seas, a Hornet launching off the bow" />
+        <div className="rg-hero-scrim" />
+        <div className="wrap rg-hero-body">
+          <div className="rg-eyebrow">VS · Range control · 13°N 145°E</div>
+          <h1 className="rg-title">Training Range<span>Mariana Islands</span></h1>
+          <p className="rg-lede">{INTRO}</p>
+          <div className="rg-chips">
+            <span>No campaign</span><span>No lives</span><span>No points</span><span>Every slot open</span><span>Everything graded</span>
           </div>
-          <Rose />
+          <div className="rg-ctas">
+            <a className="rg-btn" href={profile.site.url}>{profile.site.label} <ArrowRight size={14} /></a>
+            <a className="rg-btn ghost" href="#fly">How to join</a>
+          </div>
         </div>
         <nav className="wrap rg-toc" aria-label="On this page">
           {TOC.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
@@ -83,41 +110,30 @@ export default function RangePage({ profile }: { profile: ServerProfile }) {
             <h3 className="rg-h3">Fly it like the real thing</h3>
             <ol className="rg-rules">{RULES.map(r => <li key={r}>{r}</li>)}</ol>
           </div>
-          <aside className="rg-legend" aria-label="Map colour key">
-            <div className="rg-legend-h">Legend · F10 map</div>
-            <ul>
-              {LEGEND.map(l => (
-                <li key={l.kind}><span className={`rg-swatch k-${l.kind}`} />{l.use}<em>{l.colour}</em></li>
+          <aside className="rg-knee" aria-label="Range frequencies">
+            <div className="rg-knee-clip" aria-hidden="true" />
+            <div className="rg-knee-h">Kneeboard · Range comms</div>
+            <dl>
+              {COMMS.map(c => (
+                <div key={c.who}>
+                  <dt>{c.who}</dt>
+                  <dd>{c.what}{c.where && <small>{c.where}</small>}</dd>
+                </div>
               ))}
-              <li><span className="rg-line solid" />Low-level route<em>White line</em></li>
-              <li><span className="rg-line csar" />CSAR<em>Lime dashed</em></li>
-              <li><span className="rg-line dashed" />Pattern<em>White dashed</em></li>
-            </ul>
+            </dl>
+            <div className="rg-knee-foot">Tankers: RIO 51Y · MIRAGE 52Y · SHELL 53Y · LUXOR 54Y</div>
           </aside>
         </div>
       </section>
 
-      <section id="sectors" className="rg-section">
+      <section id="chart" className="rg-section">
         <div className="wrap">
-          <h2 className="rg-h"><span>B</span>Sector directory</h2>
-          <p className="rg-p rg-narrow">F10 &gt; Range &gt; Sectors lists them nearest first with bearing and range.</p>
-          <div className="rg-dir">
-            {SECTORS.map(g => (
-              <div key={g.group} className="rg-group">
-                <h3 className="rg-group-h">{g.group}</h3>
-                <table className="rg-table">
-                  <tbody>
-                    {g.rows.map(r => (
-                      <tr key={r.id}>
-                        <th scope="row"><span className={`rg-swatch k-${r.kind}`} />{r.id}</th>
-                        <td>{r.what}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ))}
-          </div>
+          <h2 className="rg-h"><span>B</span>Range chart</h2>
+          <p className="rg-p rg-narrow">
+            Every sector from the range’s own layout: the published airspace as thin outlines, the ranges inside it filled.
+            Pick one on the chart or in the list. In the cockpit, F10 &gt; Range &gt; Sectors lists them nearest first.
+          </p>
+          <RangeChart selected={sector} onSelect={setSector} />
         </div>
       </section>
 
@@ -125,19 +141,22 @@ export default function RangePage({ profile }: { profile: ServerProfile }) {
         <div className="wrap rg-two">
           <div>
             <h2 className="rg-h"><span>C</span>Tankers</h2>
-            <div className="rg-scroll">
-              <table className="rg-table rg-tankers">
-                <thead><tr><th>Track</th><th>Type</th><th>TACAN</th><th>Freq</th><th>Alt</th><th>Speed</th></tr></thead>
-                <tbody>
-                  {TANKERS.map(t => (
-                    <tr key={t.track}>
-                      <th scope="row"><span className="rg-swatch k-tanker" />{t.track}</th>
-                      <td>{t.type}{t.note && <small> · {t.note}</small>}</td>
-                      <td className="m">{t.tacan}</td><td className="m">{t.freq}</td><td className="m">{t.alt}</td><td className="m">{t.speed}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="rg-plates">
+              {TANKERS.map(t => (
+                <div key={t.track} className="rg-plate">
+                  <div className="rg-plate-top">
+                    <span className="rg-plate-name">{t.track}</span>
+                    <button type="button" className="rg-plate-go" onClick={() => showOnChart(TRACK_SECTOR[t.track])}>On the chart <ArrowRight size={11} /></button>
+                  </div>
+                  <div className="rg-plate-type">{t.type}{t.note && <small> · {t.note}</small>}</div>
+                  <div className="rg-plate-nums">
+                    <div><small>TACAN</small>{t.tacan}</div>
+                    <div><small>Freq</small>{t.freq}</div>
+                    <div><small>Alt</small>{t.alt}</div>
+                    <div><small>Speed</small>{t.speed}</div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
           <div>
@@ -152,20 +171,29 @@ export default function RangePage({ profile }: { profile: ServerProfile }) {
               ))}
             </ul>
             <div className="rg-trainer">
-              <div className="rg-legend-h">Missile trainer</div>
+              <div className="rg-trainer-h">Missile trainer</div>
               <p>{TRAINER}</p>
             </div>
           </div>
         </div>
       </section>
 
-      <section id="story" className="rg-section">
+      <section id="graded" className="rg-section">
         <div className="wrap">
-          <h2 className="rg-h"><span>E</span>Story</h2>
-          <div className="rg-nostory">
-            <p><strong>None, by design.</strong> The range is a practice server: no campaign, no sides to win and no story events. What it keeps is your record: every bomb, pass and landing, graded, on the range site.</p>
-            <a className="rg-link" href={profile.site.url}>Results and the greenie board <ArrowRight size={12} /></a>
+          <h2 className="rg-h"><span>E</span>What is graded</h2>
+          <p className="rg-p rg-narrow">
+            There is no story here, by design: the range keeps your record instead. Each of these ends in a card in the cockpit and a line on the range site.
+          </p>
+          <div className="rg-graded">
+            {GRADED.map(g => (
+              <div key={g.title} className="rg-drill">
+                <svg viewBox="0 0 24 24" aria-hidden="true">{ICON[g.icon]}</svg>
+                <h3>{g.title}</h3>
+                <p>{g.what}</p>
+              </div>
+            ))}
           </div>
+          <a className="rg-link" href={profile.site.url}>Results and the greenie board <ArrowRight size={12} /></a>
         </div>
       </section>
 
@@ -173,8 +201,25 @@ export default function RangePage({ profile }: { profile: ServerProfile }) {
         <div className="wrap rg-two">
           <div>
             <h2 className="rg-h"><span>F</span>Fly</h2>
-            <p className="rg-p">Find the server in the DCS multiplayer browser. Every slot is open; launch from Andersen, Won Pat or the decks.</p>
-            <BrowserName name={profile.browserName} />
+            <ol className="rg-steps">
+              <li>
+                <strong>Find the server</strong>
+                <span>In the DCS multiplayer browser:</span>
+                <BrowserName name={profile.browserName} />
+              </li>
+              <li>
+                <strong>Take any slot</strong>
+                <span>Every one is open: Andersen or Won Pat, hot start, or a deck on CVN-72 and LHA-1.</span>
+              </li>
+              <li>
+                <strong>Pick a sector</strong>
+                <span>F10 &gt; Range &gt; Sectors lists them nearest first with bearing and range; fly in and you are told what it is for.</span>
+              </li>
+              <li>
+                <strong>Read your card</strong>
+                <span>Every drill ends in a grade in the cockpit, and on the range site afterwards.</span>
+              </li>
+            </ol>
           </div>
           <ul className="rg-links">
             <li><a href={profile.site.url}>{profile.site.label} <ArrowRight size={12} /></a></li>

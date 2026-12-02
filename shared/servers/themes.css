@@ -60,8 +60,10 @@
   --chart: #f4f2ea; --sheet: #fbfaf5; --sea: #cfe3ea; --sea-ink: #2b6f8a;
   --ink: #13212c; --ink-2: #33434f; --muted-ink: #5d6c78; --rule: #cfd6d8;
   --magenta: #a0307a;
+  --land: #efe6c8; --land-edge: #8a7a4e; --reef: #e6f1f4;
   --k-ag: #d98a00; --k-cas: #c4a800; --k-threat: #c8322a; --k-gunnery: #b08a5a; --k-helo: #6aa51f; --k-aa: #1aa3b8;
   --k-bvr: #2c63c9; --k-tanker: #2e8b57; --k-carrier: #8a97a3; --k-ship: #7b4bc4; --k-hot: #ff2d2d; --k-ew: #138a7e;
+  --k-duel: #c2338f; --k-low: var(--ink);
   --rg-display: 'Big Shoulders Stencil', 'Bebas Neue', sans-serif;
   --rg-body: 'Archivo', system-ui, sans-serif;
   --rg-mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -79,6 +81,7 @@
 :root[data-theme="dark"] .srv-range {
   --chart: #0b1520; --sheet: #0f1c28; --sea: #0d2633; --sea-ink: #6cc4dc;
   --ink: #e3ecf2; --ink-2: #c0ccd5; --muted-ink: #8796a3; --rule: #1f3242;
-  --magenta: #e07ac0; --k-carrier: #c9d3dc; --k-bvr: #6c9cf0; --k-ship: #a685ec;
+  --land: #45523a; --land-edge: #b3bf86; --reef: #14394a;
+  --magenta: #e07ac0; --k-carrier: #c9d3dc; --k-bvr: #6c9cf0; --k-ship: #a685ec; --k-duel: #ff66c4;
   --accent-bright: #9adcef; --accent-fg: #06121a;
 }

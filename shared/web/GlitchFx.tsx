@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { burstPlan, nextBurst, GLITCH_COLORS, type GlitchFrame, type GlitchRect, type BurstKind } from './glitch'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Signal glitch over a dashboard's home page (bfweb's SITREP, bfrsr-web's):
+// Signal glitch over a home page (bfweb's SITREP, bfrsr-web's, bfsite's hero):
 // a heavy burst once the page has filled, then a short one every 6-16 s
 // (./glitch plans them). It glitches whatever element it is placed in -- its
 // parent -- so drop it inside the page's root.
@@ -109,12 +109,17 @@ export default function GlitchFx({ paused = false }: { paused?: boolean }) {
     }
 
     const play = (kind: BurstKind) => {
+      // Only the part of the parent on screen: on a page that scrolls (the
+      // website's hero) it may be partly or wholly out of view, and a burst
+      // nobody sees is wasted -- worse, the opening one would be spent.
       const box = target.getBoundingClientRect()
-      if (box.width < 2 || box.height < 2) return schedule()
-      const w = Math.round(box.width)
-      const h = Math.round(box.height)
+      const left = Math.max(0, box.left)
+      const top = Math.max(0, box.top)
+      const w = Math.round(Math.min(window.innerWidth, box.right) - left)
+      const h = Math.round(Math.min(window.innerHeight, box.bottom) - top)
+      if (w < 2 || h < Math.min(120, window.innerHeight / 4)) return schedule(kind === 'intro' ? 'intro' : undefined, kind === 'intro' ? 1200 : undefined)
       Object.assign(canvas.style, {
-        display: 'block', left: `${box.left}px`, top: `${box.top}px`, width: `${w}px`, height: `${h}px`,
+        display: 'block', left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px`,
       })
       // One canvas pixel per CSS pixel: these are hard-edged blocks, and a
       // retina-sized canvas would be four times the fill for nothing.
