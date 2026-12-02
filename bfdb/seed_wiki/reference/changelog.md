@@ -13,7 +13,8 @@ a linked page says otherwise, the later one is right.
   was built once when you opened it, so the bearings and ranges to your
   marks, and the JTACs and guns it offered, went stale as you flew. Refresh
   rebuilds it on the spot. Editing or deleting a map mark now resets the
-  menu too, not just adding one.
+  menu too, not just adding one. The cockpit panel (plugin 3.7.1) has it
+  too, and keeps you in the menu while it rebuilds.
 
 ## v3.10 — December 2, 2026
 

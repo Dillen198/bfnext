@@ -68,7 +68,7 @@
 -- copy it was built with to answer /api/cockpit/plugin/version, and the panel
 -- compares that with its own to tell the player when to update. Keep the
 -- format exactly as it is.
-local BFCOCKPIT_VERSION = "3.7.0"
+local BFCOCKPIT_VERSION = "3.7.1"
 
 local net = require('net')
 
@@ -1417,7 +1417,12 @@ end
 -- The root openers ("Actions>>", "Ground Forces>>", "JTAC>>") build their
 -- menu when clicked: "Actions>>" makes "Actions". The menu to step into once
 -- it shows up, or nil.
+-- A menu's own "Refresh this menu" (Actions, Ground Forces) takes the menu
+-- down and builds it again, so the panel loses it for a moment and climbs
+-- to the root; step back into it the same way.
+local REFRESH = "Refresh this menu"
 local function opened_by(path, label)
+    if tostring(label) == REFRESH and #path >= 2 then return path[1] end
     if #path ~= 1 then return nil end
     local name = tostring(label):match("^(.-)%s*>>$")
     if name and name ~= "" then return name end
