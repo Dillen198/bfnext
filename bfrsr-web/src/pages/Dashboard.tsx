@@ -23,6 +23,7 @@ import {
 import { campaign } from '../config/campaign'
 import { BRAND } from '../config/redstorm'
 import TacMap from '../components/TacMap'
+import GlitchFx from '@shared/web/GlitchFx'
 import AiFillBanner, { useAiFillLines } from '../components/AiFillBanner'
 import ObjectiveDrawer from '../components/ObjectiveDrawer'
 import { attentionList, TONE, type Attention } from '../lib/objectives'
@@ -499,6 +500,7 @@ export default function Dashboard() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+      <GlitchFx paused={drawer != null} />
       {/* A failed poll used to be invisible: every query defaults to an empty
           array, so "bfdb is down" and "quiet server" drew the same zeros. */}
       {(objectivesQ.isError || onlineQ.isError) && (

@@ -22,6 +22,7 @@ import { api, type OnlinePilot, type Objective, type Pilot, type Kill, type Pilo
 import { campaign } from '../config/campaign'
 import PanelBase from '../components/Panel'
 import TacMap from '../components/TacMap'
+import GlitchFx from '@shared/web/GlitchFx'
 import ObjectiveDrawer from '../components/ObjectiveDrawer'
 import { attentionList, TONE, type Attention } from '../lib/objectives'
 import { ResponsiveContainer, AreaChart, Area, YAxis } from 'recharts'
@@ -485,6 +486,7 @@ export default function Dashboard() {
   // a page that scrolls, not three columns fitted to the window.
   if (masthead) return (
     <>
+      <GlitchFx paused={drawer != null} />
       <LevantSitrep
         profile={masthead} round={shownRound} roundId={roundId}
         online={online} objectives={objectives} fronts={fronts} attention={attention}
@@ -500,6 +502,7 @@ export default function Dashboard() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+      <GlitchFx paused={drawer != null} />
 
       {/* A failed poll used to be invisible here: every query defaults to an
           empty array, so "bfdb is down" and "quiet server" drew the same
