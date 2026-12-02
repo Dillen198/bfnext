@@ -127,6 +127,7 @@ them.
 | Zarqa | Zarqa | OJ38 (ident) | `zarqa.json` | 10/28 | 3 | 2 | OSM 10L/28R called 10/28 as DCS has it |
 | Al Dumayr | Al-Dumayr | OS61 (ident) | `al_dumayr.json` | 06/24 | 10 | 7 | OSM runway with no ref called 06/24 (DCS); OSM runway (no ref) at 64° not in DCS: left out |
 | Al Qusayr | Al Qusayr | OS70 | `al_qusayr.json` | 10/28 | 11 | 3 | - |
+| Aleppo | Aleppo | OSAP | `aleppo.json` | 09/27 | 8 | 4 | OSM 09R/27L called 09/27 as DCS has it; OSM runway 09L/27R at 97° not in DCS: left out. Without it the holds by the thresholds join no ramp, so departures hold short midfield and backtrack |
 | An Nasiriyah | An Nasiriyah | OS64 (ident) | `an_nasiriyah.json` | 04/22 | 8 | 1 | OSM runway with no ref called 04/22 (DCS) |
 | Bassel Al Assad | Bassel Al-Assad | OSLK | `bassel_al_assad.json` | 17L/35R, 17R/35L | 11 | 5 | - |
 | Beirut-Rafic Hariri | Beirut-Rafic Hariri | OLBA | `beirut_rafic_hariri.json` | 03/21, 16/34, 17/35 | 28 | 2 | runway thresholds 312 m off DCS's |
@@ -169,24 +170,15 @@ unjoined:
 
 | File | Gap |
 |---|---|
-| `bassel_al_assad.json` | holds for 17L/35L reach no ramp |
-| `chukurova.json` | holds for 03L/21L reach no ramp |
-| `ercan.json` | holds for 29 reach no ramp |
-| `gazipasa.json` | holds for 26 reach no ramp |
-| `konya.json` | the north and northwest ramps reach no hold |
-| `marj_ruhayyil.json` | holds for 06 reach no ramp |
-| `marka.json` | Golf Apron reaches no hold; holds for 24 reach no ramp |
-| `mezzeh.json` | the southwest ramp reaches no hold |
 | `nevatim.json` | no hold serves 08L/26R |
-| `nicosia.json` | holds for 08 reach no ramp |
-| `palmachim.json` | holds for 03R, 21R and 03L reach no ramp |
-| `palmyra.json` | the southwest ramp reaches no hold |
-| `sanliurfa.json` | holds for 22 reach no ramp |
-| `taftanaz.json` | holds for 28 reach no ramp |
+| `palmachim.json` | no hold on 03L/21R joins a ramp |
 | `tel_nof.json` | no hold serves 15L/33R |
 
-When a ramp cannot reach the holds of the end in use, `route_to_runway` finds
-no route and Ground cannot give a taxi route to that end.
+`route_to_runway` sends a departure to the holds within 700 m of the end's
+threshold, failing that to the end's farther holds, failing that to any hold
+along the strip, and Tower then has it backtrack for the full length. So a
+ramp is only stuck when no hold on the strip joins it: then Ground cannot give
+a taxi route to that runway.
 
 ## Campaign airfields with no file
 
@@ -208,7 +200,6 @@ These were built and then dropped:
 
 | Field | Campaign | Why |
 |---|---|---|
-| Aleppo | Levant | Its network joins up only across an OSM runway DCS lacks (09L/27R). Without that runway, the holds near the thresholds cannot be reached, so the Rust route fails. |
 | Herzliya | Levant | no holds (no taxiway meets the runway) |
 | KingsField | Levant | no holds |
 | H4 Emergency | Levant | 4 nodes; DCS parking is 585 m from them |
@@ -243,9 +234,10 @@ test.
 - **DCS's own runway names do not always match.** `getRunways` gives one name
   per strip with no L/R (Chukurova "3" and "21"). At some multi-runway Syria
   fields the name is not the strip's designator: Ben Gurion's 29° strip is
-  called "30". The files use the designators. The bflib side (`atis.rs`) works
-  from DCS's names, so at multi-runway fields it can name an end differently
-  from these files.
+  called "30". The files use the designators. bflib lays the runways out from
+  their geometry (`atis.rs` `end_geometry`) and bfdb pairs a file's ends with
+  DCS's by heading, so a wrong DCS name does not matter to the spoken ATC; the
+  older text ATIS still uses DCS's names.
 - **Threshold offsets.** OSM and DCS thresholds differ by up to 317 m at
   Anapa, 312 m at Beirut, 296 m at Mozdok, 199 m at Tbilisi and 188 m at
   Mineralnye Vody. The campaign does not call `Airport::align` for these
@@ -306,6 +298,7 @@ Each file was built with `--out bfdb/data/atc/<file>` and these arguments. "(+ i
 | `zarqa.json` | Zarqa | Zarqa | `32.0100,36.1186,32.0415,36.1688` | `--campaign --prune --snap 15 --icao OJ38 --runways 10L/28R --rename 10L=10,28R=28 --elev-ft 2139` |
 | `al_dumayr.json` | Al-Dumayr | Al Dumayr | `33.5905,36.7188,33.6289,36.7794` | `--campaign --prune --snap 15 --icao OS61 --runways 06/24 --ref 30303602=06/24 --elev-ft 2067` |
 | `al_qusayr.json` | Al Qusayr | Al Qusayr | `34.5536,36.5411,34.5849,36.6018` | `--campaign --prune --snap 15 --icao OS70 --runways 10/28 --elev-ft 1729` |
+| `aleppo.json` | Aleppo | Aleppo | `36.160,37.180,36.200,37.265` | `--campaign --prune --snap 15 --icao OSAP --runways 09R/27L --rename 09R=09,27L=27 --elev-ft 1276` |
 | `an_nasiriyah.json` | An Nasiriyah | An Nasiriyah | `33.8970,36.8403,33.9403,36.8913` | `--campaign --prune --snap 15 --icao OS64 --runways 04/22 --ref 102584197=04/22 --elev-ft 2737` |
 | `bassel_al_assad.json` | Bassel Al-Assad | Bassel Al Assad | `35.3784,35.9312,35.4263,35.9674` | `--campaign --prune --snap 15 --icao OSLK --runways 17L/35R,17R/35L --elev-ft 94` |
 | `beirut_rafic_hariri.json` | Beirut-Rafic Hariri | Beirut-Rafic Hariri | `33.7898,35.4633,33.8543,35.5137` | `--campaign --prune --snap 15 --icao OLBA --runways 16/34,03/21,17/35 --elev-ft 39` |

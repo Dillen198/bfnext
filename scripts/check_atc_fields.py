@@ -7,7 +7,8 @@ end of the same strip, pointing the other way, a runway length away); every
 runway end has a hold-short point Ground can send a departure to; there are
 ramps; and the taxi network joins the ramps to those holds, the way
 `Airport::route_to_runway` walks it (from the node nearest the ramp, within
-1 km, to the end's holds within 700 m of its threshold if it has any). It also flags two files that would answer to the same campaign field
+1 km, to the end's holds within 700 m of its threshold, failing that to the
+end's farther holds, failing that to any hold along the strip). It also flags two files that would answer to the same campaign field
 name (`Airport::is_named` matches either way round).
 
     python scripts/check_atc_fields.py [DIR]
@@ -109,18 +110,22 @@ def check(f):
     # ── holds: every runway end can be departed from ────────────────────
     if not holds:
         fail.append("no hold-short points")
-    # The holds Ground sends a departure from each end to, the way
-    # `route_to_runway` picks them: those within 700 m of the threshold if
-    # there are any, else all of that end's.
-    ends_served = {}
+    # The holds Ground can send a departure from each end to, the way
+    # `route_to_runway` tries them: those within 700 m of the threshold, then
+    # the end's farther ones, then any along the strip (Tower then has it
+    # backtrack). The nearest tier it reaches is the one it uses, so an end is
+    # reachable when any of its strip's holds is.
+    own = {}
     for h in holds:
-        ends_served.setdefault((h["runway"], h["nearEnd"]), []).append(h)
-    for k, hs in ends_served.items():
-        near = [h for h in hs if h["fromThrM"] < 700]
-        ends_served[k] = [h["node"] for h in (near or hs)]
+        own.setdefault((h["runway"], h["nearEnd"]), []).append(h)
+    ends_served = {}
     for r in rws:
-        if (r["pair"], r["name"]) not in ends_served:
+        k = (r["pair"], r["name"])
+        if k not in own:
             warn.append(f"no hold serves {r['name']}")
+        strip = [h["node"] for h in holds if h["runway"] == r["pair"]]
+        if strip:
+            ends_served[k] = strip
 
     # ── ramps, and the ramps joined to the holds ────────────────────────
     if not ramps:

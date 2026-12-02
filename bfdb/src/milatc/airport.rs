@@ -869,26 +869,28 @@ impl Airport {
         avoid: &[(P2, f64)],
     ) -> Option<TaxiRoute> {
         let rwy = self.runway(runway)?;
-        let mut cands: Vec<usize> = self
-            .holds
-            .iter()
-            .enumerate()
-            .filter(|(_, h)| {
-                h.pair == rwy.pair && h.near_end == rwy.name && h.from_thr < 700.
-            })
-            .map(|(i, _)| i)
-            .collect();
-        if cands.is_empty() {
-            cands = self
+        // Farther holds are tried when the nearer ones cannot be reached
+        // (a network that joins up only past them): those of this end near
+        // the threshold, then all of this end's, then any along the strip.
+        let tiers: [&dyn Fn(&Hold) -> bool; 3] = [
+            &|h| h.near_end == rwy.name && h.from_thr < 700.,
+            &|h| h.near_end == rwy.name,
+            &|_| true,
+        ];
+        let (path, cands) = tiers.iter().find_map(|keep| {
+            let cands: Vec<usize> = self
                 .holds
                 .iter()
                 .enumerate()
-                .filter(|(_, h)| h.pair == rwy.pair && h.near_end == rwy.name)
+                .filter(|(_, h)| h.pair == rwy.pair && keep(h))
                 .map(|(i, _)| i)
                 .collect();
-        }
-        let goals: Vec<usize> = cands.iter().map(|&i| self.holds[i].node).collect();
-        let (path, _) = self.shortest(from, &goals, avoid)?;
+            let goals: Vec<usize> = cands.iter().map(|&i| self.holds[i].node).collect();
+            if goals.is_empty() {
+                return None;
+            }
+            self.shortest(from, &goals, avoid).map(|(path, _)| (path, cands))
+        })?;
         let last = *path.last()?;
         let hold = cands.into_iter().find(|&i| self.holds[i].node == last);
         let mut r = self.describe(path, hold);
@@ -1091,6 +1093,30 @@ mod tests {
         // the hold is on the ramp's (south, i.e. right of 06R) side
         let (_, cross) = a.runway("06R").unwrap().frame(a.node(h.node));
         assert!(cross > 0., "hold on the south side, cross {cross}");
+    }
+
+    #[test]
+    fn unreachable_near_holds_fall_back_to_farther_ones() {
+        let mut a = andersen();
+        let ramp = a.ramps.iter().find(|r| r.name == "south ramp").unwrap().p;
+        // cut every hold near 06R's threshold off the network
+        let near: Vec<usize> = a
+            .holds
+            .iter()
+            .filter(|h| h.near_end == "06R" && h.from_thr < 700.)
+            .map(|h| h.node)
+            .collect();
+        assert!(!near.is_empty());
+        let edges = a.edges.clone();
+        for adj in a.adj.iter_mut() {
+            adj.retain(|&ei| {
+                !near.contains(&edges[ei].a) && !near.contains(&edges[ei].b)
+            });
+        }
+        let r = a.route_to_runway(ramp, "06R").expect("a farther hold");
+        let h = &a.holds[r.hold.expect("ends at a hold")];
+        assert_eq!(h.pair, a.runway("06R").unwrap().pair);
+        assert!(!near.contains(&h.node));
     }
 
     #[test]

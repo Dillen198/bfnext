@@ -1378,16 +1378,29 @@ impl Controller {
         }
     }
 
+    /// "backtrack approved, " for a departure holding short more than 700 m
+    /// down the runway (where the only holds it could reach are), so it
+    /// takes the full length.
+    fn backtrack(&self, f: &Flight, runway: &str) -> &'static str {
+        match self.ap.runway(runway).map(|r| r.frame(f.ac.p)) {
+            Some((along, cross)) if along > 700. && cross.abs() < 300. => {
+                "backtrack approved, "
+            }
+            _ => "",
+        }
+    }
+
     fn takeoff_clearance(&self, f: &Flight, runway: &str, now: f64) -> String {
         let wake = self.wake_departing(f, runway, now);
+        let bt = self.backtrack(f, runway);
         let mut t = format!(
-            "{}, {wake}{}, runway {runway}, cleared for takeoff.",
+            "{}, {wake}{}, runway {runway}, {bt}cleared for takeoff.",
             f.call,
             self.wind()
         );
         if f.squawk.is_none() && self.has(Pos::Departure) {
             t = format!(
-                "{}, {wake}{}, runway {runway}, cleared for takeoff, fly runway heading, climb and maintain {}.",
+                "{}, {wake}{}, runway {runway}, {bt}cleared for takeoff, fly runway heading, climb and maintain {}.",
                 f.call,
                 self.wind(),
                 alt(self.ap.departure.initial_alt_ft)
@@ -2644,8 +2657,11 @@ impl Controller {
                 f.set_phase(Phase::TakeoffCleared, now);
             }
             Some(why) if why == "departing traffic" => {
-                let t =
-                    format!("{}, {fac}, runway {rwy}, line up and wait, {why}.", f.call);
+                let bt = self.backtrack(f, &rwy);
+                let t = format!(
+                    "{}, {fac}, runway {rwy}, {bt}line up and wait, {why}.",
+                    f.call
+                );
                 self.say(f, pos, t, now, out);
                 f.takeoff_waiting = true;
                 f.set_phase(Phase::LinedUp, now);
@@ -4028,6 +4044,22 @@ mod tests {
             let rr = w.say(2, Pos::Ground, "Andersen Ground, Viper 11, radio check");
             assert!(!rr.is_empty(), "{rr:?}");
         }
+    }
+
+    #[test]
+    fn a_hold_far_down_the_runway_backtracks() {
+        let mut w = World::new();
+        let r = w.c.ap.runway("06R").unwrap().clone();
+        // beside the runway, 1500 m from 06R's threshold
+        w.put(1, r.thr.offset(r.hdg, 1500.).offset(r.hdg + 90., 80.), 612, 0., 0., true);
+        w.tick();
+        let f = w.c.flights.get(&1).expect("a flight");
+        assert_eq!(w.c.backtrack(f, "06R"), "backtrack approved, ");
+        // and at the threshold, none
+        w.put(1, r.thr.offset(r.hdg, 100.).offset(r.hdg + 90., 80.), 612, 0., 0., true);
+        w.tick();
+        let f = w.c.flights.get(&1).expect("a flight");
+        assert_eq!(w.c.backtrack(f, "06R"), "");
     }
 
     #[test]
