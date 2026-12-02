@@ -210,6 +210,7 @@ They do not cover the DCS runtime (spawns, events, F10 menus, slots), real Disco
 | 9A.6 | Execute objective action | Select defend/capture on friendly objective | Action group spawns at/near selected objective | |
 | 9A.7 | Point cost deducted | Use action with `cost > 0` | Player points decrease by cost amount | |
 | 9A.8 | Insufficient points | Try action with cost > current points | Action refused; message shown; no group spawned | |
+| 9A.9 | Refresh the Actions menu | Open `Actions>>`, fly 20 km, then pick `Actions` → `Refresh this menu`; separately edit and delete a map mark | Refresh rebuilds the menu in place with new bearings/ranges and current JTACs/guns, no duplicate `Actions` folder; editing or deleting a mark collapses the menu back to `Actions>>` | |
 
 ### 9B. Cargo Menu
 

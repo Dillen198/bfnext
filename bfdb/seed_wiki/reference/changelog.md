@@ -6,6 +6,15 @@ differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
+## v3.11 — unreleased
+
+**Refresh the Actions menu**
+- `F10 → Actions` now has a **Refresh this menu** entry at the top. The menu
+  was built once when you opened it, so the bearings and ranges to your
+  marks, and the JTACs and guns it offered, went stale as you flew. Refresh
+  rebuilds it on the spot. Editing or deleting a map mark now resets the
+  menu too, not just adding one.
+
 ## v3.10 — December 2, 2026
 
 **Real weather is back**

@@ -2181,7 +2181,11 @@ fn handle_event(
                 ctx.db.note_air_defence_fire(&uid, start_ts);
             }
         }
-        Event::MarkAdded(MarkPanel { initiator: Some(unit), .. }) => {
+        // A mark added, edited or deleted changes the Actions menu's mark
+        // list: collapse it, so it is built afresh when next opened.
+        Event::MarkAdded(MarkPanel { initiator: Some(unit), .. })
+        | Event::MarkChange(MarkPanel { initiator: Some(unit), .. })
+        | Event::MarkRemoved(MarkPanel { initiator: Some(unit), .. }) => {
             let oid = unit.object_id()?;
             if let Some(slot) = ctx.db.ephemeral.get_slot_by_object_id(&oid) {
                 let slot = *slot;

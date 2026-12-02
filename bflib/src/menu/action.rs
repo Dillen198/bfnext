@@ -719,6 +719,19 @@ fn side_has_artillery(ctx: &Context, side: Side) -> bool {
         .unwrap_or(false)
 }
 
+/// The Actions menu's title for its "Refresh" entry.
+pub(crate) const REFRESH_ACTIONS: &str = "Refresh this menu";
+
+/// "Refresh this menu": build the Actions menu again where it is. It is
+/// built once, when it is opened, so its mark list, the bearings and ranges
+/// on it, and the JTACs and guns it offers went stale until the player
+/// dropped a new mark.
+fn refresh_action_menu(lua: MizLua, arg: ArgTriple<Ucid, GroupId, SlotId>) -> Result<()> {
+    let mc = MissionCommands::singleton(lua)?;
+    mc.remove_submenu_for_group(arg.snd, GroupSubMenu::from(vec!["Actions".into()]))?;
+    add_action_menu(lua, arg)
+}
+
 fn add_action_menu(lua: MizLua, arg: ArgTriple<Ucid, GroupId, SlotId>) -> Result<()> {
     let mut entered = crate::Entered::enter(lua)?;
     let ctx = &mut *entered;
@@ -1184,6 +1197,12 @@ fn add_action_menu(lua: MizLua, arg: ArgTriple<Ucid, GroupId, SlotId>) -> Result
         Ok(())
     };
     let mut p = Pager::new(arg.snd, root);
+    p.command(
+        &mc,
+        REFRESH_ACTIONS.into(),
+        refresh_action_menu,
+        ArgTriple { fst: arg.fst, snd: arg.snd, trd: arg.trd },
+    )?;
     for (name, action) in actions {
         let title = if action.cost > 0 {
             String::from(format_compact!("{name}({} pts)", action.cost))
