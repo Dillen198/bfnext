@@ -289,8 +289,21 @@ class BFWeather(Extension):
         if not os.path.exists(output) or os.path.getsize(output) == 0:
             raise BFWeatherException(f"bftools reported success but {output} is missing or empty")
 
-    @override
+    # DCSServerBot 3.0.5 renamed the hook the bot calls before a mission
+    # loads: beforeMissionLoad(filename) became modify_mission(filename, *,
+    # preset). Each bot calls only its own name, so both are defined here.
+
+    async def modify_mission(self, filename: str, *,
+                             preset: dict | list | str | None = None) -> tuple[str, bool]:
+        # 3.0.5+: `filename` is the bot's temp copy of the mission; the bot
+        # makes the writable mission from it itself. `preset` is for MizEdit.
+        return await self._rebuild(filename, writable=False)
+
     async def beforeMissionLoad(self, filename: str) -> tuple[str, bool]:
+        # before 3.0.5
+        return await self._rebuild(filename, writable=True)
+
+    async def _rebuild(self, filename: str, *, writable: bool) -> tuple[str, bool]:
         if not self.is_available():
             return filename, False
         tmpfd, tmpname = tempfile.mkstemp(suffix='.miz')
@@ -301,7 +314,7 @@ class BFWeather(Extension):
             # proof step: make sure the rebuilt mission actually parses
             # before it ever touches the live mission slot
             await asyncio.to_thread(MizFile, tmpname)
-            new_filename = utils.create_writable_mission(filename)
+            new_filename = utils.create_writable_mission(filename) if writable else filename
             await asyncio.to_thread(shutil.copy2, tmpname, new_filename)
             self.log.info(f"{self.name}: applied live weather/time to {new_filename}.")
             return new_filename, True

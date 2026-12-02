@@ -75,3 +75,49 @@ def test_window_parser(ext_mod):
     assert p('14-24') == '14-24'
     for bad in ('', '7', '7-7', '24:30-3', '7:60-9', 'a-b', '7-14-20'):
         assert p(bad) is None, bad
+
+
+# The bot hook that rebuilds the mission: DCSServerBot 3.0.5 calls
+# modify_mission() on its own temp copy, older bots call beforeMissionLoad().
+def _fake_rebuild(ext_mod, monkeypatch, tmp_path):
+    ext = ext_mod.BFWeather(None, {})
+    monkeypatch.setattr(ext, 'is_available', lambda: True)
+
+    def run(output):
+        with open(output, 'wb') as f:
+            f.write(b'rebuilt')
+    monkeypatch.setattr(ext, '_run_bftools', run)
+    monkeypatch.setattr(ext_mod, 'MizFile', lambda _f: None)
+    writable = tmp_path / 'LEVANT_modified.miz'
+    monkeypatch.setattr(ext_mod.utils, 'create_writable_mission',
+                        lambda _f: str(writable), raising=False)
+    mission = tmp_path / 'LEVANT.miz'
+    mission.write_bytes(b'template')
+    return ext, mission, writable
+
+
+def test_modify_mission_rewrites_the_bots_copy(ext_mod, monkeypatch, tmp_path):
+    import asyncio
+    ext, mission, writable = _fake_rebuild(ext_mod, monkeypatch, tmp_path)
+    assert asyncio.run(ext.modify_mission(str(mission), preset=None)) == (str(mission), True)
+    assert mission.read_bytes() == b'rebuilt'
+    assert not writable.exists()
+
+
+def test_before_mission_load_for_older_bots(ext_mod, monkeypatch, tmp_path):
+    import asyncio
+    ext, mission, writable = _fake_rebuild(ext_mod, monkeypatch, tmp_path)
+    assert asyncio.run(ext.beforeMissionLoad(str(mission))) == (str(writable), True)
+    assert writable.read_bytes() == b'rebuilt'
+    assert mission.read_bytes() == b'template'
+
+
+def test_failed_rebuild_keeps_the_mission(ext_mod, monkeypatch, tmp_path):
+    import asyncio
+    ext, mission, _ = _fake_rebuild(ext_mod, monkeypatch, tmp_path)
+
+    def boom(_output):
+        raise ext_mod.BFWeatherException('no METAR')
+    monkeypatch.setattr(ext, '_run_bftools', boom)
+    assert asyncio.run(ext.modify_mission(str(mission))) == (str(mission), False)
+    assert mission.read_bytes() == b'template'
