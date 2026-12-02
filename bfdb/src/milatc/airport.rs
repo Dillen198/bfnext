@@ -346,6 +346,9 @@ impl RwyEnd {
     }
 }
 
+/// A runway end as DCS reports it: designator, threshold, true heading.
+pub(crate) type DcsEnd = (String, P2, f64);
+
 pub(crate) fn direction_of(name: &str) -> &str {
     let n = name.trim_end_matches(|c: char| c.is_alphabetic());
     n
@@ -588,14 +591,15 @@ impl Airport {
     }
 
     /// Shift the file's geometry onto DCS's. `dcs` is each runway end DCS
-    /// reports, by designator, with its threshold. Each is paired with the
-    /// file's runway end of the same direction nearest to it (so parallels
-    /// that DCS names the other way round, "06L" for "06R", still match),
-    /// and the median shift is applied. Returns the shift, metres, or `None`
+    /// reports: its designator, threshold and true landing heading. Each is
+    /// paired with the file's runway end pointing the same way (within 20
+    /// degrees) nearest to it, whatever DCS calls it: parallels it names the
+    /// other way round ("06L" for "06R") and a strip it misnames ("30" for an
+    /// 03) still match. The median shift is applied. Returns the shift, metres, or `None`
     /// when no runway could be paired or the two disagree by more than a few
     /// hundred metres (the wrong airfield, or a terrain that is not built
     /// from real data).
-    pub(crate) fn align(&mut self, dcs: &[(String, P2)]) -> Option<f64> {
+    pub(crate) fn align(&mut self, dcs: &[DcsEnd]) -> Option<f64> {
         let d = self.alignment(dcs)?;
         let mag = d.dist(P2::default());
         if mag > 400. {
@@ -619,16 +623,13 @@ impl Airport {
     }
 
     /// Each DCS runway end with the file's end it matches (index, DCS threshold).
-    fn pairs(&self, dcs: &[(String, P2)]) -> Vec<(usize, P2)> {
+    fn pairs(&self, dcs: &[DcsEnd]) -> Vec<(usize, P2)> {
         dcs.iter()
-            .filter_map(|(name, p)| {
-                let dir = direction_of(name);
+            .filter_map(|(_, p, hdg)| {
                 self.runways
                     .iter()
                     .enumerate()
-                    .filter(|(_, r)| {
-                        r.direction() == dir || r.name.eq_ignore_ascii_case(name)
-                    })
+                    .filter(|(_, r)| angdiff(r.hdg, *hdg).abs() <= 20.)
                     .min_by(|a, b| a.1.thr.dist(*p).total_cmp(&b.1.thr.dist(*p)))
                     .map(|(i, _)| (i, *p))
             })
@@ -636,7 +637,7 @@ impl Airport {
     }
 
     /// The shift that puts the file on DCS (median over the runway ends).
-    pub(crate) fn alignment(&self, dcs: &[(String, P2)]) -> Option<P2> {
+    pub(crate) fn alignment(&self, dcs: &[DcsEnd]) -> Option<P2> {
         let pairs = self.pairs(dcs);
         if pairs.is_empty() {
             return None;
@@ -1118,7 +1119,7 @@ mod tests {
         let mut a = andersen();
         let shift = P2::new(30., -20.);
         // DCS calls 06L "06R" and the other way round
-        let dcs: Vec<(String, P2)> = a
+        let dcs: Vec<DcsEnd> = a
             .runways
             .iter()
             .map(|r| {
@@ -1129,7 +1130,11 @@ mod tests {
                     "24R" => "24L",
                     n => n,
                 };
-                (swapped.to_string(), P2::new(r.thr.n + shift.n, r.thr.e + shift.e))
+                (
+                    swapped.to_string(),
+                    P2::new(r.thr.n + shift.n, r.thr.e + shift.e),
+                    r.hdg,
+                )
             })
             .collect();
         let m = a.align(&dcs).expect("aligned");
@@ -1149,10 +1154,10 @@ mod tests {
     fn alignment_shifts_the_network() {
         let mut a = andersen();
         let before = a.node(0);
-        let dcs: Vec<(String, P2)> = a
+        let dcs: Vec<DcsEnd> = a
             .runways
             .iter()
-            .map(|r| (r.name.clone(), P2::new(r.thr.n + 30., r.thr.e - 20.)))
+            .map(|r| (r.name.clone(), P2::new(r.thr.n + 30., r.thr.e - 20.), r.hdg))
             .collect();
         let mag = a.align(&dcs).unwrap();
         assert!((mag - 36.06).abs() < 0.1);
@@ -1160,12 +1165,32 @@ mod tests {
         assert!((after.n - before.n - 30.).abs() < 1e-6);
         // a wildly different "Andersen" is refused
         let mut b = andersen();
-        let far: Vec<(String, P2)> = b
+        let far: Vec<DcsEnd> = b
             .runways
             .iter()
-            .map(|r| (r.name.clone(), P2::new(r.thr.n + 5000., r.thr.e)))
+            .map(|r| (r.name.clone(), P2::new(r.thr.n + 5000., r.thr.e), r.hdg))
             .collect();
         assert!(b.align(&far).is_none());
+    }
+
+    #[test]
+    fn a_misnamed_dcs_runway_still_pairs_by_heading() {
+        // DCS calls every end "30": the names say nothing, the headings do
+        let mut a = andersen();
+        let before: Vec<P2> = a.runways.iter().map(|r| r.thr).collect();
+        let dcs: Vec<DcsEnd> = a
+            .runways
+            .iter()
+            .map(|r| ("30".to_string(), P2::new(r.thr.n + 30., r.thr.e - 20.), r.hdg))
+            .collect();
+        let mag = a.align(&dcs).unwrap();
+        assert!((mag - 36.06).abs() < 0.1, "{mag}");
+        for (r, b) in a.runways.iter().zip(&before) {
+            assert!((r.thr.n - b.n - 30.).abs() < 1e-6, "{}", r.name);
+        }
+        // and an end pointing nowhere near any runway pairs with none
+        let lost: Vec<DcsEnd> = vec![("06".into(), before[0], 150.)];
+        assert!(a.alignment(&lost).is_none());
     }
 
     #[test]

@@ -943,6 +943,7 @@ A `cfg.dismount` type (BTR-82A, BMP-2, M-2 Bradley, ...). See `bflib/src/db/carr
 | 32.13 | Control: field lost | RTB to a field, then let it come under threat or be captured | Control says so and recommends the next best field | |
 | 32.14 | GCI RTB | On GCI: "Magic, <callsign>, RTB" | "Contact Sentry Control 299.0 for your recovery" | |
 | 32.15 | ATIS status | Tune a field's ATIS when it has no fuel, or is under threat | The broadcast says "Rearm available, no fuel" / "Caution, field under threat" | |
+| 32.16 | Multi-runway field | At Ben Gurion (or another field with several runways), call Ground for taxi, then Tower | The runway you are given lies the way the F10 map shows it, and the taxi route ends at its threshold; bfdb's log shows `taxi network aligned to DCS (N m shift)` with N under ~300 | |
 
 ---
 

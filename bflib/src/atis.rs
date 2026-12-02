@@ -664,10 +664,12 @@ fn true_axis(course_deg: f64, want: f64) -> f64 {
 
 /// Every runway end of an airbase with its threshold, for the campaign's full
 /// ATC (bfdb's `milatc`), which works from the field's geometry. A runway
-/// shorter than 300 m (a helipad strip) is left out.
+/// shorter than 300 m (a helipad strip) is left out. `main_hdg` is the
+/// terrain's own true heading for the field's main runway, if known.
 pub(crate) fn runway_end_geometry(
     lua: MizLua,
     airbase_id: &DcsOid<ClassAirbase>,
+    main_hdg: Option<f64>,
     magvar_deg: f64,
 ) -> Vec<EndGeometry> {
     let Ok(ab) = Airbase::get_instance(lua, airbase_id) else {
@@ -676,7 +678,7 @@ pub(crate) fn runway_end_geometry(
     let Ok(runways) = ab.get_runways() else {
         return vec![];
     };
-    let mut out = vec![];
+    let mut raw = vec![];
     for rwy in runways {
         let Ok(rwy) = rwy else { continue };
         let (Ok(course), Ok(c), Ok(len), Ok(width)) =
@@ -687,20 +689,138 @@ pub(crate) fn runway_end_geometry(
         if len < 300.0 {
             continue;
         }
-        let c1 = course.to_degrees().rem_euclid(360.0);
-        let parts = name_parts(rwy.name().ok().as_deref().map(|n| n.as_str()));
-        for (want, name) in end_labels(&parts, c1, magvar_deg) {
-            let h = true_axis(c1, want);
-            let r = h.to_radians();
+        raw.push(RawRunway {
+            course_deg: course.to_degrees().rem_euclid(360.0),
+            parts: name_parts(rwy.name().ok().as_deref().map(|n| n.as_str())),
+            cx: c.0.x,
+            cz: c.0.z,
+            len,
+            width,
+        });
+    }
+    end_geometry(&raw, main_hdg, magvar_deg)
+}
+
+/// One runway as `getRunways` reports it.
+struct RawRunway {
+    /// `course`, degrees, with the terrain's sign.
+    course_deg: f64,
+    /// Its name's designators, which DCS does not always get right.
+    parts: Vec<compact_str::CompactString>,
+    /// Centre, DCS x (north) and z (east), metres.
+    cx: f64,
+    cz: f64,
+    len: f64,
+    width: f64,
+}
+
+/// The difference between two lines (a runway either way), 0-90 degrees.
+fn line_diff(a: f64, b: f64) -> f64 {
+    let d = angle_diff(a, b);
+    d.min(180.0 - d)
+}
+
+/// Whether a field's `course` values mean what they say (+1) or their
+/// negation (-1), the sign differing between terrains. Decided by the
+/// terrain's own heading for the main runway: the sign that lines one of the
+/// field's runways up with it. `None` when that heading is not known or
+/// neither sign matches it.
+fn course_sign(courses: &[f64], main_hdg: Option<f64>) -> Option<f64> {
+    let main = main_hdg?;
+    let off = |s: f64| {
+        courses.iter().map(|c| line_diff(s * c, main)).fold(f64::INFINITY, f64::min)
+    };
+    let (plus, minus) = (off(1.0), off(-1.0));
+    let (s, best) = if plus <= minus { (1.0, plus) } else { (-1.0, minus) };
+    (best <= 5.0).then_some(s)
+}
+
+/// DCS's designator for a runway end landing on `hdg_true`, if one of the
+/// runway's names is within 30 degrees of the end's magnetic heading (so
+/// "13L" keeps its letter). A name DCS got wrong ("30" on a strip that lies
+/// 029) matches neither end.
+fn named_end(
+    parts: &[compact_str::CompactString],
+    hdg_true: f64,
+    magvar_deg: f64,
+) -> Option<compact_str::CompactString> {
+    let m = true_to_magnetic(hdg_true, magvar_deg);
+    parts
+        .iter()
+        .filter_map(|p| part_num(p).map(|n| (angle_diff(n as f64 * 10.0, m), p)))
+        .filter(|(d, _)| *d <= 30.0)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, p)| p.clone())
+}
+
+/// The other end's designator: "12" -> "30", "13L" -> "31R".
+fn reciprocal(name: &str) -> Option<compact_str::CompactString> {
+    let n = part_num(name)?;
+    let r = ((n + 18 - 1) % 36) + 1;
+    let side = match name.trim().chars().last() {
+        Some('L' | 'l') => "R",
+        Some('R' | 'r') => "L",
+        Some('C' | 'c') => "C",
+        _ => "",
+    };
+    Some(format_compact!("{r:02}{side}"))
+}
+
+/// Both ends of a runway lying `h0`/`h0 + 180` true: DCS's designators where
+/// they fit, an end's reciprocal where only the other end's fits, else the
+/// number for the heading.
+fn end_pair_labels(
+    parts: &[compact_str::CompactString],
+    h0: f64,
+    magvar_deg: f64,
+) -> [compact_str::CompactString; 2] {
+    let h1 = (h0 + 180.0).rem_euclid(360.0);
+    let (a, b) = (named_end(parts, h0, magvar_deg), named_end(parts, h1, magvar_deg));
+    let num =
+        |h: f64| format_compact!("{:02}", rwy_num_for(true_to_magnetic(h, magvar_deg)));
+    let a2 = a
+        .clone()
+        .or_else(|| b.as_deref().and_then(reciprocal))
+        .unwrap_or_else(|| num(h0));
+    let b2 = b.or_else(|| a.as_deref().and_then(reciprocal)).unwrap_or_else(|| num(h1));
+    [a2, b2]
+}
+
+/// The ends of a field's runways. The direction of each runway comes from
+/// its `course` with the sign the terrain uses, and its names follow from
+/// that; only when the sign cannot be told are the designators trusted to
+/// pick the direction, as before.
+fn end_geometry(
+    runways: &[RawRunway],
+    main_hdg: Option<f64>,
+    magvar_deg: f64,
+) -> Vec<EndGeometry> {
+    let courses: Vec<f64> = runways.iter().map(|r| r.course_deg).collect();
+    let sign = course_sign(&courses, main_hdg);
+    let mut out = vec![];
+    for r in runways {
+        let ends: Vec<(f64, compact_str::CompactString)> = match sign {
+            Some(s) => {
+                let h0 = (s * r.course_deg).rem_euclid(360.0);
+                let [a, b] = end_pair_labels(&r.parts, h0, magvar_deg);
+                vec![(h0, a), ((h0 + 180.0).rem_euclid(360.0), b)]
+            }
+            None => end_labels(&r.parts, r.course_deg, magvar_deg)
+                .into_iter()
+                .map(|(want, name)| (true_axis(r.course_deg, want), name))
+                .collect(),
+        };
+        for (h, name) in ends {
+            let rad = h.to_radians();
             // the threshold is half a runway back from the centre, against
             // the landing direction
             out.push(EndGeometry {
                 name,
                 hdg_true: h,
-                thr_x: c.0.x - r.cos() * len / 2.0,
-                thr_z: c.0.z - r.sin() * len / 2.0,
-                length_m: len,
-                width_m: width,
+                thr_x: r.cx - rad.cos() * r.len / 2.0,
+                thr_z: r.cz - rad.sin() * r.len / 2.0,
+                length_m: r.len,
+                width_m: r.width,
             });
         }
     }
@@ -1468,9 +1588,14 @@ pub(crate) fn query_atc(
                 active_runway(lua, ab_id, wx.wind_from_deg, wx.wind_speed_kts, magvar)
             })
             .map(|r| r.to_string());
-        // The same ends with their thresholds, true, for the full ATC.
+        // The same ends with their thresholds, true, for the full ATC. The
+        // terrain's main-runway heading settles which way the runways lie.
+        let main_hdg = (!is_carrier)
+            .then(|| nearest_airdrome(pos.x, pos.y))
+            .flatten()
+            .and_then(|a| a.rwy_heading_deg);
         let ends: Vec<AtcRunway> = ab
-            .map(|ab_id| runway_end_geometry(lua, ab_id, magvar))
+            .map(|ab_id| runway_end_geometry(lua, ab_id, main_hdg, magvar))
             .unwrap_or_default()
             .into_iter()
             .map(|e| {
@@ -1641,5 +1766,68 @@ mod tests {
         assert_eq!(heading_deg(359.6), 360);
         assert_eq!(theatre_magvar_deg("Caucasus"), Some(6.5));
         assert_eq!(theatre_magvar_deg("NoSuchMap"), None);
+    }
+
+    fn rwy(course_deg: f64, name: &str) -> RawRunway {
+        RawRunway {
+            course_deg,
+            parts: name_parts(Some(name)),
+            cx: 0.0,
+            cz: 0.0,
+            len: 3000.0,
+            width: 45.0,
+        }
+    }
+
+    fn ends(e: &[EndGeometry]) -> Vec<(std::string::String, i64)> {
+        e.iter().map(|e| (e.name.to_string(), e.hdg_true.round() as i64)).collect()
+    }
+
+    #[test]
+    fn a_misnamed_runway_keeps_its_direction() {
+        // a strip lying 029/209 true that DCS calls "30", beside a 116/296
+        // strip it calls "12"; the terrain says the main runway is 116
+        let rs = [rwy(29.0, "30"), rwy(116.0, "12")];
+        let e = end_geometry(&rs, Some(116.0), 5.0);
+        assert_eq!(
+            ends(&e),
+            vec![
+                ("02".into(), 29),
+                ("20".into(), 209),
+                ("12".into(), 116),
+                ("30".into(), 296),
+            ]
+        );
+        // the threshold of 02 is south-west of the centre
+        assert!(e[0].thr_x < 0.0 && e[0].thr_z < 0.0);
+        // before, "30" turned the first strip round to 331/151
+        let old = end_geometry(&rs, None, 5.0);
+        assert_eq!(old[0].hdg_true.round(), 331.0);
+    }
+
+    #[test]
+    fn the_terrains_sign_is_used() {
+        // a terrain whose courses come negated: -050 is a 050/230 runway
+        let e = end_geometry(&[rwy(310.0, "05-23")], Some(230.0), 6.5);
+        assert_eq!(ends(&e), vec![("05".into(), 50), ("23".into(), 230)]);
+        // and a designator with a letter keeps it
+        let e = end_geometry(&[rwy(132.0, "13L-31R")], Some(132.0), 2.0);
+        assert_eq!(ends(&e), vec![("13L".into(), 132), ("31R".into(), 312)]);
+    }
+
+    #[test]
+    fn reciprocals() {
+        assert_eq!(reciprocal("12").as_deref(), Some("30"));
+        assert_eq!(reciprocal("13L").as_deref(), Some("31R"));
+        assert_eq!(reciprocal("36").as_deref(), Some("18"));
+        assert_eq!(reciprocal("18C").as_deref(), Some("36C"));
+    }
+
+    #[test]
+    fn course_sign_needs_a_match() {
+        assert_eq!(course_sign(&[40.0], Some(40.0)), Some(1.0));
+        assert_eq!(course_sign(&[320.0], Some(220.0)), Some(-1.0));
+        assert_eq!(course_sign(&[40.0], Some(90.0)), None);
+        assert_eq!(course_sign(&[40.0], None), None);
     }
 }

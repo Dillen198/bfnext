@@ -3824,8 +3824,8 @@ mod tests {
     impl World {
         fn new() -> Self {
             let mut ap = Airport::from_json(BUILTIN_ANDERSEN).unwrap();
-            let dcs: Vec<(String, P2)> =
-                ap.runways.iter().map(|r| (r.name.clone(), r.thr)).collect();
+            let dcs: Vec<crate::milatc::airport::DcsEnd> =
+                ap.runways.iter().map(|r| (r.name.clone(), r.thr, r.hdg)).collect();
             ap.align(&dcs).unwrap();
             let f = field(&ap);
             let mut c = Controller::new(ap, CtlCfg::default());

@@ -78,11 +78,12 @@ impl Facility for Airfield {
             return vec![];
         };
         if self.ctl.ap.aligned.is_none() && !self.align_tried {
-            let dcs: Vec<(String, P2)> = field
+            let dcs: Vec<super::airport::DcsEnd> = field
                 .runways
                 .iter()
                 .filter_map(|r| {
-                    Some((r.name.clone(), self.ctl.ap.local(r.thr_lat?, r.thr_lon?)))
+                    let p = self.ctl.ap.local(r.thr_lat?, r.thr_lon?);
+                    Some((r.name.clone(), p, r.heading as f64))
                 })
                 .collect();
             if !dcs.is_empty() {
@@ -101,7 +102,7 @@ impl Facility for Airfield {
                         self.ctl.ap.callsign,
                         self.ctl.ap.icao,
                         shift.map(|d| format!("{:.0} m", d.dist(P2::default()))).unwrap_or_else(|| "nowhere near".into()),
-                        dcs.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", ")
+                        dcs.iter().map(|(n, _, _)| n.as_str()).collect::<Vec<_>>().join(", ")
                     ),
                 }
             }
