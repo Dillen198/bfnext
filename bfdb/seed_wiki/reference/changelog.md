@@ -1,12 +1,12 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.8**. Each update
+What changed for players, newest first. Current version: **v3.9**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
-## v3.9 — unreleased
+## v3.9 — December 2, 2026
 
 **FARP slots are back, without the crash**
 - Spawning at a crate-built FARP is on again. Last time the FARP's pad
