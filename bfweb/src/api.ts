@@ -1,3 +1,4 @@
+import { CHANGELOG_SLUG } from '@shared/web/changelog'
 import {
   createInstanceStore, deadline, errorMessage, LONG_TIMEOUT_MS, REQUEST_TIMEOUT_MS,
   wsUrl as sharedWsUrl, type AuthUser,
@@ -2573,6 +2574,8 @@ export const api = {
     return res.json()
   },
   gciTranscript: () => get<GciCall[]>('/gci/transcript'),
+  /** The players' changelog, a wiki page (see @shared/web/changelog). Not instance-scoped. */
+  changelog: () => get<{ content: string; updated_at: string }>(`/wiki/pages/${CHANGELOG_SLUG}`),
   /** Round history for the selected instance, or every instance's when
    *  `all` is set (each row carries its own `instance` id either way). */
   rounds: (all = false) => get<Round[]>(all ? '/rounds?instance=all' : '/rounds').then(numberRounds),
