@@ -1323,3 +1323,163 @@ async fn api_oob_shows_losses_to_all_and_stock_to_those_who_may_see_it() {
         (serde_json::json!([]), serde_json::json!([]))
     );
 }
+
+/// A stand-in for the bot's `getuser`: each Discord id in `links` is linked
+/// to its ucid, every other one is not linked (404).
+async fn link_bot(links: std::collections::HashMap<String, String>) -> String {
+    use warp::Filter;
+    let links = Arc::new(links);
+    let getuser = warp::path!("stats" / "getuser")
+        .and(warp::body::form::<std::collections::HashMap<String, String>>())
+        .map(move |f: std::collections::HashMap<String, String>| {
+            match f.get("discord_id").and_then(|d| links.get(d)) {
+                Some(u) => warp::reply::with_status(
+                    warp::reply::json(&serde_json::json!([{ "ucid": u }])),
+                    warp::http::StatusCode::OK,
+                ),
+                None => warp::reply::with_status(
+                    warp::reply::json(&serde_json::json!({ "detail": "not found" })),
+                    warp::http::StatusCode::NOT_FOUND,
+                ),
+            }
+        });
+    let listener = tokio::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0)))
+        .await
+        .unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(warp::serve(getuser).incoming(listener).run());
+    format!("http://{addr}/stats")
+}
+
+/// Campaign ATC (`routes::campaign_atc`): a pilot only ever gets their own
+/// coalition's controllers, whatever they ask for; an admin picks a side.
+#[tokio::test(flavor = "multi_thread")]
+async fn campaign_atc_is_locked_to_the_callers_coalition() {
+    use crate::milatc::live::Frame;
+    use bfprotocols::stats::Stat;
+    // Discord ids are cached by the link lookup for the whole test process:
+    // fresh ones, so no other test's answer is reused.
+    let snowflake = || (Uuid::new_v4().as_u128() % 1_000_000_000_000_000_000).to_string();
+    let (blue_id, red_id) = (snowflake(), snowflake());
+    let blue_ucid: dcso3::net::Ucid = "0123456789abcdef0123456789abc0b1".parse().unwrap();
+    let red_ucid: dcso3::net::Ucid = "0123456789abcdef0123456789abc0f2".parse().unwrap();
+    let bot = link_bot(
+        [
+            (blue_id.clone(), blue_ucid.to_string()),
+            (red_id.clone(), red_ucid.to_string()),
+        ]
+        .into_iter()
+        .collect(),
+    )
+    .await;
+    let h = harness_with(serde_json::json!({ "instances": [{ "id": "atc" }] }), |rc| {
+        rc.bot_link_cfg = Arc::new(Some(BotLinkConfig {
+            base_url: bot,
+            api_key: "rest".into(),
+            ops_key: "opskey".into(),
+        }));
+    });
+    h.db.ingest_test_stats(
+        "atc",
+        vec![
+            Stat::NewRound { sortie: "campaign".into() },
+            Stat::Register {
+                name: "Blue Pilot".into(),
+                id: blue_ucid,
+                side: dcso3::coalition::Side::Blue,
+                initial_points: 0,
+            },
+            Stat::Register {
+                name: "Red Pilot".into(),
+                id: red_ucid,
+                side: dcso3::coalition::Side::Red,
+                initial_points: 0,
+            },
+        ],
+    );
+    let pilot = |discord_id: &str| {
+        let id = Uuid::new_v4();
+        h.db.create_session(
+            id,
+            SessionData {
+                discord_id: discord_id.to_string(),
+                username: "pilot".into(),
+                avatar: None,
+                is_admin: false,
+                expires: chrono::Utc::now() + chrono::Duration::hours(1),
+                roles: 0,
+            },
+        )
+        .unwrap();
+        format!("session={id}")
+    };
+    let (blue, red) = (pilot(&blue_id), pilot(&red_id));
+
+    // nobody, and a player with no side, get nothing
+    assert_eq!(h.get("/api/atc", None).await.status(), 401);
+    let unlinked = h.session(false);
+    assert_eq!(h.get("/api/atc", Some(&unlinked)).await.status(), 403);
+    assert_eq!(h.get("/api/atc/audio/7", None).await.status(), 401);
+    assert_eq!(h.get("/api/atc/audio/7", Some(&unlinked)).await.status(), 403);
+
+    // a pilot gets their own side, and asking for the other changes nothing
+    let side = |r: TestResp| {
+        assert_eq!(r.status(), 200);
+        let v = body_json(r);
+        assert_eq!(v["stations"], serde_json::json!([]), "{v}");
+        assert_eq!(v["lines"], serde_json::json!([]), "{v}");
+        (v["side"].as_str().unwrap().to_string(), v["can_switch"].as_bool().unwrap())
+    };
+    assert_eq!(side(h.get("/api/atc", Some(&blue)).await), ("blue".into(), false));
+    assert_eq!(
+        side(h.get("/api/atc?side=red", Some(&blue)).await),
+        ("blue".into(), false)
+    );
+    assert_eq!(side(h.get("/api/atc?since=5", Some(&red)).await), ("red".into(), false));
+    // an admin picks
+    let admin = h.session(true);
+    assert_eq!(side(h.get("/api/atc", Some(&admin)).await), ("blue".into(), true));
+    assert_eq!(
+        side(h.get("/api/atc?side=red", Some(&admin)).await),
+        ("red".into(), true)
+    );
+    // audio no longer kept (or another side's) is not found
+    let r = h.get("/api/atc/audio/7", Some(&blue)).await;
+    assert_eq!(r.status(), 404);
+
+    // the live feed: refused to anyone without a side
+    let refused =
+        warp::test::ws().path("/api/atc/live").handshake(h.routes.clone()).await;
+    assert!(refused.is_err());
+    let refused = warp::test::ws()
+        .path("/api/atc/live")
+        .header("cookie", unlinked.as_str())
+        .handshake(h.routes.clone())
+        .await;
+    assert!(refused.is_err());
+    // a blue pilot hears Blue's frequencies, never Red's
+    let mut ws = warp::test::ws()
+        .path("/api/atc/live?side=red")
+        .header("cookie", blue.as_str())
+        .handshake(h.routes.clone())
+        .await
+        .expect("a blue pilot opens the feed");
+    let on = |station: &str| Frame::On {
+        station: Arc::from(station),
+        who: Arc::from("Incirlik Tower"),
+        text: Arc::from("hi"),
+    };
+    let mut heard = None;
+    for _ in 0..100 {
+        crate::milatc::live::inject("atc/red", on("red:tower"));
+        crate::milatc::live::inject("atc/blue", on("blue:tower"));
+        if let Ok(Ok(m)) =
+            tokio::time::timeout(std::time::Duration::from_millis(50), ws.recv()).await
+        {
+            heard = Some(m.to_str().unwrap().to_string());
+            break;
+        }
+    }
+    let heard = heard.expect("the blue feed");
+    assert!(heard.contains("\"on\":\"blue:tower\""), "{heard}");
+}

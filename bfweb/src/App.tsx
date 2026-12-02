@@ -34,6 +34,7 @@ const TacMapPage       = lazy(() => import('./pages/TacMapPage'))
 const SnapshotPage     = lazy(() => import('./pages/SnapshotPage'))
 const GroundWarPage    = lazy(() => import('./pages/GroundWarPage'))
 const HqPage           = lazy(() => import('./pages/HqPage'))
+const AtcPage          = lazy(() => import('./pages/AtcPage'))
 const ReplayListPage   = lazy(() => import('./replay/ReplayListPage'))
 const RoundsPage       = lazy(() => import('./pages/RoundsPage'))
 const SquadronsPage    = lazy(() => import('./pages/SquadronsPage'))
@@ -131,6 +132,7 @@ export default function App() {
               <Route path="command" element={<RequireCoalition what="command"><GroundWarPage /></RequireCoalition>} />
               <Route path="ground" element={<RequireCoalition what="ground command"><GroundWarPage /></RequireCoalition>} />
               <Route path="hq" element={<RequireCoalition what="the theatre HQ"><HqPage /></RequireCoalition>} />
+              <Route path="atc" element={<RequireCoalition what="ATC radio"><AtcPage /></RequireCoalition>} />
               <Route path="admin" element={<AdminPage />} />
               <Route path="admin/config" element={<ConfigEditorPage />} />
               <Route path="admin/ops" element={<OpsPage />} />

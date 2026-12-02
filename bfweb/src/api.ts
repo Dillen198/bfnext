@@ -1393,6 +1393,51 @@ export function connectGciTranscript(
   }, onStatus, onReset)
 }
 
+// ── Campaign ATC (coalition-locked: /api/atc, /api/atc/audio, /api/atc/live) ──
+/** One ATC frequency: a field's position, or a theatre-wide controller. */
+export interface AtcStation {
+  id: string
+  /** The field ("Incirlik"); a theatre-wide controller's area. */
+  field: string
+  /** "atis" | "clearance" | "ground" | "tower" | "departure" | "approach" | "final" | "control" | ... */
+  position: string
+  /** What the controller calls itself: "Incirlik Tower". */
+  name: string
+  /** The tab's name ("Tower"). */
+  label?: string
+  freq: string
+}
+
+/** One transmission, as transcribed. */
+export interface AtcLine {
+  /** Unix ms. */
+  t: number
+  station: string
+  who: string
+  text: string
+  pilot: boolean
+  ai: boolean
+  /** The aircraft it is from or to ("F-16C"). */
+  aircraft?: string
+  /** Its kept audio (`api.atc.audioUrl`), while bfdb still has it. */
+  audio?: number
+}
+
+export interface AtcTranscript {
+  /** Whose controllers these are: always the caller's own, unless an admin picked. */
+  side: 'blue' | 'red'
+  /** A dashboard admin may pick the side. */
+  can_switch: boolean
+  stations: AtcStation[]
+  lines: AtcLine[]
+}
+
+/** The WebSocket URL of the caller's side's live ATC feed. `station` is a
+ *  station id, several comma-separated, or `all`. */
+export function atcLiveUrl(station: string, side?: 'blue' | 'red'): string {
+  return wsUrl(`/api/atc/live?station=${encodeURIComponent(station)}${side ? `&side=${side}` : ''}`)
+}
+
 /** Connect to the live unit WebSocket.
  *  Returns a cleanup function to close the socket.
  *  @param onMsg  called each time a full unit snapshot arrives
@@ -2887,6 +2932,14 @@ export const api = {
     pluginDownloadUrl: () => `${BASE}/cockpit/plugin/download`,
     /** The installer for that version (a redirect to its GitHub release). */
     pluginInstallerUrl: () => `${BASE}/cockpit/plugin/installer`,
+  },
+  /** The campaign's military ATC for the caller's coalition. `side` is
+   *  admin-only; a pilot always gets their own side's controllers. */
+  atc: {
+    transcript: (since: number, side?: 'blue' | 'red') =>
+      get<AtcTranscript>(`/atc?since=${since}${side ? `&side=${side}` : ''}`),
+    audioUrl: (id: number, side?: 'blue' | 'red') =>
+      `${BASE}${withInstance(`/atc/audio/${id}${side ? `?side=${side}` : ''}`)}`,
   },
   intel: {
     /** Recon captures visible to the caller's coalition in the active round.

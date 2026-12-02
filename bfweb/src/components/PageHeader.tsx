@@ -20,7 +20,7 @@ interface Props {
 /** The sidebar group a page sits in, for the tape over its title. */
 function kicker(path: string): string {
   if (/^\/(objectives|map|news)/.test(path)) return 'Operations'
-  if (/^\/(briefing|intel|hq|command|ground)/.test(path)) return 'Coalition'
+  if (/^\/(briefing|intel|hq|command|ground|atc)/.test(path)) return 'Coalition'
   if (/^\/(leaderboard|pilots|kills|replay|rounds|squadrons|pilot)/.test(path)) return 'Records'
   if (/^\/admin/.test(path)) return 'Admin'
   return 'Vector Strike'

@@ -42,6 +42,7 @@ pub(crate) mod airfield;
 pub(crate) mod airport;
 pub(crate) mod campaign;
 pub(crate) mod carrier;
+pub(crate) mod control;
 pub(crate) mod controller;
 pub(crate) mod facility;
 pub(crate) mod intent;
@@ -88,6 +89,9 @@ pub(crate) enum Pos {
     Tanker,
     /// Range Control: who works which range when.
     Range,
+    /// The campaign's theatre-wide radar controller: flight following,
+    /// handoffs to GCI and recoveries to a field's Approach.
+    Control,
 }
 
 impl Pos {
@@ -101,7 +105,7 @@ impl Pos {
         Pos::Approach,
         Pos::Final,
     ];
-    const EVERY: [Pos; 11] = [
+    const EVERY: [Pos; 12] = [
         Pos::Atis,
         Pos::Clearance,
         Pos::Ground,
@@ -113,6 +117,7 @@ impl Pos {
         Pos::Paddles,
         Pos::Tanker,
         Pos::Range,
+        Pos::Control,
     ];
 
     /// What the position calls itself after the field's name.
@@ -129,6 +134,7 @@ impl Pos {
             Pos::Paddles => "Paddles",
             Pos::Tanker => "",
             Pos::Range => "Range Control",
+            Pos::Control => "Control",
         }
     }
 
@@ -145,6 +151,7 @@ impl Pos {
             Pos::Paddles => "paddles",
             Pos::Tanker => "tanker",
             Pos::Range => "range",
+            Pos::Control => "control",
         }
     }
 
@@ -889,6 +896,7 @@ pub(crate) async fn run(
         gca_interval_s: cfg.gca_interval_secs.max(2.),
         atis_interval_s: cfg.atis_interval_secs.max(20.),
         engaged_only: false,
+        campaign_status: false,
     };
     let coalition: u8 = match cfg.coalition.as_deref() {
         Some(c) if c.eq_ignore_ascii_case("red") => 1,

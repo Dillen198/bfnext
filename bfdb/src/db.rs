@@ -4703,6 +4703,13 @@ impl StatsDb {
                 include_str!("../seed_wiki/gameplay/gci.md"),
             ),
             (
+                "gameplay/atc",
+                "Military ATC (Airfield Controllers)",
+                "Core Gameplay",
+                20,
+                include_str!("../seed_wiki/gameplay/atc.md"),
+            ),
+            (
                 "gameplay/briefing",
                 "The Auto-Generated Briefing",
                 "Core Gameplay",

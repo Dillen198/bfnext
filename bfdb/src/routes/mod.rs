@@ -4,6 +4,7 @@
 pub(crate) mod admin;
 pub(crate) mod auth;
 pub(crate) mod campaign;
+pub(crate) mod campaign_atc;
 pub(crate) mod cockpit;
 pub(crate) mod command;
 pub(crate) mod intel;

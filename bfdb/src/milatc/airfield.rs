@@ -59,7 +59,7 @@ impl Facility for Airfield {
 
     fn update(&mut self, pic: &Picture) -> Vec<Tx> {
         let Some(field) =
-            pic.atc.airfields.iter().find(|a| self.ctl.ap.is_named(&a.name)).cloned()
+            self.ctl.ap.pick_named(&pic.atc.airfields, |a| a.name.as_str()).cloned()
         else {
             if !self.missing_logged {
                 self.missing_logged = true;

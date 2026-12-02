@@ -283,6 +283,18 @@ impl GciConfig {
             GciUnits::Imperial
         }
     }
+    /// The campaign ATC's Control for a side, when it is on: ("Sentry", 299.0).
+    fn campaign_control(&self, side: Side) -> Option<(String, f64)> {
+        let c = self.campaign_atc.as_ref().filter(|c| c.enabled && c.control.enabled)?;
+        let side_name = if matches!(side, Side::Red) { "red" } else { "blue" };
+        if !c.sides.is_empty()
+            && !c.sides.iter().any(|s| s.eq_ignore_ascii_case(side_name))
+        {
+            return None;
+        }
+        let (call, freqs) = c.control.side(matches!(side, Side::Red));
+        Some((call, freqs.first()?.mhz))
+    }
     fn controller(&self, side: Side) -> &str {
         match side {
             Side::Red => &self.red_controller_callsign,
@@ -2536,6 +2548,14 @@ fn build_answer(
 
     match req {
         stt::Request::RadioCheck => Some(format!("{}, loud and clear", addr(who))),
+        stt::Request::Rtb => Some(match cfg.campaign_control(side) {
+            Some((call, mhz)) => format!(
+                "{}, contact {call} Control {} for your recovery",
+                addr(who),
+                crate::milatc::speech::freq(mhz)
+            ),
+            None => format!("{}, copy RTB, frequency change approved", addr(who)),
+        }),
         stt::Request::CheckIn => {
             let n = flight.map_or(0, |f| f.contacts.len());
             let _ = picture;
@@ -2662,5 +2682,26 @@ mod tests {
             atc.fields.contains_key("Incirlik"),
             "sample should show a per-field frequency override"
         );
+    }
+
+    #[test]
+    fn rtb_is_handed_to_control() {
+        use crate::voice::stt::{parse_request_dbg, Request};
+        use dcso3::coalition::Side;
+        let (req, _) = parse_request_dbg("Magic, Viper 1-1, RTB", "Magic");
+        assert_eq!(req, Some(Request::Rtb));
+        let (req, _) = parse_request_dbg("Magic, Viper 1-1, request recovery", "Magic");
+        assert_eq!(req, Some(Request::Rtb));
+
+        let mut cfg: GciConfig =
+            serde_json::from_str(include_str!("../../gci.sample.json")).unwrap();
+        // the sample has campaign ATC off: GCI just lets the flight go
+        let a = super::build_answer(&cfg, Side::Blue, &Request::Rtb, None, None).unwrap();
+        assert!(a.contains("copy RTB, frequency change approved"), "{a}");
+        cfg.campaign_atc.as_mut().unwrap().enabled = true;
+        let a = super::build_answer(&cfg, Side::Blue, &Request::Rtb, None, None).unwrap();
+        assert!(a.contains("contact Sentry Control 299.0 for your recovery"), "{a}");
+        let a = super::build_answer(&cfg, Side::Red, &Request::Rtb, None, None).unwrap();
+        assert!(a.contains("contact Bastion Control 298.0"), "{a}");
     }
 }

@@ -565,6 +565,19 @@ impl Airport {
 
     /// Does this airfield answer to a DCS airbase name? "Andersen AFB" matches
     /// "Andersen AFB" and "Andersen".
+    /// The one of `names` this airport is: its exact DCS name if there, else
+    /// the first loose match. Exact first, so "H3" is not "H3 Northwest".
+    pub(crate) fn pick_named<'a, T>(
+        &self,
+        items: &'a [T],
+        name: impl Fn(&T) -> &str,
+    ) -> Option<&'a T> {
+        items
+            .iter()
+            .find(|x| name(x).eq_ignore_ascii_case(&self.dcs_name))
+            .or_else(|| items.iter().find(|x| self.is_named(name(x))))
+    }
+
     pub(crate) fn is_named(&self, dcs: &str) -> bool {
         let a = self.dcs_name.to_lowercase();
         let b = dcs.to_lowercase();
@@ -1164,5 +1177,35 @@ mod tests {
         let q = r.thr.offset(r.hdg, r.len - 400.);
         assert_eq!(a.on_runway(q, 5.).unwrap().name, "24L");
         assert!(a.on_runway(r.thr.offset(r.hdg + 90., 200.), 5.).is_none());
+    }
+
+    /// Every airfield file in bfdb/data/atc loads, and Ground can taxi a
+    /// departure from its first ramp to a hold-short point of some runway.
+    #[test]
+    fn every_airfield_file_loads_and_routes() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/atc");
+        let mut n = 0;
+        for e in std::fs::read_dir(&dir).expect("data/atc") {
+            let p = e.unwrap().path();
+            if p.extension().and_then(|x| x.to_str()) != Some("json") {
+                continue;
+            }
+            let name = p.display().to_string();
+            let a = Airport::from_json(&std::fs::read_to_string(&p).unwrap())
+                .unwrap_or_else(|e| panic!("{name}: {e:#}"));
+            assert!(!a.runways.is_empty(), "{name}: no runways");
+            assert!(!a.holds.is_empty(), "{name}: no hold-short points");
+            let ramp = a.ramps.first().unwrap_or_else(|| panic!("{name}: no ramps"));
+            let r = a
+                .runways
+                .iter()
+                .find_map(|rw| a.route_to_runway(ramp.p, &rw.name))
+                .unwrap_or_else(|| {
+                    panic!("{name}: no route from {} to a runway", ramp.name)
+                });
+            assert!(r.hold.is_some(), "{name}: the route ends at no hold");
+            n += 1;
+        }
+        assert!(n > 0, "no airfield files in {}", dir.display());
     }
 }

@@ -64,6 +64,14 @@ pub(crate) enum Intent {
     Ball,
     /// Carrier: leaving the Marshal stack at the approach time ("commencing").
     Commencing,
+    /// Control: asks for radar flight following.
+    RequestFlightFollowing,
+    /// Control: pushing to the fight, wants GCI ("pushing north",
+    /// "request handoff to Magic").
+    Push,
+    /// Control or GCI: returning to base or diverting, wants a field
+    /// (destination: the field named, if any).
+    Rtb,
     /// Nothing for ATC (intra-flight chatter, noise).
     None,
 }
@@ -775,6 +783,52 @@ pub(crate) fn parse(text: &str, facility: &str) -> Option<Parsed> {
         && (spelled(t, "par") || spelled(t, "ils") || spelled(t, "gca")))
     {
         RequestApproach
+    } else if any(
+        t,
+        &[
+            "rtb",
+            "r t b",
+            "return to base",
+            "returning to base",
+            "request recovery",
+            "request vectors home",
+            "request divert",
+            "diverting",
+            "request diversion",
+            "heading home",
+        ],
+    ) {
+        Rtb
+    } else if any(
+        t,
+        &[
+            "flight following",
+            "request following",
+            "request radar service",
+            "request advisories",
+        ],
+    ) {
+        RequestFlightFollowing
+    } else if any(
+        t,
+        &[
+            "request handoff to",
+            "request hand off to",
+            "request gci",
+            "request handoff",
+            "pushing to",
+            "pushing north",
+            "pushing south",
+            "pushing east",
+            "pushing west",
+            "pushing out",
+            "pushing",
+            "commit to",
+            "request switch to awacs",
+        ],
+    ) && !has(t, "pushing back")
+    {
+        Push
     } else if any(
         t,
         &[

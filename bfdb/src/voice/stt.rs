@@ -252,6 +252,8 @@ pub(crate) enum Request {
     RadioCheck,
     CheckIn,
     Commit,
+    /// Going home: GCI hands the flight to the campaign's Control.
+    Rtb,
 }
 
 /// Why a transmission was ignored — logged so a player who gets no answer can
@@ -284,6 +286,14 @@ pub(crate) fn parse_request_dbg(
         || has("how copy")
     {
         Request::RadioCheck
+    } else if has("rtb")
+        || has("r t b")
+        || has("returning to base")
+        || has("return to base")
+        || has("request recovery")
+        || has("request control")
+    {
+        Request::Rtb
     } else if has("checking in") || has("check in") || has("on station") {
         Request::CheckIn
     } else if has("alpha check") {

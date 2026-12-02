@@ -928,14 +928,21 @@ A `cfg.dismount` type (BTR-82A, BMP-2, M-2 Bradley, ...). See `bflib/src/db/carr
 
 | # | Item | Steps | Expected | Pass |
 |---|------|-------|----------|------|
-| 32.1 | On the air | Start bfdb, read its log | `blue ATC: <field> (runways only)` per held field, then `... ATC on the air: <field> ATIS 300.0, ...`; SRS client list shows Blue ATC / Red ATC; the old `atc` tower says it was not started | |
-| 32.2 | ATIS | Tune a field's ATIS (block + 0.0) | Information letter, wind spoken MAGNETIC (matches F10 ATIS / the text ATIS within a few degrees), runway in use | |
+| 32.1 | On the air | Start bfdb, read its log | `blue ATC: <field> (runways only)` per held field, then `... ATC on the air: <field> ATIS 300.7, ...`; SRS client list shows Blue ATC / Red ATC; the old `atc` tower says it was not started | |
+| 32.2 | ATIS | Tune a field's ATIS (block + 0.7) | Information letter, wind spoken MAGNETIC (matches F10 ATIS / the text ATIS within a few degrees), runway in use | |
 | 32.3 | Taxi | Cold start, call "<field> Ground, <callsign>, request taxi" | "Runway NN, taxi to and hold short of runway NN" with wind and altimeter, and the text shown on screen | |
-| 32.4 | Takeoff and departure | Call holding short / ready on Tower, take off, climb | Cleared for takeoff; handed to Departure; released to GCI ("contact Magic 251.0") | |
+| 32.4 | Takeoff and departure | Call holding short / ready on Tower, take off, climb | Cleared for takeoff; handed to Departure; released to Control ("contact Sentry Control 299.0"), or to GCI with `control.enabled` false | |
 | 32.5 | Arrival | From 30 nm out, call Approach, ask for a PAR | Vectors (magnetic headings), then Final's talkdown; Tower clears you to land; Ground after rollout | |
 | 32.6 | Optional | Taxi onto the runway and take off without calling anyone | Nobody calls you out; nothing on screen | |
 | 32.7 | Capture | Capture an enemy airfield | Its controllers come on the air for your side on the same frequencies; off the air for the side that lost it | |
 | 32.8 | Wrong side | As red, tune a blue field's tower | Nothing heard; a red call there gets no answer | |
+| 32.9 | Control: flight following | Airborne, on 299.0: "Sentry Control, <callsign>, request flight following" | "Radar contact, NN miles <direction> of <nearest field>, <altitude>"; Control shows in the SRS list as Sentry Control (red: Bastion Control 298.0) | |
+| 32.10 | Control: traffic | On flight following, fly towards another friendly aircraft at your altitude | "Traffic, N o'clock, N miles, <direction>, <altitude>" once, not repeated every second | |
+| 32.11 | Control: push | "Sentry, <callsign>, pushing north" | "Radar service terminated, contact Magic 251.0"; Magic answers the check-in | |
+| 32.12 | Control: RTB | From 60+ nm out: "Sentry, <callsign>, RTB" (or "RTB <field>") | Nearest good field (or the one named), heading MAGNETIC, distance, descent from above 13,000; at 40 nm "contact <field> Approach <freq>" | |
+| 32.13 | Control: field lost | RTB to a field, then let it come under threat or be captured | Control says so and recommends the next best field | |
+| 32.14 | GCI RTB | On GCI: "Magic, <callsign>, RTB" | "Contact Sentry Control 299.0 for your recovery" | |
+| 32.15 | ATIS status | Tune a field's ATIS when it has no fuel, or is under threat | The broadcast says "Rearm available, no fuel" / "Caution, field under threat" | |
 
 ---
 

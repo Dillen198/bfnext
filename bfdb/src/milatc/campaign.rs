@@ -63,11 +63,74 @@ fn d_field_step() -> f64 {
 fn d_clearance_limit() -> String {
     "the operating area".into()
 }
+fn d_handoff_nm() -> f64 {
+    40.
+}
+fn d_advisory_nm() -> f64 {
+    5.
+}
+fn d_blue_control() -> String {
+    "Sentry".into()
+}
+fn d_red_control() -> String {
+    "Bastion".into()
+}
+
+/// Control: one theatre-wide radar controller per side, above the fields.
+/// Departure hands released traffic to it, it hands pushes to GCI and
+/// recoveries to a field's Approach.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ControlCfg {
+    #[serde(default = "d_true")]
+    pub enabled: bool,
+    /// "Sentry" → "Sentry Control".
+    #[serde(default = "d_blue_control")]
+    pub blue_callsign: String,
+    #[serde(default = "d_red_control")]
+    pub red_callsign: String,
+    /// Default 299.0 (blue) and 298.0 (red), below the fields' blocks.
+    #[serde(default)]
+    pub blue_freqs: Vec<FreqSpec>,
+    #[serde(default)]
+    pub red_freqs: Vec<FreqSpec>,
+    /// Recoveries go to the field's Approach this far out, nm.
+    #[serde(default = "d_handoff_nm")]
+    pub handoff_nm: f64,
+    /// Friendly traffic this close is called to flights on following, nm.
+    #[serde(default = "d_advisory_nm")]
+    pub advisory_nm: f64,
+}
+
+impl Default for ControlCfg {
+    fn default() -> Self {
+        serde_json::from_str("{}").unwrap()
+    }
+}
+
+impl ControlCfg {
+    /// A side's callsign ("Sentry") and frequencies.
+    pub(crate) fn side(&self, red: bool) -> (String, Vec<FreqSpec>) {
+        let (call, freqs, mhz) = if red {
+            (&self.red_callsign, &self.red_freqs, 298.)
+        } else {
+            (&self.blue_callsign, &self.blue_freqs, 299.)
+        };
+        let freqs = if freqs.is_empty() {
+            vec![FreqSpec { mhz, modulation: None, label: None }]
+        } else {
+            freqs.clone()
+        };
+        (call.clone(), freqs)
+    }
+}
 
 /// Where in a field's block each position sits, MHz above the block's base.
+/// Nothing sits on the whole MHz: the comms plan's channels and flight
+/// frequencies (blue's from 305.0) are all whole or half MHz.
 fn default_offset(pos: Pos) -> f64 {
     match pos {
-        Pos::Atis => 0.,
+        Pos::Atis => 0.7,
         Pos::Clearance => 0.1,
         Pos::Ground => 0.2,
         Pos::Tower => 0.3,
@@ -90,8 +153,8 @@ pub(crate) struct FreqPlanCfg {
     #[serde(default = "d_field_step")]
     pub field_step_mhz: f64,
     /// Per-position offsets within a block, MHz. Missing ones use the
-    /// default (ATIS 0, Clearance .1, Ground .2, Tower .3, Departure .4,
-    /// Approach .5, Final .6).
+    /// default (Clearance .1, Ground .2, Tower .3, Departure .4, Approach .5,
+    /// Final .6, ATIS .7).
     #[serde(default)]
     pub offsets: HashMap<Pos, f64>,
     /// "AM" (default above 108 MHz) or "FM".
@@ -153,9 +216,13 @@ pub(crate) struct CampaignAtcConfig {
     #[serde(default = "d_clearance_limit")]
     pub clearance_limit: String,
     /// Departure hands released traffic to the side's GCI controller, on its
-    /// first frequency (on by default).
+    /// first frequency (on by default). With Control on, Departure hands to
+    /// Control and Control hands pushes to GCI.
     #[serde(default = "d_true")]
     pub handoff_to_gci: bool,
+    /// The theatre controller above the fields (on by default).
+    #[serde(default)]
+    pub control: ControlCfg,
     /// Ground refuses taxi until Clearance Delivery has issued a clearance.
     #[serde(default)]
     pub require_clearance: bool,
@@ -310,14 +377,21 @@ fn airport_for(
         over.and_then(|o| o.callsign.clone()).unwrap_or_else(|| field.name.clone());
     let file = match over.and_then(|o| o.data.as_ref()) {
         Some(p) => Some(Airport::from_json(&std::fs::read_to_string(p)?)?),
-        None => files
-            .iter()
-            .find(|(_, ap)| ap.is_named(&field.name))
-            .map(|(_, ap)| ap.clone()),
+        None => {
+            // exact name first, so "H3" does not take "H3 Northwest"'s file
+            let exact = files
+                .iter()
+                .find(|(_, ap)| ap.dcs_name.eq_ignore_ascii_case(&field.name));
+            exact
+                .or_else(|| files.iter().find(|(_, ap)| ap.is_named(&field.name)))
+                .map(|(_, ap)| ap.clone())
+        }
     };
     let mut ap = match file {
         Some(mut ap) => {
             ap.callsign = callsign;
+            // the station finds its field in the picture by this name
+            ap.dcs_name = field.name.clone();
             ap
         }
         None => Airport::from_runways(
@@ -450,7 +524,7 @@ async fn run_side(
     files: Arc<Vec<(PathBuf, Airport)>>,
 ) {
     let red = side == "red";
-    let handoff_out = if cfg.handoff_to_gci {
+    let gci_out = if cfg.handoff_to_gci {
         let (specs, legacy, name) = if red {
             (&gci.red_freqs, gci.red_freq_mhz, &gci.red_controller_callsign)
         } else {
@@ -461,12 +535,19 @@ async fn run_side(
     } else {
         None
     };
+    let (control_call, control_freqs) = cfg.control.side(red);
+    let handoff_out = if cfg.control.enabled {
+        control_freqs.first().map(|f| (format!("{control_call} Control"), f.mhz))
+    } else {
+        gci_out.clone()
+    };
     let ctl_cfg = CtlCfg {
         require_clearance: cfg.require_clearance,
         handoff_out,
         gca_interval_s: cfg.gca_interval_secs.max(2.),
         atis_interval_s: cfg.atis_interval_secs.max(20.),
         engaged_only: true,
+        campaign_status: true,
     };
     let board = format!("{}/{side}", inst.id);
     let (ctx, stt) = start(Setup {
@@ -480,6 +561,36 @@ async fn run_side(
         llm: cfg.llm.as_ref(),
         publish_pilot_audio: cfg.publish_pilot_audio,
     });
+    if cfg.control.enabled {
+        let (plan, fcfg) = (plan.clone(), cfg.clone());
+        let fields: super::control::FieldLookup = Arc::new(move |name: &str| {
+            let call = fcfg
+                .fields
+                .get(name)
+                .and_then(|o| o.callsign.clone())
+                .unwrap_or_else(|| name.to_string());
+            (call, plan.lock().unwrap().positions(&fcfg, name))
+        });
+        log::info!(
+            "[{board}] ATC: {control_call} Control on {}",
+            control_freqs
+                .iter()
+                .map(|f| format!("{:.3}", f.mhz))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        ctx.add(
+            "control".into(),
+            Box::new(super::control::Control::new(super::control::ControlSetup {
+                callsign: control_call,
+                freqs: control_freqs,
+                gci: gci_out,
+                fields,
+                handoff_nm: cfg.control.handoff_nm,
+                advisory_nm: cfg.control.advisory_nm,
+            })),
+        );
+    }
 
     let mut ticker = tokio::time::interval(Duration::from_millis(cfg.poll_ms.max(500)));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -573,6 +684,37 @@ mod tests {
     }
 
     #[test]
+    fn no_default_frequency_is_a_whole_mhz() {
+        // blue flight frequencies are 305.0, 306.0, ..., and every UHF channel
+        // of the comms plan is a whole MHz
+        let c = cfg("{}");
+        let mut plan = FreqPlan::default();
+        let names: Vec<String> = (0..60).map(|i| format!("Field {i:02}")).collect();
+        plan.seed(names.iter().map(|n| n.as_str()));
+        for n in &names {
+            for f in plan.positions(&c, n).values().flatten() {
+                let frac = f.mhz.fract();
+                assert!(frac > 1e-6 && frac < 1. - 1e-6, "{n} on {}", f.mhz);
+            }
+        }
+    }
+
+    #[test]
+    fn control_defaults() {
+        let c = cfg("{}");
+        assert!(c.control.enabled);
+        let (call, f) = c.control.side(false);
+        assert_eq!((call.as_str(), f[0].mhz), ("Sentry", 299.));
+        let (call, f) = c.control.side(true);
+        assert_eq!((call.as_str(), f[0].mhz), ("Bastion", 298.));
+        let c =
+            cfg(r#"{"control":{"blueCallsign":"Darkstar","blueFreqs":[{"mhz":289.5}]}}"#);
+        let (call, f) = c.control.side(false);
+        assert_eq!((call.as_str(), f[0].mhz), ("Darkstar", 289.5));
+        assert_eq!(c.control.handoff_nm, 40.);
+    }
+
+    #[test]
     fn config_defaults() {
         let c = cfg("{}");
         assert!(c.enabled && c.handoff_to_gci && !c.publish_pilot_audio);
@@ -601,7 +743,7 @@ mod tests {
         plan.seed(["Rayak", "Incirlik", "Hatay"]);
         // name order: Hatay 300, Incirlik 301, Rayak 302
         let inc = plan.positions(&c, "Incirlik");
-        assert_eq!(inc[&Pos::Atis][0].mhz, 301.0);
+        assert_eq!(inc[&Pos::Atis][0].mhz, 301.7);
         assert_eq!(inc[&Pos::Tower][0].mhz, 301.3);
         assert_eq!(inc[&Pos::Final][0].mhz, 301.6);
         // a field first seen later takes the next block, the others keep theirs
@@ -628,7 +770,9 @@ mod tests {
         let c = cfg(r#"{"freqPlan":{"baseMhz":399.5}}"#);
         let mut plan = FreqPlan::default();
         let p = plan.positions(&c, "X");
-        assert!(p.contains_key(&Pos::Atis) && !p.contains_key(&Pos::Final));
+        // 399.6 (Clearance) to 399.9 (Departure) fit; Approach on 400.0 does not
+        assert!(p.contains_key(&Pos::Clearance) && p.contains_key(&Pos::Departure));
+        assert!(!p.contains_key(&Pos::Approach) && !p.contains_key(&Pos::Atis));
     }
 
     fn field() -> AtcAirfield {
@@ -719,5 +863,23 @@ mod tests {
         assert_eq!(ap.positions.len(), 7);
         // the runway into a north-easterly is 05
         assert_eq!(ap.direction_for_wind(50., 10., None), "05");
+    }
+
+    #[test]
+    fn each_field_takes_its_own_file() {
+        // "H3" is inside "H3 Northwest": the exact name must win
+        let dir = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/data/atc"));
+        let files = load_files(Some(&dir));
+        assert!(files.len() > 60, "{} files", files.len());
+        let c = cfg("{}");
+        for (name, rwy) in [("H3", "06"), ("H3 Northwest", "12")] {
+            let mut f = field();
+            f.name = name.into();
+            let positions = FreqPlan::default().positions(&c, name);
+            let ap = airport_for(&c, &files, &f, positions).unwrap();
+            assert_eq!(ap.dcs_name, name);
+            assert!(ap.runway(rwy).is_some(), "{name}: {:?}", ap.runways);
+            assert!(!ap.holds.is_empty(), "{name} has no taxi network");
+        }
     }
 }

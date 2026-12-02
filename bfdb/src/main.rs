@@ -3231,6 +3231,9 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .and(websec::with_client_ip())
         .then(api_metrics);
 
+    let campaign_atc_routes =
+        routes::campaign_atc::routes(db.clone(), bot_link_cfg.clone());
+
     let origin_policy = websec::OriginPolicy::new(
         cors_origins
             .iter()
@@ -3284,6 +3287,9 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .or(range_routes)
         // Flight replay: also boxed, also ahead of the SPA catch-all.
         .or(replay_routes)
+        // The campaign's military ATC (/api/atc...), each coalition its own:
+        // boxed, and ahead of the SPA catch-all.
+        .or(campaign_atc_routes)
         // Squadrons and GCI transmit: POSTs as well as GETs, so outside the
         // `warp::get()` group below. Inside it every POST was refused with a
         // 405 -- founding, joining, leaving or kicking from a squadron, and

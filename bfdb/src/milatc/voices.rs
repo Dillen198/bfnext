@@ -30,9 +30,10 @@ use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 /// Positions in casting order: the busiest get the first (usually the
 /// best) voices.
-const ORDER: [Pos; 11] = [
+const ORDER: [Pos; 12] = [
     Pos::Tower,
     Pos::Ground,
+    Pos::Control,
     Pos::Approach,
     Pos::Departure,
     Pos::Clearance,
@@ -59,6 +60,7 @@ fn pace(pos: Pos) -> (f32, i32) {
         Pos::Paddles => (0.86, 3),
         Pos::Tanker => (1.0, 0),
         Pos::Range => (0.97, 1),
+        Pos::Control => (0.95, 1),
     }
 }
 
@@ -81,6 +83,7 @@ fn style(pos: Pos) -> &'static str {
         Pos::Paddles => "A Navy LSO watching a jet in the groove: short, punchy calls, urgent and loud when correcting.",
         Pos::Range => "A laid-back range control officer: relaxed, dry, professional.",
         Pos::Tanker => "A tanker crew member: friendly, casual, relaxed.",
+        Pos::Control => "An en-route military radar controller working a busy sector: even, efficient, unhurried, every word clear.",
     }
 }
 

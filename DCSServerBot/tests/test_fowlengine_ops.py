@@ -2338,6 +2338,33 @@ def test_range_atc_block_renders_for_a_range_instance_without_gci():
     assert "never-written" not in json.dumps(out)
 
 
+def test_campaign_atc_block_renders():
+    shared = {"enabled": True, "campaign_atc": {"enabled": True, "sides": ["blue"]}}
+    inst = {
+        "id": "levant",
+        "gci": {
+            "campaign_atc": {
+                "freq_plan": {"base_mhz": 310.0, "field_step_mhz": 1.0},
+                "control": {"blue_callsign": "Darkstar", "blue_freqs": [{"mhz": 289.5}]},
+                "fields": {"Incirlik": {"positions": {"tower": [{"mhz": 360.1}]}}},
+                "data_dir": "",
+                "llm": {"model": "claude-haiku-5-5", "key": "never-written"},
+            },
+        },
+    }
+    merged = pmmod.effective_instance_gci(shared, inst)
+    out = pmmod._map_gci(merged)
+    assert out["campaignAtc"] == {
+        "enabled": True,
+        "sides": ["blue"],
+        "freqPlan": {"baseMhz": 310.0, "fieldStepMhz": 1.0},
+        "control": {"blueCallsign": "Darkstar", "blueFreqs": [{"mhz": 289.5}]},
+        "fields": {"Incirlik": {"positions": {"tower": [{"mhz": 360.1}]}}},
+        "llm": {"model": "claude-haiku-5-5"},
+    }
+    assert "never-written" not in json.dumps(out)
+
+
 def test_range_atc_off_when_disabled():
     assert not pmmod.range_atc_on({"range_atc": {"enabled": False}})
     assert not pmmod.range_atc_on({})

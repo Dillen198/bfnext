@@ -80,6 +80,8 @@ const COALITION_NAV: NavItem[] = [
   { to: '/intel',    icon: ReconIntel, label: 'RECON INTEL'  },
   { to: '/hq',       icon: CommandCenter, label: 'THEATRE HQ' },
   { to: '/command',  icon: Armor,      label: 'COMMAND' },
+  // Your side's airfield controllers: frequencies, transcript, live listen.
+  { to: '/atc',      icon: Comms,      label: 'ATC RADIO' },
   // The cockpit panel's JTAC tab on its own: a second screen or a phone.
   { to: '/cockpit?tab=jtac', icon: Crosshair, label: 'JTAC CONTROL' },
 ]

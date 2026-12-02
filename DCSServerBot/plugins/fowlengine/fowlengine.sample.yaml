@@ -545,6 +545,28 @@ DEFAULT:
     #     when: audience             # audience: only while a player is on or someone listens on the site
     #   publish_pilot_audio: true    # players' own calls on the site's live feed (default on)
     #   range_control: {freqs: [{mhz: 348.6}], slot_minutes: 20}
+    #
+    # Campaign servers: the same military ATC at every field a coalition
+    # holds, on that coalition's SRS, plus one theatre "Control" per side
+    # (flight following, push to GCI, RTB). Replaces the `atc:` tower when on.
+    # Optional for players: controllers only talk to pilots who call them.
+    # Each field gets a 1 MHz block from base_mhz in name order (Clearance
+    # +0.1, Ground +0.2, Tower +0.3, Departure +0.4, Approach +0.5, Final
+    # +0.6, ATIS +0.7). See gci.sample.json's campaignAtc notes.
+    # campaign_atc:
+    #   enabled: true
+    #   sides: [blue, red]
+    #   freq_plan: {base_mhz: 300.0, field_step_mhz: 1.0}
+    #   control:                     # Sentry Control 299.0 / Bastion Control 298.0
+    #     blue_callsign: Sentry
+    #     red_callsign: Bastion
+    #     blue_freqs: [{mhz: 299.0}]
+    #     red_freqs: [{mhz: 298.0}]
+    #   data_dir: 'C:\bfnext\atc'    # airfield files with taxi routes (optional)
+    #   fields:
+    #     Incirlik: {positions: {tower: [{mhz: 360.1}]}}
+    #     Rayak: {off: true}
+    #   llm: {model: claude-haiku-5-5, timeout_ms: 4000}
 
   # ---------------------------------------------
   # Staged engine binaries  (drag-and-drop)

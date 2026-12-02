@@ -337,6 +337,28 @@ impl Flight {
 }
 
 /// "Viper 1-1" from a DCS group name like "Viper 1-1", "Viper11", "VIPER 1".
+/// What ATIS says about the campaign's state of a field: "Caution, field
+/// under threat. Rearm and refuel available. "
+pub(crate) fn field_status(f: &AtcAirfield) -> String {
+    let mut s = String::new();
+    if !f.open {
+        s.push_str("Field closed, no services. ");
+        return s;
+    }
+    if f.threatened {
+        s.push_str("Caution, field under threat. ");
+    }
+    let rearm = f.logi > 0 && f.supply > 0;
+    let refuel = f.logi > 0 && f.fuel > 0;
+    s.push_str(match (rearm, refuel) {
+        (true, true) => "Rearm and refuel available. ",
+        (true, false) => "Rearm available, no fuel. ",
+        (false, true) => "Refuel available, no rearm. ",
+        (false, false) => "No rearm or refuel. ",
+    });
+    s
+}
+
 pub(crate) fn guess_callsign(group: &str) -> Option<String> {
     let g = group.trim();
     let word: String = g.chars().take_while(|c| c.is_alphabetic()).collect();
@@ -366,6 +388,9 @@ pub(crate) struct CtlCfg {
     /// without a clearance" for someone who never meant to use ATC. The
     /// campaign's controllers are optional; the range's are not.
     pub engaged_only: bool,
+    /// ATIS reports the campaign's state of the field: closed, under threat,
+    /// whether it can rearm and refuel.
+    pub campaign_status: bool,
 }
 
 impl Default for CtlCfg {
@@ -376,6 +401,7 @@ impl Default for CtlCfg {
             gca_interval_s: 5.,
             atis_interval_s: 60.,
             engaged_only: false,
+            campaign_status: false,
         }
     }
 }
@@ -409,6 +435,8 @@ pub(crate) struct Controller {
     /// The direction of operation, "06" or "24".
     pub direction: String,
     wx: Weather,
+    /// The campaign's word on the field, for ATIS ("" when not reported).
+    status: String,
     atis: Atis,
     next_squawk: u16,
     pub have_picture: bool,
@@ -452,6 +480,7 @@ impl Controller {
             traffic: vec![],
             direction: String::new(),
             wx: Weather::default(),
+            status: String::new(),
             atis: Atis::default(),
             next_squawk: sq,
             have_picture: false,
@@ -593,6 +622,9 @@ impl Controller {
             cloud_base_ft: field.cloud_base_ft,
             cloud_cover: field.cloud_cover.clone(),
         };
+        if self.cfg.campaign_status {
+            self.status = field_status(field);
+        }
         let prefer = (!self.direction.is_empty()).then(|| self.direction.clone());
         let dir = self.ap.direction_for_wind(
             field.wind_from_deg as f64,
@@ -797,7 +829,7 @@ impl Controller {
         let mut closed: Vec<&String> = self.closed.keys().collect();
         closed.sort();
         let key = (
-            format!("{} {closed:?}", self.dep_runway()),
+            format!("{} {closed:?} {}", self.dep_runway(), self.status),
             (self.wx.wind_from / 30) * 30,
             (self.wx.wind_kts / 5) * 5,
             (self.wx.qnh_inhg * 100.).round() as i32,
@@ -872,6 +904,7 @@ impl Controller {
                 c.why
             ));
         }
+        s.push_str(&self.status);
         s.push_str(&format!(
             "Overhead pattern altitude {}. Precision approaches available on request. ",
             alt(self.ap.arrival.pattern_alt_ft)
@@ -1999,6 +2032,15 @@ impl Controller {
             return;
         };
         use Intent::*;
+        // Control's requests, said on a field's frequency: "RTB" to Approach
+        // is a request for an approach, "pushing" is leaving the frequency.
+        let mut p = p;
+        p.intent = match p.intent {
+            Rtb => RequestApproach,
+            RequestFlightFollowing => CheckIn,
+            Push => RequestFrequencyChange,
+            i => i,
+        };
         // Things any position answers.
         match p.intent {
             None => return,
@@ -3986,6 +4028,26 @@ mod tests {
             let rr = w.say(2, Pos::Ground, "Andersen Ground, Viper 11, radio check");
             assert!(!rr.is_empty(), "{rr:?}");
         }
+    }
+
+    #[test]
+    fn field_status_says_what_a_field_can_do() {
+        let mut f = World::new().f;
+        f.logi = 100;
+        f.supply = 100;
+        f.fuel = 100;
+        f.open = true;
+        f.threatened = false;
+        assert_eq!(field_status(&f), "Rearm and refuel available. ");
+        f.fuel = 0;
+        assert_eq!(field_status(&f), "Rearm available, no fuel. ");
+        f.threatened = true;
+        assert_eq!(
+            field_status(&f),
+            "Caution, field under threat. Rearm available, no fuel. "
+        );
+        f.open = false;
+        assert_eq!(field_status(&f), "Field closed, no services. ");
     }
 
     #[test]

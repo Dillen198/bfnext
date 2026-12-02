@@ -197,6 +197,9 @@ Choose the single intent that best describes what the pilot wants from ATC:
 - fuel_complete: finished refuelling, disconnecting, leaving the tanker.
 - ball: the carrier ball call (\"Hornet ball, 5.2\"), or \"clara\" (no ball in sight).
 - commencing: leaving the carrier's Marshal stack to start the approach.
+- request_flight_following: asks the theatre controller (Control) for flight following or radar advisories.
+- push: on Control, pushing out to the fight or asking to be handed to GCI/AWACS.
+- rtb: returning to base, asking for a recovery or a divert (destination: the field named, if any).
 - none: not addressed to ATC (intra-flight chatter, noise, or unintelligible).
 
 Use the controller's last transmission to tell a readback from a request. \
@@ -244,6 +247,9 @@ fn schema() -> serde_json::Value {
         "fuel_complete",
         "ball",
         "commencing",
+        "request_flight_following",
+        "push",
+        "rtb",
         "none",
     ];
     serde_json::json!({
