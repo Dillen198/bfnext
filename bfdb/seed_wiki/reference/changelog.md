@@ -1,10 +1,33 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.9**. Each update
+What changed for players, newest first. Current version: **v3.10**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
+
+## v3.10 — December 2, 2026
+
+**Real weather is back**
+- Restarts were loading the mission's default weather (42 °C on Levant, every
+  time). Now each restart pulls the real METAR again: temp, QNH, winds, cloud
+  and fog.
+
+**Night ops**
+- Restarts can now start at a random time of day. Mostly daylight, sometimes
+  night, so check the time in the briefing before you take a jet without NVGs.
+
+**Proper unit and weapon names**
+- The dashboards say `SA-6 Kub "Gainful" TEL` and `R-33 (AA-9 Amos)` now
+  instead of `Kub 2P25 ln` and `P_33E`. Hover for the DCS name.
+
+**Update bell**
+- The bell on the dashboards shows the latest update and links here.
+
+**Website**
+- Southern Flank has a live theatre map showing who holds what.
+- The Training Range page has a sector chart and tanker cards (TACAN, freq,
+  alt, speed).
 
 ## v3.9 — December 2, 2026
 
