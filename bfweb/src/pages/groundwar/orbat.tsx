@@ -7,6 +7,7 @@
 import { useState, type ReactElement } from 'react'
 import { X } from '@icons'
 import type { GroundEvent, GroundFormation, GroundPicture, GroundRegiment, LatLon } from '../../api'
+import { unitName } from '@shared/web/names'
 
 const pct = (a: number, t: number) => (t > 0 ? Math.round((a * 100) / t) : 0)
 
@@ -68,7 +69,7 @@ function Battalion({ f, open, onToggle, onPick }: {
           {(f.companies ?? []).map((c) => (
             <li key={c.name} className={c.alive === 0 ? 'dead' : undefined}>
               <span>{c.name}</span>
-              <span className="ob-coy-typ">{c.role}{c.typ ? ` · ${c.typ}` : ''}</span>
+              <span className="ob-coy-typ" title={c.typ || undefined}>{c.role}{c.typ ? ` · ${unitName(c.typ)}` : ''}</span>
               <span className={`ob-str ${strengthTone(pct(c.alive, c.total))}`}>{c.alive}/{c.total}</span>
             </li>
           ))}

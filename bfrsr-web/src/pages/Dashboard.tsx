@@ -24,6 +24,7 @@ import { campaign } from '../config/campaign'
 import { BRAND } from '../config/redstorm'
 import TacMap from '../components/TacMap'
 import GlitchFx from '@shared/web/GlitchFx'
+import { readableNewsDay, unitName, weaponName } from '@shared/web/names'
 import AiFillBanner, { useAiFillLines } from '../components/AiFillBanner'
 import ObjectiveDrawer from '../components/ObjectiveDrawer'
 import { attentionList, TONE, type Attention } from '../lib/objectives'
@@ -332,7 +333,7 @@ function AirPicture({ online }: { online: OnlinePilot[] }) {
       style={{ display: 'grid', gridTemplateColumns: '10px minmax(0,1fr) auto', gap: 8, alignItems: 'center', padding: '4px 12px', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}>
       <span style={{ width: 7, height: 7, background: sideColor(p.side) }} />
       <span style={{ fontSize: '0.74rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-      <span style={{ fontSize: '0.66rem', color: sideColor(p.side) }}>{p.aircraft ?? 'ON GROUND'}</span>
+      <span style={{ fontSize: '0.66rem', color: sideColor(p.side) }} title={p.aircraft ?? undefined}>{p.aircraft ? unitName(p.aircraft) : 'ON GROUND'}</span>
     </div>
   )
   return (
@@ -384,16 +385,16 @@ function TeletypeRoll({ kills, nameMap }: { kills: Kill[]; nameMap: Map<string, 
         const cls = classifyTargetClass(k.target_type)
         const killerName = k.killer?.ucid ? nameMap.get(k.killer.ucid) : null
         const killer = killerName
-          ?? (k.killer ? (k.killer.side === 'Blue' || k.killer.side === 'Red' ? `${sideName(k.killer.side)} ${k.killer.airframe ?? 'AI'}` : k.killer.airframe ?? 'AI') : 'ENVIRONMENT')
+          ?? (k.killer ? (k.killer.side === 'Blue' || k.killer.side === 'Red' ? `${sideName(k.killer.side)} ${k.killer.airframe ? unitName(k.killer.airframe) : 'AI'}` : k.killer.airframe ? unitName(k.killer.airframe) : 'AI') : 'ENVIRONMENT')
         return (
           <div key={i} className="teletype-line">
             <span style={{ fontWeight: 700 }}>{fmtTimeZ(k.time).replace(':', '')}</span>{' '}
             <span style={{ color: sideColor(k.killer?.side), fontWeight: 700 }}>{killer.toUpperCase()}</span>
-            {killerName && k.killer?.airframe && <span> ({k.killer.airframe})</span>}
+            {killerName && k.killer?.airframe && <span title={k.killer.airframe}> ({unitName(k.killer.airframe)})</span>}
             {' '}<b>{CLASS_WORD[cls] ?? 'KILL'}</b>{' '}
             <span style={{ color: sideColor(k.victim.side) }}>{sideName(k.victim.side).toUpperCase()}</span>
-            {k.target_type && <span> {k.target_type}</span>}
-            {k.killer?.weapon && <span style={{ color: 'var(--text-dim)' }}> / {k.killer.weapon}</span>}
+            {k.target_type && <span title={k.target_type}> {unitName(k.target_type)}</span>}
+            {k.killer?.weapon && <span style={{ color: 'var(--text-dim)' }} title={k.killer.weapon}> / {weaponName(k.killer.weapon)}</span>}
           </div>
         )
       })}
@@ -567,7 +568,7 @@ export default function Dashboard() {
         {/* ══ Right: the wire, the teletype and the war so far ══ */}
         <div className="sit-col sit-right">
           <BoardHead>Latest dispatch</BoardHead>
-          <Clipping day={news?.days?.[0]} error={newsErr} />
+          <Clipping day={news?.days?.[0] && readableNewsDay(news.days[0])} error={newsErr} />
           <BoardHead>Engagements</BoardHead>
           <TeletypeRoll kills={kills} nameMap={nameMap} />
           <BoardHead>The war so far</BoardHead>

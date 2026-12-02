@@ -5,6 +5,7 @@ import L from 'leaflet'
 import { api, type CarpSolution, type CockpitJtac, type CockpitJtacUnit, type CockpitMenuItem } from '../api'
 import { useAuth } from '../context/AuthContext'
 import { campaign } from '../config/campaign'
+import { unitName } from '@shared/web/names'
 
 // Standalone page (no dashboard chrome). Normally loaded inside DCS itself
 // by bfcockpit/Scripts/Hooks/bfcockpit.lua, a Hooks script each player installs, via a
@@ -336,7 +337,7 @@ function ContextStrip({ playerId }: { playerId?: string }) {
       {data.crates > 0 && cell('CRATES', data.crates)}
       {s ? (
         <>
-          {cell('A/C', s.airframe)}
+          {cell('A/C', <span title={s.airframe}>{unitName(s.airframe)}</span>)}
           {cell('ALT', `${s.alt_ft} ft`)}
           {cell('HDG', `${String(s.heading_deg).padStart(3, '0')}°`)}
           {cell('GS', `${s.speed_kts} kt`)}
@@ -785,9 +786,9 @@ function JtacCard({ jtac: j, send, busy }: { jtac: CockpitJtac; send: (j: Cockpi
         {j.location_name.toUpperCase()} · SEES {j.contact_count}
         {j.focused ? ' · FOCUSED ON A MARK' : ''}
       </div>
-      <div style={{ fontSize: '0.7rem', marginBottom: '0.55rem', color: t ? 'var(--yellow)' : 'var(--text-dim)' }}>
+      <div style={{ fontSize: '0.7rem', marginBottom: '0.55rem', color: t ? 'var(--yellow)' : 'var(--text-dim)' }} title={t?.typ}>
         {t
-          ? `${t.lasing ? 'LASING' : 'ON'} ${t.typ.toUpperCase()}${t.group_size > 1 ? ` (${t.group_size})` : ''} · ${deg(t.brg)} ${nm(t.rng_m)} · ${t.elev_ft} FT`
+          ? `${t.lasing ? 'LASING' : 'ON'} ${unitName(t.typ).toUpperCase()}${t.group_size > 1 ? ` (${t.group_size})` : ''} · ${deg(t.brg)} ${nm(t.rng_m)} · ${t.elev_ft} FT`
           : 'NO TARGET'}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.5rem' }}>
@@ -809,7 +810,7 @@ function JtacCard({ jtac: j, send, busy }: { jtac: CockpitJtac; send: (j: Cockpi
         </div>
         <Button disabled={busy || !codeOk} onClick={() => { send(j, `code ${code}`); setCode('') }}>SET</Button>
       </div>
-      <JtacUnits units={j.units ?? []} total={j.contact_count} onLase={u => send(j, `lase ${u.key}`, `LASE ${u.typ.toUpperCase()}`)} busy={busy} />
+      <JtacUnits units={j.units ?? []} total={j.contact_count} onLase={u => send(j, `lase ${u.key}`, `LASE ${unitName(u.typ).toUpperCase()}`)} busy={busy} />
     </Glass>
   )
 }
@@ -843,7 +844,7 @@ function JtacUnits({ units, total, onLase, busy }: {
             }}
           >
             <span>
-              {u.target ? '◉ ' : ''}{u.typ.toUpperCase()}
+              {u.target ? '◉ ' : ''}{unitName(u.typ).toUpperCase()}
               {u.threat && <span style={{ color: 'var(--red)', marginLeft: '0.4rem' }}>THREAT</span>}
             </span>
             <span>{deg(u.brg)} {nm(u.rng_m)}</span>

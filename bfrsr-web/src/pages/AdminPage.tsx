@@ -7,6 +7,7 @@ import { api, connectLiveLogs, connectEngineLogs, connectGciTranscript, type Gci
 import { useAuth } from '../context/AuthContext'
 import { useOffline } from '@shared/web/snapshot'
 import PageHeader from '../components/PageHeader'
+import { unitName } from '@shared/web/names'
 import CommandersPanel from '../components/CommandersPanel'
 import { useTableSort, SortTh } from '../components/SortableTh'
 import { Navigate } from 'react-router-dom'
@@ -541,7 +542,11 @@ function StaleOverridePanel() {
             <tbody>
               {data.map(o => (
                 <tr key={o.typ} style={{ borderTop: '1px solid var(--border)' }}>
-                  <td style={{ padding: '4px 8px 4px 0', color: 'var(--text)' }}>{o.typ}</td>
+                  <td style={{ padding: '4px 8px 4px 0', color: 'var(--text)' }} title={o.typ}>
+                    {unitName(o.typ)}
+                    {/* The cfg is keyed by DCS's name: keep it in sight. */}
+                    {unitName(o.typ) !== o.typ && <span className="font-mono-vs" style={{ color: 'var(--text-dim)' }}> · {o.typ}</span>}
+                  </td>
                   <td className="font-mono-vs" style={{ padding: '4px 8px', color: 'var(--text-muted)' }}>
                     {m(o.cfg_min_range_m)} → {m(o.cfg_max_range_m)}
                   </td>
@@ -784,7 +789,7 @@ export default function AdminPage() {
     {
       name: (p: (typeof online)[number]) => p.name?.toLowerCase() ?? '',
       side: (p: (typeof online)[number]) => p.side ?? '',
-      slot: (p: (typeof online)[number]) => p.aircraft ?? '',
+      slot: (p: (typeof online)[number]) => unitName(p.aircraft),
     },
     { key: 'name', dir: 'asc' },
   )
@@ -885,7 +890,7 @@ export default function AdminPage() {
                         {p.side}
                       </span>
                     </td>
-                    <td style={{ ...CELL, ...MONO, fontSize: '0.62rem', color: 'var(--text-dim)' }}>{p.aircraft ?? '—'}</td>
+                    <td style={{ ...CELL, ...MONO, fontSize: '0.62rem', color: 'var(--text-dim)' }} title={p.aircraft ?? undefined}>{p.aircraft ? unitName(p.aircraft) : '—'}</td>
                     <td style={{ ...CELL }}>
                       <div className="flex gap-2">
                         <button

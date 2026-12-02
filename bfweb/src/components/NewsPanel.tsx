@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { API_ROOT } from '../api'
 import type { NewsDay, NewsItem } from '../api'
+import { readableNewsDay } from '../lib/format'
 
 /** Ordering is the server's; this only decides what gets emphasis. */
 function itemTone(weight: number): string {
@@ -239,7 +240,7 @@ export default function NewsPanel({ days, error }: { days: NewsDay[] | undefined
   return (
     <div>
       {days.slice(0, 3).map(d => (
-        <NewsDayBlock key={d.day} day={d} compact />
+        <NewsDayBlock key={d.day} day={readableNewsDay(d)} compact />
       ))}
       <div style={{ padding: '8px 12px', textAlign: 'center' }}>
         <Link

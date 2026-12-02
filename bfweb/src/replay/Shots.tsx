@@ -4,7 +4,7 @@
 // launch, fetched only for the rows on screen.
 
 import { useMemo, useState } from 'react'
-import { type RecMeta, type Shot, type TrackSource, shotsOf, objLabel, sampleSeg, M_TO_FT, MS_TO_KT, fmtClock, fmtDuration } from './data'
+import { type RecMeta, type Shot, type TrackSource, shotsOf, objLabel, readableType, sampleSeg, M_TO_FT, MS_TO_KT, fmtClock, fmtDuration } from './data'
 import { braa, aspectWord, M_TO_NM, tasOf } from './analysis'
 
 type Scope = 'by' | 'at' | 'all'
@@ -24,7 +24,7 @@ export default function Shots({ meta, store, focus, version, onPick }: {
     scope === 'all' || focus == null ? true : scope === 'by' ? s.ev.o === focus : s.ev.tg === focus,
   )
   const name = (i?: number | null) => (i != null && meta.objects[i] ? objLabel(meta.objects[i]) : '—')
-  const wname = (i?: number | null) => (i != null && meta.objects[i] ? (meta.objects[i].n ?? '').replace(/_/g, ' ') : '?')
+  const wname = (i?: number | null) => (i != null && meta.objects[i] ? (meta.objects[i].n ? readableType(meta.objects[i]) : '') : '?')
   const counts = { kill: 0, hit: 0, miss: 0, unknown: 0 }
   for (const s of list) counts[s.result]++
 
@@ -54,6 +54,7 @@ export default function Shots({ meta, store, focus, version, onPick }: {
             shooter={name(s.ev.o)}
             target={name(s.ev.tg)}
             weapon={wname(s.ev.w)}
+            weaponRaw={s.ev.w != null ? meta.objects[s.ev.w]?.n ?? undefined : undefined}
             clock={fmtClock(meta.start_ms + s.ev.t)}
             onPick={() => onPick(s)}
           />
@@ -63,9 +64,9 @@ export default function Shots({ meta, store, focus, version, onPick }: {
   )
 }
 
-function ShotRow({ shot, store, version, withGeometry, shooter, target, weapon, clock, onPick }: {
+function ShotRow({ shot, store, version, withGeometry, shooter, target, weapon, weaponRaw, clock, onPick }: {
   shot: Shot; store: TrackSource; version: number; withGeometry: boolean
-  shooter: string; target: string; weapon: string; clock: string; onPick: () => void
+  shooter: string; target: string; weapon: string; weaponRaw?: string; clock: string; onPick: () => void
 }) {
   const { ev, result } = shot
   const geo = useMemo(() => {
@@ -82,7 +83,7 @@ function ShotRow({ shot, store, version, withGeometry, shooter, target, weapon, 
     <button className={`rp-shot rp-shot-${result}`} onClick={onPick}>
       <div className="rp-shot-head">
         <span className="rp-ev-t">{clock}</span>
-        <span className="rp-shot-w">{weapon}</span>
+        <span className="rp-shot-w" title={weaponRaw}>{weapon}</span>
         <span className={`rp-shot-res ${result}`}>
           {result === 'kill' ? 'KILL' : result === 'hit' ? 'HIT' : result === 'miss' ? `MISS ${fmtMiss(ev.md)}` : '—'}
         </span>

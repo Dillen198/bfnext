@@ -13,6 +13,7 @@ import {
 } from 'recharts'
 import type { PilotSortie, SortieOutcome } from '../api'
 import { fmtHours } from '../lib/format'
+import { unitName } from '@shared/web/names'
 import { OUTCOME, outcomeOf } from '../lib/sortie'
 import { Activity } from '@icons'
 import { Card as LvCard } from '../components/Levant'
@@ -442,24 +443,29 @@ const AIRFRAME_ROWS = 8
 
 function Airframes({ sorties, desert }: { sorties: PilotSortie[]; desert?: boolean }) {
   const rows = useMemo(() => {
-    const m = new Map<string, { sorties: number; secs: number; kills: number; survived: number }>()
+    // By readable name; the title keeps DCS's type names.
+    const m = new Map<string, { sorties: number; secs: number; kills: number; survived: number; raw: Set<string> }>()
     for (const s of sorties) {
-      const e = m.get(s.aircraft) ?? { sorties: 0, secs: 0, kills: 0, survived: 0 }
+      const name = unitName(s.aircraft)
+      const e = m.get(name) ?? { sorties: 0, secs: 0, kills: 0, survived: 0, raw: new Set<string>() }
+      e.raw.add(s.aircraft)
       e.sorties++
       e.secs += Math.max(0, s.duration_secs)
       e.kills += (s.air_kills ?? 0) + (s.ground_kills ?? 0)
       const o = outcomeOf(s)
       if (o !== 'killed' && o !== 'lost') e.survived++
-      m.set(s.aircraft, e)
+      m.set(name, e)
     }
-    const all = [...m.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.sorties - a.sorties || b.secs - a.secs)
+    const all = [...m.entries()]
+      .map(([name, { raw, ...v }]) => ({ name, title: [...raw].join(', '), ...v }))
+      .sort((a, b) => b.sorties - a.sorties || b.secs - a.secs)
     if (all.length <= AIRFRAME_ROWS) return all
     // Fold the tail into one row rather than a long list of one-sortie types.
     const tail = all.slice(AIRFRAME_ROWS - 1)
     return [...all.slice(0, AIRFRAME_ROWS - 1), tail.reduce((acc, r) => ({
-      name: `Other (${tail.length})`, sorties: acc.sorties + r.sorties, secs: acc.secs + r.secs,
+      name: `Other (${tail.length})`, title: tail.map(t => t.name).join(', '), sorties: acc.sorties + r.sorties, secs: acc.secs + r.secs,
       kills: acc.kills + r.kills, survived: acc.survived + r.survived,
-    }), { name: '', sorties: 0, secs: 0, kills: 0, survived: 0 })]
+    }), { name: '', title: '', sorties: 0, secs: 0, kills: 0, survived: 0 })]
   }, [sorties])
   const max = Math.max(...rows.map(r => r.sorties), 1)
   // Both need the per-sortie stats server; an older one can't tell a
@@ -484,7 +490,7 @@ function Airframes({ sorties, desert }: { sorties: PilotSortie[]; desert?: boole
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.name} className={i === 0 ? 'first' : undefined}>
-                  <td className="l nm" title={r.name}>{r.name}</td>
+                  <td className="l nm" title={r.title}>{r.name}</td>
                   <td className="l bar">
                     <div><span><i style={{ width: `${Math.max(1, (r.sorties / max) * 100)}%` }} /></span><b>{r.sorties}</b></div>
                   </td>
@@ -514,7 +520,7 @@ function Airframes({ sorties, desert }: { sorties: PilotSortie[]; desert?: boole
           <tbody>
             {rows.map(r => (
               <tr key={r.name}>
-                <td style={{ ...td, textAlign: 'left', color: 'var(--text)', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.name}>{r.name}</td>
+                <td style={{ ...td, textAlign: 'left', color: 'var(--text)', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.title}>{r.name}</td>
                 <td style={{ ...td, textAlign: 'left' }}>
                   <div className="flex items-center gap-2">
                     <div style={{ flex: 1, minWidth: 40 }}>

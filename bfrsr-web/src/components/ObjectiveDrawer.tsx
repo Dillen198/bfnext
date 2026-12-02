@@ -8,6 +8,7 @@ import CaptureBlockers from './CaptureBlockers'
 import { useAuth } from '../context/AuthContext'
 import { Link } from 'react-router-dom'
 import { X, Alert, Supply, Logistics } from '@icons'
+import { unitName, weaponName } from '@shared/web/names'
 
 /**
  * Everything known about one objective, including the supply topology the
@@ -42,6 +43,12 @@ function groupItems(equipment: Record<string, WarehouseItem>) {
     g.sort((a, b) => fillOf(a[1]) - fillOf(b[1]))
   }
   return groups
+}
+
+/** A stock line's readable name. Weapon lines are `bombs.Mk_82`: the weapon
+ *  is the last part. Everything else is a DCS unit type. */
+function lineName(group: string, k: string): string {
+  return group === 'Weapons' ? weaponName(k.slice(k.lastIndexOf('.') + 1)) : unitName(k)
 }
 
 /** Fraction of capacity in stock, 0-1. Uncapped lines report as full. */
@@ -324,7 +331,7 @@ export default function ObjectiveDrawer({
                       </div>
                       {items.slice(0, 25).map(([k, v]) => (
                         <div key={k} className="stock-row" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 14px', fontSize: '0.66rem' }}>
-                          <span className="stock-label" style={{ width: 150, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{k}</span>
+                          <span className="stock-label" style={{ width: 150, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={k}>{lineName(name, k)}</span>
                           <StockBar item={v} />
                         </div>
                       ))}

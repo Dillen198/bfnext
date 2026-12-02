@@ -16,13 +16,14 @@
  * (`bfdb/src/news.rs`), and the decks, returns and tables are the day's facts
  * restated.
  */
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { API_ROOT, api } from '../api'
 import type { LossTally, NewsAltVoice, NewsDay, NewsItem, PilotSortie } from '../api'
 import { BRAND } from '../config/redstorm'
+import { readableNewsDay, unitName } from '@shared/web/names'
 import './news/newspaper.css'
 
 const PAPER = BRAND.papers.wire
@@ -335,9 +336,9 @@ function PilotPortrait({ pilot }: { pilot: string }) {
       key={aircraft}
       className="np-photo--small"
       src={`/images/aircraft/${encodeURIComponent(aircraft)}.jpg`}
-      alt={aircraft}
+      alt={unitName(aircraft)}
       lazy
-      caption={<>{pilot}’s mount: the {aircraft.replace(/_/g, ' ')}.</>}
+      caption={<>{pilot}’s mount: the <span title={aircraft}>{unitName(aircraft).replace(/_/g, ' ')}</span>.</>}
       credit="The type this pilot flies most"
     />
   )
@@ -668,7 +669,8 @@ export default function NewsPage() {
   const [params, setParams] = useSearchParams()
   const deskRef = useRef<HTMLDivElement>(null)
 
-  const days = data?.days ?? []
+  // bfdb writes the weapon of the day by its DCS code; read as players say it.
+  const days = useMemo(() => (data?.days ?? []).map(readableNewsDay), [data])
   const wanted = params.get('ed')
   const found = days.find(d => d.day === wanted) ?? days[0]
   // Dev builds only: `?altmock` sets a labelled sample communique beside an

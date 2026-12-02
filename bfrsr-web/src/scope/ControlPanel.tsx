@@ -120,7 +120,7 @@ export default function ControlPanel(props: ControlPanelProps): ReactElement {
               <ul className="menu">
                 {objects
                   .filter(([, object]) =>
-                    makeObjectName(object)
+                    `${makeObjectName(object)} ${object.name ?? ""}`
                       .toLowerCase()
                       .includes(search.toLowerCase())
                   )

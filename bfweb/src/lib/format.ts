@@ -9,6 +9,19 @@
  * numbers on screen.
  */
 
+import { unitName, weaponName } from '@shared/web/names'
+
+export { readableNewsDay } from '@shared/web/names'
+
+/** A warehouse line's readable name. The keys are DCS's: an airframe by its
+ *  type ("F-16C_50"), everything else prefixed ("weapons.missiles.AIM_120C",
+ *  "vehicles.<type>", "Fortifications.<type>"). */
+export function stockName(key: string): string {
+  if (key.startsWith('weapons.')) return weaponName(key.slice(key.lastIndexOf('.') + 1))
+  const m = /^(?:vehicles|Fortifications)\.(.+)$/.exec(key)
+  return unitName(m ? m[1] : key)
+}
+
 /** Kill/death ratio. Infinite when a pilot has kills and no deaths, which is
  *  a real state on a fresh campaign and must not read as 0.00. */
 export function kd(air: number, ground: number, deaths: number): string {

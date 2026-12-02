@@ -11,6 +11,7 @@
 // shows both sides' stock.
 
 import { Aircraft } from '@icons'
+import { unitName } from '@shared/web/names'
 import type { OobEntry, OrderOfBattle } from '../api'
 import { campaign } from '../config/campaign'
 import PageHeader from '../components/PageHeader'
@@ -61,7 +62,7 @@ function StrengthBar({ r }: { r: OobEntry }) {
   }
   return (
     <div className={`oob-bar${r.unlimited ? ' oob-bar--unl' : ''}`} role="meter" aria-valuemin={0} aria-valuemax={100}
-      aria-valuenow={Math.round(left * 100)} aria-label={`${r.type} strength left`}>
+      aria-valuenow={Math.round(left * 100)} aria-label={`${unitName(r.type)} strength left`}>
       <div className="oob-bar-stock" style={{ width: `${left * 100}%` }} />
       {!r.unlimited && <div className="oob-bar-lost" style={{ width: `${(1 - left) * 100}%` }} />}
     </div>
@@ -72,7 +73,7 @@ function RollRow({ r }: { r: OobEntry }) {
   return (
     <div className="oob-row" data-testid="oob-row">
       <span className="oob-type" title={r.type}>
-        <span>{r.type}</span>
+        <span>{unitName(r.type)}</span>
         {r.unlimited && <span className="oob-unl" title="An unlimited-aircraft base holds this type: it never runs out">∞ Unltd</span>}
       </span>
       {r.stock == null

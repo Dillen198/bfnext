@@ -6,6 +6,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, type OobEntry, type OrderOfBattle } from '../api'
 import { oobMockParam } from '../pages/oobMock'
+import { unitName } from '@shared/web/names'
 import { classifyTargetClass } from './format'
 
 /** `/api/oob` for a round (undefined: the active one), shared by the ORDER
@@ -30,10 +31,11 @@ export function oobRole(type: string): OobRole {
   return classifyTargetClass(type) === 'HELO' ? 'Rotary wing' : 'Fixed wing'
 }
 
-/** A side's rows by role, each role's types in name order ("MiG-21bis"
- *  before "MiG-29A"). Roles with no rows are left out. */
+/** A side's rows by role, each role's types in the order of the names the
+ *  page prints ("MiG-21bis" before "MiG-29A"). Roles with no rows are left
+ *  out. */
 export function oobByRole(rows: OobEntry[]): { role: OobRole; rows: OobEntry[] }[] {
-  const byName = (a: OobEntry, b: OobEntry) => a.type.localeCompare(b.type, 'en', { numeric: true, sensitivity: 'base' })
+  const byName = (a: OobEntry, b: OobEntry) => unitName(a.type).localeCompare(unitName(b.type), 'en', { numeric: true, sensitivity: 'base' })
   return OOB_ROLES
     .map(role => ({ role, rows: rows.filter(r => oobRole(r.type) === role).sort(byName) }))
     .filter(g => g.rows.length > 0)

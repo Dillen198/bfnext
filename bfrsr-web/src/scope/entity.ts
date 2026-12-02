@@ -3,6 +3,7 @@ import ms, { type ColorMode as MsColorMode, type Symbol as MsSymbol } from "mils
 import { AircraftToSidcIcon } from "./dcs/aircraft";
 import { type Settings } from "./settings";
 import { type TacviewObject } from "./tacview";
+import { unitName } from "@shared/web/names";
 
 export const colorMode: MsColorMode = ms.ColorMode(
   "#ffffff",
@@ -163,7 +164,8 @@ function getSidc(object: TacviewObject): string {
 }
 
 export function makeObjectName(object: TacviewObject): string {
-  let name = object.name ?? "";
+  // name is a DCS type name ("F-16C_50"): show it as players know it.
+  let name = unitName(object.name);
   if (
     object.pilot != null &&
     (object.group == null || !object.pilot.startsWith(object.group))

@@ -17,6 +17,7 @@ import {
 import { useRound } from '../context/RoundContext'
 import { useTableSort, SortTh } from '../components/SortableTh'
 import { campaign } from '../config/campaign'
+import { unitName, weaponName } from '@shared/web/names'
 
 type KillCol = 'time' | 'category' | 'killer' | 'airframe' | 'weapon' | 'target' | 'victim'
 const KILL_COLS: { label: string; key: KillCol }[] = [
@@ -212,7 +213,7 @@ export default function KillFeed() {
       if (who === 'AI' && (!k.killer || k.killer.ucid)) return false
       if (cat && classifyTarget(k.target_type).label !== cat) return false
       if (needle) {
-        const hay = [nameOf(k.killer?.ucid), nameOf(k.victim.ucid), k.killer?.airframe, k.killer?.weapon, k.target_type]
+        const hay = [nameOf(k.killer?.ucid), nameOf(k.victim.ucid), k.killer?.airframe, unitName(k.killer?.airframe), k.killer?.weapon, weaponName(k.killer?.weapon), k.target_type, unitName(k.target_type)]
           .filter(Boolean).join(' ').toLowerCase()
         if (!hay.includes(needle)) return false
       }
@@ -251,10 +252,19 @@ export default function KillFeed() {
   }, [shown])
 
   const topWeapons = useMemo(() => {
-    const m = new Map<string, number>()
-    shown.forEach(k => { const w = k.killer?.weapon ?? 'Gun / unknown'; m.set(w, (m.get(w) ?? 0) + 1) })
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)
-      .map(([w, n]) => ({ key: w, label: w, title: w, value: n }))
+    // By readable name: DCS has several type names for one weapon (tracer
+    // and plain rounds, two Phoenix motors).
+    const m = new Map<string, { n: number; raw: Set<string> }>()
+    shown.forEach(k => {
+      const raw = k.killer?.weapon
+      const w = raw ? weaponName(raw) : 'Gun / unknown'
+      const e = m.get(w) ?? { n: 0, raw: new Set<string>() }
+      e.n++
+      if (raw) e.raw.add(raw)
+      m.set(w, e)
+    })
+    return [...m.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 10)
+      .map(([w, e]) => ({ key: w, label: w, title: [...e.raw].join(', ') || w, value: e.n }))
   }, [shown])
 
   const topKillers = useMemo(() => {
@@ -293,10 +303,10 @@ export default function KillFeed() {
   const killCols = useMemo(() => ({
     time:     (k: Kill) => k.time,
     category: (k: Kill) => classifyTarget(k.target_type).label,
-    killer:   (k: Kill) => nameOf(k.killer?.ucid) ?? k.killer?.airframe ?? (k.killer ? 'AI' : 'Environment'),
-    airframe: (k: Kill) => k.killer?.airframe ?? null,
-    weapon:   (k: Kill) => k.killer?.weapon ?? null,
-    target:   (k: Kill) => k.target_type ?? null,
+    killer:   (k: Kill) => nameOf(k.killer?.ucid) ?? (k.killer?.airframe ? unitName(k.killer.airframe) : (k.killer ? 'AI' : 'Environment')),
+    airframe: (k: Kill) => k.killer?.airframe ? unitName(k.killer.airframe) : null,
+    weapon:   (k: Kill) => k.killer?.weapon ? weaponName(k.killer.weapon) : null,
+    target:   (k: Kill) => k.target_type ? unitName(k.target_type) : null,
     victim:   (k: Kill) => nameOf(k.victim.ucid),
   }), [nameOf])
   const { sorted: sortedKills, sortKey, sortDir, onSort } =
@@ -468,16 +478,16 @@ export default function KillFeed() {
                             : <SideBadge side={k.killer!.side} size="xs" />}
                           {killerName
                             ? <RouterLink to={`/pilots?ucid=${k.killer!.ucid}`} style={{ color: 'var(--text)', fontWeight: 600, textDecoration: 'none' }}>{killerName}</RouterLink>
-                            : <span style={{ color: 'var(--text-dim)' }}>{hasKiller ? k.killer!.airframe ?? 'AI' : 'Environment'}</span>}
+                            : <span style={{ color: 'var(--text-dim)' }} title={k.killer?.airframe ?? undefined}>{hasKiller ? (k.killer!.airframe ? unitName(k.killer!.airframe) : 'AI') : 'Environment'}</span>}
                         </div>
                       </td>
                       <td style={{ ...cell, color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-                        {k.killer?.airframe ?? <span style={{ color: 'var(--text-dim)' }}>—</span>}
+                        {k.killer?.airframe ? <span title={k.killer.airframe}>{unitName(k.killer.airframe)}</span> : <span style={{ color: 'var(--text-dim)' }}>—</span>}
                       </td>
                       <td style={{ ...cell, color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-                        {k.killer?.weapon ?? <span style={{ color: 'var(--text-dim)' }}>—</span>}
+                        {k.killer?.weapon ? <span title={k.killer.weapon}>{weaponName(k.killer.weapon)}</span> : <span style={{ color: 'var(--text-dim)' }}>—</span>}
                       </td>
-                      <td style={{ ...cell, color: 'var(--text-muted)' }}>{k.target_type ?? '—'}</td>
+                      <td style={{ ...cell, color: 'var(--text-muted)' }} title={k.target_type ?? undefined}>{k.target_type ? unitName(k.target_type) : '—'}</td>
                       <td style={cell}>
                         {victimName ? (
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

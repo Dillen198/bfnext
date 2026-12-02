@@ -11,7 +11,7 @@ import maplibregl, { type Map as MLMap, type StyleSpecification } from 'maplibre
 import 'maplibre-gl/dist/maplibre-gl.css'
 import {
   type Kind, type State, type TrackSource,
-  isAir, isWeapon, isEffect, isSurface, distM, bearingDeg,
+  isAir, isWeapon, isEffect, isSurface, distM, bearingDeg, readableType, typeLabel,
 } from './data'
 import { Theater, type Cam3D, type TheaterFrame } from './theater'
 import { braa, gAt, iasOf, machOf, nearest, velAt } from './analysis'
@@ -163,8 +163,6 @@ interface Drawn {
   focus: boolean
   target: boolean
 }
-
-const shortType = (n?: string | null) => (n ?? '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim()
 
 export class ReplayEngine {
   readonly map: MLMap
@@ -560,7 +558,7 @@ export class ReplayEngine {
   /** Label text, Tacview-style: who, then type / flight level / speed. */
   private labelOf(d: Drawn): [string, string, number] {
     const o = this.store.meta.objects[d.idx]
-    const type = shortNameOf(o.n) || shortType(o.n) || d.kind
+    const type = shortNameOf(o.n) || (o.n ? readableType(o) : '') || d.kind
     if (isAir(d.kind)) {
       const who = (o.p ?? o.cs ?? '').trim()
       const pri = 500 + (who ? 400 : 0) + d.st.alt / 100
@@ -939,7 +937,7 @@ export class ReplayEngine {
       const o = this.store.meta.objects[this.measure]
       const dx = (ms.lon - fs.lon) * 111_320 * Math.cos(((fs.lat + ms.lat) / 2) * DEG)
       const dy = (ms.lat - fs.lat) * 110_540
-      target = { label: (o?.p ?? o?.n ?? 'TGT').replace(/_/g, ' ').toUpperCase().slice(0, 18), range: Math.hypot(dx, dy, ms.alt - fs.alt) }
+      target = { label: (o?.p ?? (o?.n ? typeLabel(o) : 'TGT')).replace(/_/g, ' ').toUpperCase().slice(0, 18), range: Math.hypot(dx, dy, ms.alt - fs.alt) }
     }
     return {
       st: fs,

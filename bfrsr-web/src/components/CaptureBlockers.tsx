@@ -136,7 +136,7 @@ export default function CaptureBlockers({ report, objectiveName }: {
                     }}
                   >
                     <span aria-hidden style={{ width: 7, height: 7, flexShrink: 0, background: targetColor(t), borderRadius: t.kind === 'building' ? 1 : '50%' }} />
-                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{what}</span>
+                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={t.label ?? undefined}>{what}</span>
                     <span className="font-mono-vs" style={{ fontSize: '0.6rem', color: placeable ? 'var(--text-muted)' : 'var(--text-dim)', flexShrink: 0 }}>{where}</span>
                   </button>
                 </li>

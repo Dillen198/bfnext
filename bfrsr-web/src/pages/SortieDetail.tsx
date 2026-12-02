@@ -16,6 +16,7 @@ import { api, type SortieDetail as Detail } from '../api'
 import { OUTCOME } from '../lib/sortie'
 import { fmtDuration } from '../lib/format'
 import { PlayCircle } from '@icons'
+import { unitName, weaponName } from '@shared/web/names'
 
 const AIR = 'var(--blue)'
 const GROUND = 'var(--orange)'
@@ -38,10 +39,14 @@ function fmtClock(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 }
 
-type Ev =
+/** `raw`: the DCS type names behind the readable ones in text and sub. */
+type Ev = (
   | { kind: 'kill'; t: number; air: boolean; text: string; sub: string | null; side: string }
   | { kind: 'deploy'; t: number; text: string; sub: string | null }
   | { kind: 'death'; t: number; text: string; sub: string | null }
+) & { raw?: string }
+
+const rawNames = (...names: (string | null | undefined)[]) => names.filter(Boolean).join(' · ') || undefined
 
 function events(d: Detail): Ev[] {
   const t0 = Date.parse(d.takeoff)
@@ -50,8 +55,9 @@ function events(d: Detail): Ev[] {
   for (const k of d.kills) {
     out.push({
       kind: 'kill', t: at(k.time), air: k.air, side: k.victim_side,
-      text: k.victim_name ? `${k.victim_name} (${k.target_type})` : k.target_type,
-      sub: k.weapon,
+      text: k.victim_name ? `${k.victim_name} (${unitName(k.target_type)})` : unitName(k.target_type),
+      sub: k.weapon ? weaponName(k.weapon) : null,
+      raw: rawNames(k.target_type, k.weapon),
     })
   }
   for (const dp of d.deploys) {
@@ -62,15 +68,16 @@ function events(d: Detail): Ev[] {
   }
   if (d.death) {
     const x = d.death
-    const by = x.killer_name ?? x.killer_type
+    const by = x.killer_name ?? (x.killer_type ? unitName(x.killer_type) : null)
     out.push({
       kind: 'death', t: at(x.time),
       text: d.outcome === 'killed'
         ? `Shot down${by ? ` by ${by}` : ''}${x.teamkill ? ' (teamkill)' : ''}`
         : 'Lost the aircraft',
       sub: d.outcome === 'killed'
-        ? [x.killer_name ? x.killer_type : null, x.weapon].filter(Boolean).join(' · ') || null
+        ? [x.killer_name && x.killer_type ? unitName(x.killer_type) : null, x.weapon ? weaponName(x.weapon) : null].filter(Boolean).join(' · ') || null
         : null,
+      raw: d.outcome === 'killed' ? rawNames(x.killer_type, x.weapon) : undefined,
     })
   }
   return out.sort((a, b) => a.t - b.t)
@@ -161,7 +168,7 @@ function Weapons({ d }: { d: Detail }) {
         {d.weapons.map(w => (
           <React.Fragment key={w.weapon}>
             <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-              title={w.weapon}>{w.weapon}</span>
+              title={w.weapon}>{weaponName(w.weapon)}</span>
             {/* Shots (track), hits (fill) */}
             <div style={{ position: 'relative', height: 8, background: 'var(--bg-elevated)', borderRadius: 2 }}>
               <div style={{ position: 'absolute', inset: 0, width: `${(w.shots / max) * 100}%`, background: 'var(--text-dim)', borderRadius: 2 }} />
@@ -196,7 +203,7 @@ function EventList({ evs, takeoff }: { evs: Ev[]; takeoff: string }) {
                   {fmtElapsed(e.t)}
                 </span>
                 <span style={{ fontSize: '0.56rem', color, letterSpacing: '0.1em', whiteSpace: 'nowrap' }}>{tag}</span>
-                <span style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }} title={e.raw}>
                   {e.kind === 'kill' && <span style={{ color: sideColor(e.side), fontSize: '0.6em' }}>● </span>}
                   {e.text}
                   {e.sub && <span style={{ color: 'var(--text-dim)' }}> — {e.sub}</span>}

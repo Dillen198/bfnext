@@ -5,6 +5,7 @@
 import { API_ROOT } from '../api'
 import { shortNameOf } from '../../../shared/models/catalog'
 import { deadline, LONG_TIMEOUT_MS } from '@shared/web/api'
+import { unitName, weaponName } from '@shared/web/names'
 
 export type Kind =
   | 'air' | 'helo' | 'missile' | 'bomb' | 'rocket' | 'torpedo'
@@ -610,9 +611,16 @@ export function isEffect(k: Kind) { return k === 'shell' || k === 'flare' || k =
 /** Ground units, ships and statics. */
 export function isSurface(k: Kind) { return !isAir(k) && !isWeapon(k) && !isEffect(k) && k !== 'parachutist' && k !== 'bullseye' && k !== 'misc' }
 
-/** The type as Tacview names it ("F-16C" for "F-16C_50"), else the raw name. */
+/** The type as Tacview names it ("F-16C" for "F-16C_50"), else DCS's
+ *  readable name for it ("R-33 (AA-9 Amos)" for "P_33E"). */
 export function typeLabel(o: RecObject): string {
-  return shortNameOf(o.n) || (o.n ?? o.k).replace(/_/g, ' ')
+  if (!o.n) return o.k.replace(/_/g, ' ')
+  return shortNameOf(o.n) || (isWeapon(o.k) ? weaponName(o.n) : unitName(o.n).replace(/_/g, ' '))
+}
+
+/** A flight's aircraft type (a DCS type name) as players know it. */
+export function aircraftLabel(type: string): string {
+  return unitName(type).replace(/_/g, ' ')
 }
 
 export function objLabel(o: RecObject): string {

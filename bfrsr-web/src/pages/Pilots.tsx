@@ -7,6 +7,7 @@ import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import type { FlightRow } from '../replay/data'
 import { api, type Pilot, type PilotSortie, type TheaterBreakdown, type PilotKill, type PilotDeploy, type PilotProgression, type Challenge } from '../api'
 import PageHeader from '../components/PageHeader'
+import { unitName, weaponName } from '@shared/web/names'
 import SortieDetail from './SortieDetail'
 import PilotCharts from './PilotCharts'
 import { RivalsCard, CompareCard } from './PilotRivals'
@@ -83,7 +84,7 @@ function AircraftImage({ type }: { type: string }) {
   return (
     <img
       src={src}
-      alt={type}
+      alt={unitName(type)}
       onError={() => setErr(true)}
       style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', display: 'block' }}
     />
@@ -162,7 +163,7 @@ function FlightLog({ ucid, sorties, breakdown, replays }: { ucid: string; sortie
     arr.sort((a, b) => {
       let v = 0
       if (sort.col === 'date')     v = a.takeoff.localeCompare(b.takeoff)
-      if (sort.col === 'aircraft') v = a.aircraft.localeCompare(b.aircraft)
+      if (sort.col === 'aircraft') v = unitName(a.aircraft).localeCompare(unitName(b.aircraft))
       if (sort.col === 'duration') v = a.duration_secs - b.duration_secs
       if (sort.col === 'outcome')  v = OUTCOME_RANK[outcomeOf(a)] - OUTCOME_RANK[outcomeOf(b)]
       if (sort.col === 'kills')    v = ((a.air_kills ?? 0) + (a.ground_kills ?? 0)) - ((b.air_kills ?? 0) + (b.ground_kills ?? 0))
@@ -238,7 +239,7 @@ function FlightLog({ ucid, sorties, breakdown, replays }: { ucid: string; sortie
                   cursor: id === undefined ? undefined : 'pointer',
                 }}>
                 <td style={{ ...cell, fontFamily: 'monospace', color: 'var(--text-dim)' }}>{fmtDate(s.takeoff)}</td>
-                <td style={{ ...cell, color: 'var(--blue)' }}>{s.aircraft}</td>
+                <td style={{ ...cell, color: 'var(--blue)' }} title={s.aircraft}>{unitName(s.aircraft)}</td>
                 <td style={{ ...cell, color: 'var(--text-muted)' }}>{ridToScenario[s.round_id] ?? `Round ${roundNum(s.round_id)}`}</td>
                 <td style={{ ...cell, fontFamily: 'monospace' }}>{fmtTime(s.takeoff)}</td>
                 <td style={{ ...cell, fontFamily: 'monospace' }}>{s.land ? fmtTime(s.land) : '—'}</td>
@@ -321,8 +322,8 @@ function KillLog({ kills, allPilots, breakdown }: {
     arr.sort((a, b) => {
       let v = 0
       if (sort.col === 'time')        v = a.time.localeCompare(b.time)
-      if (sort.col === 'target_type') v = (a.target_type ?? '').localeCompare(b.target_type ?? '')
-      if (sort.col === 'weapon')      v = (a.weapon ?? '').localeCompare(b.weapon ?? '')
+      if (sort.col === 'target_type') v = unitName(a.target_type).localeCompare(unitName(b.target_type))
+      if (sort.col === 'weapon')      v = weaponName(a.weapon).localeCompare(weaponName(b.weapon))
       if (sort.col === 'victim')      v = (a.victim_ucid ?? '').localeCompare(b.victim_ucid ?? '')
       return sort.dir === 'desc' ? -v : v
     })
@@ -388,7 +389,7 @@ function KillLog({ kills, allPilots, breakdown }: {
                   <td style={{ ...cell }}>
                     <span style={{ color: victimSideColor(k.victim_side), fontSize: '0.6em' }}>●</span>
                     {' '}
-                    <span style={{ color: 'var(--text-muted)' }}>{k.target_type ?? '—'}</span>
+                    <span style={{ color: 'var(--text-muted)' }} title={k.target_type ?? undefined}>{k.target_type ? unitName(k.target_type) : '—'}</span>
                   </td>
                   <td style={cell}>
                     {victimName ? (
@@ -399,13 +400,13 @@ function KillLog({ kills, allPilots, breakdown }: {
                   </td>
                   <td style={{ ...cell, color: 'var(--blue)', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
                     {k.killer_airframe ? (
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 3 }} title={k.killer_airframe}>
                         <Aircraft size={9} style={{ opacity: 0.6 }} />
-                        {k.killer_airframe}
+                        {unitName(k.killer_airframe)}
                       </span>
                     ) : <span style={{ color: 'var(--text-dim)' }}>—</span>}
                   </td>
-                  <td style={{ ...cell, color: 'var(--yellow)', fontFamily: 'monospace' }}>{k.weapon ?? <span style={{ color: 'var(--text-dim)' }}>—</span>}</td>
+                  <td style={{ ...cell, color: 'var(--yellow)', fontFamily: 'monospace' }} title={k.weapon ?? undefined}>{k.weapon ? weaponName(k.weapon) : <span style={{ color: 'var(--text-dim)' }}>—</span>}</td>
                   <td style={{ ...cell, color: 'var(--text-dim)' }}>{ridToScenario[k.round_id] ?? `Round ${roundNum(k.round_id)}`}</td>
                 </tr>
               )
@@ -433,7 +434,7 @@ function DeployLog({ deploys, total }: { deploys: PilotDeploy[]; total: number }
       let v = 0
       if (sort.col === 'time')       v = a.time.localeCompare(b.time)
       if (sort.col === 'deployable') v = a.deployable.localeCompare(b.deployable)
-      if (sort.col === 'aircraft')   v = (a.aircraft ?? '').localeCompare(b.aircraft ?? '')
+      if (sort.col === 'aircraft')   v = unitName(a.aircraft).localeCompare(unitName(b.aircraft))
       if (sort.col === 'method')     v = (a.method ?? '').localeCompare(b.method ?? '')
       return sort.dir === 'desc' ? -v : v
     })
@@ -500,8 +501,8 @@ function DeployLog({ deploys, total }: { deploys: PilotDeploy[]; total: number }
                   {fmtDate(d.time)} {fmtTime(d.time)}
                 </td>
                 <td style={{ ...cell, color: 'var(--text)' }}>{d.deployable}</td>
-                <td style={{ ...cell, color: 'var(--blue)', fontFamily: 'monospace' }}>
-                  {d.aircraft ?? <span style={{ color: 'var(--text-dim)' }}>—</span>}
+                <td style={{ ...cell, color: 'var(--blue)', fontFamily: 'monospace' }} title={d.aircraft ?? undefined}>
+                  {d.aircraft ? unitName(d.aircraft) : <span style={{ color: 'var(--text-dim)' }}>—</span>}
                 </td>
                 <td style={cell}>{methodBadge(d.method)}</td>
               </tr>
@@ -885,7 +886,7 @@ export default function Pilots() {
                   <AircraftImage type={mostFlown} />
                   <div className="px-4 py-3">
                     <div style={dim}>Most Flown Airframe</div>
-                    <div style={{ fontSize: '1.15rem', color: 'var(--text)', fontWeight: 700, letterSpacing: '0.05em', marginTop: 2 }}>{mostFlown}</div>
+                    <div style={{ fontSize: '1.15rem', color: 'var(--text)', fontWeight: 700, letterSpacing: '0.05em', marginTop: 2 }} title={mostFlown}>{unitName(mostFlown)}</div>
                   </div>
                 </div>
               )}

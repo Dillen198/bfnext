@@ -38,7 +38,7 @@ import { createCommandMock } from './commandMock'
 import { visibleNames } from './groundwar/declutter'
 import { AssetLines, AssetMarker, AssetPanel, BaseOrders, EnemyAirMarker, LaunchPanel, LayerToggles, type AssetNote } from './groundwar/command'
 import { formationBase, isFormationKey } from './groundwar/buyFormation'
-import { ALL_LAYERS, MODE_TEXT, TARGET_TEXT, enemyAirOf, shown, useCommandFeed, useTacPicture, type AssetMode, type Layers } from './groundwar/commandFeed'
+import { ALL_LAYERS, MODE_TEXT, TARGET_TEXT, assetName, enemyAirOf, shown, useCommandFeed, useTacPicture, type AssetMode, type Layers } from './groundwar/commandFeed'
 import { Coverage, RoutePreview, SupplyNetwork, Territory, Threats } from './groundwar/overlays'
 import { OrbatPanel } from './groundwar/orbat'
 import { rankFor } from '../ranks'
@@ -395,7 +395,7 @@ export default function GroundWarPage(): ReactElement {
     if (!a) return false
     const v = a.orders.find((x) => x === 'station' || x === 'move' || x === 'sail' || x === 'fire')
     if (!v) {
-      toast(`${a.name} runs itself: nothing to order.`, false)
+      toast(`${assetName(a)} runs itself: nothing to order.`, false)
       return true
     }
     if (v === 'move') void order({ move: { group: a.id, to: at } })
@@ -414,7 +414,7 @@ export default function GroundWarPage(): ReactElement {
     const a = selAsset
     if (!a) return false
     if (!a.orders.includes(verb)) {
-      toast(`${a.name} can't ${verb === 'rtb' ? 'return to base' : verb}.`, false)
+      toast(`${assetName(a)} can't ${verb === 'rtb' ? 'return to base' : verb}.`, false)
       return true
     }
     if (verb === 'rtb') void order({ rtb: { group: a.id } })
@@ -997,7 +997,7 @@ export default function GroundWarPage(): ReactElement {
       {selAsset && (
         <AssetPanel a={selAsset} canCommand={canOrder} mode={assetMode} setMode={armAsset}
           onRtb={() => void order({ rtb: { group: selAsset.id } })}
-          onDisband={() => void order({ disband: { group: selAsset.id } }, `Disband ${selAsset.name}? It is removed for good and nothing is refunded.`)}
+          onDisband={() => void order({ disband: { group: selAsset.id } }, `Disband ${assetName(selAsset)}? It is removed for good and nothing is refunded.`)}
           onClose={clearAll} />
       )}
       {showLaunch && cp && (

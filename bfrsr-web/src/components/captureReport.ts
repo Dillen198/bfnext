@@ -1,4 +1,5 @@
 import type { CaptureBlockerKind, CaptureReport, CaptureTarget } from '../api'
+import { unitName } from '@shared/web/names'
 
 /**
  * Pure helpers behind the "Why can't this be captured?" panel. The engine
@@ -25,9 +26,10 @@ export function blockerTone(kind: CaptureBlockerKind): string {
   return 'var(--accent-bright)'
 }
 
-/** One line per target: what it is, and where if we know. */
+/** One line per target: what it is (a unit by DCS's readable name for its
+ *  type), and where if we know. */
 export function targetLine(t: CaptureTarget): { what: string; where: string } {
-  const name = t.label ?? (t.count === 1 ? `1 ${t.class} unit` : `${t.count} ${t.class} units`)
+  const name = t.label ? unitName(t.label) : t.count === 1 ? `1 ${t.class} unit` : `${t.count} ${t.class} units`
   const what = t.label ? `${name} (${t.class})` : name
   const where = t.grid ?? (t.lat != null && t.lon != null
     ? `${t.lat.toFixed(4)}, ${t.lon.toFixed(4)}`

@@ -19,10 +19,11 @@ import { OUTCOME, replayFor } from '../lib/sortie'
 import { useRoundNo } from '../lib/rounds'
 import SortieDetail from './SortieDetail'
 import {
-  fetchMeta, fetchObjectTrack, sampleSeg, shotsOf, objLabel, M_TO_FT, MS_TO_KT,
+  fetchMeta, fetchObjectTrack, sampleSeg, shotsOf, objLabel, readableType, M_TO_FT, MS_TO_KT,
   type RecMeta, type Seg, type Shot,
 } from '../replay/data'
 import { flightStats, tasOf } from '../replay/analysis'
+import { unitName } from '@shared/web/names'
 import { Aircraft, ChevronLeft, PlayCircle } from '@icons'
 
 const NM = 1852
@@ -212,7 +213,7 @@ function ShotLog({ shots, meta, t0 }: { shots: Shot[]; meta: RecMeta; t0: number
             return (
               <tr key={i}>
                 <td style={{ ...td, fontFamily: 'monospace', color: '#64748b' }}>{clock((e.t - t0) / 1000)}</td>
-                <td style={{ ...td, color: 'var(--text)' }}>{w?.n?.replace(/_/g, ' ') ?? '—'}</td>
+                <td style={{ ...td, color: 'var(--text)' }} title={w?.n ?? undefined}>{w?.n ? readableType(w) : '—'}</td>
                 <td style={td}>{tg ? objLabel(tg) : '—'}</td>
                 <td style={{ ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                   {e.md != null ? (e.md >= 1000 ? `${(e.md / NM).toFixed(1)} nm` : `${Math.round(e.md)} m`) : '—'}
@@ -311,7 +312,7 @@ export default function SortieDebriefPage() {
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
       <PageHeader art="hornet" icon={Aircraft} title="SORTIE DEBRIEF"
-        sub={d ? `${name} · ${d.aircraft.replace(/_/g, ' ')}${theater ? ` · ${theater}` : ''}` : name}
+        sub={d ? `${name} · ${unitName(d.aircraft)}${theater ? ` · ${theater}` : ''}` : name}
         right={
           <RouterLink to={back} className="flex items-center gap-1"
             style={{ color: 'var(--text-muted)', fontSize: '0.65rem', letterSpacing: '0.1em', textDecoration: 'none' }}>
@@ -334,7 +335,7 @@ export default function SortieDebriefPage() {
               )}>
               <div className="p-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 14 }}>
                 <Fact name="Date" value={new Date(d.takeoff).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} />
-                <Fact name="Aircraft" value={d.aircraft.replace(/_/g, ' ')} />
+                <Fact name="Aircraft" value={<span title={d.aircraft}>{unitName(d.aircraft)}</span>} />
                 <Fact name="Theater" value={theater ?? `Round ${roundNum(d.round_id)}`} />
                 <Fact name="Takeoff" value={fmtTimeZ(d.takeoff)} />
                 <Fact name="End" value={d.land ? fmtTimeZ(d.land) : d.death ? fmtTimeZ(d.death.time) : '—'} />
