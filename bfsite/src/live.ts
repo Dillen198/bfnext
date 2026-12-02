@@ -159,7 +159,7 @@ export function useTheatreLive(instance: ServerInstance | undefined) {
     known: !!instance?.active_round && !!online.data,
   }
 
-  return { front, frontLoading: !!id && objectives.isLoading, airborne }
+  return { front, frontLoading: !!id && objectives.isLoading, airborne, objectives: objectives.data }
 }
 
 /** "Day 3" of a round, counted from its start in UTC. */

@@ -1,5 +1,7 @@
 import type { ServerProfile } from './profiles'
 import { ANDERSEN, MARIANAS, TINIAN_RANGE, islandPath } from './marianas'
+import { OBJECTIVES, THEATRE_SIZE, project } from './caucasus'
+import { ObjSymbol, TheatreBase } from './CaucasusMap'
 
 // A server tile's picture: a small piece of its server's page, for the
 // site's tiles and the wiki's. Styles are in tiles.css beside this.
@@ -16,6 +18,18 @@ export function TileArt({ p }: { p: ServerProfile }) {
   if (p.theme === 'staff') {
     return (
       <div className="tile-art" aria-hidden="true">
+        <svg className="ta-map" viewBox="160 212 448 166" preserveAspectRatio="xMidYMid slice">
+          <rect className="ta-map-land" x={0} y={0} width={THEATRE_SIZE[0]} height={THEATRE_SIZE[1]} />
+          <TheatreBase objectives={OBJECTIVES} rivers={false} />
+          {OBJECTIVES.filter(o => o.kind !== 'fob').map(o => <ObjSymbol key={o.name} o={o} scale={0.85} />)}
+          {TILE_LABELS.map(([name, dx, dy, end]) => {
+            const ob = OBJECTIVES.find(x => x.name === name)
+            if (!ob) return null
+            const [x, y] = project(ob.at)
+            return <text key={name} className="ta-map-lbl" x={x + dx} y={y + dy} textAnchor={end ? 'end' : undefined}>{name}</text>
+          })}
+          <text className="ta-map-sea" x={196} y={318}>Black Sea</text>
+        </svg>
         <span className="ta-stamp">Secret</span>
         <span className="ta-file">File RSR / SF-85</span>
       </div>
@@ -76,3 +90,11 @@ const ISLANDS = MARIANAS.map(i => ({
   label: i.label && INSET[i.group](...i.label),
   anchor: i.anchor,
 }))
+
+/** The Southern Flank tile's names: (objective, dx, dy, set to the left). */
+const TILE_LABELS: [string, number, number, boolean][] = [
+  ['Poti', -9, 3, true],
+  ['Kutaisi', 0, 14, false],
+  ['Gori', 0, -9, false],
+  ['Tbilisi', -9, -6, true],
+]

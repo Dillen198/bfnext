@@ -27,6 +27,7 @@
   --paper: #efe6cd; --paper-2: #e6dab9; --folder: #d9c79a; --folder-edge: #b9a573;
   --ink: #2a251c; --ink-2: #4a4234; --muted-ink: #6b604b; --rule: #c9b98f;
   --nato: #1f4f9a; --ussr: #a3271f; --stamp: #a3271f; --olive: #4d5a2a;
+  --sea: #c9d4cc;
   --rs-stencil: 'Stardos Stencil', 'Bebas Neue', sans-serif;
   --rs-type: 'Courier Prime', 'Courier New', monospace;
   --rs-cond: 'Barlow Condensed', 'Arial Narrow', sans-serif;
@@ -49,6 +50,7 @@
   --paper: #1f1d17; --paper-2: #26231b; --folder: #2c2920; --folder-edge: #45402f;
   --ink: #e8dec5; --ink-2: #cfc3a6; --muted-ink: #a3977a; --rule: #403a2c;
   --nato: #86aef0; --ussr: #f0705f; --stamp: #e0584a; --olive: #a8b878;
+  --sea: #17232a;
   --accent-bright: #c2d08f; --accent-fg: #14130f;
   background: #12110d;
   background-image: radial-gradient(rgba(232,222,197,0.035) 1px, transparent 1px);

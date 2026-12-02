@@ -54,16 +54,26 @@
   background-image: radial-gradient(rgba(90,70,30,0.10) 1px, transparent 1px); background-size: 5px 5px;
 }
 .tile-staff .tile-title { font-weight: 700; text-transform: uppercase; }
+/* The page's situation map in miniature: the front across Georgia, with
+   the file's SECRET stamp on it. */
 .tile-staff .tile-art {
-  background: linear-gradient(180deg, #d9c99c, #e3d5ad); border-bottom: 1px dashed #b9a573;
-  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; border-bottom: 1px dashed #b9a573;
+  --cm-land: #e8dcb8; --cm-sea: #c9d4cc; --cm-ink: #4a4234; --cm-blue: #1f4f9a; --cm-red: #a3271f; --cm-paper: #efe6cd;
+  --cm-hold-opacity: 0.28; --cm-hold-blue: #2a6bd6; --cm-hold-red: #c8392e;
 }
-.tile-staff .tile-art::before { content: ''; position: absolute; left: 18px; top: 0; width: 84px; height: 14px; background: #d2bf8c; border: 1px solid #b9a573; border-top: none; }
+.ta-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ta-map-land { fill: var(--cm-land); }
+.ta-map-lbl { font-family: 'Courier Prime', 'Courier New', monospace; font-size: 9.5px; font-weight: 700; fill: #2a251c; paint-order: stroke; stroke: #e8dcb8; stroke-width: 3px; stroke-linejoin: round; }
+.ta-map-sea { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-style: italic; font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; fill: #5b6f66; }
 .ta-stamp {
-  font-family: 'Stardos Stencil', sans-serif; font-weight: 700; font-size: 2.1rem; letter-spacing: 0.18em; text-transform: uppercase;
-  color: #a3271f; border: 3px solid #a3271f; padding: 2px 14px; transform: rotate(-7deg); opacity: 0.82; mix-blend-mode: multiply;
+  position: absolute; right: 14px; top: 12px;
+  font-family: 'Stardos Stencil', sans-serif; font-weight: 700; font-size: 1.35rem; letter-spacing: 0.18em; text-transform: uppercase;
+  color: #a3271f; border: 2.5px solid #a3271f; padding: 0 10px; transform: rotate(-7deg); opacity: 0.85; mix-blend-mode: multiply;
 }
-.ta-file { position: absolute; right: 14px; bottom: 10px; font-family: 'Courier Prime', monospace; font-size: 0.68rem; color: #625844; letter-spacing: 0.08em; text-transform: uppercase; }
+.ta-file {
+  position: absolute; left: 0; top: 0; padding: 2px 12px 3px; background: #d2bf8c; border: 1px solid #b9a573; border-top: none; border-left: none;
+  font-family: 'Courier Prime', monospace; font-size: 0.64rem; color: #4a4234; letter-spacing: 0.08em; text-transform: uppercase;
+}
 
 /* ── chart: the range's aeronautical chart ── */
 .tile-chart {

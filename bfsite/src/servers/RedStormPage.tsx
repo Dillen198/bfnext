@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, type CSSProperties } from 'react'
 import { ArrowRight, ExternalLink } from '@icons'
 import type { ServerProfile } from '../config/servers'
 import { links, wiki } from '../config/campaign'
@@ -6,6 +6,7 @@ import { BrowserName, NoticeBox, StatusTag, TerritoryBar } from '../components/B
 import { AIRCRAFT, ENDING, FLYING, GLANCE, ORDERS, SITUATION } from '@shared/servers/redstorm'
 import { STORY, WILL_COSTS } from '@shared/servers/redstormStory'
 import ServerTiles from './ServerTiles'
+import SituationMap from './SituationMap'
 import '@shared/servers/themes.css'
 import { FONTS, useFonts } from '@shared/servers/fonts'
 import { useServerLive } from './useServerLive'
@@ -21,6 +22,20 @@ const TOC = [
 
 const sideName = (s: 'Blue' | 'Red') => (s === 'Blue' ? 'NATO' : 'Soviet')
 
+/**
+ * A redaction, the way a declassified file shows one: a black bar some
+ * characters wide, sometimes with the exemption it was withheld under.
+ * Decoration only; nothing a player needs is behind one.
+ */
+function Redacted({ w, code }: { w: number; code?: string }) {
+  return (
+    <span className="rs-xw">
+      <span className="rs-x" style={{ '--w': w } as CSSProperties} role="img" aria-label="redacted" />
+      {code && <span className="rs-x-code" aria-hidden="true">{code}</span>}
+    </span>
+  )
+}
+
 /** "{by}" in an announcement is the pilots the engine credits: shown as a redaction. */
 function Announcement({ text }: { text: string }) {
   const parts = text.split('{by}')
@@ -33,50 +48,6 @@ function Announcement({ text }: { text: string }) {
         </Fragment>
       ))}
     </p>
-  )
-}
-
-/** The front's three parts as a staff overlay: NATO west, the Front east. */
-function Overlay() {
-  const rows = [
-    { y: 46, name: 'Coast', blue: ['Gagra', 'Gudauta'], red: ['Sochi'], river: 'Psou' },
-    { y: 116, name: 'Centre', blue: ['Zestafoni', 'Sachhere'], red: ['Surami', 'Gori', 'Tskhinvali'] },
-    { y: 186, name: 'Mountains', blue: ['Ambrolauri'], red: ['Kazbegi'], river: 'Mamison rd' },
-  ]
-  return (
-    <svg className="rs-overlay" viewBox="0 0 520 230" role="img" aria-label="Staff overlay of the front's three parts: on the coast Gagra and Gudauta face Sochi; in the centre Zestafoni and Sachhere face Surami, Gori and Tskhinvali; in the mountains Ambrolauri faces Kazbegi">
-      <rect className="rs-ov-paper" x="1" y="1" width="518" height="228" />
-      {Array.from({ length: 12 }, (_, i) => <line key={`v${i}`} className="rs-ov-grid" x1={40 + i * 40} y1="1" x2={40 + i * 40} y2="229" />)}
-      {Array.from({ length: 5 }, (_, i) => <line key={`h${i}`} className="rs-ov-grid" x1="1" y1={40 + i * 40} x2="519" y2={40 + i * 40} />)}
-      <path className="rs-ov-feba" d="M262 8 C250 50 276 80 258 116 S272 170 254 222" />
-      <text className="rs-ov-feba-l" x="270" y="20">FEBA</text>
-      {rows.map(r => (
-        <g key={r.name}>
-          <text className="rs-ov-axis" x="12" y={r.y - 18}>{r.name.toUpperCase()}</text>
-          {r.blue.map((n, i) => {
-            const x = 224 - (r.blue.length - 1 - i) * 74
-            return (
-              <g key={n} className="rs-ov-unit b">
-                <rect x={x - 22} y={r.y - 12} width="44" height="24" />
-                <path d={`M${x - 22} ${r.y - 12} L${x + 22} ${r.y + 12} M${x + 22} ${r.y - 12} L${x - 22} ${r.y + 12}`} />
-                <text x={x} y={r.y + 26}>{n}</text>
-              </g>
-            )
-          })}
-          {r.red.map((n, i) => {
-            const x = 300 + i * 74
-            return (
-              <g key={n} className="rs-ov-unit r">
-                <path d={`M${x} ${r.y - 16} L${x + 18} ${r.y} L${x} ${r.y + 16} L${x - 18} ${r.y} Z`} />
-                <text x={x} y={r.y + 30}>{n}</text>
-              </g>
-            )
-          })}
-          <path className="rs-ov-arrow r" d={`M${300 - 6} ${r.y - 22} q-14 -2 -24 6`} />
-        </g>
-      ))}
-      <text className="rs-ov-note" x="508" y="222" textAnchor="end">OVERLAY 1 · NOT TO SCALE</text>
-    </svg>
   )
 }
 
@@ -96,6 +67,9 @@ export default function RedStormPage({ profile }: { profile: ServerProfile }) {
                 <div className="rs-eyebrow">Red Storm Rising · Fowl Engine dynamic campaign · Caucasus</div>
                 <h1 className="rs-title">Southern Flank <span>1985</span></h1>
                 <div className="rs-dtg">DTG 150600 JUN 85</div>
+                <div className="rs-docline">
+                  <span>Originator <Redacted w={13} /></span> · <span>Copy 3 of 14</span> · <span>Ref <Redacted w={4} code="(b)(1)" />/SF-85</span>
+                </div>
                 <p className="rs-lede">
                   The war in Central Europe is a week old. On its southern flank a US carrier group is in the Black Sea,
                   and <b className="nato">NATO</b> has come ashore in western Georgia to cut the supply lines of the Soviet{' '}
@@ -107,7 +81,7 @@ export default function RedStormPage({ profile }: { profile: ServerProfile }) {
                   <a className="rs-btn ghost" href="#flying">How to join</a>
                 </div>
               </div>
-              <Overlay />
+              <SituationMap live={live.objectives} loading={live.up && live.frontLoading} />
             </div>
           </div>
           <div className="rs-sitrep" role="group" aria-label="Live state">
@@ -131,6 +105,7 @@ export default function RedStormPage({ profile }: { profile: ServerProfile }) {
         <div className="wrap rs-sit">
           <div className="rs-sheet">
             <h2 className="rs-h"><span>1.</span>Situation</h2>
+            <div className="rs-docline">Sheet 1 · Sources <Redacted w={11} code="(b)(3)" /> · Annex <Redacted w={2} /> withheld</div>
             {SITUATION.map((p, i) => (
               <p key={i} className="rs-para">
                 <span className="rs-pn">{String.fromCharCode(97 + i)}.</span>
@@ -168,6 +143,9 @@ export default function RedStormPage({ profile }: { profile: ServerProfile }) {
             {ORDERS.map(o => (
               <article key={o.side} className={`rs-order ${o.side === 'Blue' ? 'b' : 'r'}`}>
                 <div className="rs-order-from">{o.from}</div>
+                <div className="rs-docline">
+                  To <Redacted w={o.side === 'Blue' ? 15 : 12} /> · Info <Redacted w={7} code="(b)(1)" />
+                </div>
                 <h3>{o.mission}</h3>
                 <ol>
                   {o.tasks.map(t => <li key={t.lead}><b>{t.lead}</b> {t.body}</li>)}
@@ -183,6 +161,7 @@ export default function RedStormPage({ profile }: { profile: ServerProfile }) {
         <div className="wrap rs-ends">
           <div className="rs-sheet">
             <h2 className="rs-h"><span>3.</span>How the war ends</h2>
+            <div className="rs-docline">Sheet 3 · Assessed by <Redacted w={9} /> · Confidence <Redacted w={5} code="(b)(5)" /></div>
             {ENDING.map(p => <p key={p} className="rs-para">{p}</p>)}
             <p className="rs-para">Territory, stocks, aircraft and ground forces carry over between sessions; nothing resets when you land.</p>
           </div>
