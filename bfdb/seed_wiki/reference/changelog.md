@@ -1,12 +1,12 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.10**. Each update
+What changed for players, newest first. Current version: **v3.11**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
-## v3.11 — unreleased
+## v3.11 — December 2, 2026
 
 **Refresh the Actions menu**
 - `F10 → Actions` now has a **Refresh this menu** entry at the top. The menu
