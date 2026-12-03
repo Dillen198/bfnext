@@ -39,6 +39,8 @@
 //!                          -- extra request headers (absent in older DLLs,
 //!                          -- which ignore that argument)
 //! http.download            -- absent before 1.1: no pictures in the WIKI tab
+//! http.deck                -- absent before 1.2: moves our own aircraft on a
+//!                          -- carrier deck, for the tow (see deck.rs)
 //! http.version             -- this DLL's crate version ("1.0.0")
 //! http.script_version      -- the BFCOCKPIT_VERSION of the Hooks script it
 //!                          -- was built with, e.g. "3.3.0": compare it with
@@ -50,6 +52,8 @@
 //! `poll()`. Nothing here touches Lua outside those two calls, so no Lua state
 //! is ever used from another thread. Neither call ever raises a Lua error (see
 //! `request`): failures come back as values.
+mod deck;
+
 use mlua::prelude::*;
 use std::{
     io::Read,
@@ -783,6 +787,7 @@ fn bfcockpit_net(lua: &Lua) -> LuaResult<LuaTable> {
     m.set("update", lua.create_function(update)?)?;
     m.set("random_key", lua.create_function(random_key)?)?;
     m.set("download", lua.create_function(lua_download)?)?;
+    m.set("deck", deck::module(lua)?)?;
     m.set("headers", true)?;
     m.set("version", env!("CARGO_PKG_VERSION"))?;
     m.set("script_version", env!("BFCOCKPIT_SCRIPT_VERSION"))?;

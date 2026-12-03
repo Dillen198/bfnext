@@ -27,6 +27,7 @@ mod clock;
 mod cockpit;
 mod command;
 mod db;
+mod deck;
 mod economy;
 mod ewr;
 mod frontline;
@@ -754,6 +755,13 @@ fn on_player_try_send_chat(
             }
             Err(e) => warn!("onPlayerTrySendChat id: {id:?} cockpit key rejected: {e}"),
         }
+        record_perf(perf, start_ts);
+        return Ok(Some("".into()));
+    }
+    // The cockpit panel's carrier tow: elevator and tug requests, done on
+    // the next timed tick (see deck.rs). Swallowed like the key.
+    if let Some(req) = msg.strip_prefix(deck::DECK_CMD) {
+        deck::request(id, req);
         record_perf(perf, start_ts);
         return Ok(Some("".into()));
     }
@@ -6369,6 +6377,8 @@ fn run_timed_events(ctx: &mut Context, lua: MizLua, path: &Path) -> Result<Admin
         Some(Err(e)) => error!("error running slow timed events {:?}", e),
     }
     step(lua, ctx, "menu init", |ctx| menu::process_init_queue(ctx, lua));
+    // The cockpit panel's carrier tow: elevators and tugs.
+    step(lua, ctx, "carrier deck", |ctx| deck::tick(ctx, lua));
     // Destroyed decoration statics come back here, never from the event
     // that killed them (see `Db::respawn_protected_static`).
     step(lua, ctx, "protected statics", |ctx| {
@@ -7054,6 +7064,8 @@ fn on_player_disconnect(_: HooksLua, id: PlayerId) -> Result<()> {
 }
 
 fn on_simulation_frame(_: HooksLua) -> Result<()> {
+    // Held carrier elevators stay down (deck.rs); needs no context.
+    deck::frame();
     // Never inside one of our calls, but if it were, a frame's time is not
     // worth a second borrow.
     let Some(mut ctx) = Context::try_borrow() else { return Ok(()) };

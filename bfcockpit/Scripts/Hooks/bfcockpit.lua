@@ -196,6 +196,14 @@ local DEFAULTS = {
     -- { ["UH-1H"] = { { label = "...", path = { "Cargo", "..." } }, ... } }
     wheel_pins = {},
 
+    -- On a cold start on a Nimitz-class carrier, start in the hangar and
+    -- be towed up to the flight deck (DECK tab). false = stay on deck.
+    hangar_start = true,
+    -- The server works the elevators for everyone and spawns the tug
+    -- (bflib's deck.rs). Off until the server runs it: a server without it
+    -- answers each request with its whole -help list.
+    deck_server = false,
+
     -- Remembered geometry. nil = pick a sensible size and centre it.
     window = { x = nil, y = nil, w = nil, h = nil },
 
@@ -1023,6 +1031,9 @@ local TABS = {
     -- the wiki fetches for itself (wiki_api.tick): it needs no key
     { id = "wiki",   label = "WIKI",   fetch = {},                  every = 60 },
     { id = "wheel",  label = "WHEEL",  fetch = { "menu", "status" }, every = 5 },
+    -- carrier deck handling runs on its own (deck_api.tick), key or not;
+    -- the tab is there only while state.deck_tab says you're on a carrier
+    { id = "deck",   label = "DECK",   fetch = {},                  every = 60, when = "deck_tab" },
 }
 
 -- How often the message feed is read while the panel is open.
@@ -1052,6 +1063,7 @@ local state = {
     note = nil,          -- { text, bad } shown in the status line
     update = nil,        -- newer plugin version, if the server has one
     checked_version = false,
+    deck_tab = false,    -- on a carrier: the DECK tab shows
 }
 
 local window
@@ -1448,20 +1460,32 @@ local function layout()
     -- Each tab as wide as its label needs, out of what is left: eight fit
     -- the narrowest panel only because MENU, DASH, EWR, LOG and WIKI give way
     -- to STATUS and CARGO. The widths are a guess at the bold font's glyphs.
-    local labels, units = {}, 0
+    -- A tab with `when` shows only while that state flag is set (or it is
+    -- the tab being shown).
+    local labels, units, shown = {}, 0, {}
     for i, t in ipairs(TABS) do
         labels[i] = t.id == "log" and state.unread > 0 and ("LOG " .. state.unread) or t.label
-        units = units + label_em(labels[i]) + 1.2
+        shown[i] = not t.when or state[t.when] or state.tab == t.id
+        if shown[i] then
+            units = units + label_em(labels[i]) + 1.2
+            shown.n = (shown.n or 0) + 1
+        end
     end
-    local per = math.max(1, (rx - pad) - gap * #TABS) / units
+    local per = math.max(1, (rx - pad) - gap * (shown.n or 1)) / units
     local x = pad
     for i, t in ipairs(TABS) do
         local b = w_tabs[t.id]
-        local tab_w = math.min(px(80), math.floor(per * (label_em(labels[i]) + 1.2)))
-        b:setBounds(x, pad, tab_w, row)
-        b:setSkin(state.tab == t.id and skins.tab_on or skins.tool)
-        b:setText(labels[i])
-        x = x + tab_w + gap
+        if shown[i] then
+            local tab_w = math.min(px(80), math.floor(per * (label_em(labels[i]) + 1.2)))
+            b:setBounds(x, pad, tab_w, row)
+            b:setSkin(state.tab == t.id and skins.tab_on or skins.tool)
+            b:setText(labels[i])
+            b:setVisible(true)
+            x = x + tab_w + gap
+        else
+            b:setVisible(false)
+            b:setBounds(0, 0, 0, 0)
+        end
     end
 
     -- Second row, per tab.
@@ -2290,6 +2314,9 @@ render = function()
             if wiki_api.after_draw then wiki_api.after_draw() end
         -- The dashboard needs no key either: in single player it shows the
         -- campaign's main server, in multiplayer this one once it is known.
+        -- The deck crew is local: it works anywhere, single player too.
+        elseif state.tab == "deck" then
+            draw_rows(renderers.deck())
         elseif state.tab == "dash" and not (in_multiplayer() and server_refused()) then
             draw_rows(renderers.dash())
         -- No server, no engine, no key to register: nothing would ever load.
@@ -2688,6 +2715,7 @@ local PANEL_TABS = {
     log = { label = "LOG", icon = "chat" },
     wheel = { label = "WHEEL EDITOR", icon = "gear" },
     wiki = { label = "WIKI", icon = "list" },
+    deck = { label = "CARRIER DECK", icon = "compass" },
 }
 
 -- Live-info slots. value() returns a short label for the ring and a longer
@@ -6190,6 +6218,1008 @@ local function recheck_settings()
     end
 end
 
+-- ── Deck: hangar start and tow to the flight deck ────────────────────
+-- On a cold start on a Nimitz-class carrier you start in the hangar. From
+-- the DECK tab you ask for a tow: the tow crew hooks up, the nearest
+-- starboard elevator comes down, you are towed across the hangar and onto it,
+-- it raises you to the flight deck, and you are towed clear to a parking
+-- spot, chocks and chains on, ready for start-up.
+--
+-- bfcockpit_net's `deck` table does the moving (net/src/deck.rs): only your
+-- own DCS can move your aircraft. Everything is worked out in the ship's own
+-- frame -- x metres forward of its origin, y up, z to starboard, headings in
+-- degrees from the bow, positive to starboard -- and turned back into the
+-- world each frame from where the ship is that frame, so a carrier under way
+-- carries the tow along. Height is always left to DCS: the aircraft keeps
+-- resting on the hangar deck, the elevator or the flight deck.
+--
+-- The elevator is moved on your own DCS. Other players see your aircraft rise
+-- but not the platform under it until the server learns to move it too.
+--
+-- The hangar stands are DCS's own, the ones its AI deck crew parks aircraft
+-- on (hangar_parking_slots in CoreMods/tech/USS_Nimitz/scripts/GroundCrew.lua).
+-- The elevator positions are the ones the BetteraircraftCarrier mod measured
+-- on DCS's Nimitz-class model (ED Forums, by Liyu).
+
+local deck_api = (function()
+    local NIMITZ = {
+        name = "Nimitz class",
+        -- DCS's hangar stands: ship x, z and heading (degrees, + to starboard),
+        -- parked across the hangar
+        hangar = {
+            { 47, -8, -90 }, { 59, -8, -90 }, { 54, 7, 90 }, { 15, 8, 90 }, { 8.5, -4.5, -90 },
+            { 0, 4, 90 }, { -37.5, 8, 90 }, { -41.5, -8.5, -90 }, { -48.5, 4.5, 90 }, { -54.5, -8.5, -90 },
+            { -61.5, 4.5, 90 }, { -68.5, -3.8, -90 }, { -74.0, 7.5, 90 }, { -79.5, -8.5, -90 },
+            { -114, 7.5, 90 }, { -120, -4.5, -90 },
+        },
+        hangar_floor = 8.45, -- the hangar deck above the ship's origin (DCS's figure)
+        flight_deck = 20.15, -- the flight deck above the ship's origin (DCS's figure)
+        aisle_z = 0,         -- down the middle of the hangar, between the stands
+        -- elevators by DCS's number (from 0): ship x, z of the platform's centre
+        elevators = { [0] = { 28.03, 28.99 }, [1] = { -19.30, 28.99 }, [2] = { -98.33, 28.99 }, [3] = { -104.42, -28.99 } },
+        deck_z = 16,         -- the parking spot: inboard of the elevator
+    }
+
+    -- Which deck plan fits this ship, by its length (the Nimitz class and
+    -- Stennis are 317-333 m in DCS).
+    local function class_of(c)
+        local len = tonumber(c.length) or 0
+        if len >= 310 and len <= 345 then return NIMITZ end
+        return nil
+    end
+
+    -- m/s towed nose first, pushed tail first, near the end; deg/s pivoting
+    local TOW_SPEED, PUSH_SPEED, TOW_SLOW, TURN_RATE = 1.5, 0.8, 0.4, 10
+    local HOOKUP_SECS, CHOCK_SECS = 4, 3
+    -- the tug: m/s and deg/s
+    local TUG_SPEED, TUG_TURN = 2.5, 45
+    -- the tug's distance ahead of the aircraft's origin, its tow bar at the
+    -- nose wheel (the BetteraircraftCarrier mod's figures, from the ME)
+    local TUG_FWD = { ["F-14"] = 11.61 }
+    local TUG_FWD_DEFAULT = 7.99
+
+    local S = {
+        phase = "off", plane = nil, since = 0, last = nil,
+        msg = nil, bad = false, info = nil,
+        spot = nil, elev = nil, route = nil, leg = 1,
+        lift = nil, -- elevator watch: y0, ymin/ymax, moved_at, sent_at
+        lift_follow = nil,
+        redraw_at = 0,
+    }
+
+    local function say(text, bad)
+        S.msg, S.bad = text, bad and true or false
+        logmsg("deck: " .. tostring(text))
+        if visible and state.tab == "deck" then pcall(redraw) end
+    end
+
+    local function enter(phase, text, bad)
+        S.phase, S.since = phase, S.now or 0
+        -- the DECK tab shows on a carrier, or when the crew can't work (to
+        -- say why)
+        local tab = phase ~= "off" and phase ~= "spawned"
+        if tab ~= state.deck_tab then
+            state.deck_tab = tab and true or false
+            if visible then pcall(redraw) end
+        end
+        if text then say(text, bad) end
+    end
+
+    -- ship-frame maths on 12-number poses (x, y, z axes, then the point)
+    local function to_ship(C, p)
+        local dx, dy, dz = p[1] - C[10], p[2] - C[11], p[3] - C[12]
+        return dx * C[1] + dy * C[2] + dz * C[3], dx * C[4] + dy * C[5] + dz * C[6], dx * C[7] + dy * C[8] + dz * C[9]
+    end
+    local function from_ship(C, x, y, z)
+        return C[10] + C[1] * x + C[4] * y + C[7] * z,
+            C[11] + C[2] * x + C[5] * y + C[8] * z,
+            C[12] + C[3] * x + C[6] * y + C[9] * z
+    end
+    local function rel_heading(C, A)
+        local hx = A[1] * C[1] + A[2] * C[2] + A[3] * C[3]
+        local hz = A[1] * C[7] + A[2] * C[8] + A[3] * C[9]
+        return math.deg(math.atan2(hz, hx))
+    end
+    -- A's axes turned by `dpsi` degrees about the ship's up axis (positive
+    -- to starboard), so its pitch and roll against the deck are kept.
+    local function turned(C, A, dpsi)
+        local th = -math.rad(dpsi)
+        local c, s = math.cos(th), math.sin(th)
+        local u = { C[4], C[5], C[6] }
+        local out = {}
+        for k = 0, 2 do
+            local v = { A[3 * k + 1], A[3 * k + 2], A[3 * k + 3] }
+            local cx = { u[2] * v[3] - u[3] * v[2], u[3] * v[1] - u[1] * v[3], u[1] * v[2] - u[2] * v[1] }
+            local d = u[1] * v[1] + u[2] * v[2] + u[3] * v[3]
+            for i = 1, 3 do out[3 * k + i] = v[i] * c + cx[i] * s + u[i] * d * (1 - c) end
+        end
+        return out
+    end
+    local function pose_at(C, A, x, y, z, psi)
+        local m = turned(C, A, psi - rel_heading(C, A))
+        m[10], m[11], m[12] = from_ship(C, x, y, z)
+        return m
+    end
+    local function wrap180(a) return ((a + 540) % 360) - 180 end
+
+    local function deckmod() return http and http.deck end
+
+    local function export(name)
+        local f = type(Export) == 'table' and Export[name]
+        if type(f) ~= 'function' then return nil end
+        local ok, v = pcall(f)
+        if ok then return v end
+    end
+
+    -- Where we are, to check the mover has the right aircraft. The Export
+    -- API's own-ship data if the server allows it; otherwise the camera,
+    -- which in the cockpit is within a few metres of the aircraft.
+    local function own_point(camera_too)
+        local me = export("LoGetSelfData")
+        -- `Position` is a plain point in some DCS versions and {x, y, z, p}
+        -- in others; `PositionAsMatrix` is always the matrix.
+        local pos = type(me) == 'table' and me.Position
+        local mat = type(me) == 'table' and me.PositionAsMatrix
+        local p = type(pos) == 'table' and (type(pos.p) == 'table' and pos.p or pos)
+        if type(p) == 'table' and tonumber(p.x) and tonumber(p.y) and tonumber(p.z) then
+            return p, 2, "own-ship position"
+        end
+        p = type(mat) == 'table' and mat.p
+        if type(p) == 'table' and tonumber(p.x) then return p, 2, "own-ship matrix" end
+        -- Some servers' own-ship data has the latitude and longitude but no
+        -- Position: DCS turns them into its own metres.
+        local lla = type(me) == 'table' and me.LatLongAlt
+        local conv = type(Export) == 'table' and Export.LoGeoCoordinatesToLoCoordinates
+        if type(lla) == 'table' and lla.Lat and lla.Long and lla.Alt and type(conv) == 'function' then
+            local ok, q = pcall(conv, lla.Long, lla.Lat)
+            if ok and type(q) == 'table' and q.x and q.z then
+                return { x = q.x, y = lla.Alt, z = q.z }, 5, "own-ship latitude/longitude"
+            end
+        end
+        if not camera_too then return nil, nil, "own-ship data (camera after 8 s)" end
+        local cam = export("LoGetCameraPosition")
+        p = type(cam) == 'table' and cam.p
+        if type(p) == 'table' and p.x then return p, 15, "camera" end
+        return nil, nil, "no own-ship data or camera"
+    end
+
+    -- Which aircraft we are in: changes on every spawn.
+    local function plane_id()
+        local id
+        if DCS.getPlayerUnit then
+            local ok, u = pcall(DCS.getPlayerUnit)
+            if ok and u and u ~= "" and u ~= 0 then id = "unit " .. tostring(u) end
+        end
+        if not id then
+            local pid = export("LoGetPlayerPlaneId")
+            if pid and pid ~= 0 then id = "plane " .. tostring(pid) end
+        end
+        if not id then
+            local me = export("LoGetSelfData")
+            if type(me) == 'table' and me.UnitName then id = "name " .. tostring(me.UnitName) end
+        end
+        return id
+    end
+
+    -- What the deck crew sees, logged when it changes, to debug it in DCS.
+    local function diag(why)
+        local own = export("LoIsOwnshipExportAllowed")
+        local me = export("LoGetSelfData")
+        local cam = export("LoGetCameraPosition")
+        local line = string.format("deck: %s (phase %s, plane %s, own-ship export %s, self data %s, camera %s)",
+            why, tostring(S.phase), tostring(S.plane), tostring(own), type(me), type(cam))
+        if line ~= S.last_diag then
+            S.last_diag = line
+            logmsg(line)
+        end
+    end
+
+    local function engines_off()
+        local e = export("LoGetEngineInfo")
+        if type(e) ~= 'table' or type(e.RPM) ~= 'table' then return nil end
+        local l, r = tonumber(e.RPM.left) or 0, tonumber(e.RPM.right) or 0
+        return l < 10 and r < 10
+    end
+
+    -- the carrier and our pose, both read this frame
+    local function frame()
+        local d = deckmod()
+        local c, cerr = d.carrier()
+        if not c then return nil, nil, cerr end
+        local a, aerr = d.pose()
+        if not a then return nil, nil, aerr end
+        return c, a
+    end
+
+    local function fail(why)
+        if S.elev and S.lift then pcall(deckmod().set_elevator, S.elev, 2) end
+        if S.on_fail then S.on_fail() end
+        enter("failed", "Tow stopped: " .. tostring(why), true)
+    end
+
+    local function hangar_start(c, A)
+        local cls = S.cls
+        local sx, y, sz = to_ship(c.pose, { A[10], A[11], A[12] })
+        -- DCS keeps us on the spot we spawned on: if that is an elevator,
+        -- it carries us when the elevator moves, wherever we are
+        S.spawn = { sx, sz }
+        logmsg(string.format("deck: spawned at ship x %.1f z %.1f, %.1f m up", sx, sz, y))
+        -- a free stand, nearest the starboard elevators first (they're the
+        -- ones with the shortest tow)
+        local free, taken = {}, {}
+        for _, st in ipairs(cls.hangar) do
+            local wx, wy, wz = from_ship(c.pose, st[1], cls.hangar_floor + 1, st[2])
+            local n, nerr = deckmod().others_near(wx, wy, wz, 9)
+            if n == nil then
+                logmsg("deck: can't check the hangar stands: " .. tostring(nerr))
+                n = 0
+            end
+            if n == 0 then free[#free + 1] = st else taken[#taken + 1] = string.format("%.0f/%.0f", st[1], st[2]) end
+        end
+        if #taken > 0 then logmsg("deck: hangar stands taken: " .. table.concat(taken, " ")) end
+        if #free == 0 then
+            enter("deck", "Every hangar stand is taken: you stay on the flight deck.")
+            return
+        end
+        local spot = free[math.random(#free)]
+        -- keep the wheels' height above the deck: drop by the hangar's depth,
+        -- plus a hand's breadth so it settles onto the floor
+        local hy = y - (cls.flight_deck - cls.hangar_floor) + 0.3
+        local m = pose_at(c.pose, A, spot[1], hy, spot[2], spot[3])
+        local ok, err = deckmod().relocate(m)
+        if not ok then
+            enter("deck", "Couldn't put you in the hangar: " .. tostring(err), true)
+            return
+        end
+        S.spot = spot
+        logmsg(string.format("deck: into hangar stand %.1f/%.1f heading %d", spot[1], spot[2], spot[3]))
+        S.floor_dy = hy - cls.hangar_floor
+        enter("hangar", "On a hangar stand. Release the parking brake, then ask for a tow.")
+        S.ask_tug()
+    end
+
+    local function begin(now)
+        local d = deckmod()
+        local p, tol, src = own_point(S.now and S.now - S.since >= 8)
+        if not p then
+            diag("waiting: " .. src) -- the Export API isn't up yet: try next frame
+            S.waiting = src
+            return
+        end
+        S.waiting = nil
+        if not S.said_self then
+            S.said_self = true
+            local me, keys = export("LoGetSelfData"), {}
+            if type(me) == 'table' then for k in pairs(me) do keys[#keys + 1] = tostring(k) end end
+            table.sort(keys)
+            logmsg("deck: own-ship data has: " .. (#keys > 0 and table.concat(keys, " ") or "nothing"))
+        end
+        local r = d.probe(p.x, p.y, p.z, tol)
+        logmsg(string.format("deck: probe reference (%s) %.1f %.1f %.1f, found %s", src, p.x, p.y, p.z,
+            type(r.seen) == 'table' and string.format("%.1f %.1f %.1f", r.seen[1], r.seen[2], r.seen[3]) or "nothing"))
+        logmsg(string.format("deck: probe (from %s) ok=%s why=%s d=%s box_ok=%s box_why=%s box_n=%s overridden=%s slots=%s/%s",
+            src, tostring(r.ok), tostring(r.why), tostring(r.d), tostring(r.box_ok), tostring(r.box_why),
+            tostring(r.box_n), tostring(r.overridden), tostring(r.force_slot), tostring(r.pos_slot)))
+        if not r.ok then
+            -- once a spawn: everything the DLL knows about where we are, and
+            -- what the Export API says
+            if not S.dumped and d.dump then
+                S.dumped = true
+                local me = export("LoGetSelfData")
+                local function v3(t)
+                    if type(t) ~= 'table' then return tostring(t) end
+                    return string.format("%s %s %s", tostring(t.x), tostring(t.y), tostring(t.z))
+                end
+                if type(me) == 'table' then
+                    local pos, mat = me.Position, me.PositionAsMatrix
+                    logmsg("deck: own-ship Position " .. v3(type(pos) == 'table' and pos.p or pos)
+                        .. ", PositionAsMatrix p " .. v3(type(mat) == 'table' and mat.p)
+                        .. " x " .. v3(type(mat) == 'table' and mat.x) .. " y " .. v3(type(mat) == 'table' and mat.y)
+                        .. ", LatLongAlt " .. v3(me.LatLongAlt and { x = me.LatLongAlt.Lat, y = me.LatLongAlt.Alt,
+                            z = me.LatLongAlt.Long }))
+                end
+                local ok, lines = pcall(d.dump, p.x, p.y, p.z)
+                if ok and type(lines) == 'table' then
+                    for _, l in ipairs(lines) do logmsg("deck: dump " .. tostring(l)) end
+                else
+                    logmsg("deck: dump failed: " .. tostring(lines))
+                end
+            end
+            enter("unavailable", "The deck crew can't move this aircraft: " .. tostring(r.why), true)
+            return
+        end
+        if not r.box_ok then
+            enter("unavailable", "The deck crew can't find the carrier: " .. tostring(r.box_why), true)
+            return
+        end
+        local c, A, err = frame()
+        if not c then
+            logmsg("deck: no carrier here: " .. tostring(err))
+            enter("off") -- not on a carrier: nothing to do
+            S.info = tostring(err)
+            return
+        end
+        S.info = string.format("ship %.0f m long, deck %.1f m, type %s, %.0f m away", tonumber(c.length) or 0,
+            tonumber(c.deck) or 0, tostring(c.typ), tonumber(c.dist) or 0)
+        logmsg("deck: carrier " .. S.info)
+        S.cls = class_of(c)
+        if not S.cls then
+            enter("unsupported", "This carrier isn't supported yet (" .. S.info .. ")", true)
+            return
+        end
+        local _, y = to_ship(c.pose, { A[10], A[11], A[12] })
+        if y < S.cls.flight_deck - 5 then
+            S.floor_dy = y - S.cls.hangar_floor
+            enter("hangar", "In the hangar. Release the parking brake, then ask for a tow.")
+            S.ask_tug()
+            return
+        end
+        if cfg.hangar_start == false then
+            enter("deck", "On the flight deck (hangar start is off).")
+            return
+        end
+        local off = engines_off()
+        logmsg("deck: on the flight deck, engines off: " .. tostring(off))
+        if off == false then
+            enter("deck", "Hot start: you stay on the flight deck.")
+        else
+            hangar_start(c, A)
+        end
+    end
+
+    -- ── Server: elevators everyone sees, and the tug ──
+    -- On a Vector Strike server the engine works the elevator too (so other
+    -- players see it move) and spawns the tow tractor (bflib's deck.rs). The
+    -- request is a chat line the engine swallows, like the panel's key.
+    local function server(cmd)
+        if not cfg.deck_server or not (in_multiplayer() and server_confirmed()) then return false end
+        local ok, err = pcall(net.send_chat, "-cockpitdeck " .. cmd, false)
+        if not ok then logmsg("deck: asking the server for " .. cmd .. ": " .. tostring(err)) end
+        return ok
+    end
+
+    local function tug_fwd()
+        local ok, t = pcall(function() return DCS.getPlayerUnitType and DCS.getPlayerUnitType() end)
+        t = ok and type(t) == 'string' and t or ""
+        for pre, f in pairs(TUG_FWD) do
+            if t:sub(1, #pre) == pre then return f end
+        end
+        return TUG_FWD_DEFAULT
+    end
+
+    function S.ask_tug()
+        if S.tug then return end
+        if server("tug on") then
+            S.tug = { asked = S.now or 0, tries = 0, found = false, fwd = tug_fwd() }
+            logmsg("deck: asked the server for a tug")
+        end
+    end
+
+    local function release_tug()
+        if not S.tug then return end
+        S.tug = nil
+        pcall(deckmod().drop_tug)
+        server("tug off")
+    end
+
+    -- ── Wheel chocks ──
+    -- The F8 menu's way: its ground crew items send
+    -- wMsgLeaderGroundToggleWheelChocks (true = place) through the player's
+    -- communicator, kept in the menu's `data` table. Works only where the
+    -- menu shares the panel's Lua state.
+    local function radio_chocks(on)
+        local M = rawget(_G, "Message")
+        local msg = type(M) == 'table' and M.wMsgLeaderGroundToggleWheelChocks
+        if not msg then return nil, "no Message table" end
+        local f = rawget(_G, "getCommunicatorId")
+        if type(f) ~= 'function' then return nil, "the F8 menu isn't loaded here" end
+        if type(debug) ~= 'table' or type(debug.getupvalue) ~= 'function' then return nil, "no debug library" end
+        local data
+        for i = 1, 60 do
+            local n, v = debug.getupvalue(f, i)
+            if n == nil then break end
+            if n == "data" and type(v) == 'table' then data = v break end
+        end
+        local comm = data and data.pComm
+        if not comm then return nil, "no radio communicator" end
+        local sent, err = pcall(function() comm:sendRawMessage(msg, { on and true or false }) end)
+        if not sent then return nil, tostring(err) end
+        return true
+    end
+
+    -- On a carrier the chocks and chains are the ship's, by parking spot
+    -- (woShip::SetWheelchocksFlag): the DLL sets every spot's flag. The F8
+    -- menu's message too, where it can be sent. nil and why when neither.
+    local function chocks(on)
+        local d = deckmod()
+        local n, nerr = nil, "the DLL has no ship_chocks"
+        if d.ship_chocks then n, nerr = d.ship_chocks(on) end
+        if n then
+            logmsg(string.format("deck: set the carrier's chocks flag %s on its %d parking spots",
+                on and "on" or "off", n))
+        else
+            logmsg("deck: the carrier's chocks flag: " .. tostring(nerr))
+        end
+        local ok, err = radio_chocks(on)
+        if ok then logmsg("deck: asked the ground crew by radio too") end
+        if ok or n then return true end
+        return nil, tostring(nerr) .. "; " .. tostring(err)
+    end
+
+    -- ── The tug ──
+    -- The server's tug lies under the sea until it is found; then the panel
+    -- drives it (T.x, T.z, T.psi: ship frame, on T.level's deck) or keeps it
+    -- at our nose wheel while hooked up (T.attached).
+    local function hitch(C, A, fwd)
+        local x, _, z = to_ship(C, { A[10], A[11], A[12] })
+        local psi = rel_heading(C, A)
+        local h = math.rad(psi)
+        return x + math.cos(h) * fwd, z + math.sin(h) * fwd, wrap180(psi + 180)
+    end
+
+    local function tug_ready()
+        local T = S.tug
+        return T and T.found and not T.lost and T
+    end
+
+    -- One frame of driving along T.path ({x, z, rev = backing up}), then
+    -- turning on the spot to T.final. true when there.
+    local function drive(T, dt)
+        local p = T.path and T.path[1]
+        if not p then
+            if T.final then
+                local d = wrap180(T.final - T.psi)
+                T.psi = wrap180(T.psi + math.max(-TUG_TURN * dt, math.min(TUG_TURN * dt, d)))
+                if math.abs(d) < 1 then T.psi, T.final = T.final, nil end
+            end
+            return T.final == nil
+        end
+        local dx, dz = p[1] - T.x, p[2] - T.z
+        local dist = math.sqrt(dx * dx + dz * dz)
+        if dist < 0.15 then
+            table.remove(T.path, 1)
+            return false
+        end
+        local travel = math.deg(math.atan2(dz, dx))
+        local d = wrap180((p.rev and wrap180(travel + 180) or travel) - T.psi)
+        T.psi = wrap180(T.psi + math.max(-TUG_TURN * dt, math.min(TUG_TURN * dt, d)))
+        if math.abs(d) < 30 then
+            local s = math.min(dist, TUG_SPEED * dt)
+            T.x, T.z = T.x + dx / dist * s, T.z + dz / dist * s
+        end
+        return false
+    end
+
+    -- Find the tug, then put it where it is this frame.
+    local function tug_tick(c, A, mt, dt)
+        local T = S.tug
+        if not T or T.lost then return end
+        local C = c.pose
+        if not T.found then
+            if mt - T.asked < 1.5 or mt < (T.next or 0) then return end
+            T.next, T.tries = mt + 1, T.tries + 1
+            local x, _, z = to_ship(C, { A[10], A[11], A[12] })
+            local wx, _, wz = from_ship(C, x, 0, z)
+            local d, err = deckmod().find_tug(wx, wz, C[11] - 3, 30)
+            if d then
+                T.found = true
+                logmsg(string.format("deck: found the tug %.1f m across from us", d))
+            elseif T.tries >= 15 then
+                T.lost = true
+                logmsg("deck: no tug turned up: " .. tostring(err))
+            end
+            return
+        end
+        if T.attached then
+            T.x, T.z, T.psi = hitch(C, A, T.fwd)
+        elseif T.x then
+            drive(T, dt)
+        else
+            return -- still under the sea: nothing asked for it yet
+        end
+        local y = T.level == "deck" and S.cls.flight_deck or S.cls.hangar_floor
+        local ok, err = deckmod().place_tug(pose_at(C, A, T.x, y, T.z, T.psi))
+        if not ok then
+            T.lost = true
+            logmsg("deck: lost the tug: " .. tostring(err))
+        end
+    end
+
+    -- ── Towing ──
+    -- A tug only ever moves an aircraft along its own nose-to-tail line,
+    -- towing it nose first or pushing it tail first, or pivots it on the
+    -- spot. Legs: { "line", x, z } (which way round is worked out when the
+    -- leg starts) and { "pivot", heading }, in the ship's frame.
+    local function line_leg(x, z) return { "line", x, z } end
+    local function pivot_leg(h) return { "pivot", h } end
+
+    -- One frame of a leg, from where the tow has put us (S.cmd: ship x, y,
+    -- z, heading), not where DCS says we are: brakes and chocks pull an
+    -- aircraft back a little every frame, and starting each frame from
+    -- there would undo the tow.
+    local function tow_step(c, A, leg, dt)
+        local C = c.pose
+        local Q = S.cmd
+        local x, y, z, psi = Q.x, Q.y, Q.z, Q.psi
+        local function put(nx, nz, npsi)
+            local ok, err = deckmod().place(pose_at(C, A, nx, y, nz, npsi))
+            if not ok then return nil, err end
+            Q.x, Q.z, Q.psi = nx, nz, wrap180(npsi)
+            return true
+        end
+        if leg[1] == "pivot" then
+            local dpsi = wrap180(leg[2] - psi)
+            local turn = math.max(-TURN_RATE * dt, math.min(TURN_RATE * dt, dpsi))
+            local ok, err = put(x, z, psi + turn)
+            if not ok then return nil, err end
+            return math.abs(dpsi) < 0.5
+        end
+        local dx, dz = leg[2] - x, leg[3] - z
+        local dist = math.sqrt(dx * dx + dz * dz)
+        if dist < 0.1 then return true end
+        local along = math.deg(math.atan2(dz, dx))
+        -- tail first if the target is behind us
+        if leg.rev == nil then leg.rev = math.abs(wrap180(along - psi)) > 90 end
+        local want = leg.rev and wrap180(along + 180) or along
+        local v = dist < 3 and TOW_SLOW or (leg.rev and PUSH_SPEED or TOW_SPEED)
+        local s = math.min(dist, v * dt)
+        -- keep the aircraft lined up with the leg (small corrections only)
+        local dpsi = wrap180(want - psi)
+        local turn = math.max(-2 * dt, math.min(2 * dt, dpsi))
+        local ok, err = put(x + dx / dist * s, z + dz / dist * s, psi + turn)
+        if not ok then return nil, err end
+        return dist - s < 0.1
+    end
+
+    -- Follow S.route from S.leg; true once past `last_leg`. Warns once when
+    -- the aircraft hardly moves: something (chocks, the parking brake) is
+    -- holding it against the tug.
+    local function follow(k, last_leg)
+        local t = S.route[S.leg]
+        if not t or S.leg > last_leg then return true end
+        local x, _, z = to_ship(k.c.pose, { k.A[10], k.A[11], k.A[12] })
+        local psi = rel_heading(k.c.pose, k.A)
+        if not S.cmd then
+            local _, y = to_ship(k.c.pose, { k.A[10], k.A[11], k.A[12] })
+            S.cmd = { x = x, y = y, z = z, psi = psi }
+        end
+        -- held so hard the aircraft can't keep up with the tow
+        local lag = math.sqrt((x - S.cmd.x) ^ 2 + (z - S.cmd.z) ^ 2)
+        if lag > 2 then
+            fail(string.format("the aircraft is %.1f m behind the tow: something is holding it", lag))
+            return false
+        end
+        local W = S.watch
+        if not W or W.leg ~= S.leg then
+            S.watch = { leg = S.leg, t = k.mt, x = x, z = z, psi = psi }
+        elseif k.mt - W.t >= 3 then
+            local moved = math.sqrt((x - W.x) ^ 2 + (z - W.z) ^ 2) + math.abs(wrap180(psi - W.psi)) / 10
+            if moved < 0.3 and not S.warned_held then
+                S.warned_held = true
+                say("The aircraft is being held: release the parking brake (and check the chocks are off).", true)
+            end
+            S.watch = { leg = S.leg, t = k.mt, x = x, z = z, psi = psi }
+        end
+        local done, err = tow_step(k.c, k.A, t, k.dt)
+        if done == nil then fail(err) return false end
+        if done then S.leg = S.leg + 1 end
+        return S.leg > last_leg
+    end
+
+    -- Is our elevator all the way down (`down`) or up, and has it held
+    -- still for 1.5 s? Also its height.
+    local function lift_at(down, mt)
+        local _, y = deckmod().elevator(S.elev)
+        if not y then return false end
+        local L = S.lift
+        if not L.y or math.abs(y - L.y) > 0.02 then L.y, L.moved_at = y, mt end
+        local there = down and y < S.cls.hangar_floor + 1 or (not down and y > S.cls.flight_deck - 0.5)
+        return there and mt - L.moved_at > 1.5, y
+    end
+
+    -- Command our elevator here (`every` seconds at most) and, every 5 s,
+    -- ask the server to do the same for everyone.
+    local function command_lift(cmd, now, every)
+        if now - (S.lift.sent_at or -100) >= every then
+            S.lift.sent_at = now
+            local ok, err = deckmod().set_elevator(S.elev, cmd)
+            if not ok then fail("elevator: " .. tostring(err)) return end
+        end
+        if now - (S.lift.server_at or -100) >= 5 or S.lift.server_cmd ~= cmd then
+            S.lift.server_at, S.lift.server_cmd = now, cmd
+            server((cmd == 1 and "lower " or "raise ") .. S.elev)
+        end
+    end
+
+    local api = {}
+
+    local function end_tow(phase, text, bad)
+        release_tug()
+        S.hold_down, S.need_chocks = nil, nil
+        enter(phase, text, bad)
+    end
+
+    -- a failed tow gives the tug back and leaves the elevator to DCS's crew
+    function S.on_fail()
+        if S.elev then server("raise " .. S.elev) end
+        S.hold_down, S.need_chocks = nil, nil
+        release_tug()
+    end
+
+    -- ── The steps, in the deck crew's order ──
+    -- The tug drives from (sx, sz) on `level` to our nose wheel. Skipped
+    -- when there is no tug.
+    local function tug_in(label, level, start)
+        return {
+            label = label,
+            enter = function() S.tug_wait = nil end,
+            run = function(k)
+                local T = S.tug
+                if not T or T.lost then return true end
+                if not T.found then
+                    if k.t > 25 then
+                        T.lost = true
+                        logmsg("deck: no tug in time: the deck crew pushes you by hand")
+                        return true
+                    end
+                    return false
+                end
+                if not S.tug_wait then
+                    S.tug_wait = true
+                    local sx, sz = start(k)
+                    local hx, hz, hpsi = hitch(k.c.pose, k.A, T.fwd)
+                    T.level, T.attached = level, false
+                    T.x, T.z = sx, sz
+                    T.psi = math.deg(math.atan2(hz - sz, hx - sx))
+                    T.path, T.final = { { hx, hz } }, hpsi
+                end
+                return drive(T, 0) -- tug_tick moves it; this only asks if it's there
+            end,
+        }
+    end
+
+    -- The tug backs off our nose 4 m, then drives to `away`.
+    local function tug_out(label, away)
+        return {
+            label = label,
+            enter = function(k)
+                local T = tug_ready()
+                if not T or not k.c then return end
+                T.attached = false
+                local h = math.rad(rel_heading(k.c.pose, k.A))
+                local ax, az = away(k)
+                T.path = { { T.x + math.cos(h) * 4, T.z + math.sin(h) * 4, rev = true }, { ax, az } }
+                T.final = nil
+            end,
+            run = function()
+                local T = tug_ready()
+                return not T or drive(T, 0)
+            end,
+        }
+    end
+
+    local function hook_up(label)
+        return {
+            label = label,
+            run = function(k)
+                if k.t < HOOKUP_SECS then return false end
+                local T = tug_ready()
+                if T then T.attached = true end
+                return true
+            end,
+        }
+    end
+
+    -- Chocks and chains off (on = false) or on. The panel asks the ground
+    -- crew itself; if it can't, the player is asked to, from the F8 menu.
+    local function chock_step(label, on)
+        return {
+            label = label,
+            enter = function()
+                local ok, err = chocks(on)
+                S.chocks_auto, S.chocks_ack = ok and true or false, false
+                if ok then
+                    S.need_chocks = nil
+                    logmsg("deck: asked the ground crew to " .. (on and "place" or "remove") .. " the chocks")
+                else
+                    logmsg("deck: can't work the chocks from the panel: " .. tostring(err))
+                    S.need_chocks = on and "place" or "remove"
+                    say(on and "Chocks on, please: F8 > Ground Crew > Wheel chocks > Place, then press \"Chocks are on\"."
+                        or "Chocks off, please: F8 > Ground Crew > Wheel chocks > Remove, then press \"Chocks are off\".")
+                end
+            end,
+            run = function(k)
+                if S.chocks_auto then return k.t >= CHOCK_SECS end
+                return S.chocks_ack
+            end,
+            leave = function() S.need_chocks = nil end,
+        }
+    end
+
+    local function build_steps(cls, e, side, along_sign)
+        local function legs(last) return function(k) return follow(k, last) end end
+        return {
+            tug_in("Tug drives up to your nose", "hangar", function(k)
+                local x = to_ship(k.c.pose, { k.A[10], k.A[11], k.A[12] })
+                return x + 25 * along_sign, cls.aisle_z
+            end),
+            hook_up("Tow bar hooked to your nose wheel"),
+            chock_step("Chocks and chains off", false),
+            { label = "Towed to elevator " .. (S.elev + 1), enter = function() S.trace = 30 end, run = legs(4) },
+            {
+                label = "Elevator " .. (S.elev + 1) .. " comes down",
+                enter = function(k) S.hold_down = true command_lift(1, k.mt, 0) end,
+                run = function(k)
+                    if k.t > 60 then return nil, string.format("elevator %d didn't come down", S.elev + 1) end
+                    return (lift_at(true, k.mt))
+                end,
+            },
+            { label = "Pushed onto the elevator", run = legs(6) },
+            chock_step("Chocks on, tow bar off", true),
+            tug_out("Tug drives back into the hangar", function()
+                return e[1] - 25 * along_sign, cls.aisle_z
+            end),
+            {
+                label = "Elevator raises you to the flight deck",
+                enter = function(k)
+                    S.hold_down = nil
+                    local _, y = to_ship(k.c.pose, { k.A[10], k.A[11], k.A[12] })
+                    local _, ly = deckmod().elevator(S.elev)
+                    S.lift = { ay0 = y, y0 = ly }
+                    command_lift(2, k.mt, 0)
+                end,
+                run = function(k)
+                    local up, ly = lift_at(false, k.mt)
+                    local L = S.lift
+                    local x, y, z = to_ship(k.c.pose, { k.A[10], k.A[11], k.A[12] })
+                    -- If the platform rises without us (DCS doesn't carry an
+                    -- aircraft it has been moving), ride it by hand.
+                    if ly and L.y0 and math.abs(ly - L.y0) > 1 and math.abs(y - L.ay0) < 0.5 then
+                        S.lift_follow = true
+                    end
+                    if S.lift_follow and ly and L.y0 then
+                        local want = L.ay0 + (ly - L.y0)
+                        if math.abs(want - y) > 0.01 then
+                            local ok, perr = deckmod().place(pose_at(k.c.pose, k.A, x, want, z, rel_heading(k.c.pose, k.A)))
+                            if not ok then return nil, perr end
+                        end
+                    end
+                    if up then S.lift_follow = nil return true end
+                    if k.t > 45 then return nil, string.format("elevator %d didn't come up", S.elev + 1) end
+                    return false
+                end,
+            },
+            tug_in("Deck tug drives up to your nose", "deck", function()
+                return e[1] + 30, side * (cls.deck_z - 4)
+            end),
+            hook_up("Tow bar hooked up again"),
+            chock_step("Chocks and chains off", false),
+            { label = "Towed clear to a parking spot", run = legs(8) },
+            chock_step("Chocks and chains on, tow bar off", true),
+            tug_out("Tug drives away", function()
+                return e[1] + 25, side * (cls.deck_z - 12)
+            end),
+        }
+    end
+
+    local function start_step(i, mt)
+        S.step, S.step_t0, S.cmd = i, mt, nil
+        local st = S.steps[i]
+        if not st then
+            end_tow("done", "Chocks and chains on, the tug's gone. Ready for start-up.")
+            return
+        end
+        logmsg(string.format("deck: step %d/%d: %s", i, #S.steps, st.label))
+        if st.enter then
+            local c, A = frame()
+            st.enter({ c = c, A = A, mt = mt, t = 0, dt = 0 })
+        end
+        if S.phase == "towing" and not S.need_chocks then say(st.label .. "...") end
+    end
+
+    local function run_step(c, A, mt, dt)
+        local st = S.steps[S.step]
+        if not st then return end
+        local done, err = st.run({ c = c, A = A, mt = mt, dt = dt, t = mt - S.step_t0 })
+        if done == nil and err then fail(err) return end
+        if done and S.phase == "towing" then
+            if st.leave then st.leave() end
+            start_step(S.step + 1, mt)
+        end
+    end
+
+    function api.start_tow()
+        if S.phase ~= "hangar" then return end
+        local cls = S.cls
+        local c, A, err = frame()
+        if not c then fail(err) return end
+        local x = to_ship(c.pose, { A[10], A[11], A[12] })
+        -- the nearest elevator, fore and aft, but never the one we spawned
+        -- on: DCS would carry us down with it, through the hangar floor
+        local best
+        for i = 0, 3 do
+            local e = cls.elevators[i]
+            local under = e and S.spawn and math.abs(e[1] - S.spawn[1]) < 15 and math.abs(e[2] - S.spawn[2]) < 12
+            if under then
+                logmsg(string.format("deck: not using elevator %d: we spawned on it", i + 1))
+            elseif e and (not best or math.abs(e[1] - x) < math.abs(cls.elevators[best][1] - x)) then
+                best = i
+            end
+        end
+        if not best then fail("no elevator to use") return end
+        S.elev = best
+        local e = cls.elevators[S.elev]
+        local along = e[1] >= x and 0 or 180
+        local side = e[2] >= 0 and 1 or -1
+        S.route = {
+            line_leg(x, cls.aisle_z),               -- 1 pushed back out of the stand
+            pivot_leg(along),                       -- 2 turned to face down the hangar
+            line_leg(e[1], cls.aisle_z),            -- 3 towed along it to the elevator's bay
+            pivot_leg(-side * 90),                  -- 4 nose away from the elevator
+            line_leg(e[1], e[2]),                   -- 5 pushed tail first onto the platform
+            pivot_leg(0),                           -- 6 turned fore and aft on it
+            pivot_leg(-side * 90),                  -- 7 up top: nose inboard
+            line_leg(e[1], side * cls.deck_z),      -- 8 towed off the elevator to the spot
+        }
+        S.leg, S.lift, S.watch, S.warned_held = 1, {}, nil, nil
+        S.steps = build_steps(cls, e, side, along == 0 and 1 or -1)
+        S.ask_tug()
+        enter("towing")
+        start_step(1, S.now or 0)
+    end
+
+    function api.stop_tow()
+        if S.phase ~= "towing" then return end
+        end_tow("stopped", "Tow stopped where you are. The deck crew will take the elevator back up.")
+    end
+
+    -- the player says they've worked the chocks from the F8 menu
+    function api.chocks_done()
+        if S.need_chocks then S.chocks_ack = true end
+    end
+
+    local TOWING = { towing = true }
+
+    -- Look again, as on a fresh spawn: after the hangar start is turned on,
+    -- or when the crew couldn't work.
+    function api.retry()
+        if TOWING[S.phase] or S.phase == "hangar" then return end
+        release_tug()
+        S.msg, S.bad, S.said_self, S.dumped = nil, false, nil, nil
+        enter("spawned")
+        if visible and state.tab == "deck" then pcall(redraw) end
+    end
+
+    function api.toggle_hangar_start()
+        cfg.hangar_start = cfg.hangar_start == false
+        save_config()
+        if visible and state.tab == "deck" then pcall(redraw) end
+    end
+
+    function api.tick(now)
+        local d = deckmod()
+        if not d then
+            if not S.said_nodll then
+                S.said_nodll = true
+                logmsg("deck: off: bfcockpit_net has no deck table (needs 1.2)")
+            end
+            return
+        end
+        local mt = (DCS.getModelTime and DCS.getModelTime()) or now
+        local dt = math.min(0.1, math.max(0, mt - (S.last or mt)))
+        S.last, S.now = mt, mt
+        local id = plane_id()
+        if id ~= S.plane then
+            -- a new aircraft (or none): the old one's tug and elevator go
+            if S.elev and TOWING[S.phase] then server("raise " .. S.elev) end
+            release_tug()
+            S.plane, S.msg, S.bad, S.route, S.spot, S.elev, S.lift = id, nil, false, nil, nil, nil, nil
+            S.waiting, S.info, S.floor_dy, S.spawn, S.trace = nil, nil, nil, nil, nil
+            S.steps, S.step, S.hold_down, S.need_chocks = nil, nil, nil, nil
+            enter(id and "spawned" or "off")
+            diag(id and "new aircraft" or "out of an aircraft")
+            return
+        end
+        local ph = S.phase
+        if ph == "spawned" then
+            if mt - S.since >= 2 then begin(now) end
+            -- still waiting after a while: show the tab, saying why
+            if S.phase == "spawned" and mt - S.since > 6 and not state.deck_tab then
+                state.deck_tab = true
+                if visible then pcall(redraw) end
+            end
+            return
+        end
+        if ph ~= "hangar" and not TOWING[ph] then return end
+        local c, A, err = frame()
+        if not c then
+            if TOWING[ph] then
+                local P = d.pose()
+                logmsg(string.format("deck: lost the carrier (%s); last on it at ship %s; now at %s", tostring(err),
+                    S.last_on or "?", P and string.format("%.1f %.1f %.1f", P[10], P[11], P[12]) or "?"))
+                fail(err)
+            end
+            return
+        end
+        do
+            local x, y, z = to_ship(c.pose, { A[10], A[11], A[12] })
+            S.last_on = string.format("%.2f %.2f %.2f heading %.1f", x, y, z, rel_heading(c.pose, A))
+            if (S.trace or 0) > 0 then
+                S.trace = S.trace - 1
+                local _, ly = d.elevator(S.elev or 0)
+                logmsg(string.format("deck: trace step %s at ship %s, elevator %s y %s",
+                    tostring(S.step), S.last_on, tostring((S.elev or 0) + 1), tostring(ly)))
+            end
+        end
+        tug_tick(c, A, mt, dt)
+        if TOWING[ph] then
+            -- DCS's own deck crew would send a lowered elevator back up
+            if S.hold_down then command_lift(1, mt, 0.5) end
+            if S.phase == "towing" then run_step(c, A, mt, dt) end
+        end
+        if visible and state.tab == "deck" and mt >= (S.redraw_at or 0) then
+            S.redraw_at = mt + 0.5
+            pcall(redraw)
+        end
+    end
+
+    function api.rows()
+        local rows = {}
+        rows[#rows + 1] = { text = "Carrier deck", skin = skins.head }
+        if not deckmod() then
+            add_text(rows, "This needs bfcockpit_net.dll 1.2 or newer -- re-run the Vector Strike installer.", skins.bad)
+            return rows
+        end
+        if S.phase == "off" or S.phase == "spawned" then
+            add_text(rows, S.phase == "spawned" and ("Checking where you are..."
+                .. (S.waiting and (" (waiting: " .. S.waiting .. ")") or ""))
+                or "Not on a carrier. Start cold on a Nimitz-class carrier to begin in the hangar.", skins.label)
+        elseif S.steps and (S.phase == "towing" or S.phase == "done") then
+            local at = S.phase == "done" and #S.steps + 1 or (S.step or 1)
+            for i, st in ipairs(S.steps) do
+                local mark = i < at and "[x] " or (i == at and "[>] " or "[  ] ")
+                rows[#rows + 1] = { text = mark .. st.label, skin = i == at and skins.good or skins.label }
+            end
+            rows[#rows + 1] = { text = "", h = px(6) }
+        end
+        if S.msg then add_text(rows, S.msg, S.bad and skins.bad or skins.text) end
+        if S.tug and TOWING[S.phase] then
+            add_text(rows, S.tug.lost and "Tug: none (the server didn't send one)"
+                or (S.tug.found and (S.tug.attached and "Tug: hooked up" or "Tug: driving")
+                or "Tug: on its way"), skins.label)
+        end
+        rows[#rows + 1] = { text = "", h = px(6) }
+        if S.phase == "hangar" then
+            rows[#rows + 1] = { button = true, text = "Tow me to the flight deck", skin = skins.go, action = api.start_tow }
+        elseif TOWING[S.phase] then
+            if S.need_chocks then
+                rows[#rows + 1] = { button = true, skin = skins.go, action = api.chocks_done,
+                    text = S.need_chocks == "place" and "Chocks are on" or "Chocks are off" }
+            end
+            rows[#rows + 1] = { button = true, text = "Stop the tow", action = api.stop_tow }
+        end
+        if S.phase == "unavailable" or S.phase == "failed" or S.phase == "deck" or S.phase == "unsupported"
+            or S.phase == "stopped" then
+            rows[#rows + 1] = { button = true, text = "Check again", skin = skins.go, action = api.retry }
+        end
+        rows[#rows + 1] = { button = true, action = api.toggle_hangar_start,
+            text = "Start in the hangar on a cold start: " .. (cfg.hangar_start == false and "OFF" or "ON") }
+        if S.info then
+            rows[#rows + 1] = { text = "", h = px(6) }
+            add_text(rows, S.info, skins.status)
+        end
+        add_text(rows, cfg.deck_server and in_multiplayer() and server_confirmed()
+            and "The server works the elevator for everyone and sends the tug."
+            or "The elevator moves on your screen only, and there's no tug: the server doesn't run the deck crew yet.",
+            skins.status)
+        return rows
+    end
+
+    return api
+end)()
+
+renderers.deck = function() return deck_api.rows() end
+
 DCS.setUserCallbacks({
     onSimulationFrame = function()
         -- The GUI is only guaranteed to be up once a mission is running, so
@@ -6226,6 +7256,9 @@ DCS.setUserCallbacks({
 
         local ok_a, err_a = pcall(aar_api.tick, now)
         if not ok_a then logmsg("refuelling lights errored: " .. tostring(err_a)) end
+
+        local ok_dk, err_dk = pcall(deck_api.tick, now)
+        if not ok_dk then logmsg("deck errored: " .. tostring(err_dk)) end
 
         -- The wiki fetches for itself: it needs neither the key nor a
         -- confirmed server.

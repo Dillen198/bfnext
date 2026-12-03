@@ -153,7 +153,8 @@ The root `Cargo.toml` workspace has 11 members: `dcso3`, `dcso3-core`,
   - `menu/`: F10 radio menus (actions, JTAC, cargo, troops, EWR, ...)
   - `bg/`: Background tasks (saves, netidx stats/log publishing, RPCs) on fowlbg's thread
   - `groundwar/`, `hq/`, `commander.rs`, `modern_war/`: AI ground war and commander
-  - `jtac.rs`, `ewr.rs`, `atis.rs`, `navaids.rs`, `cockpit.rs`: player-facing systems
+  - `jtac.rs`, `ewr.rs`, `atis.rs`, `navaids.rs`, `cockpit.rs`: player-facing systems;
+    `deck.rs`: the cockpit panel's carrier tow (elevators for everyone, the tug)
   - `chatcmd.rs`, `admin.rs`, `command/`: chat and admin commands
   - `spawnctx.rs`, `shots.rs`, `msgq.rs`, `unitdb.rs`: spawning, kill tracking,
     message queue, unit data

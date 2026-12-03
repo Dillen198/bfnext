@@ -535,6 +535,7 @@ do
     -- the opacity/close buttons start at cw - pad - 3*26 - 2*4
     check(right <= P.px(580) - P.px(8) - 3 * P.px(26) - 2 * P.px(4), "tabs run into the tool buttons: " .. right)
     print("tab widths at the smallest panel: " .. table.concat(widths, " "))
+    check(tabs.deck and tabs.deck.w == 0, "DECK stays hidden off a carrier")
 end
 wid.window:setBounds(0, 0, 560, 640)
 P.render()

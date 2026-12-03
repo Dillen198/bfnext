@@ -366,6 +366,65 @@ cargo build --release -p bfcockpit-net
 cargo build --release -p bfcockpit-installer
 ```
 
+### Carrier deck: hangar start and tow (hangar start works in DCS; the tow is untested)
+
+On a cold start on a Nimitz-class carrier (ships 310-345 m long) the panel
+moves you onto a free hangar stand (DCS's own, the ones its AI deck crew uses:
+`hangar_parking_slots` in `CoreMods/tech/USS_Nimitz/scripts/GroundCrew.lua`),
+and a DECK tab (shown only on a carrier) offers a tow. The tow runs as steps,
+in the deck crew's order:
+
+1. the tug drives up to your nose and hooks the tow bar up;
+2. chocks and chains come off;
+3. you are pushed back out of the stand and towed down the hangar to the
+   elevator's bay (never the elevator you spawned on: DCS keeps you on that
+   spot and would carry you down with it);
+4. the elevator comes down, and you are pushed tail first onto it;
+5. chocks on, tow bar off, and the tug drives back into the hangar;
+6. the elevator raises you to the flight deck;
+7. a deck tug drives up and hooks up, the chocks come off, and you are towed
+   clear to a parking spot;
+8. chocks and chains on, and the tug drives away.
+
+Like a real tug, it only ever moves the aircraft along its own nose-to-tail
+line or pivots it on the spot. If the aircraft hardly moves, something holds it
+(the parking brake, the chocks) and the panel says so. The DECK tab's toggle
+(`hangar_start` in `bfcockpit.lua`'s config) turns the hangar start off. The
+controller is `deck_api` in `Scripts/Hooks/bfcockpit.lua`.
+
+The chocks: DCS's F8 menu runs in the same GUI Lua state as the panel and asks
+the ground crew with `wMsgLeaderGroundToggleWheelChocks` through the player's
+communicator (in its `data` table). The panel finds that table through
+`getCommunicatorId`'s upvalue and sends the same message. If it can't, it asks
+the player to use F8 > Ground Crew > Wheel chocks and press a button when done.
+
+`bfcockpit_net.dll` 1.2 does the moving with its `deck` table
+(`net/src/deck.rs`). Only the player's own DCS can move their aircraft, and
+DCS's SDK has no call for it, so it uses functions WorldGeneral.dll, edObjects
+and Transport.dll export by name (`WorldManager::HumanPtr`,
+`MovingObject::Position`/`ForcePosition`, `viObjectManager::GetBoxList`, the
+`woShip` elevator calls). It finds them with GetProcAddress at run time, so
+there are no hard-coded addresses. `Position()` and `Position(double)` are one
+function in MovingObject, so both vtable slots match; an aircraft overrides
+them apart, and the probe keeps the slot whose point is within 2 m of the
+Export API's own-ship `Position`. Nothing moves before that check passes. A
+tow step is at most 3 m; the one jump into the hangar is at most 400 m and must
+stay on the ship. This depends on undocumented DCS internals: a DCS update can
+break it, and ED's licence may not allow it.
+
+With `deck_server` on (off until the servers run bflib's `src/deck.rs`: a
+server without it answers each request with its `-help` list) the panel also
+asks the engine, with a chat line it swallows (`-cockpitdeck lower|raise <i>`,
+`-cockpitdeck tug on|off`), to work the elevator for everyone and to spawn an
+AS32-31A tow tractor. DCS can't put a static in the hangar, so the tractor is
+spawned under the sea and the panel drives it on your screen, as the
+BetteraircraftCarrier mod does; other players don't see it. DCS has no tow
+bar model, so the tractor stands with its hitch at the nose wheel. Without the
+server there is no tug, and the elevator moves on your screen only.
+
+What happens goes to `Logs/dcs.log` as `BFCOCKPIT: deck: ...` lines (the
+probe, the carrier, the stand, the tug, the chocks, every step).
+
 ### Releasing
 
 `bfcockpit/release.ps1` builds both crates (`--locked`), signs, and publishes
