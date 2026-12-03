@@ -46,6 +46,19 @@ describe('stationName', () => {
     expect(stationName(stations[0])).toBe('Incirlik Tower')
     expect(stationName(stations[6])).toBe('Sentry Control')
   })
+  it('names a carrier position by its own label', () => {
+    expect(stationName(st('5:marshal', 'Lincoln CATCC', 'marshal', '303.300', 'Lincoln Marshal'))).toBe('Lincoln Marshal')
+  })
+})
+
+describe('a carrier', () => {
+  it('lists Marshal before Approach', () => {
+    const g = groupByField([
+      st('5:approach', 'Lincoln CATCC', 'approach', '303.500', 'Lincoln Approach'),
+      st('5:marshal', 'Lincoln CATCC', 'marshal', '303.300', 'Lincoln Marshal'),
+    ])
+    expect(g[0].stations.map(s => s.position)).toEqual(['marshal', 'approach'])
+  })
 })
 
 describe('filterFields', () => {

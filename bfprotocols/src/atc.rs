@@ -25,6 +25,16 @@ pub struct AtcRunway {
     pub thr_lon: Option<f64>,
 }
 
+/// The ship a carrier group recovers aircraft on.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AtcCarrier {
+    /// DCS type name ("CVN_73", "LHA_Tarawa"): the deck angle follows it.
+    pub unit_type: String,
+    /// Where the bow points, degrees TRUE.
+    pub heading_true: f64,
+    pub speed_kts: f64,
+}
+
 /// An airfield or carrier a controller can speak for.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AtcAirfield {
@@ -49,6 +59,10 @@ pub struct AtcAirfield {
     /// Carrier base recovery course, degrees. Only set for carrier groups.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brc: Option<u16>,
+    /// The ship itself, for a carrier group's Marshal and Approach: set by the
+    /// campaign, whose `lat`/`lon` for a carrier are then the ship's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carrier: Option<AtcCarrier>,
     /// Every runway end with its threshold, for controllers that work from
     /// the field's geometry (the campaign's full ATC). `heading` here is the
     /// TRUE landing direction, unlike `runways`. The training range leaves
@@ -150,4 +164,8 @@ pub struct AtcPicture {
     pub airfields: Vec<AtcAirfield>,
     #[serde(default)]
     pub traffic: Vec<AtcTraffic>,
+    /// The mission clock, seconds since midnight, when the picture was made:
+    /// a carrier's Marshal gives times by it. The range sends its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission_s: Option<f64>,
 }

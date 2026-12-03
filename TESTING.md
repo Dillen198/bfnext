@@ -946,6 +946,10 @@ A `cfg.dismount` type (BTR-82A, BMP-2, M-2 Bradley, ...). See `bflib/src/db/carr
 | 32.15 | ATIS status | Tune a field's ATIS when it has no fuel, or is under threat | The broadcast says "Rearm available, no fuel" / "Caution, field under threat" | |
 | 32.16 | Multi-runway field | At Ben Gurion (or another field with several runways), call Ground for taxi, then Tower | The runway you are given lies the way the F10 map shows it, and the taxi route ends at its threshold; bfdb's log shows `taxi network aligned to DCS (N m shift)` with N under ~300 | |
 | 32.17 | Midfield hold (Aleppo) | Holding Aleppo, start on any ramp and call Ground for taxi | Ground routes you to a hold partway down the runway (not "taxi to and hold short" with no route); Tower says "backtrack approved, cleared for takeoff" (or "backtrack approved, line up and wait"); backtrack to the threshold and take the full length | |
+| 32.18 | Carrier on the air | Hold a carrier group; watch bfdb's log and the ATC RADIO page | `ATC: <group> (Lincoln Marshal 3xx.300, Approach 3xx.500)`; Lincoln Marshal and Lincoln Approach listed under the group, named for the ship's type | |
+| 32.19 | Marshal Case I | Inbound to the boat in clear weather: "Lincoln Marshal, <callsign>, 30 miles, angels 20, state 6.2" | Case one, BRC MAGNETIC (ship's heading less magvar), angels 2, Charlie time at :MM by the mission clock (F10 clock); at that minute "Charlie. Paddles on <approach>" | |
+| 32.20 | Marshal Case III, Approach and Paddles | Low cloud (base under 1,000 ft): check in with Marshal, then Approach when sent | Marshal radial is the final bearing's reciprocal (angled deck, ~9° left of BRC on a Nimitz), angels 6+; Approach calls 10, 6, 3 miles then "call the ball"; Paddles corrections in the groove | |
+| 32.21 | Control to the boat | "Sentry, <callsign>, RTB Lincoln" from 60 nm; then a plain "RTB" | First: heading to the ship, handoff "contact Lincoln Marshal" at 40 nm. Second: a runway field, never the carrier | |
 
 ## 33. Ground Moves in Legs (v3.12)
 

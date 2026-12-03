@@ -28,7 +28,10 @@ use super::{
     llm, speech, Pos,
 };
 use crate::voice::{stt, FreqSpec};
-use bfprotocols::range::LiveCarrier;
+use bfprotocols::{
+    atc::AtcAirfield,
+    range::{GeoPt, LiveCarrier},
+};
 use serde::Deserialize;
 use std::collections::HashMap;
 
@@ -93,11 +96,63 @@ pub(crate) struct Carrier {
     now: f64,
     /// AI recoveries already checked in.
     ai_seen: Vec<u64>,
+    /// Magnetic variation, degrees east: the campaign speaks bearings
+    /// magnetic, the range true (0).
+    magvar: f64,
 }
 
 /// "CVN-72 Abraham Lincoln" → "Lincoln".
-fn ship_name(name: &str) -> String {
+pub(crate) fn ship_name(name: &str) -> String {
     name.split_whitespace().last().unwrap_or(name).to_string()
+}
+
+/// A campaign carrier group as the range would report it, from the ATC
+/// picture (bearings and wind already true). `name` is what its controllers
+/// are called after ("Lincoln"). None when the picture has no ship for it.
+pub(crate) fn from_field(
+    f: &AtcAirfield,
+    name: &str,
+    tower_mhz: Option<f64>,
+) -> Option<LiveCarrier> {
+    let c = f.carrier.as_ref()?;
+    let deck = crate::range::deckplan::deck_angle(&c.unit_type);
+    let brc = c.heading_true.rem_euclid(360.);
+    let fb = (brc + deck).rem_euclid(360.);
+    // relative wind over the deck: the wind's velocity less the ship's
+    let (wn, we) = {
+        let to = (f.wind_from_deg as f64 + 180.).to_radians();
+        let k = f.wind_speed_kts as f64;
+        (k * to.cos(), k * to.sin())
+    };
+    let (sn, se) =
+        (c.speed_kts * brc.to_radians().cos(), c.speed_kts * brc.to_radians().sin());
+    let (rn, re) = (wn - sn, we - se);
+    let wod = rn.hypot(re);
+    // where the relative wind comes from, off the landing area
+    let from = (-re).atan2(-rn).to_degrees().rem_euclid(360.);
+    Some(LiveCarrier {
+        id: f.id.clone(),
+        name: name.to_string(),
+        unit_type: c.unit_type.clone(),
+        pos: GeoPt { lat: f.lat, lon: f.lon, alt_m: 0. },
+        brc_deg: brc,
+        fb_deg: fb,
+        speed_kts: c.speed_kts,
+        wind_over_deck_kts: wod,
+        wind_over_deck_angle_deg: angdiff(from, fb),
+        recovery_open: f.open,
+        next_window: (!f.open).then(|| "suspended".to_string()),
+        tacan: None,
+        icls: None,
+        link4_mhz: None,
+        tower_mhz,
+        recovery_tanker: None,
+        pattern: vec![],
+        case: f.recovery_case.unwrap_or(1),
+        true_wind_from_deg: f.wind_from_deg as f64,
+        true_wind_kts: f.wind_speed_kts as f64,
+        deck_angle_deg: deck,
+    })
 }
 
 impl Carrier {
@@ -125,7 +180,20 @@ impl Carrier {
             mouth: Mouth::seeded(c.id.len() as u64 * 7919),
             now: 0.,
             ai_seen: vec![],
+            magvar: 0.,
         }
+    }
+
+    /// Call its controllers this ("Lincoln Marshal") rather than the last
+    /// word of the ship's name.
+    pub(crate) fn called(mut self, ship: &str) -> Self {
+        self.ship = ship.to_string();
+        self
+    }
+
+    /// A true bearing as spoken: magnetic on the campaign.
+    fn mhdg(&self, true_deg: f64) -> String {
+        speech::hdg(true_deg - self.magvar)
     }
 
     fn case(&self) -> u8 {
@@ -185,12 +253,12 @@ impl Carrier {
         let case = self.case();
         let radial = (self.live.fb_deg + 180.).rem_euclid(360.);
         let dme = angels + 15;
-        let brc = speech::hdg(self.live.brc_deg);
+        let brc = self.mhdg(self.live.brc_deg);
         let mut t = match case {
             3 => format!(
                 "{call}, {me}, case three recovery, CV-1 approach, expected final bearing {}, marshal on the {} radial, {dme} DME, angels {angels}, expected approach time {}.",
-                speech::hdg(self.live.fb_deg),
-                speech::hdg(radial),
+                self.mhdg(self.live.fb_deg),
+                self.mhdg(radial),
                 self.clock.say_minute(slot)
             ),
             n => format!(
@@ -320,6 +388,12 @@ impl Facility for Carrier {
             pic.range.and_then(|r| r.carriers.iter().find(|c| c.id == self.id))
         {
             self.live = c.clone();
+        } else if let Some(f) = pic.atc.airfields.iter().find(|f| f.id == self.id) {
+            // the campaign: the ship comes in the ATC picture
+            if let Some(c) = from_field(f, &self.live.name, self.live.tower_mhz) {
+                self.live = c;
+                self.magvar = f.magvar_deg;
+            }
         }
         self.air = super::facility::traffic(pic.atc);
         let alive: HashMap<u64, Air> =
@@ -426,12 +500,12 @@ impl Facility for Carrier {
                             } else if right > 0. {
                                 format!(
                                     "right of course, come left heading {}",
-                                    speech::hdg(self.live.fb_deg - 5.)
+                                    self.mhdg(self.live.fb_deg - 5.)
                                 )
                             } else {
                                 format!(
                                     "left of course, come right heading {}",
-                                    speech::hdg(self.live.fb_deg + 5.)
+                                    self.mhdg(self.live.fb_deg + 5.)
                                 )
                             };
                             let t = format!("{}, {approach}, {text}, {course}.", r.call);
@@ -621,7 +695,7 @@ impl Facility for Carrier {
                     r.stage = Stage::Approach;
                 }
                 let nm = self.range_nm(&a).round() as i32;
-                let t = format!("{call}, {me}, radar contact, {nm} miles, final bearing {}, report platform.", speech::hdg(self.live.fb_deg));
+                let t = format!("{call}, {me}, radar contact, {nm} miles, final bearing {}, report platform.", self.mhdg(self.live.fb_deg));
                 self.mouth.say(pos, None, &a, &call, &me, t, now, &mut out);
             }
             (_, Intent::None | Intent::Readback) => {}
@@ -791,6 +865,93 @@ mod tests {
         });
         assert!(
             texts(&r).contains("Rhino 1-1, Lincoln Marshal, Charlie. Paddles on 305.5"),
+            "{}",
+            texts(&r)
+        );
+    }
+
+    /// A campaign carrier group, the ship steaming 090 true at 20 kt into a
+    /// 10 kt wind from 090.
+    fn group() -> AtcAirfield {
+        serde_json::from_value(serde_json::json!({
+            "id": "77", "name": "Task Force 1", "lat": 14.0, "lon": 144.0,
+            "elev_ft": 0, "kind": "carrier",
+            "carrier": {"unit_type": "CVN_72", "heading_true": 90.0, "speed_kts": 20.0},
+            "magvar_deg": 5.0, "wind_from_deg": 90, "wind_speed_kts": 10,
+            "qnh_inhg": 29.92, "qnh_hpa": 1013.0, "qfe_inhg": 29.92, "qfe_hpa": 1013.0,
+            "temp_c": 20, "dewpoint_c": 10, "visibility_m": 10000,
+            "precipitation": false, "recovery_case": 1,
+            "logi": 100, "health": 100, "supply": 100, "fuel": 100,
+            "threatened": false, "open": true
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_campaign_carrier_comes_from_the_atc_picture() {
+        let g = group();
+        let c = from_field(&g, "Lincoln", None).unwrap();
+        assert_eq!(c.brc_deg, 90.);
+        // a Nimitz's landing area is angled about 9 degrees left
+        assert!((c.fb_deg - 80.86).abs() < 0.1, "{}", c.fb_deg);
+        // 20 kt of ship into 10 kt of wind: 30 kt down the bow, 9 off the
+        // angled deck's centreline
+        assert!((c.wind_over_deck_kts - 30.).abs() < 0.01);
+        assert!((c.wind_over_deck_angle_deg - 9.14).abs() < 0.1);
+        assert!(c.recovery_open);
+        // no ship in the picture: no carrier
+        let mut bare = g.clone();
+        bare.carrier = None;
+        assert!(from_field(&bare, "Lincoln", None).is_none());
+
+        // Marshal works off the picture alone, magnetic and on mission time
+        let freqs = CarrierFreqCfg {
+            marshal: vec![FreqSpec { mhz: 303.3, modulation: None, label: None }],
+            approach: vec![FreqSpec { mhz: 303.5, modulation: None, label: None }],
+        };
+        let mut k = Carrier::new(&c, Some(&freqs)).called("Lincoln");
+        let mut atc = AtcPicture { airfields: vec![g], ..Default::default() };
+        atc.traffic = vec![jet(1, 30. * NM, 0., 20000, 180)];
+        atc.mission_s = Some(10. * 3600. + 40. * 60.);
+        k.update(&Picture { atc: &atc, range: None, now: 0., mission_s: atc.mission_s });
+        let r = k.respond(
+            Pos::Marshal,
+            &Caller { unit_id: Some(1), srs_name: String::new() },
+            "Lincoln Marshal, Rhino 11, checking in, 30 miles",
+            super::super::intent::parse(
+                "Lincoln Marshal, Rhino 11, checking in, 30 miles",
+                "Lincoln",
+            ),
+            0.,
+        );
+        let t = texts(&r);
+        assert!(
+            t.contains("Lincoln Marshal, case one recovery, BRC 085, hold overhead at angels 2, expected Charlie time 4-2"),
+            "{t}"
+        );
+        assert_eq!(k.radios()[0].1[0].mhz, 303.3);
+        // the deck closes (logistics gone): Marshal says so
+        let mut shut = atc.clone();
+        shut.airfields[0].open = false;
+        shut.traffic = vec![jet(2, 25. * NM, 0., 15000, 180)];
+        k.update(&Picture {
+            atc: &shut,
+            range: None,
+            now: 1.,
+            mission_s: shut.mission_s,
+        });
+        let r = k.respond(
+            Pos::Marshal,
+            &Caller { unit_id: Some(2), srs_name: String::new() },
+            "Lincoln Marshal, Rhino 12, checking in",
+            super::super::intent::parse(
+                "Lincoln Marshal, Rhino 12, checking in",
+                "Lincoln",
+            ),
+            1.,
+        );
+        assert!(
+            texts(&r).contains("deck is closed, recovery suspended"),
             "{}",
             texts(&r)
         );

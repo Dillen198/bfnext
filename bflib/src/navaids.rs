@@ -325,6 +325,21 @@ fn carrier_decks(
     decks
 }
 
+/// The ship a task force recovers aircraft on: its first cats-and-traps deck,
+/// else its first flat-top. Its unit name.
+pub(crate) fn recovery_deck(
+    persisted: &Persisted,
+    oid: &ObjectiveId,
+    cfg: &NavaidsCfg,
+) -> Option<std::string::String> {
+    let decks = carrier_decks(persisted, oid, cfg);
+    decks
+        .iter()
+        .find(|(_, c)| *c == DeckClass::Catobar)
+        .or(decks.first())
+        .map(|(n, _)| n.clone())
+}
+
 fn pick_host(persisted: &Persisted, obj: &Objective) -> Option<GroupId> {
     let groups = obj.groups().get(&obj.owner())?;
     let mut cands: Vec<(u8, GroupId)> = groups

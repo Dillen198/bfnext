@@ -78,9 +78,14 @@ pub(crate) struct Pick<'a> {
     pub instead: Option<String>,
 }
 
-/// Can a field take a recovery at all?
+/// Can a field take a recovery at all? A carrier only when the pilot names
+/// it: Control does not send just anyone to the boat.
 fn usable(f: &AtcAirfield) -> bool {
-    f.kind == "airbase" && f.open && !f.runways.is_empty()
+    f.open && (f.kind == "carrier" || (f.kind == "airbase" && !f.runways.is_empty()))
+}
+
+fn is_carrier(f: &AtcAirfield) -> bool {
+    f.kind == "carrier"
 }
 
 /// Why a usable field is a poor choice, worst first; None for a good one.
@@ -139,7 +144,7 @@ pub(crate) fn pick<'a>(
     let score = |p: &Pick| if any_open { p.nm } else { p.nm + penalty(p.field) };
     let mut best = fields
         .iter()
-        .filter(|f| usable(f))
+        .filter(|f| usable(f) && !is_carrier(f))
         .map(at)
         .min_by(|a, b| score(a).total_cmp(&score(b)))?;
     best.instead = instead;
@@ -224,9 +229,40 @@ impl Control {
         self.mouth.say(Pos::Control, None, a, call, &me, text, now, out);
     }
 
-    /// Who a field's arrivals talk to: Approach, else Departure, else Tower.
+    /// What a field is called on the radio: a carrier by its ship's name.
+    fn spoken(&self, f: &AtcAirfield) -> String {
+        if is_carrier(f) {
+            (self.lookup)(&f.name).0
+        } else {
+            f.name.clone()
+        }
+    }
+
+    /// The field a pilot means by `named`: its name, or a carrier's callsign.
+    fn field_named(&self, named: &str) -> String {
+        self.fields
+            .iter()
+            .find(|f| {
+                is_carrier(f) && (self.lookup)(&f.name).0.eq_ignore_ascii_case(named)
+            })
+            .map(|f| f.name.clone())
+            .unwrap_or_else(|| named.to_string())
+    }
+
+    /// Who a field's arrivals talk to: Approach, else Departure, else Tower;
+    /// a carrier's, Marshal.
     fn arrival_contact(&self, field: &AtcAirfield) -> String {
         let (callsign, pos) = (self.lookup)(&field.name);
+        if is_carrier(field) {
+            return match pos
+                .get(&Pos::Marshal)
+                .or(pos.get(&Pos::Tower))
+                .and_then(|v| v.first())
+            {
+                Some(f) => format!("contact {callsign} Marshal {}", speech::freq(f.mhz)),
+                None => format!("proceed visually, no Marshal on {callsign}"),
+            };
+        }
         for p in [Pos::Approach, Pos::Departure, Pos::Tower] {
             if let Some(f) = pos.get(&p).and_then(|v| v.first()) {
                 return format!(
@@ -247,21 +283,34 @@ impl Control {
             .map(|f| (f, range_bearing(f.lat, f.lon, a.lat, a.lon)))
             .min_by(|x, y| x.1 .0.total_cmp(&y.1 .0));
         match near {
-            Some((f, (nm, _))) if nm < 2. => format!("over {}", f.name),
+            Some((f, (nm, _))) if nm < 2. => format!("over {}", self.spoken(f)),
             Some((f, (nm, brg))) => {
-                format!("{} miles {} of {}", nm.round() as i64, cardinal(brg), f.name)
+                format!(
+                    "{} miles {} of {}",
+                    nm.round() as i64,
+                    cardinal(brg),
+                    self.spoken(f)
+                )
             }
             None => "position unknown".into(),
         }
     }
 
-    /// A field the pilot named, if any.
+    /// A field the pilot named, if any: by its name, or a carrier by its
+    /// ship's.
     fn named_in(&self, heard: &str) -> Option<String> {
         self.fields
             .iter()
-            .filter(|f| f.name.len() >= 3 && stt::mentions(heard, &f.name))
-            .max_by_key(|f| f.name.len())
-            .map(|f| f.name.clone())
+            .flat_map(|f| {
+                let mut n = vec![f.name.clone()];
+                if is_carrier(f) {
+                    n.push((self.lookup)(&f.name).0);
+                }
+                n.into_iter().map(move |n| (f, n))
+            })
+            .filter(|(_, n)| n.len() >= 3 && stt::mentions(heard, n))
+            .max_by_key(|(_, n)| n.len())
+            .map(|(f, _)| f.name.clone())
     }
 
     /// Send a flight home, or on to a field it named.
@@ -276,6 +325,8 @@ impl Control {
     ) {
         let me = self.me.clone();
         let fields = self.fields.clone();
+        let named = named.map(|n| self.field_named(n));
+        let named = named.as_deref();
         let Some(p) = pick(&fields, a.lat, a.lon, named, emergency) else {
             let t = format!(
                 "{call}, {me}, no friendly field is open to you. Say intentions."
@@ -292,7 +343,7 @@ impl Control {
         }
         t.push_str(&format!(
             "{} {} for {} miles, cleared direct",
-            f.name,
+            self.spoken(f),
             self.mhdg(p.brg),
             p.nm.round().max(1.) as i64
         ));
@@ -317,8 +368,9 @@ impl Control {
             self.strips.remove(&a.id);
         } else {
             t.push_str(&format!(
-                " Expect handoff to {} Approach.",
-                (self.lookup)(&f.name).0
+                " Expect handoff to {} {}.",
+                (self.lookup)(&f.name).0,
+                if is_carrier(f) { "Marshal" } else { "Approach" }
             ));
             let s = self.strip(a, call, now);
             s.dest = Some(f.id.clone());
@@ -423,8 +475,13 @@ impl Facility for Control {
 
     fn update(&mut self, pic: &Picture) -> Vec<Tx> {
         let now = pic.now;
-        self.fields =
-            pic.atc.airfields.iter().filter(|f| f.kind == "airbase").cloned().collect();
+        self.fields = pic
+            .atc
+            .airfields
+            .iter()
+            .filter(|f| f.kind == "airbase" || is_carrier(f))
+            .cloned()
+            .collect();
         if let Some(f) = self.fields.first() {
             self.magvar = f.magvar_deg;
         }
@@ -715,6 +772,7 @@ mod tests {
             }],
             active_runway: None,
             brc: None,
+            carrier: None,
             ends: vec![],
             magvar_deg: 5.,
             wind_from_deg: 50,
@@ -792,7 +850,7 @@ mod tests {
     }
 
     fn pic(fields: Vec<AtcAirfield>, traffic: Vec<AtcTraffic>) -> AtcPicture {
-        AtcPicture { airfields: fields, traffic }
+        AtcPicture { airfields: fields, traffic, mission_s: None }
     }
 
     fn say(c: &mut Control, text: &str, now: f64) -> Vec<String> {
@@ -876,6 +934,54 @@ mod tests {
         let r = tick(&mut c, &p, 60.);
         assert!(r.iter().any(|t| t.contains("contact Incirlik Approach 301.5")), "{r:?}");
         assert!(c.strips.is_empty());
+    }
+
+    #[test]
+    fn a_carrier_is_a_destination_only_when_named() {
+        let lookup: FieldLookup = Arc::new(|name: &str| {
+            let mut m = HashMap::new();
+            let f = |mhz| vec![FreqSpec { mhz, modulation: None, label: None }];
+            if name == "Task Force 1" {
+                m.insert(Pos::Tower, f(303.3));
+                m.insert(Pos::Approach, f(303.5));
+                return ("Lincoln".to_string(), m);
+            }
+            m.insert(Pos::Approach, f(301.5));
+            (name.to_string(), m)
+        });
+        let mut c = Control::new(ControlSetup {
+            callsign: "Sentry".into(),
+            freqs: vec![FreqSpec { mhz: 299., modulation: None, label: None }],
+            gci: None,
+            fields: lookup,
+            handoff_nm: 40.,
+            advisory_nm: 5.,
+        });
+        c.seed(7);
+        // the boat 10 nm north of the jet, Incirlik 70 nm south of it
+        let mut boat = field("9", "Task Force 1", 38.33, 35.4);
+        boat.kind = "carrier".into();
+        boat.runways = vec![];
+        let mut p = pic(
+            vec![field("1", "Incirlik", 37.0, 35.4), boat],
+            vec![plane(1, 38.17, 35.4, 9_000, 0)],
+        );
+        tick(&mut c, &p, 1.);
+        // unnamed: the runway, though the boat is nearer
+        let r = say(&mut c, "Sentry, Viper 1-1, RTB", 2.);
+        assert!(r[0].contains("Incirlik"), "{r:?}");
+        // named by its ship: the boat, straight to Marshal on its Tower slot
+        let r = say(&mut c, "Sentry, Viper 1-1, RTB Lincoln", 3.);
+        assert!(r[0].contains("Lincoln 355 for 10 miles, cleared direct"), "{r:?}");
+        assert!(r[0].contains("Contact Lincoln Marshal 303.3"), "{r:?}");
+        // and from far out, handed over at 40 nm
+        p.traffic = vec![plane(1, 37.4, 35.4, 20_000, 0)];
+        tick(&mut c, &p, 4.);
+        let r = say(&mut c, "Sentry, Viper 1-1, RTB Lincoln", 5.);
+        assert!(r[0].contains("Expect handoff to Lincoln Marshal"), "{r:?}");
+        p.traffic = vec![plane(1, 37.8, 35.4, 12_000, 0)];
+        let r = tick(&mut c, &p, 60.);
+        assert!(r.iter().any(|t| t.contains("contact Lincoln Marshal 303.3")), "{r:?}");
     }
 
     #[test]

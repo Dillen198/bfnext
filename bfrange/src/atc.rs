@@ -168,7 +168,9 @@ impl Atc {
             })
             .collect();
         traffic.extend(ai);
-        self.json = serde_json::to_string(&AtcPicture { airfields, traffic }).ok();
+        self.json =
+            serde_json::to_string(&AtcPicture { airfields, traffic, mission_s: None })
+                .ok();
     }
 }
 
@@ -293,6 +295,7 @@ fn airfield(lua: MizLua, f: &Field, c: &Clouds) -> AtcAirfield {
         runways,
         active_runway: None,
         brc: None,
+        carrier: None,
         ends: vec![],
         magvar_deg: 0.,
         wind_from_deg: wf.round() as u16 % 360,

@@ -1218,6 +1218,29 @@ pub(crate) fn is_aircraft_slot(db: &Db, slot: &SlotId) -> bool {
     }
 }
 
+/// A carrier group's recovery deck as it is now: its position (DCS x, z) and
+/// what the campaign's Marshal needs of it.
+fn carrier_now(
+    lua: MizLua,
+    db: &Db,
+    oid: &bfprotocols::db::objective::ObjectiveId,
+) -> Option<(Vector2, bfprotocols::atc::AtcCarrier)> {
+    let name =
+        crate::navaids::recovery_deck(&db.persisted, oid, &db.ephemeral.cfg.navaids)?;
+    let u = dcso3::unit::Unit::get_by_name(lua, &name).ok()?;
+    let p = u.get_position().ok()?;
+    let v = u.get_velocity().map(|v| v.0).unwrap_or_default();
+    let typ = u.get_type_name().map(|t| t.to_string()).unwrap_or_default();
+    Some((
+        Vector2::new(p.p.0.x, p.p.0.z),
+        bfprotocols::atc::AtcCarrier {
+            unit_type: typ,
+            heading_true: dcso3::azumith3d(p.x.0).to_degrees().rem_euclid(360.0),
+            speed_kts: (v.x * v.x + v.z * v.z).sqrt() * MS_TO_KTS,
+        },
+    ))
+}
+
 pub(crate) fn carrier_brc(db: &Db, kind: &ObjectiveKind) -> u32 {
     let carrier_template = match kind {
         ObjectiveKind::CarrierGroup { carrier_template, .. } => carrier_template,
@@ -1549,7 +1572,14 @@ pub(crate) fn query_atc(
         if !obj.kind().is_airbase() && !is_carrier {
             continue;
         }
-        let pos = obj.pos();
+        let mut pos = obj.pos();
+        // A carrier is where its recovery deck is now, not where the task
+        // force's objective was placed.
+        let carrier =
+            is_carrier.then(|| carrier_now(lua, db, oid)).flatten().map(|(p, c)| {
+                pos = p;
+                c
+            });
         // Same sample point as the text ATIS: the airdrome reference point.
         let (px, pz) = if is_carrier {
             (pos.x, pos.y)
@@ -1625,7 +1655,13 @@ pub(crate) fn query_atc(
             kind: StdString::from(if is_carrier { "carrier" } else { "airbase" }),
             runways,
             active_runway,
-            brc: is_carrier.then(|| mag(carrier_brc(db, obj.kind()) as f64)),
+            brc: is_carrier.then(|| {
+                mag(carrier
+                    .as_ref()
+                    .map(|c| c.heading_true)
+                    .unwrap_or_else(|| carrier_brc(db, obj.kind()) as f64))
+            }),
+            carrier,
             ends,
             magvar_deg: magvar,
             wind_from_deg: mag(wx.wind_from_deg),
@@ -1731,7 +1767,11 @@ pub(crate) fn query_atc(
         });
     }
 
-    AtcPicture { airfields, traffic }
+    let mission_s = dcso3::timer::Timer::singleton(lua)
+        .and_then(|t| t.get_abs_time())
+        .ok()
+        .map(|t| t.0);
+    AtcPicture { airfields, traffic, mission_s }
 }
 
 pub fn schedule_atis(lua: MizLua, ctx: &Context, slot: SlotId) -> Result<()> {

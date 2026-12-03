@@ -182,8 +182,9 @@ a taxi route to that runway.
 
 ## Campaign airfields with no file
 
-All runway fields of both campaigns were tried. FARPs, helipads and carriers
-were skipped.
+All runway fields of both campaigns were tried. FARPs and helipads were
+skipped. Carriers need no file: their Marshal and Approach work from the ship
+(`milatc/carrier.rs`).
 
 OSM has no usable data for these:
 

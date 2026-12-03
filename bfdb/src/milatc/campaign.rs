@@ -406,6 +406,65 @@ fn airport_for(
     Ok(ap)
 }
 
+/// The ship's own name for a DCS carrier type, the way its controllers
+/// answer ("Lincoln Marshal").
+fn ship_for_type(unit_type: &str) -> Option<&'static str> {
+    let t = unit_type.to_ascii_lowercase();
+    const SHIPS: [(&str, &str); 12] = [
+        ("cvn_70", "Vinson"),
+        ("vinson", "Vinson"),
+        ("cvn_71", "Roosevelt"),
+        ("cvn_72", "Lincoln"),
+        ("cvn_73", "Washington"),
+        ("stennis", "Stennis"),
+        ("cvn_75", "Truman"),
+        ("forrestal", "Forrestal"),
+        ("kuznecow", "Kuznetsov"),
+        ("cv_1143_5", "Kuznetsov"),
+        ("tarawa", "Tarawa"),
+        ("invincible", "Invincible"),
+    ];
+    SHIPS.iter().find(|(k, _)| t.contains(k)).map(|(_, v)| *v)
+}
+
+/// What a carrier group's controllers call themselves: the configured
+/// callsign, else the ship's name, else the group's.
+fn carrier_callsign(
+    cfg: &CampaignAtcConfig,
+    f: &bfprotocols::atc::AtcAirfield,
+) -> String {
+    cfg.fields
+        .get(&f.name)
+        .and_then(|o| o.callsign.clone())
+        .or_else(|| {
+            f.carrier
+                .as_ref()
+                .and_then(|c| ship_for_type(&c.unit_type))
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| f.name.clone())
+}
+
+/// A carrier's Marshal and Approach from its block: Marshal on the Tower slot
+/// (or a `marshal` override), Approach on the Approach slot.
+fn carrier_freqs(
+    positions: &HashMap<Pos, Vec<FreqSpec>>,
+) -> super::carrier::CarrierFreqCfg {
+    let get = |p: Pos| positions.get(&p).cloned().unwrap_or_default();
+    let marshal = Some(get(Pos::Marshal))
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| get(Pos::Tower));
+    super::carrier::CarrierFreqCfg { marshal, approach: get(Pos::Approach) }
+}
+
+/// Should this carrier group have a Marshal? Only with its ship in the
+/// picture.
+fn wanted_carrier(cfg: &CampaignAtcConfig, f: &bfprotocols::atc::AtcAirfield) -> bool {
+    f.kind == "carrier"
+        && f.carrier.is_some()
+        && !cfg.fields.get(&f.name).is_some_and(|o| o.off)
+}
+
 /// Should this field have controllers?
 fn wanted(cfg: &CampaignAtcConfig, f: &bfprotocols::atc::AtcAirfield) -> bool {
     f.kind == "airbase"
@@ -561,14 +620,17 @@ async fn run_side(
         llm: cfg.llm.as_ref(),
         publish_pilot_audio: cfg.publish_pilot_audio,
     });
+    // carriers' callsigns by group name, for Control
+    let carrier_calls: Arc<Mutex<HashMap<String, String>>> = Arc::default();
     if cfg.control.enabled {
-        let (plan, fcfg) = (plan.clone(), cfg.clone());
+        let (plan, fcfg, calls) = (plan.clone(), cfg.clone(), carrier_calls.clone());
         let fields: super::control::FieldLookup = Arc::new(move |name: &str| {
-            let call = fcfg
-                .fields
-                .get(name)
-                .and_then(|o| o.callsign.clone())
-                .unwrap_or_else(|| name.to_string());
+            let call = calls.lock().unwrap().get(name).cloned().unwrap_or_else(|| {
+                fcfg.fields
+                    .get(name)
+                    .and_then(|o| o.callsign.clone())
+                    .unwrap_or_else(|| name.to_string())
+            });
             (call, plan.lock().unwrap().positions(&fcfg, name))
         });
         log::info!(
@@ -626,13 +688,22 @@ async fn run_side(
             .iter()
             .filter(|f| wanted(&cfg, f))
             .map(|f| (format!("airfield:{}", f.id), f))
+            .chain(
+                atc.airfields
+                    .iter()
+                    .filter(|f| wanted_carrier(&cfg, f))
+                    .map(|f| (format!("carrier:{}", f.id), f)),
+            )
             .collect();
         let lost: Vec<usize> = ctx
             .stations
             .read()
             .unwrap()
             .iter()
-            .filter(|s| s.key.starts_with("airfield:") && !want.contains_key(&s.key))
+            .filter(|s| {
+                (s.key.starts_with("airfield:") || s.key.starts_with("carrier:"))
+                    && !want.contains_key(&s.key)
+            })
             .map(|s| s.index)
             .collect();
         for i in lost {
@@ -643,6 +714,32 @@ async fn run_side(
                 continue;
             }
             let positions = plan.lock().unwrap().positions(&cfg, &f.name);
+            if key.starts_with("carrier:") {
+                let call = carrier_callsign(&cfg, f);
+                let freqs = carrier_freqs(&positions);
+                let Some(live) = super::carrier::from_field(f, &call, None) else {
+                    continue;
+                };
+                if freqs.marshal.is_empty() || freqs.approach.is_empty() {
+                    log::warn!("[{board}] ATC: {} ({call}) not staffed: no Marshal or Approach frequency", f.name);
+                    failed.insert(key.clone());
+                    continue;
+                }
+                log::info!(
+                    "[{board}] ATC: {} ({call} Marshal {:.3}, Approach {:.3})",
+                    f.name,
+                    freqs.marshal[0].mhz,
+                    freqs.approach[0].mhz
+                );
+                carrier_calls.lock().unwrap().insert(f.name.clone(), call.clone());
+                ctx.add(
+                    key.clone(),
+                    Box::new(
+                        super::carrier::Carrier::new(&live, Some(&freqs)).called(&call),
+                    ),
+                );
+                continue;
+            }
             match airport_for(&cfg, &files, f, positions) {
                 Ok(ap) => {
                     let taxi =
@@ -663,7 +760,7 @@ async fn run_side(
             }
         }
 
-        let pic = Picture { atc: &atc, range: None, now, mission_s: None };
+        let pic = Picture { atc: &atc, range: None, now, mission_s: atc.mission_s };
         let stations = update_all(&ctx, &pic);
         if now - last_vocab > 30. {
             last_vocab = now;
@@ -723,6 +820,52 @@ mod tests {
         let c = cfg(r#"{"sides":["Blue"],"positions":["tower","ground","atis"]}"#);
         assert!(c.side_on("blue") && !c.side_on("red"));
         assert_eq!(c.staffed(), vec![Pos::Atis, Pos::Ground, Pos::Tower]);
+    }
+
+    #[test]
+    fn a_carrier_answers_by_its_ship() {
+        let mut g = field();
+        g.name = "Task Force 1".into();
+        g.kind = "carrier".into();
+        g.runways = vec![];
+        let c = cfg("{}");
+        // no ship in the picture: no Marshal
+        assert!(!wanted_carrier(&c, &g));
+        g.carrier = Some(bfprotocols::atc::AtcCarrier {
+            unit_type: "CVN_72".into(),
+            heading_true: 0.,
+            speed_kts: 20.,
+        });
+        assert!(wanted_carrier(&c, &g));
+        assert!(!wanted(&c, &g));
+        assert_eq!(carrier_callsign(&c, &g), "Lincoln");
+        // a type it does not know: the group's own name
+        g.carrier.as_mut().unwrap().unit_type = "Some_Boat".into();
+        assert_eq!(carrier_callsign(&c, &g), "Task Force 1");
+        // a configured callsign wins, and "off" takes it off the air
+        let c = cfg(r#"{"fields":{"Task Force 1":{"callsign":"Mother"}}}"#);
+        assert_eq!(carrier_callsign(&c, &g), "Mother");
+        let c = cfg(r#"{"fields":{"Task Force 1":{"off":true}}}"#);
+        assert!(!wanted_carrier(&c, &g));
+        assert_eq!(ship_for_type("Stennis"), Some("Stennis"));
+        assert_eq!(ship_for_type("KUZNECOW"), Some("Kuznetsov"));
+        assert_eq!(ship_for_type("LHA_Tarawa"), Some("Tarawa"));
+    }
+
+    #[test]
+    fn a_carrier_takes_its_block() {
+        let c = cfg("{}");
+        let mut plan = FreqPlan::default();
+        plan.seed(["Alpha", "Task Force 1"]);
+        let f = carrier_freqs(&plan.positions(&c, "Task Force 1"));
+        // the second block: Marshal on its Tower slot, Approach above it
+        assert_eq!((f.marshal[0].mhz, f.approach[0].mhz), (301.3, 301.5));
+        // a "marshal" override moves Marshal alone
+        let c = cfg(
+            r#"{"fields":{"Task Force 1":{"positions":{"marshal":[{"mhz":309.0}]}}}}"#,
+        );
+        let f = carrier_freqs(&plan.positions(&c, "Task Force 1"));
+        assert_eq!((f.marshal[0].mhz, f.approach[0].mhz), (309.0, 301.5));
     }
 
     #[test]
@@ -792,6 +935,7 @@ mod tests {
             runways: vec![],
             active_runway: Some("05".into()),
             brc: None,
+            carrier: None,
             ends: vec![
                 AtcRunway {
                     name: "05".into(),
@@ -835,7 +979,11 @@ mod tests {
 
     #[test]
     fn picture_is_made_true() {
-        let p = to_true(AtcPicture { airfields: vec![field()], traffic: vec![] });
+        let p = to_true(AtcPicture {
+            airfields: vec![field()],
+            traffic: vec![],
+            mission_s: None,
+        });
         let f = &p.airfields[0];
         assert_eq!(f.wind_from_deg, 50, "magnetic 045 + 5 east");
         assert_eq!(f.runways.len(), 2);
@@ -847,7 +995,11 @@ mod tests {
     #[test]
     fn a_field_without_a_file_is_built_from_its_runways() {
         let c = cfg("{}");
-        let p = to_true(AtcPicture { airfields: vec![field()], traffic: vec![] });
+        let p = to_true(AtcPicture {
+            airfields: vec![field()],
+            traffic: vec![],
+            mission_s: None,
+        });
         let f = &p.airfields[0];
         let positions = FreqPlan::default().positions(&c, &f.name);
         let ap = airport_for(&c, &[], f, positions).unwrap();

@@ -3804,6 +3804,7 @@ mod tests {
             runways: vec![],
             active_runway: None,
             brc: None,
+            carrier: None,
             ends: vec![],
             magvar_deg: 0.,
             wind_from_deg: 70,

@@ -5,8 +5,9 @@
  */
 import type { AtcLine, AtcStation } from '../api'
 
-/** A field's positions in the order a departure meets them. */
-const ORDER = ['atis', 'clearance', 'ground', 'tower', 'departure', 'approach', 'final']
+/** A field's positions in the order a departure meets them; a carrier's
+ *  Marshal before its Approach. */
+const ORDER = ['atis', 'clearance', 'ground', 'tower', 'departure', 'marshal', 'approach', 'final']
 
 /** Theatre-wide positions: not at a field. */
 const THEATRE = new Set(['control'])
@@ -20,10 +21,13 @@ export function positionName(s: AtcStation): string {
   return s.position ? s.position[0].toUpperCase() + s.position.slice(1) : s.name
 }
 
-/** A station's full name for the transcript: "Incirlik Tower", or a theatre
- *  controller's own name ("Sentry Control"). */
+/** A station's full name for the transcript: "Incirlik Tower", a theatre
+ *  controller's own name ("Sentry Control"), or a label that is already a
+ *  whole name (a carrier's "Lincoln Marshal" under "Lincoln CATCC"). */
 export function stationName(s: AtcStation): string {
-  return isTheatre(s) ? s.name : `${s.field} ${positionName(s)}`
+  if (isTheatre(s)) return s.name
+  const p = positionName(s)
+  return p.includes(' ') ? p : `${s.field} ${p}`
 }
 
 export interface AtcField {

@@ -138,6 +138,35 @@ Control for your recovery.
 
 ---
 
+## Carriers
+
+A carrier group your side holds has its own controllers too, the way a real
+carrier runs a recovery. They answer by the **ship's name**: the Lincoln is
+"Lincoln Marshal", the Stennis "Stennis Marshal" (a server may give one
+another callsign). The carrier has a 1 MHz block like a field:
+
+| Position | Offset | What it does |
+|---|---|---|
+| **Marshal** | +0.3 | Check in when you are inbound. Marshal gives you your slot: in **Case I** (good weather) an altitude in the stack overhead and an expected Charlie time; in **Case III** (low cloud) a radial, a distance and an altitude in the Marshal stack, and an expected approach time. When your slot comes up, Marshal calls "Charlie" or sends you to Approach. |
+| **Approach** | +0.5 | Case III only: talks you down the final bearing (at 10, 6 and 3 miles) until you **call the ball**. **Paddles**, the LSO, works this frequency in Case I too: "roger ball", "a little power", "right for lineup", and "wave off" when it is not going to work. |
+
+```
+You:      Lincoln Marshal, Viper 1-1, 30 miles, angels 20, state 6.2.
+Marshal:  Viper 1-1, Lincoln Marshal, case one recovery, BRC 085, hold
+          overhead at angels 2, expected Charlie time 4-2.
+          ... (your slot)
+Marshal:  Viper 1-1, Lincoln Marshal, Charlie. Paddles on 301.5.
+```
+
+Times are minutes past the hour by the mission clock ("4-2" is :42). When the
+group cannot turn aircraft round, Marshal says the deck is closed and holds
+you.
+
+Control never sends you to the boat on its own: ask for it by name, *"Sentry,
+Viper 1-1, RTB Lincoln"*, and at about 40 miles Control hands you to Marshal.
+
+---
+
 ## Control: the theatre controller
 
 Besides the fields, each coalition has **Control**, one radar controller for
@@ -164,8 +193,9 @@ Departure releases you to Control after takeoff. Call it by its name:
 - **Going home.** *"Sentry, Viper 1-1, RTB"* picks the best friendly field
   for you: one that is open, not under threat, and can **rearm and refuel**
   you. You get a magnetic heading, the distance, and a descent to 12,000.
-  Name a field to go there instead: *"Sentry, Viper 1-1, RTB Incirlik"*. At
-  about **40 miles** out Control hands you to that field's **Approach**. If
+  Name a field to go there instead: *"Sentry, Viper 1-1, RTB Incirlik"*, or
+  a carrier by its ship (see Carriers above). At about **40 miles** out Control
+  hands you to that field's **Approach** (a carrier's **Marshal**). If
   the field is lost or comes under threat while you are on the way, Control
   re-routes you to another.
 - **Mayday.** Control sends you to the **nearest open field** and hands you

@@ -179,6 +179,16 @@ fn class_key(carrier_type: &str) -> &'static str {
     "nimitz"
 }
 
+/// The landing area's angle off the bow for a DCS carrier type, degrees
+/// (about -9 for a Nimitz, 0 for a straight deck).
+pub(crate) fn deck_angle(carrier_type: &str) -> f64 {
+    file()
+        .classes
+        .get(class_key(carrier_type))
+        .map(|c| c.grading.angle_deg)
+        .unwrap_or(-9.)
+}
+
 fn hull_no(carrier_type: &str) -> Option<String> {
     let t = carrier_type.to_ascii_uppercase();
     // "CVN_73", "CVN-71", "LHA_1": the digits after the type letters
