@@ -199,10 +199,10 @@ local DEFAULTS = {
     -- On a cold start on a Nimitz-class carrier, start in the hangar and
     -- be towed up to the flight deck (DECK tab). false = stay on deck.
     hangar_start = true,
-    -- The server works the elevators for everyone and spawns the tug
-    -- (bflib's deck.rs). Off until the server runs it: a server without it
-    -- answers each request with its whole -help list.
-    deck_server = false,
+    -- Ask the server (bflib's deck.rs) to work the elevators for everyone
+    -- and spawn the tug. Off: the elevator moves on your screen only. (Was
+    -- deck_server, off by default until the servers ran deck.rs.)
+    deck_crew = true,
 
     -- Remembered geometry. nil = pick a sensible size and centre it.
     window = { x = nil, y = nil, w = nil, h = nil },
@@ -301,6 +301,9 @@ local function load_config()
     end
     -- Version 1 settings that no longer mean anything.
     cfg.url, cfg.hotkeys, cfg.open_on_start = nil, nil, nil
+    -- deck_server defaulted off before the servers ran the deck crew; every
+    -- saved file has it, so it is dropped for deck_crew rather than renamed.
+    cfg.deck_server = nil
 
     apply_defaults(cfg, DEFAULTS)
     logmsg("config loaded from " .. CONFIG_PATH)
@@ -6572,7 +6575,7 @@ local deck_api = (function()
     -- players see it move) and spawns the tow tractor (bflib's deck.rs). The
     -- request is a chat line the engine swallows, like the panel's key.
     local function server(cmd)
-        if not cfg.deck_server or not (in_multiplayer() and server_confirmed()) then return false end
+        if not cfg.deck_crew or not (in_multiplayer() and server_confirmed()) then return false end
         local ok, err = pcall(net.send_chat, "-cockpitdeck " .. cmd, false)
         if not ok then logmsg("deck: asking the server for " .. cmd .. ": " .. tostring(err)) end
         return ok
@@ -7208,9 +7211,9 @@ local deck_api = (function()
             rows[#rows + 1] = { text = "", h = px(6) }
             add_text(rows, S.info, skins.status)
         end
-        add_text(rows, cfg.deck_server and in_multiplayer() and server_confirmed()
+        add_text(rows, cfg.deck_crew and in_multiplayer() and server_confirmed()
             and "The server works the elevator for everyone and sends the tug."
-            or "The elevator moves on your screen only, and there's no tug: the server doesn't run the deck crew yet.",
+            or "The elevator moves on your screen only, and there's no tug: the server doesn't run the deck crew.",
             skins.status)
         return rows
     end

@@ -412,8 +412,8 @@ tow step is at most 3 m; the one jump into the hangar is at most 400 m and must
 stay on the ship. This depends on undocumented DCS internals: a DCS update can
 break it, and ED's licence may not allow it.
 
-With `deck_server` on (off until the servers run bflib's `src/deck.rs`: a
-server without it answers each request with its `-help` list) the panel also
+With `deck_crew` on (the default; it was `deck_server`, off until the servers
+ran bflib's `src/deck.rs`, and an old saved `deck_server` is dropped) the panel also
 asks the engine, with a chat line it swallows (`-cockpitdeck lower|raise <i>`,
 `-cockpitdeck tug on|off`), to work the elevator for everyone and to spawn an
 AS32-31A tow tractor. DCS can't put a static in the hangar, so the tractor is
