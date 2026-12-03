@@ -210,6 +210,7 @@ They do not cover the DCS runtime (spawns, events, F10 menus, slots), real Disco
 | 9A.6 | Execute objective action | Select defend/capture on friendly objective | Action group spawns at/near selected objective | |
 | 9A.7 | Point cost deducted | Use action with `cost > 0` | Player points decrease by cost amount | |
 | 9A.8 | Insufficient points | Try action with cost > current points | Action refused; message shown; no group spawned | |
+| 9A.9 | Refresh the Actions menu | Open `Actions>>`, fly 20 km, then pick `Actions` → `Refresh this menu`; separately edit and delete a map mark | Refresh rebuilds the menu in place with new bearings/ranges and current JTACs/guns, no duplicate `Actions` folder; editing or deleting a mark collapses the menu back to `Actions>>` | |
 
 ### 9B. Cargo Menu
 
@@ -946,7 +947,7 @@ A `cfg.dismount` type (BTR-82A, BMP-2, M-2 Bradley, ...). See `bflib/src/db/carr
 | 32.16 | Multi-runway field | At Ben Gurion (or another field with several runways), call Ground for taxi, then Tower | The runway you are given lies the way the F10 map shows it, and the taxi route ends at its threshold; bfdb's log shows `taxi network aligned to DCS (N m shift)` with N under ~300 | |
 | 32.17 | Midfield hold (Aleppo) | Holding Aleppo, start on any ramp and call Ground for taxi | Ground routes you to a hold partway down the runway (not "taxi to and hold short" with no route); Tower says "backtrack approved, cleared for takeoff" (or "backtrack approved, line up and wait"); backtrack to the threshold and take the full length | |
 
-## 33. Ground Moves in Legs (v3.11)
+## 33. Ground Moves in Legs (v3.12)
 
 Formations and platoons stopped less than a mile into a Move (Discord, 3 Dec). Routes now go to DCS in legs of about 8 km (`formation::LEG_M`), and the stall checks look for shots instead of nearby enemies. See `bflib/src/db/ground_move.rs`.
 

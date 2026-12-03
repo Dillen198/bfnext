@@ -1,12 +1,12 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.11**. Each update
+What changed for players, newest first. Current version: **v3.12**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
-## v3.11 — December 3, 2026
+## v3.12 — December 3, 2026
 
 **Formations and platoons keep driving**
 - Formations and crate or dashboard platoons sent on a Move or a path were
@@ -21,6 +21,16 @@ a linked page says otherwise, the later one is right.
   5 minutes (10 with the enemy near), even near the front. Before, any enemy
   within 6 km hid a stuck column. If a platoon is still stuck after two
   re-routes, its Move order is dropped.
+
+## v3.11 — December 2, 2026
+
+**Refresh the Actions menu**
+- `F10 → Actions` now has a **Refresh this menu** entry at the top. The menu
+  was built once when you opened it, so the bearings and ranges to your
+  marks, and the JTACs and guns it offered, went stale as you flew. Refresh
+  rebuilds it on the spot. Editing or deleting a map mark now resets the
+  menu too, not just adding one. The cockpit panel (plugin 3.7.1) has it
+  too, and keeps you in the menu while it rebuilds.
 
 ## v3.10 — December 2, 2026
 

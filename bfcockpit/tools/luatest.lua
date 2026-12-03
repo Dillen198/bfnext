@@ -701,6 +701,10 @@ do
     eq(P.opened_by({ "Ground Forces>>" }, "Ground Forces>>"), "Ground Forces", "Ground Forces>> opens Ground Forces")
     eq(P.opened_by({ "Actions", "Bomber>>" }, "Bomber>>"), nil, "only root entries are openers")
     eq(P.opened_by({ "Status" }, "Status"), nil, "a plain command opens nothing")
+    eq(P.opened_by({ "Actions", "Refresh this menu" }, "Refresh this menu"), "Actions",
+       "Refresh in Actions steps back into the rebuilt Actions")
+    eq(P.opened_by({ "Ground Forces", "Refresh this menu" }, "Refresh this menu"), "Ground Forces",
+       "Refresh in Ground Forces steps back into it")
 
     P.select_tab("menu")
     P.state.menu = items

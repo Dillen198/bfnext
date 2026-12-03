@@ -43,9 +43,11 @@ as **`Actions>>`**, which is a command, not a folder:
    objectives, the open tasks on the board.
 2. Open F10 again and go into `Actions`.
 
-The submenu goes back to being `Actions>>` when you place a new map mark and
-after an action you picked has started, so the next time you open it the lists
-are fresh. If a list looks stale, select `Actions>>` again.
+The submenu goes back to being `Actions>>` when you place, edit or delete a map
+mark and after an action you picked has started, so the next time you open it
+the lists are fresh. The first entry in `Actions` is **`Refresh this menu`**:
+it builds the whole menu again where it is, with the bearings and ranges from
+where you are now and the JTACs and guns that are up now.
 
 Where an entry needs a place, it lists **your own F10 map marks**, nearest
 first, each with its bearing and range from you (`CAS1 045/12km`, or
@@ -64,6 +66,7 @@ kind of action, so it is the same everywhere.
 ```f10menu
 {"root":"F10 Other","items":[
  {"label":"Actions","note":"Built when you select Actions>>. Actions appear in config order, nine to a page.","items":[
+  {"label":"Refresh this menu","note":"Builds the menu again: marks, bearings and ranges, JTACs and guns as they are now."},
   {"label":"AWACS(100 pts)","note":"A spawn action: lists your map marks.","items":[
    {"label":"CAS1 045/12km","says":"action AWACS started","note":"A second message shows the charge: 1150(-100) points perform action AWACS"},
    {"label":"Mark 1 310/38km","says":"action AWACS started"},
