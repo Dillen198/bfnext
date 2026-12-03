@@ -215,6 +215,13 @@ group shows the distance and the price for that group, for example
 `CAS1 3km (30 pts)`, because a move is charged per step of distance. The menu
 title says so: `Move(10 pts/km)`.
 
+A moving group keeps to the roads, returns fire only while it drives (air
+defence stays weapons free), and opens fire when it gets to the mark. If it
+stops for 5 minutes without shooting or being shot at, it gets a fresh road
+route, then a straight line across country. After that the order is
+dropped. If you drive it somewhere else yourself (Combined Arms), the Move
+order is dropped and the group is yours.
+
 ### Orbit marks
 
 A flight sent to a mark leaves its own marks on your side's F10 map: an orbit

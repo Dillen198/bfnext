@@ -1392,8 +1392,14 @@ fn handle_raw_event(
     let raw = lua.inner().registry_value::<mlua::Value>(&key);
     let _ = lua.inner().remove_registry_value(key);
     match Event::from_lua(raw?, lua.inner())? {
-        Event::Hit(e) => on_hit(lua, ctx, e, false, dead, now),
-        Event::Kill(e) => on_hit(lua, ctx, e, true, dead, now),
+        Event::Hit(e) => {
+            note_ground_fight(ctx, &e, now);
+            on_hit(lua, ctx, e, false, dead, now)
+        }
+        Event::Kill(e) => {
+            note_ground_fight(ctx, &e, now);
+            on_hit(lua, ctx, e, true, dead, now)
+        }
         Event::MissionEnd => {
             // nothing queued may run against the state that is about to go
             DEFERRED.with(|q| q.borrow_mut().clear());
@@ -1480,6 +1486,25 @@ fn handle_birth(
 /// it threw the whole event away -- so the kill lost its attribution (a gun or
 /// rocket kill, most often, where Kill is the only event carrying the
 /// shooter) and the unit was never marked dead here.
+/// The shooter and the target of a Shot, Hit or Kill are in a fight: the
+/// ground stall checks leave their groups alone for a while
+/// (`Db::note_ground_fire`). Only the object ids are read: asking a ground
+/// shooter's weapon for its target can take the server down (`shots.rs`).
+fn note_ground_fight(ctx: &mut Context, e: &dcso3::event::WeaponUse, now: DateTime<Utc>) {
+    for o in [e.initiator.as_ref(), e.target.as_ref()].into_iter().flatten() {
+        if let Ok(u) = o.as_unit() {
+            note_ground_shooter(ctx, &u, now);
+        }
+    }
+}
+
+fn note_ground_shooter(ctx: &mut Context, u: &dcso3::unit::Unit, now: DateTime<Utc>) {
+    let Ok(oid) = u.object_id() else { return };
+    if let Some(uid) = ctx.db.ephemeral.get_uid_by_object_id(&oid).copied() {
+        ctx.db.note_ground_fire(&uid, now);
+    }
+}
+
 fn on_hit(
     lua: MizLua,
     ctx: &mut Context,
@@ -1931,9 +1956,18 @@ fn handle_event(
                 debug!("PlayerLeaveUnit with no initiator (benign)")
             }
         }
-        Event::Hit(e) => on_hit(lua, ctx, e, false, None, start_ts)?,
-        Event::Kill(e) => on_hit(lua, ctx, e, true, None, start_ts)?,
+        Event::Hit(e) => {
+            note_ground_fight(ctx, &e, start_ts);
+            on_hit(lua, ctx, e, false, None, start_ts)?
+        }
+        Event::Kill(e) => {
+            note_ground_fight(ctx, &e, start_ts);
+            on_hit(lua, ctx, e, true, None, start_ts)?
+        }
         Event::Shot(e) => {
+            if let Some(u) = e.initiator.as_ref() {
+                note_ground_shooter(ctx, u, start_ts);
+            }
             if let Err(e) = ctx.shots_out.shot(&ctx.db, start_ts, &e) {
                 error!("error processing shot event {:?}", e)
             }

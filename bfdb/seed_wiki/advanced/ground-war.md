@@ -52,9 +52,11 @@ vehicle. Across country it goes at 0.6 of its road speed. Where the road
 would be a long detour, it drives straight across country instead.
 
 A deployed formation advancing in contact crawls, and one that is out of fuel
-and ammunition moves at half speed. A formation that gets stuck on the
-terrain is re-routed a few times; if that fails it halts and your side is
-told:
+and ammunition moves at half speed. A formation in DCS is given its route
+a few km at a time, the next stretch before it reaches the end of the last.
+One that stops for 5 minutes without firing or being fired on (10 with the
+enemy near) is stuck: it is re-routed a few times, and if that fails it
+halts and your side is told:
 
 ```dcsmessage
 3rd Mech Coy (Senaki) is stuck on the terrain and has halted. Give it a new order.

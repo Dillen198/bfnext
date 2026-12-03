@@ -31,18 +31,17 @@ use bfprotocols::{
 use chrono::{Duration, prelude::*};
 use compact_str::format_compact;
 use dcso3::{
-    LuaVec2, LuaVec3, MizLua, String, Time, Vector2, Vector3,
+    LuaVec2, LuaVec3, MizLua, String, Vector2, Vector3,
     attribute::Attribute,
     centroid2d, change_heading,
     coalition::Side,
     controller::{
-        ActionTyp, AiOption, AlarmState, AltType, BeaconSystem, BeaconType, Command,
-        GroundOption, GroundRoe, MissionPoint, NavalOption, OrbitPattern, PointType,
-        TacanBand, Task, TurnMethod, VehicleFormation,
+        ActionTyp, AiOption, AltType, BeaconSystem, BeaconType, Command, GroundRoe,
+        MissionPoint, NavalOption, OrbitPattern, PointType, TacanBand, Task, TurnMethod,
     },
     env::miz::MizIndex,
     group::Group,
-    land::{Land, RoadType},
+    land::Land,
     net::Ucid,
     object::DcsObject,
     pointing_towards2,
@@ -52,7 +51,7 @@ use dcso3::{
 };
 use enumflags2::BitFlags;
 use fxhash::FxHashSet;
-use log::{debug, error, info, warn};
+use log::{error, info, warn};
 use rand::{Rng, thread_rng};
 use smallvec::{SmallVec, smallvec};
 use std::{cmp::max, vec};
@@ -1903,7 +1902,6 @@ impl Db {
         if group.side != side {
             bail!("can't move an enemy unit")
         }
-        self.ephemeral.groups_with_move_missions.insert(args.group, args.pos);
         // Only units in DCS: a dead one put back here has no object to read
         // and was warned about on every position pass.
         for uid in &group.units {
@@ -1929,111 +1927,9 @@ impl Db {
                 | DeployKind::Dismount { .. } => (),
             }
         }
-        let land = Land::singleton(spctx.lua())?;
-        let alt0 = land.get_height(LuaVec2(pos))?;
-        let alt1 = land.get_height(LuaVec2(args.pos))?;
-        let group =
-            Group::get_by_name(spctx.lua(), &group.name).context("getting group")?;
-        let con = group.get_controller()?;
-        let att = Task::EngageTargets {
-            target_types: vec![
-                Attribute::Fighters,
-                Attribute::MultiroleFighters,
-                Attribute::BattleAirplanes,
-                Attribute::Battleplanes,
-                Attribute::Helicopters,
-                Attribute::AttackHelicopters,
-                Attribute::GroundUnits,
-                Attribute::GroundVehicles,
-                Attribute::ArmedGroundUnits,
-            ],
-            max_dist: Some(2_000.),
-            priority: None,
-        };
-        let mut route: Vec<MissionPoint> = vec![MissionPoint {
-            action: Some(ActionTyp::Ground(VehicleFormation::OffRoad)),
-            airdrome_id: None,
-            helipad: None,
-            typ: PointType::TurningPoint,
-            link_unit: None,
-            pos: LuaVec2(pos),
-            alt: alt0,
-            alt_typ: Some(AltType::BARO),
-            time_re_fu_ar: None,
-            eta: Some(Time(0.)),
-            eta_locked: Some(true),
-            speed: 20.,
-            speed_locked: Some(true),
-            name: None,
-            task: Box::new(Task::ComboTask(vec![
-                Task::WrappedOption(AiOption::Ground(GroundOption::AlarmState(
-                    AlarmState::Green,
-                ))),
-                Task::WrappedOption(AiOption::Ground(GroundOption::AlarmState(
-                    AlarmState::Auto,
-                ))),
-                att.clone(),
-            ])),
-        }];
-        // Route along roads automatically. DCS's findPathOnRoads gives the
-        // road-network path between here and the destination; feed each point
-        // as an On Road waypoint so the group actually uses roads instead of
-        // driving straight through terrain. A final Off Road leg still puts it
-        // on the exact spot the player designated.
-        match land.find_path_on_roads(RoadType::Road, LuaVec2(pos), LuaVec2(args.pos)) {
-            std::result::Result::Ok(path) => {
-                let pts: Vec<_> = path.into_iter().filter_map(|w| w.ok()).collect();
-                // DCS caps route length; decimate a long road path so we stay
-                // well under it while still following the road.
-                let step = (pts.len() / 80).max(1);
-                for wp in pts.iter().step_by(step).copied() {
-                    let alt = land.get_height(wp).unwrap_or(0.0);
-                    route.push(MissionPoint {
-                        action: Some(ActionTyp::Ground(VehicleFormation::OnRoad)),
-                        airdrome_id: None,
-                        helipad: None,
-                        typ: PointType::TurningPoint,
-                        link_unit: None,
-                        pos: wp,
-                        alt,
-                        alt_typ: Some(AltType::BARO),
-                        time_re_fu_ar: None,
-                        eta: None,
-                        eta_locked: None,
-                        speed: 20.,
-                        speed_locked: None,
-                        name: None,
-                        task: Box::new(Task::ComboTask(vec![])),
-                    });
-                }
-            }
-            std::result::Result::Err(e) => {
-                debug!("move: no road path for {:?}, going direct: {e}", args.group)
-            }
-        }
-        route.push(MissionPoint {
-            action: Some(ActionTyp::Ground(VehicleFormation::OffRoad)),
-            airdrome_id: None,
-            helipad: None,
-            typ: PointType::TurningPoint,
-            time_re_fu_ar: None,
-            link_unit: None,
-            pos: LuaVec2(args.pos),
-            alt: alt1,
-            alt_typ: Some(AltType::BARO),
-            speed: 20.,
-            speed_locked: None,
-            eta: None,
-            eta_locked: None,
-            name: Some(String::from("move")),
-            task: Box::new(Task::ComboTask(vec![
-                Task::WrappedOption(AiOption::Ground(GroundOption::AlarmState(
-                    AlarmState::Red,
-                ))),
-                att,
-            ])),
-        });
-        con.set_task(Task::Mission { airborne: Some(false), route })?;
+        // The route, a leg at a time, and the watch on it: `ground_move`.
+        let now = self.ephemeral.now();
+        self.start_move(spctx.lua(), args.group, pos, args.pos, now)?;
         Ok(None)
     }
 
@@ -4763,7 +4659,8 @@ impl Db {
         // under an `ActionKind::Move` arm no group ever reaches -- a move
         // creates no action group -- so it never ran and the map grew by one
         // entry per move for the life of the server.
-        self.ephemeral.groups_with_move_missions.retain(|gid, dst| {
+        self.tend_moves(lua, now);
+        self.ephemeral.groups_with_move_missions.retain(|gid, m| {
             match self.persisted.groups.get(gid) {
                 None => false,
                 Some(group) => {
@@ -4772,9 +4669,10 @@ impl Db {
                             .units
                             .into_iter()
                             .filter_map(|uid| self.persisted.units.get(uid))
+                            .filter(|u| !u.dead)
                             .map(|u| u.pos),
                     );
-                    if (pos - *dst).magnitude() > 100. {
+                    if (pos - m.dest).magnitude() > super::ground_move::ARRIVED_M {
                         true
                     } else {
                         for uid in &group.units {
@@ -4958,8 +4856,8 @@ impl Db {
         &self,
         gid: &GroupId,
     ) -> Option<(Vector2, &'static str)> {
-        if let Some(p) = self.ephemeral.groups_with_move_missions.get(gid) {
-            return Some((*p, "Moving to waypoint"));
+        if let Some(m) = self.ephemeral.groups_with_move_missions.get(gid) {
+            return Some((m.dest, "Moving to waypoint"));
         }
         if let Some((p, _)) = self.ephemeral.pending_air_station.get(gid) {
             return Some((*p, "Taking off for station"));

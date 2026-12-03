@@ -946,6 +946,21 @@ A `cfg.dismount` type (BTR-82A, BMP-2, M-2 Bradley, ...). See `bflib/src/db/carr
 | 32.16 | Multi-runway field | At Ben Gurion (or another field with several runways), call Ground for taxi, then Tower | The runway you are given lies the way the F10 map shows it, and the taxi route ends at its threshold; bfdb's log shows `taxi network aligned to DCS (N m shift)` with N under ~300 | |
 | 32.17 | Midfield hold (Aleppo) | Holding Aleppo, start on any ramp and call Ground for taxi | Ground routes you to a hold partway down the runway (not "taxi to and hold short" with no route); Tower says "backtrack approved, cleared for takeoff" (or "backtrack approved, line up and wait"); backtrack to the threshold and take the full length | |
 
+## 33. Ground Moves in Legs (v3.11)
+
+Formations and platoons stopped less than a mile into a Move (Discord, 3 Dec). Routes now go to DCS in legs of about 8 km (`formation::LEG_M`), and the stall checks look for shots instead of nearby enemies. See `bflib/src/db/ground_move.rs`.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 33.1 | Formation long Move | Command map: Move a blue formation 25+ km by road, watch in DCS | Drives the whole way without stopping at 8 km steps; no `has not moved` warning in bfnext log | |
+| 33.2 | Formation near the front | Move a formation along a road with enemy garrisons 3-6 km off it | Keeps driving, returning fire; if it does stop, `has not moved in 10 min (... no fire, enemy within 6 km: true) ... [leg ends N m]` in the log and a re-route in place (no "goes back into DCS from the road") | |
+| 33.3 | Crate platoon Move | Build a Leopard 2 / Bradley platoon from crates, F10 Move it 15+ km | Drives the whole way; `[MOVE] <group>: next leg` lines in the log; returns fire on the way; at the mark it opens fire | |
+| 33.4 | Dashboard platoon Move | Order a deployment from the command map, then Move it 15+ km | Same as 33.3 | |
+| 33.5 | Air defence on the move | Move a Linebacker/Roland group past an enemy helicopter | Engages it while moving (weapons free) | |
+| 33.6 | Stuck platoon | Move a platoon to a point it can't reach (e.g. across a ravine) | After 5 min `[MOVE] ... has not moved`, `stuck, fresh route`; then `straight across country`; then `stuck for good, its Move order is dropped` | |
+| 33.7 | Combined Arms takeover | Move a platoon, then drive it 3+ km off its route in CA | `[MOVE] ... off its route: someone else is driving it`; the engine stops re-routing it | |
+| 33.8 | Convoys and long roads | Watch dcs.log over a session | Fewer `CREATING PATH MAKES TOO LONG` (supply convoys are unchanged and may still log it) | |
+
 ---
 
 ## Sign-off Table
@@ -999,3 +1014,4 @@ A `cfg.dismount` type (BTR-82A, BMP-2, M-2 Bradley, ...). See `bflib/src/db/carr
 | 30. Naval Convoys and Patrols | | | | |
 | 31. Troops in Vehicles | | | | |
 | 32. Campaign ATC | | | | |
+| 33. Ground Moves in Legs | | | | |

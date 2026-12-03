@@ -17,6 +17,7 @@ for more details.
 use super::{
     cargo::{C130Cargo, Cargo},
     ghosts::GhostTracker,
+    ground_move::MoveMission,
     group::{DeployKind, SpawnedGroup, SpawnedUnit},
     intel::IntelDatabase,
     logistics::LogiStage,
@@ -366,7 +367,13 @@ pub struct Ephemeral {
     pub(super) global_pad_templates: FxHashSet<String>,
     force_to_spectators: BTreeMap<DateTime<Utc>, SmallVec<[Ucid; 1]>>,
     pub(super) units_able_to_move: IndexSet<UnitId, FxBuildHasher>,
-    pub(super) groups_with_move_missions: FxHashMap<GroupId, Vector2>,
+    /// Ground groups driving to a Move order's point, and how far along
+    /// (`super::ground_move`).
+    pub(super) groups_with_move_missions: FxHashMap<GroupId, MoveMission>,
+    /// When a unit of each ground group last fired or was hit
+    /// (`Db::note_ground_fire`): the stall checks leave a group that is
+    /// fighting alone.
+    pub(super) ground_fire: FxHashMap<GroupId, DateTime<Utc>>,
     pub(super) units_potentially_close_to_enemies: FxHashSet<UnitId>,
     /// Objectives that have been targeted by artillery/missile strikes, keyed by
     /// ObjectiveId. Entries expire after ARTY_WAKE_SECS seconds and cause the
@@ -688,6 +695,7 @@ impl Default for Ephemeral {
             force_to_spectators: BTreeMap::default(),
             units_able_to_move: IndexSet::default(),
             groups_with_move_missions: FxHashMap::default(),
+            ground_fire: FxHashMap::default(),
             units_potentially_close_to_enemies: FxHashSet::default(),
             artillery_targeted: FxHashMap::default(),
             production_by_side: FxHashMap::default(),

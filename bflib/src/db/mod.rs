@@ -58,6 +58,7 @@ pub mod formation;
 pub mod garrison;
 pub mod ghosts;
 pub mod ground_insertion;
+pub mod ground_move;
 pub mod group;
 pub mod helo_route;
 pub mod intel;

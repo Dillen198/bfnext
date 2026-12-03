@@ -1,10 +1,26 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.10**. Each update
+What changed for players, newest first. Current version: **v3.11**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
+
+## v3.11 — December 3, 2026
+
+**Formations and platoons keep driving**
+- Formations and crate or dashboard platoons sent on a Move or a path were
+  stopping less than a mile out. They now get their route a few km at a
+  time, the next stretch before they reach the end of the last, so DCS no
+  longer gives up on a long road.
+- A platoon on a Move returns fire only while it drives (air defence stays
+  weapons free) and opens fire when it gets there. It no longer stops to
+  chase whatever it sees within 2 km. Give it a closer Move if you want it
+  to engage something.
+- A column that stops without shooting or being shot at is re-routed after
+  5 minutes (10 with the enemy near), even near the front. Before, any enemy
+  within 6 km hid a stuck column. If a platoon is still stuck after two
+  re-routes, its Move order is dropped.
 
 ## v3.10 — December 2, 2026
 
