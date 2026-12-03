@@ -94,6 +94,10 @@ consolidation.
 - *"nearest friendly launch field (Senaki) is 162km away, past the 150km max
   range"*: shorten the problem first.
 - *"not enough points for a helo troop insertion (60 needed, 35 available)"*.
+- *"Gori already has 2 troop insertion(s) on the way, wait for one to land"*:
+  your side may have at most
+  {{cfg:helo_insertion.max_efforts_per_objective|2}} insertions going at one
+  objective, helos in the air and squads on the road counted together.
 - *"AI helo missions are not enabled"*, or a missing helicopter for your side:
   a server configuration problem; tell an admin.
 
@@ -181,7 +185,12 @@ for safety. Then:
 3. **Landing spot.** It puts down at the spot in the zone **farthest from known
    enemies** that is flat, on land and clear of units — still well inside the
    zone, so the troops count for the capture. With nothing known about, that is
-   the middle, as always.
+   the middle, as always. A **FARP** is different: the helo puts down on the
+   pad, or right beside it clear of the tent, ammo and fuel, because that is
+   the clearing the FARP was built in.
+   If the AI still won't touch down and just hangs in a low hover (under 15 m,
+   nearly still) inside the zone for 45 seconds, the load is handed over from
+   the hover, like a sling load or a fast rope.
 4. **In flight.** If it comes under fire, or new air defence is reported across
    the rest of its route, it **re-plans from where it is** and you are told. At
    most {{cfg:helo_insertion.threat_avoidance.max_replans|4}} times per mission,
@@ -262,7 +271,12 @@ ambush it. Covering the road does for it what escorting the helo does.
 
 You are **refunded** instead if there is no friendly objective in range with a
 road to the target, if the vehicle is destroyed, if it gets stuck, or if it
-runs out of time (about twice the planned drive). A server restart also
+runs out of time (about twice the planned drive). You are also refunded, with
+no vehicle sent, when the target already has
+{{cfg:helo_insertion.max_efforts_per_objective|2}} insertions going (other
+helos and squads on the road): one stubborn AAA gun can't make a base soak up
+a column of trucks. If your side takes the target while the squad is still on
+the road, the vehicle turns back. A server restart also
 refunds a road insertion that is still under way — the vehicle does not survive
 the restart.
 

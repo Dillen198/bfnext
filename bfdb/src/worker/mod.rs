@@ -152,10 +152,28 @@ pub(crate) fn spawn_voice(
             log::info!("[{}] live GCI enabled", cfg.id);
             // ATC rides the same config file and the same voice bus, on its
             // own SRS clients so a busy tower can never delay a threat call
-            // on the GCI net.
-            if let Some(atc_cfg) = c.atc.clone() {
-                let atc_transcript: crate::atc::AtcTranscript = Default::default();
-                tokio::spawn(crate::atc::run(host.clone(), c.clone(), atc_cfg, atc_transcript));
+            // on the GCI net. The full military ATC, when it is on, replaces
+            // the simple tower: the two would answer the same calls.
+            match (c.campaign_atc.clone().filter(|a| a.enabled), c.atc.clone()) {
+                (Some(full), old) => {
+                    if old.is_some_and(|o| o.enabled) {
+                        log::info!(
+                            "[{}] campaignAtc is on: the atc block's simple tower is not started",
+                            cfg.id
+                        );
+                    }
+                    tokio::spawn(crate::milatc::campaign::run(host.clone(), c.clone(), full));
+                }
+                (None, Some(atc_cfg)) => {
+                    let atc_transcript: crate::atc::AtcTranscript = Default::default();
+                    tokio::spawn(crate::atc::run(
+                        host.clone(),
+                        c.clone(),
+                        atc_cfg,
+                        atc_transcript,
+                    ));
+                }
+                (None, None) => {}
             }
             tokio::spawn(crate::gci::run(host, c, tx, hist));
         }

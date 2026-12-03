@@ -59,12 +59,12 @@ impl Facility for Airfield {
 
     fn update(&mut self, pic: &Picture) -> Vec<Tx> {
         let Some(field) =
-            pic.atc.airfields.iter().find(|a| self.ctl.ap.is_named(&a.name)).cloned()
+            self.ctl.ap.pick_named(&pic.atc.airfields, |a| a.name.as_str()).cloned()
         else {
             if !self.missing_logged {
                 self.missing_logged = true;
                 log::warn!(
-                    "[{}] range ATC: {} is not in the engine's picture (has: {})",
+                    "[{}] ATC: {} is not in the engine's picture (has: {})",
                     self.inst,
                     self.ctl.ap.dcs_name,
                     pic.atc
@@ -78,11 +78,12 @@ impl Facility for Airfield {
             return vec![];
         };
         if self.ctl.ap.aligned.is_none() && !self.align_tried {
-            let dcs: Vec<(String, P2)> = field
+            let dcs: Vec<super::airport::DcsEnd> = field
                 .runways
                 .iter()
                 .filter_map(|r| {
-                    Some((r.name.clone(), self.ctl.ap.local(r.thr_lat?, r.thr_lon?)))
+                    let p = self.ctl.ap.local(r.thr_lat?, r.thr_lon?);
+                    Some((r.name.clone(), p, r.heading as f64))
                 })
                 .collect();
             if !dcs.is_empty() {
@@ -90,18 +91,18 @@ impl Facility for Airfield {
                 let shift = self.ctl.ap.alignment(&dcs);
                 match self.ctl.ap.align(&dcs) {
                     Some(m) => log::info!(
-                        "[{}] range ATC: {} ({}) taxi network aligned to DCS ({m:.0} m shift)",
+                        "[{}] ATC: {} ({}) taxi network aligned to DCS ({m:.0} m shift)",
                         self.inst,
                         self.ctl.ap.callsign,
                         self.ctl.ap.icao
                     ),
                     None => log::warn!(
-                        "[{}] range ATC: {} ({}) taxi network is {} off the DCS runways ({}); taxi routes are given from the unshifted network",
+                        "[{}] ATC: {} ({}) taxi network is {} off the DCS runways ({}); taxi routes are given from the unshifted network",
                         self.inst,
                         self.ctl.ap.callsign,
                         self.ctl.ap.icao,
                         shift.map(|d| format!("{:.0} m", d.dist(P2::default()))).unwrap_or_else(|| "nowhere near".into()),
-                        dcs.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", ")
+                        dcs.iter().map(|(n, _, _)| n.as_str()).collect::<Vec<_>>().join(", ")
                     ),
                 }
             }

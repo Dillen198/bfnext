@@ -23,6 +23,7 @@ import { assetSvg } from './assetGlyph'
 import { playerSvg } from './sprites'
 import { PENCIL, SIDE_BRIGHT, SIDE_COLOR, other, type Side } from './theme'
 import { pressable, type PressEvent } from '@shared/web/a11y'
+import { unitName } from '@shared/web/names'
 
 // ── Layers ───────────────────────────────────────────────────────────────
 
@@ -79,14 +80,14 @@ function AssetMarkerImpl({ a, side, selected, near, onPick }: AProps): ReactElem
     <>
       {near && a.kind !== 'air' && a.units.slice(1).map((u, i) => (
         <Marker key={i} longitude={u.pos[1]} latitude={u.pos[0]} anchor="center">
-          <div className="cm-unit" style={{ background: fill, transform: `rotate(${u.heading}deg)` }} title={u.typ} />
+          <div className="cm-unit" style={{ background: fill, transform: `rotate(${u.heading}deg)` }} title={u.typ ? `${unitName(u.typ)}${unitName(u.typ) !== u.typ ? ` (${u.typ})` : ''}` : undefined} />
         </Marker>
       ))}
       <Marker longitude={a.pos[1]} latitude={a.pos[0]} anchor="center">
         <div
           className={`gw-mk cm-asset cm-${a.kind}${selected ? ' sel' : ''}${a.live ? '' : ' sim'}`}
           {...pressable((e) => onPick(e, a.id))}
-          title={`${a.name} · ${a.role}${a.typ ? ` (${a.typ})` : ''}`}
+          title={`${a.name} · ${a.role}${a.typ ? ` (${unitName(a.typ)})` : ''}`}
         >
           {/* Raw SVG markup: safe because assetSvg builds it only from this
               file's constants -- server fields pick a branch, never land in it
@@ -111,13 +112,13 @@ export const EnemyAirMarker = memo(function EnemyAirMarker({ t, side }: { t: Air
   const col = t.iff === 'hostile' ? SIDE_BRIGHT[other(side)] : '#c9c4a8'
   return (
     <Marker longitude={t.lon} latitude={t.lat} anchor="center">
-      <div className="gw-mk cm-hostile" title={`${t.iff} ${t.unit_type ?? t.class} · ${t.age_s}s old`}>
+      <div className="gw-mk cm-hostile" title={`${t.iff} ${t.unit_type ? `${unitName(t.unit_type)}${unitName(t.unit_type) !== t.unit_type ? ` (${t.unit_type})` : ''}` : t.class} · ${t.age_s}s old`}>
         {/* Raw SVG markup from playerSvg: a constant path and a colour from
             our own palette, nothing from the track itself. */}
         <div className="cm-ico" style={{ transform: `rotate(${t.heading}deg)` }}
           dangerouslySetInnerHTML={{ __html: playerSvg(t.class === 'helo' ? 'helicopter' : 'plane', col) }} />
         <div className="cm-tag hostile">
-          <b>{(t.unit_type ?? t.class).toUpperCase()}</b>
+          <b>{(t.unit_type ? unitName(t.unit_type) : t.class).toUpperCase()}</b>
           <span>{fl(t.alt_m)} · {Math.round(t.speed_kts)} KT</span>
         </div>
       </div>
@@ -187,7 +188,7 @@ export function AssetCard({ a, onClose, children }: { a: Asset; onClose: () => v
       <h2>{a.name}</h2>
       <div className="gw-drawer-order">{(a.task ?? (a.dest ? 'UNDER WAY' : 'NO ORDERS')).toUpperCase()}</div>
       <dl className="gw-dl">
-        <dt>WHAT</dt><dd>{a.role.toUpperCase()}{a.typ ? ` · ${a.typ}` : ''}</dd>
+        <dt>WHAT</dt><dd title={a.typ || undefined}>{a.role.toUpperCase()}{a.typ ? ` · ${unitName(a.typ)}` : ''}</dd>
         <dt>STRENGTH</dt><dd className={a.alive < a.total ? 'bad' : 'ok'}>{a.alive} / {a.total}</dd>
         {a.kind === 'air' && (<><dt>ALT / SPEED</dt><dd>{fl(a.alt_m)} · {Math.round(a.speed_kts)} KT</dd></>)}
         {(a.kind === 'convoy' || a.kind === 'naval' || a.kind === 'troops' || a.kind === 'deployed') && a.speed_kts > 0.5 && (

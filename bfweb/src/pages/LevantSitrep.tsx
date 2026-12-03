@@ -13,6 +13,7 @@ import TacMap, { type MapInset } from '../components/TacMap'
 import type { Attention, Tone } from '../lib/objectives'
 import { classifyTargetClass, cloudStr, fmtTimeZ, visStr, windDir } from '../lib/format'
 import { pressable } from '@shared/web/a11y'
+import { unitName, weaponName } from '@shared/web/names'
 import { useFlagPair } from '../lib/flags'
 import { useCountUp } from '../lib/countUp'
 import { Card, Tape } from '../components/Levant'
@@ -222,7 +223,7 @@ function InTheAir({ online }: { online: OnlinePilot[] }) {
                 <ul>
                   {list.map(p => (
                     <li key={p.ucid} {...pressable(() => open(p.ucid))}>
-                      <span className="ac">{p.aircraft}</span>
+                      <span className="ac" title={p.aircraft ?? undefined}>{unitName(p.aircraft)}</span>
                       <span className="nm">{p.name}</span>
                     </li>
                   ))}
@@ -295,20 +296,20 @@ function Engagements({ kills, nameMap }: { kills: Kill[]; nameMap: Map<string, s
       {shown.map(k => {
         const cls = classifyTargetClass(k.target_type)
         const killerName = k.killer?.ucid ? nameMap.get(k.killer.ucid) : null
-        const killer = killerName ?? (k.killer ? (k.killer.airframe ?? 'AI') : 'Crash / environment')
+        const killer = killerName ?? (k.killer ? (k.killer.airframe ? unitName(k.killer.airframe) : 'AI') : 'Crash / environment')
         return (
           <li key={keyOf(k)} className={tone(k.killer?.side)}>
             <time>{fmtTimeZ(k.time)}</time>
             <span className="cls">{cls}</span>
             <div className="what">
               <div className="by">
-                <b>{killer}</b>
-                {killerName && k.killer?.airframe && <span> · {k.killer.airframe}</span>}
+                <b title={!killerName ? k.killer?.airframe ?? undefined : undefined}>{killer}</b>
+                {killerName && k.killer?.airframe && <span title={k.killer.airframe}> · {unitName(k.killer.airframe)}</span>}
               </div>
               <div className="on">
                 <span className={`v ${tone(k.victim.side)}`}>{sideName(k.victim.side)}</span>
-                {k.target_type && <> {k.target_type}</>}
-                {k.killer?.weapon && <em> · {k.killer.weapon}</em>}
+                {k.target_type && <> <span title={k.target_type}>{unitName(k.target_type)}</span></>}
+                {k.killer?.weapon && <em title={k.killer.weapon}> · {weaponName(k.killer.weapon)}</em>}
               </div>
             </div>
           </li>

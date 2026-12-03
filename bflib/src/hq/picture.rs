@@ -650,7 +650,7 @@ pub(crate) fn build(
         .filter(|o| o.own && o.at_sea() && o.health > 0)
         .map(|o| o.pos)
         .collect();
-    let under_way = ctx
+    let mut under_way: Vec<(OpKind, Option<ObjectiveId>)> = ctx
         .hq
         .sides
         .get(&side)
@@ -661,6 +661,16 @@ pub(crate) fn build(
                 .collect()
         })
         .unwrap_or_default();
+    // A troop helo that failed sends its squad by road, and its op is
+    // marked failed the same tick. That squad is still an effort at the
+    // objective: without this the HQ sent helo after helo at a base with
+    // one live AAA gun, each loss leaving another truck on the road.
+    under_way.extend(
+        ctx.db
+            .ground_insertion_targets(side)
+            .into_iter()
+            .map(|t| (OpKind::HeloTroops, Some(t))),
+    );
 
     // The front line the F10 overlay draws, else (no contested stretch) the
     // midpoint between each of our bases and the enemy's nearest to it.

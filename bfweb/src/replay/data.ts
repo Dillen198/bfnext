@@ -4,6 +4,7 @@
 
 import { API_ROOT } from '../api'
 import { shortNameOf } from '../../../shared/models/catalog'
+import { unitName, weaponName } from '@shared/web/names'
 import { deadline, LONG_TIMEOUT_MS } from '@shared/web/api'
 
 export type Kind =
@@ -607,9 +608,23 @@ export function isEffect(k: Kind) { return k === 'shell' || k === 'flare' || k =
 /** Ground units, ships and statics. */
 export function isSurface(k: Kind) { return !isAir(k) && !isWeapon(k) && !isEffect(k) && k !== 'parachutist' && k !== 'bullseye' && k !== 'misc' }
 
-/** The type as Tacview names it ("F-16C" for "F-16C_50"), else the raw name. */
+/** A recorded unit type (recordings name objects by DCS type) as DCS shows
+ *  it, else the type with its underscores spaced. */
+export function unitLabel(type: string): string {
+  const n = unitName(type)
+  return n === type ? type.replace(/_/g, ' ') : n
+}
+
+/** An object's recorded type made readable: a weapon's name for weapons and
+ *  shells, DCS's display name for everything else. */
+export function readableType(o: RecObject): string {
+  if (!o.n) return o.k
+  return isWeapon(o.k) || isEffect(o.k) ? weaponName(o.n) : unitLabel(o.n)
+}
+
+/** The type as Tacview names it ("F-16C" for "F-16C_50"), else readably. */
 export function typeLabel(o: RecObject): string {
-  return shortNameOf(o.n) || (o.n ?? o.k).replace(/_/g, ' ')
+  return shortNameOf(o.n) || readableType(o)
 }
 
 export function objLabel(o: RecObject): string {

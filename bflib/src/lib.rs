@@ -14,6 +14,7 @@ FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero Public License
 for more details.
 */
 
+mod aar;
 mod admin;
 mod ai_fill;
 mod airlife;
@@ -30,15 +31,18 @@ mod economy;
 mod ewr;
 mod frontline;
 mod groundwar;
+mod helohunt;
 mod hq;
 mod intel_marks;
 mod jtac;
 mod landcache;
+mod loadtest;
 mod mapcolor;
 mod menu;
 mod modern_war;
 mod msgq;
 mod navaids;
+mod naval;
 mod rules;
 mod shots;
 mod situation;
@@ -373,7 +377,12 @@ struct Context {
     /// `-brief` requests, answered from the mission Lua state for the same
     /// reason as `weather_requests`.
     brief_requests: Vec<PlayerId>,
+    /// `-dismount` / `-embark` / `-carriers`, run from the mission Lua state
+    /// for the same reason as `weather_requests` (they spawn and despawn).
+    carrier_requests: Vec<(PlayerId, chatcmd::CarrierCmd, Option<GroupId>)>,
     jtac_commands: Vec<(PlayerId, JtId, String)>,
+    /// AI fighters sent after helicopters flying high (`helohunt`).
+    helo_hunts: helohunt::HeloHunts,
     to_background: Option<UnboundedSender<bg::Task>>,
     recently_landed: FxHashMap<DcsOid<ClassUnit>, DateTime<Utc>>,
     recently_born: FxHashMap<DcsOid<ClassUnit>, DateTime<Utc>>,
@@ -446,6 +455,10 @@ struct Context {
     /// On-call wingmen, autonomous AI packages and civil traffic
     /// (`Cfg::air_life`). Session state only.
     airlife: airlife::AirLife,
+    /// Warship patrols at sea (`Cfg::naval_patrols`). Session state only.
+    naval: naval::NavalPatrols,
+    /// TESTING ONLY: simulated players (`Cfg::load_test`). Session state.
+    loadtest: loadtest::LoadTest,
     /// Electronic warfare, SAM magazines, strike raids, sea drones and
     /// campaign tempo (`Cfg::modern_war`). Session state only.
     modern_war: modern_war::ModernWar,
@@ -490,6 +503,8 @@ struct Context {
     /// simulation stopping while the campaign's (wall-clock) timers ran on.
     last_tick_clocks: Option<(f64, DateTime<Utc>)>,
     last_bg_check: DateTime<Utc>,
+    /// The cockpit overlay's air-refuelling cues (`aar`).
+    aar: aar::AarState,
 }
 
 thread_local! {
@@ -899,6 +914,16 @@ fn try_occupy_slot(
             ) {
                 chatcmd::commander_guide(ctx, id);
             }
+            // Close the aircraft they are leaving before announcing the new
+            // slot -- see `Db::player_changing_slot`. A touchdown inside the
+            // ten seconds `return_lives` waits is still a landing.
+            let touched_down = ctx
+                .db
+                .player(&ifo.ucid)
+                .and_then(|p| p.current_slot.as_ref())
+                .and_then(|(old, _)| ctx.db.ephemeral.get_object_id_by_slot(old))
+                .is_some_and(|oid| ctx.recently_landed.contains_key(oid));
+            ctx.db.player_changing_slot(&ifo.ucid, touched_down);
             ctx.do_bg_task(Task::Stat(Stat::Slot { id: ifo.ucid, slot, typ }));
             Ok(true)
         }
@@ -994,6 +1019,11 @@ struct DismountInfo {
     pos: dcso3::Vector2,
     heading: f64,
     from_group: GroupId,
+    uid: bfprotocols::db::group::UnitId,
+    /// What it had aboard if not the squad it started with (`db::carrier`).
+    /// Read before the death is handled: that can delete the group, and
+    /// the record with it.
+    carried: Option<db::carrier::Carried>,
 }
 
 fn try_capture_dismount_info(ctx: &Context, unit: &Unit) -> Option<DismountInfo> {
@@ -1024,11 +1054,38 @@ fn dismount_info_for(
         pos,
         heading: su.heading,
         from_group: su.group,
+        uid: *uid,
+        carried: ctx.db.persisted.carriers.get(uid).cloned(),
     })
 }
 
 fn spawn_dismount(lua: MizLua, ctx: &mut Context, info: Option<DismountInfo>) {
     let Some(info) = info else { return };
+    ctx.db.take_carried(&info.uid);
+    match info.carried {
+        // its squad is out or lost: nobody gets out, nothing is duplicated
+        Some(db::carrier::Carried::Out(_) | db::carrier::Carried::Lost) => return,
+        // a squad that embarked gets out as it was
+        Some(db::carrier::Carried::Squad(it)) => {
+            let name = it.troop.name.clone();
+            match ctx.db.spawn_embarked_squad(
+                lua,
+                &ctx.idx,
+                info.side,
+                it,
+                info.pos,
+                info.heading,
+            ) {
+                Ok(gid) => info!(
+                    "[DISMOUNT] {} {} destroyed; its embarked {name} squad gets out as {gid}",
+                    info.vehicle_typ, info.uid
+                ),
+                Err(e) => error!("failed to let an embarked squad out: {e:?}"),
+            }
+            return;
+        }
+        None => (),
+    }
     if let Err(e) = ctx.db.spawn_dismount_group(
         lua,
         &ctx.idx,
@@ -1335,8 +1392,14 @@ fn handle_raw_event(
     let raw = lua.inner().registry_value::<mlua::Value>(&key);
     let _ = lua.inner().remove_registry_value(key);
     match Event::from_lua(raw?, lua.inner())? {
-        Event::Hit(e) => on_hit(lua, ctx, e, false, dead, now),
-        Event::Kill(e) => on_hit(lua, ctx, e, true, dead, now),
+        Event::Hit(e) => {
+            note_ground_fight(ctx, &e, now);
+            on_hit(lua, ctx, e, false, dead, now)
+        }
+        Event::Kill(e) => {
+            note_ground_fight(ctx, &e, now);
+            on_hit(lua, ctx, e, true, dead, now)
+        }
         Event::MissionEnd => {
             // nothing queued may run against the state that is about to go
             DEFERRED.with(|q| q.borrow_mut().clear());
@@ -1423,6 +1486,25 @@ fn handle_birth(
 /// it threw the whole event away -- so the kill lost its attribution (a gun or
 /// rocket kill, most often, where Kill is the only event carrying the
 /// shooter) and the unit was never marked dead here.
+/// The shooter and the target of a Shot, Hit or Kill are in a fight: the
+/// ground stall checks leave their groups alone for a while
+/// (`Db::note_ground_fire`). Only the object ids are read: asking a ground
+/// shooter's weapon for its target can take the server down (`shots.rs`).
+fn note_ground_fight(ctx: &mut Context, e: &dcso3::event::WeaponUse, now: DateTime<Utc>) {
+    for o in [e.initiator.as_ref(), e.target.as_ref()].into_iter().flatten() {
+        if let Ok(u) = o.as_unit() {
+            note_ground_shooter(ctx, &u, now);
+        }
+    }
+}
+
+fn note_ground_shooter(ctx: &mut Context, u: &dcso3::unit::Unit, now: DateTime<Utc>) {
+    let Ok(oid) = u.object_id() else { return };
+    if let Some(uid) = ctx.db.ephemeral.get_uid_by_object_id(&oid).copied() {
+        ctx.db.note_ground_fire(&uid, now);
+    }
+}
+
 fn on_hit(
     lua: MizLua,
     ctx: &mut Context,
@@ -1526,9 +1608,8 @@ fn on_hit(
                 .and_then(|u| u.object_id().ok())
                 .and_then(|oid| crate::shots::who_for(&ctx.db, oid));
             ctx.db.story_static_hit(&id, shooter);
-            if let Err(e) = ctx.db.respawn_protected_static(lua, &ctx.idx, &id) {
-                error!("respawn protected static failed {e:?}")
-            }
+            // queued, not spawned: we are inside DCS's damage processing
+            ctx.db.respawn_protected_static(&id, start_ts);
             if let Err(e) = ctx.db.static_dead(&id, start_ts) {
                 error!("static dead failed {e:?}")
             }
@@ -1594,9 +1675,7 @@ fn handle_death(
             spawn_dismount(lua, ctx, dismount);
         }
         DeathObj::Static(id) => {
-            if let Err(e) = ctx.db.respawn_protected_static(lua, &ctx.idx, &id) {
-                error!("respawn protected static failed {e:?}")
-            }
+            ctx.db.respawn_protected_static(&id, start_ts);
             if let Err(e) = ctx.db.static_dead(&id, start_ts) {
                 error!("static killed failed {e:?}")
             }
@@ -1726,6 +1805,16 @@ fn handle_event(
         ev => debug!("onEvent: {:?}", ev),
     }
     match ev {
+        Event::Refueling(e) => {
+            if let Some(name) = e.initiator.as_ref().and_then(|o| o.get_name().ok()) {
+                aar::refuel_event(ctx, &name, true);
+            }
+        }
+        Event::RefuelingStop(e) => {
+            if let Some(name) = e.initiator.as_ref().and_then(|o| o.get_name().ok()) {
+                aar::refuel_event(ctx, &name, false);
+            }
+        }
         Event::Birth(b) => match b.initiator.as_ref() {
             Some(initiator) => handle_birth(lua, ctx, initiator)?,
             None => debug!("Birth with no initiator (object already gone)"),
@@ -1754,6 +1843,31 @@ fn handle_event(
                         }
                     });
                 ctx.db.player_entered_unit(&id, driver);
+                // Driving an IFV/APC/truck that carries a squad: a Troops
+                // menu on it to put the squad down or take one aboard. From
+                // the vehicle itself, not the driver record: that also needs
+                // their commander slot, which DCS may not give. The menu
+                // checks who is in the vehicle when it is used.
+                if let Some(uid) = ctx.db.ephemeral.get_uid_by_object_id(&id).copied()
+                    && ctx.db.is_carrier(&uid)
+                {
+                    // says whether the driver was recognised, for when a
+                    // player reports the menu missing or refusing them
+                    info!(
+                        "[CARRIER] {} entered carrier {uid}: troops menu built",
+                        driver
+                            .map(|(u, _)| u.to_string())
+                            .unwrap_or_else(|| "unknown driver".into())
+                    );
+                    let built = dcso3::mission_commands::MissionCommands::singleton(lua)
+                        .and_then(|mc| {
+                            let gid = unit.get_group()?.id()?;
+                            menu::add_carrier_menu_for_group(&mc, gid, unit.get_name()?)
+                        });
+                    if let Err(e) = built {
+                        warn!("could not build the carrier menu for {uid}: {e:?}");
+                    }
+                }
             }
         }
         Event::PlayerLeaveUnit(e) => {
@@ -1842,9 +1956,18 @@ fn handle_event(
                 debug!("PlayerLeaveUnit with no initiator (benign)")
             }
         }
-        Event::Hit(e) => on_hit(lua, ctx, e, false, None, start_ts)?,
-        Event::Kill(e) => on_hit(lua, ctx, e, true, None, start_ts)?,
+        Event::Hit(e) => {
+            note_ground_fight(ctx, &e, start_ts);
+            on_hit(lua, ctx, e, false, None, start_ts)?
+        }
+        Event::Kill(e) => {
+            note_ground_fight(ctx, &e, start_ts);
+            on_hit(lua, ctx, e, true, None, start_ts)?
+        }
         Event::Shot(e) => {
+            if let Some(u) = e.initiator.as_ref() {
+                note_ground_shooter(ctx, u, start_ts);
+            }
             if let Err(e) = ctx.shots_out.shot(&ctx.db, start_ts, &e) {
                 error!("error processing shot event {:?}", e)
             }
@@ -2092,7 +2215,11 @@ fn handle_event(
                 ctx.db.note_air_defence_fire(&uid, start_ts);
             }
         }
-        Event::MarkAdded(MarkPanel { initiator: Some(unit), .. }) => {
+        // A mark added, edited or deleted changes the Actions menu's mark
+        // list: collapse it, so it is built afresh when next opened.
+        Event::MarkAdded(MarkPanel { initiator: Some(unit), .. })
+        | Event::MarkChange(MarkPanel { initiator: Some(unit), .. })
+        | Event::MarkRemoved(MarkPanel { initiator: Some(unit), .. }) => {
             let oid = unit.object_id()?;
             if let Some(slot) = ctx.db.ephemeral.get_slot_by_object_id(&oid) {
                 let slot = *slot;
@@ -3323,14 +3450,15 @@ fn find_ground_template(
     // A special SAM site's group is built from inline units under an
     // "@synthetic:<gid>" name, with no .miz template behind it, so it can't
     // be copied into an ambush force ("no such template @synthetic:8").
+    // Armour only, and only a group with something left alive: SAM batteries
+    // (Mr/Sr/Lr) used to qualify, so an "ambush force" could be a fresh copy
+    // of a destroyed SAM battery driving out of its base, wave after wave.
     let is_ground = |g: &db::group::SpawnedGroup| {
-        matches!(
-            g.class,
-            ObjGroupClass::Armor
-                | ObjGroupClass::Mr
-                | ObjGroupClass::Sr
-                | ObjGroupClass::Lr
-        ) && !g.template_name.starts_with("@synthetic:")
+        g.class == ObjGroupClass::Armor
+            && !g.template_name.starts_with("@synthetic:")
+            && g.units
+                .into_iter()
+                .any(|uid| db.persisted.units.get(uid).is_some_and(|u| !u.dead))
     };
 
     // First try the requested objective's own groups
@@ -4237,7 +4365,8 @@ fn air_station_task(
             cfg.cap_speed_ms,
             cfg.cap_altitude_m,
             cfg.cap_engage_radius_m,
-            vec![Attribute::Air],
+            // aircraft only: DCS AI finds a helicopter even sitting landed
+            vec![Attribute::Planes],
         )
     };
     // ComboTask keeps them on station (break to engage, then return) instead of
@@ -5796,6 +5925,14 @@ fn slow_phase_0(
             error!("could not advance actions {e:?}")
         }
     });
+    // a side's last card, when a story event has ordered it (db::nuclear)
+    step(lua, ctx, "nuclear strike", |ctx| {
+        if ctx.db.persisted.nuclear.is_some()
+            && let Err(e) = ctx.db.nuclear_tick(lua, &ctx.idx, perf, start_ts)
+        {
+            error!("nuclear strike: {e:?}")
+        }
+    });
     Ok(AdminResult::Continue)
 }
 
@@ -5984,6 +6121,12 @@ fn slow_phase_2(
             Err(e) => error!("could not check carrier repairs {e}"),
         }
     });
+    step(lua, ctx, "ghost ships", |ctx| {
+        let ts = ctx.now();
+        if let Err(e) = ctx.db.sweep_ghost_ships(lua, ts) {
+            error!("could not sweep for ghost ships {e:?}")
+        }
+    });
     step(lua, ctx, "carrier capture", |ctx| {
         let ts = ctx.now();
         match ctx.db.check_carrier_group_capture(lua, &ctx.idx, ts) {
@@ -6115,6 +6258,12 @@ fn slow_phase_3(
         step(lua, ctx, "retarget_cap_groups", |ctx| {
             retarget_cap_groups(lua, ctx, start_ts)
         });
+        // Fighters after helicopters flying above the height line.
+        step(lua, ctx, "helo hunt", |ctx| {
+            if let Err(e) = helohunt::tick(lua, ctx, start_ts) {
+                error!("helo hunt: {e:?}")
+            }
+        });
     }
     Ok(AdminResult::Continue)
 }
@@ -6131,6 +6280,10 @@ fn slow_phase_4(
 ) -> Result<AdminResult> {
     // Wingmen, autonomous AI packages and civil traffic (`Cfg::air_life`).
     step(lua, ctx, "air life", |ctx| airlife::tick(lua, ctx, perf, start_ts));
+    // Warship patrols for whoever holds their naval base (`Cfg::naval_patrols`).
+    step(lua, ctx, "naval patrols", |ctx| naval::tick(lua, ctx, start_ts));
+    // TESTING ONLY: simulated players, when a test config asks for them.
+    step(lua, ctx, "load test", |ctx| loadtest::tick(lua, ctx, perf, start_ts));
     // EW, SAM magazines, strike raids, sea drones, tempo (`Cfg::modern_war`).
     step(lua, ctx, "modern war", |ctx| modern_war::tick(lua, ctx, perf, start_ts));
     step(lua, ctx, "hunters", |ctx| command::tick_hunters(lua, ctx, start_ts));
@@ -6216,6 +6369,13 @@ fn run_timed_events(ctx: &mut Context, lua: MizLua, path: &Path) -> Result<Admin
         Some(Err(e)) => error!("error running slow timed events {:?}", e),
     }
     step(lua, ctx, "menu init", |ctx| menu::process_init_queue(ctx, lua));
+    // Destroyed decoration statics come back here, never from the event
+    // that killed them (see `Db::respawn_protected_static`).
+    step(lua, ctx, "protected statics", |ctx| {
+        if let Err(e) = ctx.db.respawn_due_protected_statics(lua, &ctx.idx, ts) {
+            error!("respawning protected statics failed {e:?}")
+        }
+    });
     // Contested bases flash on the F10 map (once a second, see the pass).
     step(lua, ctx, "flash contested bases", |ctx| ctx.db.flash_contested_objectives(ts));
     // F10 wingman requests, answered within a second of the click.
@@ -6353,6 +6513,7 @@ fn run_timed_events(ctx: &mut Context, lua: MizLua, path: &Path) -> Result<Admin
         }
     });
     step(lua, ctx, "brief requests", |ctx| chatcmd::run_brief_requests(ctx, lua));
+    step(lua, ctx, "carrier requests", |ctx| chatcmd::run_carrier_requests(ctx, lua));
     ctx.load_state.step();
     record_perf(&mut perf.timed_events, perf_ts);
     ctx.log_perf(now);
@@ -6586,6 +6747,7 @@ fn start_timed_events(ctx: &mut Context, lua: MizLua, path: PathBuf) -> Result<(
     ctx.last_slow_timed_events = ctx.now();
     start_msgq_drain(lua)?;
     start_admin_drain(lua)?;
+    aar::start(lua)?;
     let timer = Timer::singleton(lua)?;
     timer.schedule_function(timer.get_time()? + 1., mlua::Value::Nil, {
         let path = path.clone();

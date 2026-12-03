@@ -12,7 +12,8 @@ import { Objective as ObjIcon, X } from '@icons'
 import type {
   Asset, CaptureEvent, GroundEnemyContact, GroundObjective, GroundPicture, Objective, SupplyLink, Warehouse, WarehouseItem,
 } from '../../api'
-import { ago } from '../../lib/format'
+import { ago, stockName } from '../../lib/format'
+import { unitName } from '@shared/web/names'
 import CaptureBlockers from '../../components/CaptureBlockers'
 import { fmtAge, km } from './geo'
 import { Gauge } from './hud'
@@ -51,12 +52,13 @@ function amount(n: number, big: boolean): string {
   return n < 1_000_000 ? `${Math.round(n / 100) / 10}k` : `${Math.round(n / 100_000) / 10}M`
 }
 
-function Stock({ name, item }: { name: string; item: WarehouseItem }) {
+/** One warehouse line. `k` is DCS's key; `name` what the row shows. */
+function Stock({ k, name, item }: { k: string; name: string; item: WarehouseItem }) {
   const p = fill(item) * 100
   const col = p < 20 ? 'var(--gw-bad)' : p < 50 ? 'var(--gw-warn)' : 'var(--gw-good)'
   const big = Math.max(item.stored, item.capacity) >= 10_000
   return (
-    <div className="tm-stock" title={`${name}: ${item.stored.toLocaleString()} of ${item.capacity ? item.capacity.toLocaleString() : 'no limit'}`}>
+    <div className="tm-stock" title={`${name}${name !== k ? ` (${k})` : ''}: ${item.stored.toLocaleString()} of ${item.capacity ? item.capacity.toLocaleString() : 'no limit'}`}>
       <span>{name}</span>
       <div><i style={{ width: `${item.capacity > 0 ? p : 100}%`, background: item.capacity > 0 ? col : 'var(--gw-dim)' }} /></div>
       <b>{amount(item.stored, big)}{item.capacity > 0 && <small>/{amount(item.capacity, big)}</small>}</b>
@@ -64,25 +66,28 @@ function Stock({ name, item }: { name: string; item: WarehouseItem }) {
   )
 }
 
-type Family = [string, [string, WarehouseItem][]]
+/** A line: DCS's key, the name shown, the stock. */
+type Line = [string, string, WarehouseItem]
+type Family = [string, Line[]]
 
 /** The warehouse split into the families DCS names imply, each sorted by how
  *  depleted a line is (what is about to run out comes first; lines with no
  *  capacity have no fill and sink). */
 function families(w: Warehouse): Family[] {
-  const by: Record<string, [string, WarehouseItem][]> = { AIRFRAMES: [], VEHICLES: [], WEAPONS: [], FORTIFICATIONS: [], LIQUIDS: [] }
+  const by: Record<string, Line[]> = { AIRFRAMES: [], VEHICLES: [], WEAPONS: [], FORTIFICATIONS: [], LIQUIDS: [] }
   for (const [k, v] of Object.entries(w.equipment)) {
-    if (k.startsWith('weapons.')) by.WEAPONS.push([k.slice(8), v])
-    else if (k.startsWith('vehicles.')) by.VEHICLES.push([k.slice(9), v])
-    else if (k.startsWith('Fortifications.')) by.FORTIFICATIONS.push([k.slice(15), v])
-    else by.AIRFRAMES.push([k, v])
+    const line: Line = [k, stockName(k), v]
+    if (k.startsWith('weapons.')) by.WEAPONS.push(line)
+    else if (k.startsWith('vehicles.')) by.VEHICLES.push(line)
+    else if (k.startsWith('Fortifications.')) by.FORTIFICATIONS.push(line)
+    else by.AIRFRAMES.push(line)
   }
-  for (const [k, v] of Object.entries(w.liquids)) by.LIQUIDS.push([k, v])
-  for (const l of Object.values(by)) l.sort((a, b) => fill(a[1]) - fill(b[1]) || a[0].localeCompare(b[0]))
+  for (const [k, v] of Object.entries(w.liquids)) by.LIQUIDS.push([k, k, v])
+  for (const l of Object.values(by)) l.sort((a, b) => fill(a[2]) - fill(b[2]) || a[1].localeCompare(b[1]))
   return Object.entries(by).filter(([, l]) => l.length > 0)
 }
 
-const lowIn = (l: [string, WarehouseItem][]) => l.filter(([, i]) => i.capacity > 0 && fill(i) <= 0.2).length
+const lowIn = (l: Line[]) => l.filter(([, , i]) => i.capacity > 0 && fill(i) <= 0.2).length
 
 function WarehouseStock({ w }: { w: Warehouse }) {
   const fams = useMemo(() => families(w), [w])
@@ -99,7 +104,7 @@ function WarehouseStock({ w }: { w: Warehouse }) {
               <span>{name} <small>{items.length}</small></span>
               {n > 0 && <span className="bad">{n} LOW</span>}
             </summary>
-            {items.map(([k, v]) => <Stock key={k} name={k} item={v} />)}
+            {items.map(([k, name, v]) => <Stock key={k} k={k} name={name} item={v} />)}
           </details>
         )
       })}
@@ -319,7 +324,7 @@ export function ContactDrawer({ e, side, onClose }: { e: GroundEnemyContact; sid
           <h3>SEEN UP CLOSE</h3>
           <div className="gw-chips">
             {Object.entries(e.units.reduce<Record<string, number>>((m, u) => ({ ...m, [u.typ]: (m[u.typ] ?? 0) + 1 }), {}))
-              .map(([t, n]) => <span key={t} className="gw-chip tm-chip">{n} × {t}</span>)}
+              .map(([t, n]) => <span key={t} className="gw-chip tm-chip" title={t}>{n} × {unitName(t)}</span>)}
           </div>
         </>
       )}

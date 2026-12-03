@@ -21,7 +21,7 @@ These need no DCS, no netidx resolver and no network. CI (`.github/workflows/bui
 | Dashboard and Manager UI | `npm --prefix bfweb test` | vitest |
 | Range site | `npm --prefix bfrange-web test` | vitest |
 | DCSServerBot plugin | `pip install -r DCSServerBot/tests/requirements.txt`, then `python -m pytest -q` in `DCSServerBot/tests` | Fakes of the bot's core: no bot, Discord, DCS or database |
-| Cockpit panel script (WIKI tab) | `"D:\DCS World\bin-mt\luae.exe" bfcockpit\tools\luatest.lua` | Runs `bfcockpit.lua` on DCS's own Lua 5.1 with stand-ins for dxgui and the DLL, every `bfdb/seed_wiki` page through the renderer. Not in CI (needs a DCS install). `LUATEST_PAGE=<slug>` prints one page as laid out |
+| Cockpit panel script (WIKI and DASH tabs) | `"D:\DCS World\bin-mt\luae.exe" bfcockpit\tools\luatest.lua` | Runs `bfcockpit.lua` on DCS's own Lua 5.1 with stand-ins for dxgui and the DLL, every `bfdb/seed_wiki` page through the renderer. Not in CI (needs a DCS install). `LUATEST_PAGE=<slug>` prints one page as laid out |
 
 They do not cover the DCS runtime (spawns, events, F10 menus, slots), real Discord posts, the Windows service or real GitHub releases. The tables below do.
 
@@ -172,6 +172,7 @@ They do not cover the DCS runtime (spawns, events, F10 menus, slots), real Disco
 | 7.14 | Special SAM site short-range wake distance | Approach a Roland/SA-15 special SAM site configured in `special_sam_wake_distance` | Site stays culled until well inside the shorter configured distance, not the generic default | |
 | 7.15 | AI aircraft wake distance | Set `ai_air_wake_distance` below `unit_cull_distance` (e.g. 15000), let an AI CAP orbit 20-30 km from an enemy airbase and a special SAM site | The airbase stays culled until the AI comes inside 15 km (`[WAKE]` names the AI unit); the SAM site still wakes at its usual distance; a player still wakes the airbase from `unit_cull_distance` | |
 | 7.16 | Rear-area culling | Set `rear_area_distance` (e.g. 40000), fly an AI flight over an enemy base with no base of yours within 40 km, then over one near the front | The rear base stays culled (no `[WAKE]`); the front base wakes as usual; a rear special SAM site still wakes; a player flying over the rear base still wakes it | |
+| 7.17 | Remnant squad doesn't threaten | Drop a 4-man enemy squad (or deploy one) inside `ground_vehicle_cull_distance` of a damaged base, wait for `[THREAT]`, then kill 2 of the 4 | Base clears `threatened` `threatened_cooldown` s after the second kill and repairs resume; `-admin whythreat <base>` lists the survivors as `remnant (doesn't threaten)`; killing only 1 of 4 keeps it threatened; with `threat_remnant_pct: 0` it stays threatened | |
 
 ---
 
@@ -209,6 +210,7 @@ They do not cover the DCS runtime (spawns, events, F10 menus, slots), real Disco
 | 9A.6 | Execute objective action | Select defend/capture on friendly objective | Action group spawns at/near selected objective | |
 | 9A.7 | Point cost deducted | Use action with `cost > 0` | Player points decrease by cost amount | |
 | 9A.8 | Insufficient points | Try action with cost > current points | Action refused; message shown; no group spawned | |
+| 9A.9 | Refresh the Actions menu | Open `Actions>>`, fly 20 km, then pick `Actions` → `Refresh this menu`; separately edit and delete a map mark | Refresh rebuilds the menu in place with new bearings/ranges and current JTACs/guns, no duplicate `Actions` folder; editing or deleting a mark collapses the menu back to `Actions>>` | |
 
 ### 9B. Cargo Menu
 
@@ -302,6 +304,10 @@ They do not cover the DCS runtime (spawns, events, F10 menus, slots), real Disco
 | 10.11 | Menu rebuild | JTAC acquires new target | `menu_dirty = true` triggers rebuild of player's JTAC submenu | |
 | 10.12 | Multiple JTACs | Two JTACs active for same side | `ContactsIter` iterates across both without overlap | |
 | 10.13 | JTAC unit destroyed | Kill the JTAC unit | JTAC removed from `by_id`; player menus updated | |
+| 10.14 | Dashboard JTAC Control | Linked player on the server opens `/cockpit?tab=jtac` on a phone, clicks a lasable contact | Laser moves to that unit (shift message in chat, auto off); the row shows LASING within a few seconds | |
+| 10.15 | Dashboard JTAC buttons | Same page: Shift, Auto, IR, Smoke, 9-line, set code 1511 | Each acts as the `-jtac` chat command does; card updates; out-of-range rows refuse to lase | |
+| 10.16 | Dashboard JTAC off server | Same page while not connected to DCS | Order refused with "join the server to command a JTAC" | |
+| 10.17 | Fighters hunt high helos | Enemy CAP up; fly a player helo at 300 ft AGL within 45 km of it, then drop to 50 ft | Log `helo hunt: <flight> after <unit>`, the flight turns on you; below 100 ft `... off (it went low)` and it goes back to its CAP. Landed helos are never attacked | |
 
 ---
 
@@ -346,6 +352,9 @@ They do not cover the DCS runtime (spawns, events, F10 menus, slots), real Disco
 | 12.17 | Sea route | Naval route configured (if applicable) | Ships move route; supply delivered on arrival | |
 | 12.18 | Warehouse supply increase | After delivery, check warehouse | `-admin log-warehouse objective <airbase>` (or the `query-warehouse` RPC) shows increased fuel/ammo | |
 | 12.19 | DCS warehouse sync | After engine delivery, check DCS F10 rearm menu | Fuel/ammo available for rearming at that airbase | |
+| 12.20 | Capture efforts capped per objective | Make an enemy base capturable but leave one AAA gun near it; let the HQ (or F10 Helo Missions) send troop helos and let the gun shoot them down | At most `helo_insertion.max_efforts_per_objective` (2) helos + road trucks go at it at once: a failed helo past the cap logs `[HELO_GROUND] ... not sent by road`, F10 refuses with `already has N troop insertion(s) on the way`, the HQ sends no new helo while a truck is driving; capture the base and any trucks still driving log `called off` and disappear | |
+| 12.21 | Slot in at a crate-built FARP, no client crash | On a TEST server: first reproduce on v3.7 (engine-2026.12.01-0958-6bb6d1b): build a Blue FARP from crates, join with a second client and pick Blue: it should crash. Then on this build: restart, build a Blue FARP, wait for a hub delivery of helicopters, join with a second client, pick Blue; restart the mission and pick Blue again; destroy or DeleteOldest the FARP and pick Blue once more | No crash at side select; the heliport list in the client's `dcs.log` (`NO ATC COMM HELIPAD + ...`) names every pad once; the FARP shows in the dynamic-spawn list as `farp <grid> <n> pad #<id>` and a slot from it spawns on the pad; after the restart it is still there and still spawnable; after the FARP is gone its pad is gone from the list | |
+| 12.22 | AI supply helo lands at a crate-built FARP | Build a FARP in a field with trees around it, then send a helo supply run (F10 Helo Missions or the HQ) and a troop insertion to it | `[HELO_MISSION]` logs a landing spot within ~60 m of the pad; the helo lands by the FARP and the supply arrives; if it hovers instead, `delivering from the hover` after 45 s and the warehouse gets the load | |
 
 ---
 
@@ -718,6 +727,7 @@ Client side, on a player PC, flying on a campaign server. `bfcockpit/README.md` 
 | 27B.2 | Key handshake | Open the panel for the first time on a server, with a second player watching chat | The `-cockpitkey` line is not seen by anyone and not in `dcs.log`; the panel starts answering | |
 | 27B.3 | Reconnect | Disconnect, reconnect, open the panel | Works again with a new key | |
 | 27B.4 | MENU tab | Go into a submenu, run a command, `< Back` | Same items as the F10 menu; the reply shows in the box at the top; the list scrolls instead of `More >>` | |
+| 27B.4a | MENU tab, long lists | Click `Actions>>`; open an action with more than nine entries (Blue has 25); then `Ground Forces>>` | The panel steps into Actions by itself; every entry is in one list, no `More >>` row, the crumb never shows `More >>`, `< Back` goes straight up a level; in F10 the same list is pages of nine with `More >>` | |
 | 27B.5 | CARGO tab | At a logistics base: SPAWN 1, Load, Unload, Unpack | Same results and same refusals as the F10 commands; weight and room shown | |
 | 27B.6 | STATUS tab | Open STATUS | Side, points, lives, crates; aircraft, position, altitude, heading, speed; nearest objective with range and bearing | |
 | 27B.7 | EWR tab | Toggle EWR calls and imperial/metric | Picture shown; toggles take effect | |
@@ -732,6 +742,7 @@ Client side, on a player PC, flying on a campaign server. `bfcockpit/README.md` 
 | 27B.16 | DLL missing | Rename `bfcockpit_net.dll`, start DCS | Panel says `bfcockpit_net.dll is missing -- re-run the Vector Strike installer` | |
 | 27B.17 | Server unreachable | Set `api` in `Config\BFCockpit.lua` to a host that doesn't answer | Panel says it can't reach the campaign server and gives the reason | |
 | 27B.18 | Two servers | Join a second campaign server | The panel shows that server's menu | |
+| 27B.19 | JTAC tab orders | With a JTAC up, open the panel's JTAC tab: press SHIFT, AUTO, IR, SMOKE, then click a contact marked LASE > | Each order answers in chat as the `-jtac` command does; the clicked contact shows `> LASING`; out-of-range contacts aren't buttons | |
 
 ### 27C. Updates
 
@@ -751,7 +762,7 @@ Needs plugin 3.5 (script and `bfcockpit_net.dll` 1.1) and a bfdb with `/api/cock
 
 | # | Item | Steps | Expected | Pass |
 |---|------|-------|----------|------|
-| 27D.1 | Tab bar | Smallest panel (drag it as narrow as it goes, then reopen), Panel size 100% and 70% | Seven tabs, every label readable, none under the `-` `+` `X` buttons | |
+| 27D.1 | Tab bar | Smallest panel (drag it as narrow as it goes, then reopen), Panel size 100% and 70% | Eight tabs, every label readable, none under the `-` `+` `X` buttons | |
 | 27D.2 | Home | Open WIKI | The sections in the web wiki's sidebar order, each with its page count | |
 | 27D.3 | Section and page | Pick a section, then a page; `< Back` twice | Pages in the sidebar's order; the crumb reads `WIKI > Section > Title`; Back returns to the section (at the same scroll position) and then home | |
 | 27D.4 | Markdown | Open a page with headings, lists, a table and a code block (e.g. Theatre HQ, Chat Commands) | Headings bold and green, lists indented, tables as columns (or one card per row when the panel is narrow), code in the mono font; no `**`, `[`, `](` or backticks left | |
@@ -768,6 +779,29 @@ Needs plugin 3.5 (script and `bfcockpit_net.dll` 1.1) and a bfdb with `/api/cock
 | 27D.15 | Old DLL | Copy the 1.0 `bfcockpit_net.dll` over the new one | Pages work; pictures show `[picture -- needs the newer bfcockpit_net.dll]` with their caption; status line warns about the DLL | |
 | 27D.16 | Wheel shortcut | WHEEL tab: + PANEL > WIKI; open the wheel and pick it | The panel opens on the WIKI tab | |
 | 27D.17 | No sim stalls | Open several picture-heavy pages quickly in a busy mission | No frame hitch while pages and pictures load | |
+
+### 27E. DASH tab
+
+Needs plugin 3.6 and a bfdb with `/api/cockpit/dash`.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 27E.1 | Numbers | Open DASH on a running campaign; compare with the web dashboard | Round, restart countdown, online, flying, at risk, kills in the last hour and the objective bar match the web (within 15 s) | |
+| 27E.2 | Map | Wait for the map | The theatre with each side's ground, the front line and the bases; readable on the panel at 100% and 135% (VR); `Mods\Services\BFCockpit\cache\dash\map-<rev>-<w>x<h>.png` written | |
+| 27E.3 | You on the map | In a jet, fly a few miles | The yellow crosshair sits where you are against the bases (check against F10) and moves within a few seconds | |
+| 27E.4 | Map refresh | A base changes hands or comes under attack | Within about 15 s a new map; the old file is gone from the cache folder | |
+| 27E.5 | Front line | Compare the list with the web's Front Line panel | Same bases in the same order; range and bearing agree with F10's ruler | |
+| 27E.6 | Kills, captures, air | Shoot something down; take a base | The kill and the capture appear with "ago" times; the air picture counts your type | |
+| 27E.7 | Single player | Open DASH in a single-player mission | The campaign's main server, with the "Single player" line | |
+| 27E.8 | Private campaign | On a non-public test instance | DASH works in the panel (with its key); `/api/cockpit/dash?instance=<id>` in a browser, logged out, answers 401 | |
+| 27E.9 | Old bfdb | Point the panel at a bfdb without the route | "This server's campaign API has no dashboard for the panel yet." | |
+| 27E.10 | Wheel shortcut | WHEEL tab: + PANEL > DASHBOARD; pick it on the wheel | The panel opens on DASH | |
+| 27E.11 | No sim stalls | Keep DASH open in a busy mission for a few minutes | No hitch every 15 s when it refreshes | |
+| 27E.12 | Web view | Press WEB VIEW | dashboard.vectorstrike.org fills the pane within a few seconds, on this server's campaign; `dcs.log`: `dashboard web view: loading https://dashboard.vectorstrike.org/?server=...` then `page loaded` | |
+| 27E.13 | Web view input | In WEB VIEW: scroll, open the menu, click a page, then click back into the cockpit | Scrolling and clicks work in the page; keys reach the cockpit afterwards | |
+| 27E.14 | Web view remembered | Close the panel and DCS; start again, open DASH | Opens in WEB VIEW; NATIVE switches back and is remembered too | |
+| 27E.15 | Web view fallback | Point `api` at an address that serves nothing (or block it), press WEB VIEW | Within 10 s the native view returns, the status line says `Web view did not load (...)`; WEB VIEW retries | |
+| 27E.16 | Web view in VR | Try WEB VIEW in VR | Note whether it draws and can be clicked; NATIVE always works | |
 
 ---
 
@@ -831,6 +865,103 @@ On the server box. `deploy/auto-update.md` is the reference; `DCSServerBot/plugi
 | 28C.8 | Check a backup | **Check a backup** on a copy of the zip | Same report | |
 | 28C.9 | Restore | Restore onto a spare box | Missing prerequisites listed; existing folders renamed `*.before-restore-<time>`; service installed and started; automatic sign-in and the GitHub token have to be entered again | |
 
+## 29. Wingmen
+
+With `air_life.wingman.types` and `clone` set (Levant has both).
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 29.1 | Menu | Jet slot, then a helicopter slot: F10 > Wingman > Request | Jets list the jet types and "Copy of my <type>", helicopters the attack helicopter and their own copy; every entry shows its price; a C-130 has no copy | |
+| 29.2 | Pay on launch | Airborne, request a type you can afford; then one you can't | Points go down by the price once it starts up; the second is refused with the price and your points, nothing charged | |
+| 29.3 | Copy | Request "Copy of my aircraft" | Same type, the slot's loadout and livery, AI (not a client slot), takes off and joins | |
+| 29.4 | Orders | Once it has joined: Engage air, Attack near me, drop a map mark and Attack my mark, Hold, then Cover me | Each reply in the message box; it flies to and attacks around the mark; Cover me brings it back to the wing | |
+| 29.5 | ROE and formation | Weapons hold near an enemy, then Weapons free; Formation spread, close | Holds fire, then engages; station visibly wider, then back | |
+| 29.6 | Status and release | Status, then Release (RTB) | Status names the type, role, task, ROE and formation; released flight lands and is removed | |
+
+## 30. Naval Convoys and Patrols
+
+With `warehouse.sea_logistics.lanes` and `naval_patrols` set (Levant).
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 30.1 | Lanes at load | Start the mission, read `dcs.log` for `[SEA_LANE]` | "5 sea lanes configured"; any point on land named | |
+| 30.2 | A convoy sails | Admin-drain a lane's destination below 80% supply, wait for the next logistics tick | Escort and cargo ships put to sea off the naval base, in open water; the lane is drawn on the F10 map | |
+| 30.3 | Delivery | Watch a short lane (Latakia to Bassel Al Assad) | Ships reach the anchorage and despawn; the destination's supply goes up | |
+| 30.4 | Interdiction | Sink a convoy's cargo ships | Route ends as destroyed, the load is lost, the lane drawing goes | |
+| 30.5 | Patrols at sea | Start the mission, wait a minute | Four patrols sail their loops in open water (`[NAVAL_PATROL] ... at sea` in `dcs.log`) | |
+| 30.6 | Patrol lost and replaced | Sink a patrol | Its side is told; a new one sails `respawn_minutes` later | |
+| 30.7 | Base captured | Capture Latakia (admin) | Its two patrols are withdrawn and sail again as NATO ships | |
+| 30.8 | Carrier course over land | Carrier Waypoint to a mark across a headland from the task force | Refused, "can't steer round land ... about N km out"; the group doesn't move; `[CARRIER_WAYPOINT] refused` in `bflib.txt` | |
+| 30.9 | Carrier course at sea | Carrier Waypoint to a mark with open sea all the way | The group sails to it | |
+| 30.10 | Surface action group sails | Dashboard → order a surface action group (Blue) or submarine hunt (Red) to a sea point | The ships spawn and sail; no `born with no player in it` for `HUNTER ...` in `dcs.log`; no "has been lost" until they are actually sunk | |
+| 30.11 | Fleet flip takes every ship | Red Storm: sink some of Black Sea Fleet's escorts, then `-admin capture Novorossiysk blue` | Every Red ship still afloat leaves the map (`[CARRIER_CAPTURE]`, no survivors in the F10 view or Mission Editor tacview); a Blue task force takes its place | |
+| 30.12 | Sunk ships stay sunk | Sink 2 of a fleet's ships, then make it respawn (repair, or capture and recapture) | `[CARRIER_SPAWN] ... spawning N of M ships, the rest are sunk`; no `not matched to any persisted unit` | |
+| 30.13 | Ghost ship sweep | With a carrier group live, `-admin` kill one of its ships in the db only (or reproduce the flip above on an old build's save) | `[GHOST_SHIP] ... is at sea with no live db record`, then five minutes later `removing ...` and the ship is gone | |
+| 30.14 | Lanes kept off the coast | Load Levant, drain a lane destination (as 30.2) and read `dcs.log` for `[SEA_LANE]` | Points close to land log `too close to land, sailing via`, legs over a headland log `sailing round via`; on the F10 map the convoy stays at least 500 m offshore and reaches its anchorage | |
+| 30.15 | Stuck convoy called off | Run a convoy aground (admin-teleport it onto a beach, or a lane with no detour) | After ten minutes still, `[SEA_LANE] sea route ... stuck`: within 3 km of the anchorage it unloads, else its load goes back to the naval base | |
+
+---
+
+## 31. Troops in Vehicles
+
+A `cfg.dismount` type (BTR-82A, BMP-2, M-2 Bradley, ...). See `bflib/src/db/carrier.rs`.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 31.1 | Menu when driving | Combined Arms: take control of a BTR | F10 → Troops: Dismount squad, Embark nearby squad, What is aboard | |
+| 31.2 | Must be stopped | Dismount while moving | "stop the BTR-82A first", nothing spawns | |
+| 31.3 | Dismount | Stop, Dismount squad | A squad gets out behind the vehicle, owned by you; What is aboard says it is out as group N | |
+| 31.4 | No second squad | Dismount again | "already out as group N -- embark it before it can deploy again" | |
+| 31.5 | Embark | Drive within 60 m of the squad, stop, Embark | Squad despawns, aboard again with its casualties; Dismount works again | |
+| 31.6 | Squad killed | Dismount, kill the squad, Dismount | "squad was lost -- it has no troops to deploy", for good | |
+| 31.7 | Destroyed while out | Dismount, destroy the vehicle | No second squad appears at the wreck | |
+| 31.8 | Destroyed loaded | Destroy a vehicle with its squad aboard | Its squad gets out at the wreck, as before | |
+| 31.9 | AI vehicle you deployed | Deploy a Bradley, `-carriers`, `-dismount <group>` | Listed with what is aboard; its squad gets out when it is stopped | |
+| 31.10 | Teammate's | `-dismount <a teammate's deployed group>`; then the same on an AI garrison BTR and on an enemy's | Teammate's: squad out, owned by you. Garrison and enemy: refused, nothing spawns | |
+| 31.10a | Missed enter event | Drive a teammate's BMP, stop, F10 → Troops → Dismount squad, and `-dismount` | Both work; `bflib.txt` has `[CARRIER] ... entered carrier` saying whether the driver was recognised | |
+| 31.11 | Restart | Dismount, restart the mission | The squad and the vehicle's "out" state both survive | |
+
+---
+
+## 32. Campaign ATC (milatc on the campaign)
+
+`campaignAtc` in `gci.json` (see `gci.sample.json`), whisper configured. See `bfdb/src/milatc/campaign.rs`.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 32.1 | On the air | Start bfdb, read its log | `blue ATC: <field> (runways only)` per held field, then `... ATC on the air: <field> ATIS 300.7, ...`; SRS client list shows Blue ATC / Red ATC; the old `atc` tower says it was not started | |
+| 32.2 | ATIS | Tune a field's ATIS (block + 0.7) | Information letter, wind spoken MAGNETIC (matches F10 ATIS / the text ATIS within a few degrees), runway in use | |
+| 32.3 | Taxi | Cold start, call "<field> Ground, <callsign>, request taxi" | "Runway NN, taxi to and hold short of runway NN" with wind and altimeter, and the text shown on screen | |
+| 32.4 | Takeoff and departure | Call holding short / ready on Tower, take off, climb | Cleared for takeoff; handed to Departure; released to Control ("contact Sentry Control 299.0"), or to GCI with `control.enabled` false | |
+| 32.5 | Arrival | From 30 nm out, call Approach, ask for a PAR | Vectors (magnetic headings), then Final's talkdown; Tower clears you to land; Ground after rollout | |
+| 32.6 | Optional | Taxi onto the runway and take off without calling anyone | Nobody calls you out; nothing on screen | |
+| 32.7 | Capture | Capture an enemy airfield | Its controllers come on the air for your side on the same frequencies; off the air for the side that lost it | |
+| 32.8 | Wrong side | As red, tune a blue field's tower | Nothing heard; a red call there gets no answer | |
+| 32.9 | Control: flight following | Airborne, on 299.0: "Sentry Control, <callsign>, request flight following" | "Radar contact, NN miles <direction> of <nearest field>, <altitude>"; Control shows in the SRS list as Sentry Control (red: Bastion Control 298.0) | |
+| 32.10 | Control: traffic | On flight following, fly towards another friendly aircraft at your altitude | "Traffic, N o'clock, N miles, <direction>, <altitude>" once, not repeated every second | |
+| 32.11 | Control: push | "Sentry, <callsign>, pushing north" | "Radar service terminated, contact Magic 251.0"; Magic answers the check-in | |
+| 32.12 | Control: RTB | From 60+ nm out: "Sentry, <callsign>, RTB" (or "RTB <field>") | Nearest good field (or the one named), heading MAGNETIC, distance, descent from above 13,000; at 40 nm "contact <field> Approach <freq>" | |
+| 32.13 | Control: field lost | RTB to a field, then let it come under threat or be captured | Control says so and recommends the next best field | |
+| 32.14 | GCI RTB | On GCI: "Magic, <callsign>, RTB" | "Contact Sentry Control 299.0 for your recovery" | |
+| 32.15 | ATIS status | Tune a field's ATIS when it has no fuel, or is under threat | The broadcast says "Rearm available, no fuel" / "Caution, field under threat" | |
+| 32.16 | Multi-runway field | At Ben Gurion (or another field with several runways), call Ground for taxi, then Tower | The runway you are given lies the way the F10 map shows it, and the taxi route ends at its threshold; bfdb's log shows `taxi network aligned to DCS (N m shift)` with N under ~300 | |
+| 32.17 | Midfield hold (Aleppo) | Holding Aleppo, start on any ramp and call Ground for taxi | Ground routes you to a hold partway down the runway (not "taxi to and hold short" with no route); Tower says "backtrack approved, cleared for takeoff" (or "backtrack approved, line up and wait"); backtrack to the threshold and take the full length | |
+
+## 33. Ground Moves in Legs (v3.12)
+
+Formations and platoons stopped less than a mile into a Move (Discord, 3 Dec). Routes now go to DCS in legs of about 8 km (`formation::LEG_M`), and the stall checks look for shots instead of nearby enemies. See `bflib/src/db/ground_move.rs`.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 33.1 | Formation long Move | Command map: Move a blue formation 25+ km by road, watch in DCS | Drives the whole way without stopping at 8 km steps; no `has not moved` warning in bfnext log | |
+| 33.2 | Formation near the front | Move a formation along a road with enemy garrisons 3-6 km off it | Keeps driving, returning fire; if it does stop, `has not moved in 10 min (... no fire, enemy within 6 km: true) ... [leg ends N m]` in the log and a re-route in place (no "goes back into DCS from the road") | |
+| 33.3 | Crate platoon Move | Build a Leopard 2 / Bradley platoon from crates, F10 Move it 15+ km | Drives the whole way; `[MOVE] <group>: next leg` lines in the log; returns fire on the way; at the mark it opens fire | |
+| 33.4 | Dashboard platoon Move | Order a deployment from the command map, then Move it 15+ km | Same as 33.3 | |
+| 33.5 | Air defence on the move | Move a Linebacker/Roland group past an enemy helicopter | Engages it while moving (weapons free) | |
+| 33.6 | Stuck platoon | Move a platoon to a point it can't reach (e.g. across a ravine) | After 5 min `[MOVE] ... has not moved`, `stuck, fresh route`; then `straight across country`; then `stuck for good, its Move order is dropped` | |
+| 33.7 | Combined Arms takeover | Move a platoon, then drive it 3+ km off its route in CA | `[MOVE] ... off its route: someone else is driving it`; the engine stops re-routing it | |
+| 33.8 | Convoys and long roads | Watch dcs.log over a session | Fewer `CREATING PATH MAKES TOO LONG` (supply convoys are unchanged and may still log it) | |
+
 ---
 
 ## Sign-off Table
@@ -876,6 +1007,12 @@ On the server box. `deploy/auto-update.md` is the reference; `DCSServerBot/plugi
 | 27B. Cockpit: Panel & Wheel | | | | |
 | 27C. Cockpit: Updates | | | | |
 | 27D. Cockpit: WIKI tab | | | | |
+| 27E. Cockpit: DASH tab | | | | |
 | 28A. Releases, Staging & Rollback | | | | |
 | 28B. OPS Page & /feops | | | | |
 | 28C. Fowl Engine Manager | | | | |
+| 29. Wingmen | | | | |
+| 30. Naval Convoys and Patrols | | | | |
+| 31. Troops in Vehicles | | | | |
+| 32. Campaign ATC | | | | |
+| 33. Ground Moves in Legs | | | | |

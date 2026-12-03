@@ -3,7 +3,7 @@
 // to follow that flight. (The telemetry CSV export lives in csv.ts.)
 
 import { useMemo, useState } from 'react'
-import { type RecMeta, sideHex, fmtDuration } from './data'
+import { type RecMeta, sideHex, fmtDuration, aircraftLabel } from './data'
 
 type Col = 'pilot' | 'aircraft' | 'color' | 'shots' | 'hits' | 'kills' | 'fate' | 'time'
 
@@ -20,7 +20,7 @@ export default function Stats({ meta, humans, focus, onPick }: {
     const val = (f: RecMeta['flights'][number], c: Col): string | number => {
       switch (c) {
         case 'pilot': return f.pilot.toLowerCase()
-        case 'aircraft': return f.aircraft
+        case 'aircraft': return aircraftLabel(f.aircraft)
         case 'color': return f.color ?? ''
         case 'shots': return f.shots
         case 'hits': return f.hits ?? 0
@@ -59,7 +59,7 @@ export default function Stats({ meta, humans, focus, onPick }: {
             {rows.map(f => (
               <tr key={f.i} className={f.i === focus ? 'on' : ''} onClick={() => onPick(f.i)}>
                 <td><span className="rp-dot" style={{ background: sideHex(f.color) }} /> {f.pilot}</td>
-                <td>{f.aircraft.replace(/_/g, ' ')}</td>
+                <td title={f.aircraft}>{aircraftLabel(f.aircraft)}</td>
                 <td>{f.shots || ''}</td>
                 <td>{f.hits || ''}</td>
                 <td className="k">{f.kills || ''}</td>

@@ -20,8 +20,10 @@ import {
 } from '@icons'
 import { api, type OnlinePilot, type Objective, type Pilot, type Kill, type PilotName, type Stats, type Frontlines } from '../api'
 import { campaign } from '../config/campaign'
+import { unitName, weaponName } from '@shared/web/names'
 import PanelBase from '../components/Panel'
 import TacMap from '../components/TacMap'
+import GlitchFx from '@shared/web/GlitchFx'
 import ObjectiveDrawer from '../components/ObjectiveDrawer'
 import { attentionList, TONE, type Attention } from '../lib/objectives'
 import { ResponsiveContainer, AreaChart, Area, YAxis } from 'recharts'
@@ -160,7 +162,7 @@ function AirPicture({ online }: { online: OnlinePilot[] }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 12px', borderBottom: '1px solid var(--border)' }}>
         <Aircraft size={9} style={{ color: col, flexShrink: 0 }} />
         <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-        <span className="font-mono-vs" style={{ fontSize: '0.65rem', color: col, flexShrink: 0 }}>{p.aircraft}</span>
+        <span className="font-mono-vs" style={{ fontSize: '0.65rem', color: col, flexShrink: 0 }} title={p.aircraft ?? undefined}>{unitName(p.aircraft)}</span>
       </div>
     )
   }
@@ -243,7 +245,7 @@ function EngagementLog({ kills, nameMap }: { kills: Kill[]; nameMap: Map<string,
         // Determine display name: player name > airframe+side label > AI > ENV (no killer = crash/env)
         const killerLabel = killerName
           ?? (k.killer
-            ? (killerSide === 'Blue' || killerSide === 'Red' ? killerSide : null) ?? k.killer.airframe ?? 'AI'
+            ? (killerSide === 'Blue' || killerSide === 'Red' ? killerSide : null) ?? (k.killer.airframe ? unitName(k.killer.airframe) : 'AI')
             : 'ENV')
         return (
           <div key={i} style={{ padding: '6px 12px', borderBottom: '1px solid var(--border)', display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: 7, alignItems: 'start' }}>
@@ -256,14 +258,14 @@ function EngagementLog({ kills, nameMap }: { kills: Kill[]; nameMap: Map<string,
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: '0.74rem', fontWeight: 600, color: kc, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {killerLabel}
-                {killerName && k.killer?.airframe && <span style={{ fontWeight: 400, color: 'var(--text-dim)', fontSize: '0.65rem' }}> · {k.killer.airframe}</span>}
-                {!killerName && k.killer?.airframe && killerLabel !== k.killer.airframe && <span style={{ fontWeight: 400, color: 'var(--text-dim)', fontSize: '0.65rem' }}> · {k.killer.airframe}</span>}
+                {killerName && k.killer?.airframe && <span style={{ fontWeight: 400, color: 'var(--text-dim)', fontSize: '0.65rem' }} title={k.killer.airframe}> · {unitName(k.killer.airframe)}</span>}
+                {!killerName && k.killer?.airframe && killerLabel !== unitName(k.killer.airframe) && <span style={{ fontWeight: 400, color: 'var(--text-dim)', fontSize: '0.65rem' }} title={k.killer.airframe}> · {unitName(k.killer.airframe)}</span>}
               </div>
               <div style={{ fontSize: '0.65rem', color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 1 }}>
                 <span style={{ color: 'var(--text-dim)' }}>↳ </span>
                 <span style={{ color: vc }}>{k.victim.side}</span>
-                {k.target_type && <span> {k.target_type}</span>}
-                {k.killer?.weapon && <span style={{ color: 'var(--text-dim)' }}> [{k.killer.weapon}]</span>}
+                {k.target_type && <span title={k.target_type}> {unitName(k.target_type)}</span>}
+                {k.killer?.weapon && <span style={{ color: 'var(--text-dim)' }} title={k.killer.weapon}> [{weaponName(k.killer.weapon)}]</span>}
               </div>
             </div>
             <span className="font-mono-vs" style={{ fontSize: '0.63rem', color: 'var(--text-dim)', whiteSpace: 'nowrap', paddingTop: 1 }}>
@@ -485,6 +487,7 @@ export default function Dashboard() {
   // a page that scrolls, not three columns fitted to the window.
   if (masthead) return (
     <>
+      <GlitchFx paused={drawer != null} />
       <LevantSitrep
         profile={masthead} round={shownRound} roundId={roundId}
         online={online} objectives={objectives} fronts={fronts} attention={attention}
@@ -500,6 +503,7 @@ export default function Dashboard() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+      <GlitchFx paused={drawer != null} />
 
       {/* A failed poll used to be invisible here: every query defaults to an
           empty array, so "bfdb is down" and "quiet server" drew the same

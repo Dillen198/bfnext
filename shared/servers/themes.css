@@ -27,6 +27,7 @@
   --paper: #efe6cd; --paper-2: #e6dab9; --folder: #d9c79a; --folder-edge: #b9a573;
   --ink: #2a251c; --ink-2: #4a4234; --muted-ink: #6b604b; --rule: #c9b98f;
   --nato: #1f4f9a; --ussr: #a3271f; --stamp: #a3271f; --olive: #4d5a2a;
+  --sea: #c9d4cc;
   --rs-stencil: 'Stardos Stencil', 'Bebas Neue', sans-serif;
   --rs-type: 'Courier Prime', 'Courier New', monospace;
   --rs-cond: 'Barlow Condensed', 'Arial Narrow', sans-serif;
@@ -49,6 +50,7 @@
   --paper: #1f1d17; --paper-2: #26231b; --folder: #2c2920; --folder-edge: #45402f;
   --ink: #e8dec5; --ink-2: #cfc3a6; --muted-ink: #a3977a; --rule: #403a2c;
   --nato: #86aef0; --ussr: #f0705f; --stamp: #e0584a; --olive: #a8b878;
+  --sea: #17232a;
   --accent-bright: #c2d08f; --accent-fg: #14130f;
   background: #12110d;
   background-image: radial-gradient(rgba(232,222,197,0.035) 1px, transparent 1px);
@@ -60,8 +62,10 @@
   --chart: #f4f2ea; --sheet: #fbfaf5; --sea: #cfe3ea; --sea-ink: #2b6f8a;
   --ink: #13212c; --ink-2: #33434f; --muted-ink: #5d6c78; --rule: #cfd6d8;
   --magenta: #a0307a;
+  --land: #efe6c8; --land-edge: #8a7a4e; --reef: #e6f1f4;
   --k-ag: #d98a00; --k-cas: #c4a800; --k-threat: #c8322a; --k-gunnery: #b08a5a; --k-helo: #6aa51f; --k-aa: #1aa3b8;
   --k-bvr: #2c63c9; --k-tanker: #2e8b57; --k-carrier: #8a97a3; --k-ship: #7b4bc4; --k-hot: #ff2d2d; --k-ew: #138a7e;
+  --k-duel: #c2338f; --k-low: var(--ink);
   --rg-display: 'Big Shoulders Stencil', 'Bebas Neue', sans-serif;
   --rg-body: 'Archivo', system-ui, sans-serif;
   --rg-mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -79,6 +83,7 @@
 :root[data-theme="dark"] .srv-range {
   --chart: #0b1520; --sheet: #0f1c28; --sea: #0d2633; --sea-ink: #6cc4dc;
   --ink: #e3ecf2; --ink-2: #c0ccd5; --muted-ink: #8796a3; --rule: #1f3242;
-  --magenta: #e07ac0; --k-carrier: #c9d3dc; --k-bvr: #6c9cf0; --k-ship: #a685ec;
+  --land: #45523a; --land-edge: #b3bf86; --reef: #14394a;
+  --magenta: #e07ac0; --k-carrier: #c9d3dc; --k-bvr: #6c9cf0; --k-ship: #a685ec; --k-duel: #ff66c4;
   --accent-bright: #9adcef; --accent-fg: #06121a;
 }

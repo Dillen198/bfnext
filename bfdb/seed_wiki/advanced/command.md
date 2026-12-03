@@ -63,7 +63,7 @@ hotkey, or right-click the map for its main order:
 
 | Asset | Orders |
 |---|---|
-| Ground formations | **Attack** (**A**, then click an enemy base), **Defend** (**D**, then one of your bases), **Hold** (**H**), **Withdraw** (**W**: home, or the nearest base you hold), **Release** (**X**: hand back to the AI), **Raise** (**R**: a new formation at the base under the cursor), **Move** (**M**) to any point that isn't an enemy base, and **DISBAND** (in its panel): it leaves the field at once. A bought formation is removed for good; one raised from a garrison is put straight back at its posts, at home or the nearest base you hold, instead of driving there. Nothing is refunded, and a formation carrying out another commander's order stays theirs until the order runs out. A Move is a road march: the column drives on past enemies it only sees and returns fire, stopping to fight only when the enemy is within about 3 km. To go looking for a fight, give an Attack. The same orders as F10 → Ground Forces (see [Ground War](./ground-war.md)), under the same rules |
+| Ground formations | **Attack** (**A**, then click an enemy base), **Defend** (**D**, then one of your bases), **Hold** (**H**), **Withdraw** (**W**: home, or the nearest base you hold), **Release** (**X**: hand back to the AI), **Raise** (**R**: a new formation at the base under the cursor), **Move** (**M**) to any point that isn't an enemy base, and **DISBAND** (in its panel): it leaves the field at once. A bought formation is removed for good; one raised from a garrison is put straight back at its posts, at home or the nearest base you hold, instead of driving there; one a player formed from their own deployed vehicles becomes their deployed units again where it stands. Nothing is refunded, and a formation carrying out another commander's order stays theirs until the order runs out. A Move is a road march: the column drives on past enemies it only sees and returns fire, stopping to fight only when the enemy is within about 3 km. To go looking for a fight, give an Attack. The same orders as F10 → Ground Forces (see [Ground War](./ground-war.md)), under the same rules |
 | AI flights | **Station** (**S**): go to a point and work there (CAP station, tanker or AWACS orbit, attack area); given while the flight is still on the ramp, it takes effect once it is airborne. **RTB** (**B**) |
 | Deployed units, troops | **Move** (**M**) |
 | Units the treasury paid for (deployments from the panel, what a bought formation left behind), units nobody owns, dismount squads | **DISBAND**: removed for good, nothing refunded. Any commander of the side can disband them. Not a squad holding a base it has just captured, and never a unit a player built from crates: only they can remove it |
@@ -149,6 +149,12 @@ out along your route. That base can't be under threat, still consolidating
 after a capture, a carrier, a naval base or a SAM site. Radar and GCI units
 can't be bought this way, and nor can anything that can't drive.
 
+The shop sells single vehicles, so the number you set is the number of
+vehicles you get. Platoons, sections and SAM batteries are deployed one at a
+time instead. A server can list some of them for the shop as well: their
+name then says how many vehicles one copy is, for example "T-80UD / BMP-2
+Platoon (7 vehicles each)", and six of those are 42 vehicles.
+
 It is named like any other, by its unit type and base, for example "6th
 T-72B3 Coy (Kutaisi)". Each copy costs the deployable's own price times
 {{cfg:ground_war.purchase.cost_factor|1}}. The nearest base is the one used:
@@ -163,12 +169,14 @@ commander's deployed units.
 
 ### The cap on ordered ground units
 
-Every unit the panel puts on the ground is a real DCS group for as long as it
-lives, and enough of them slow the whole server down. So a side may have at
-most {{cfg:command.max_ordered_groups|24}} groups the treasury paid for in the
-field at once: deployments by road, each copy in a bought formation, and what
-a bought formation left behind when it stood down. Players' own crates don't
-count. At the cap, deployments and formations show why they can't be ordered;
+Every vehicle the panel puts on the ground is a real DCS unit for as long as
+it lives, and enough of them slow the whole server down. So a side may have at
+most {{cfg:command.max_ordered_vehicles|24}} vehicles the treasury paid for in
+the field at once: deployments by road, each copy in a bought formation, and
+what a bought formation left behind when it stood down. The cap counts
+vehicles, not groups: a seven-vehicle platoon or a six-vehicle SAM battery
+uses seven or six of it, and the order shows how many it needs. Players' own
+crates don't count. At the cap, deployments and formations show why they can't be ordered;
 disband something to make room.
 
 ## The order catalogue

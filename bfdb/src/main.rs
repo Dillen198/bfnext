@@ -55,6 +55,7 @@ struct SiteAssets;
 mod admin;
 mod atc;
 mod botlink;
+mod cockpit_dash;
 mod cockpit_wiki;
 mod command;
 mod db;
@@ -2240,6 +2241,31 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .and(with_db(db.clone()))
         .then(api_admin_merge_rounds);
 
+    let admin_round_rename = warp::path!("api" / "admin" / "rounds" / u64 / "rename")
+        .and(warp::post())
+        .and(extract_session_cookie())
+        .and(warp::body::content_length_limit(JSON_BODY_LIMIT))
+        .and(warp::body::json::<RoundRenameBody>())
+        .and(with_db(db.clone()))
+        .and(with_instance(db.clone()))
+        .then(api_admin_round_rename);
+
+    let admin_round_delete = warp::path!("api" / "admin" / "rounds" / u64 / "delete")
+        .and(warp::post())
+        .and(extract_session_cookie())
+        .and(with_db(db.clone()))
+        .and(with_instance(db.clone()))
+        .then(api_admin_round_delete);
+
+    let admin_round_merge = warp::path!("api" / "admin" / "rounds" / u64 / "merge")
+        .and(warp::post())
+        .and(extract_session_cookie())
+        .and(warp::body::content_length_limit(JSON_BODY_LIMIT))
+        .and(warp::body::json::<RoundMergeBody>())
+        .and(with_db(db.clone()))
+        .and(with_instance(db.clone()))
+        .then(api_admin_round_merge);
+
     let admin_rebuild_stats = warp::path!("api" / "admin" / "rebuild-stats")
         .and(warp::post())
         .and(extract_session_cookie())
@@ -2578,6 +2604,61 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .and(with_instance(db.clone()))
         .and(websec::with_client_ip())
         .then(api_cockpit_context);
+
+    // The JTAC tab: the caller's side's JTACs (query-cas, trimmed).
+    let cockpit_jtac_route = warp::path!("api" / "cockpit" / "jtac")
+        .and(warp::get())
+        .and(extract_session_cookie())
+        .and(cockpit_query())
+        .and(with_db(db.clone()))
+        .and(with_bot_link_cfg(bot_link_cfg.clone()))
+        .and(with_instance(db.clone()))
+        .and(websec::with_client_ip())
+        .then(api_cockpit_jtac);
+
+    // The JTAC tab's buttons and target list.
+    let cockpit_jtac_command_route = warp::path!("api" / "cockpit" / "jtac" / "command")
+        .and(warp::post())
+        .and(extract_session_cookie())
+        .and(cockpit_query())
+        .and(warp::body::content_length_limit(JSON_BODY_LIMIT))
+        .and(warp::body::json::<JtacCommandBody>())
+        .and(with_db(db.clone()))
+        .and(with_bot_link_cfg(bot_link_cfg.clone()))
+        .and(with_instance(db.clone()))
+        .and(websec::with_client_ip())
+        .then(api_cockpit_jtac_command);
+
+    let cockpit_aar_route = warp::path!("api" / "cockpit" / "aar")
+        .and(warp::get())
+        .and(extract_session_cookie())
+        .and(cockpit_query())
+        .and(with_db(db.clone()))
+        .and(with_bot_link_cfg(bot_link_cfg.clone()))
+        .and(with_instance(db.clone()))
+        .and(websec::with_client_ip())
+        .then(api_cockpit_aar);
+
+    // The DASH tab (cockpit_dash): the dashboard in one answer, and its map.
+    let cockpit_dash_route = warp::path!("api" / "cockpit" / "dash")
+        .and(warp::get())
+        .and(extract_session_cookie())
+        .and(cockpit_query())
+        .and(with_db(db.clone()))
+        .and(with_bot_link_cfg(bot_link_cfg.clone()))
+        .and(with_instance(db.clone()))
+        .and(websec::with_client_ip())
+        .then(cockpit_dash::api_dash)
+        .or(warp::path!("api" / "cockpit" / "dash" / "map")
+            .and(warp::get())
+            .and(extract_session_cookie())
+            .and(cockpit_query())
+            .and(with_db(db.clone()))
+            .and(with_bot_link_cfg(bot_link_cfg.clone()))
+            .and(with_instance(db.clone()))
+            .and(websec::with_client_ip())
+            .then(cockpit_dash::api_map))
+        .boxed();
 
     let cockpit_menu_route = warp::path!("api" / "cockpit" / "menu")
         .and(warp::get())
@@ -3008,10 +3089,23 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .and(warp::path::tail())
         .map(|tail: warp::path::Tail| serve_site_asset(tail.as_str()));
 
-    // Catch-all → embedded bfweb SPA
-    let static_files = warp::get()
-        .and(warp::path::tail())
-        .map(|tail: warp::path::Tail| serve_asset(tail.as_str()));
+    // Catch-all → embedded bfweb SPA. Not for /api/: an API route this build
+    // does not have is a 404, not the dashboard's index.html with a 200 --
+    // the cockpit plugin took that page for an empty answer and waited on a
+    // route the server had yet to be deployed with.
+    let static_files =
+        warp::get().and(warp::path::tail()).map(|tail: warp::path::Tail| {
+            if tail.as_str() == "api" || tail.as_str().starts_with("api/") {
+                return warp::reply::with_status(
+                    warp::reply::json(
+                        &serde_json::json!({ "error": "no such API route" }),
+                    ),
+                    warp::http::StatusCode::NOT_FOUND,
+                )
+                .into_response();
+            }
+            serve_asset(tail.as_str())
+        });
 
     // Box sub-chains to avoid warp filter type overflow
     let api_routes = instances_route
@@ -3056,6 +3150,9 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .or(cockpit_plugin_installer_route)
         .or(cockpit_context_route)
         .or(cockpit_menu_route)
+        .or(cockpit_aar_route)
+        .or(cockpit_jtac_route)
+        .or(cockpit_dash_route)
         .or(cockpit_messages_route)
         .or(cockpit_cargo_route)
         .or(cockpit_ewr_report_route)
@@ -3134,6 +3231,9 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .and(websec::with_client_ip())
         .then(api_metrics);
 
+    let campaign_atc_routes =
+        routes::campaign_atc::routes(db.clone(), bot_link_cfg.clone());
+
     let origin_policy = websec::OriginPolicy::new(
         cors_origins
             .iter()
@@ -3187,6 +3287,9 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .or(range_routes)
         // Flight replay: also boxed, also ahead of the SPA catch-all.
         .or(replay_routes)
+        // The campaign's military ATC (/api/atc...), each coalition its own:
+        // boxed, and ahead of the SPA catch-all.
+        .or(campaign_atc_routes)
         // Squadrons and GCI transmit: POSTs as well as GETs, so outside the
         // `warp::get()` group below. Inside it every POST was refused with a
         // 405 -- founding, joining, leaving or kicking from a squadron, and
@@ -3214,6 +3317,9 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .or(auth_logout)
         .or(admin_reset)
         .or(admin_merge_rounds)
+        .or(admin_round_rename)
+        .or(admin_round_delete)
+        .or(admin_round_merge)
         .or(admin_rebuild_stats)
         .or(admin_news_regenerate_image)
         .or(admin_reset_lives_all)
@@ -3229,6 +3335,7 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
             .or(cockpit_ewr_units_route)
             .or(cockpit_cargo_spawn_route)
             .or(cockpit_menu_invoke_route)
+            .or(cockpit_jtac_command_route)
             .boxed())
         .boxed()
         .or(wiki_save_route.or(wiki_delete_route).or(wiki_upload_image_route).boxed())

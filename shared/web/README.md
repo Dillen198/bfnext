@@ -17,6 +17,8 @@ app keeps its own `package.json`, lockfile and Vercel deploy.
 | `snapshot.ts` | Fallback to bfdb's public snapshot while bfdb is down (`VITE_SNAPSHOT_URL`), the offline state and banner text; see `deploy/snapshot-fallback.md` |
 | `notifications.ts` | Notification bell read state |
 | `urls.ts` | The production `*.vectorstrike.org` addresses |
+| `names.ts`, `unitNames.json` | Readable unit and weapon names for display (`S-200_Launcher` → `SA-5 S-200 "Gammon" LN`, `P_33E` → `R-33 (AA-9 Amos)`). `unitNames.json` is generated from bfdb's `/api/unitdb` by `bfweb/scripts/gen-unit-names.py`; weapons are a hand-written table. Tested in `bfweb/src/names.test.ts` |
+| `GlitchFx.tsx`, `glitch.ts` | The signal-glitch bursts on the dashboards' home pages (bfweb, bfrsr-web) and the website's hero (bfsite); `glitch.ts` plans them and is tested in `bfweb/src/glitch.test.ts` |
 
 ## Importing
 

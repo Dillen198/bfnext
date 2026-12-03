@@ -1,4 +1,5 @@
--- Runs Scripts/Hooks/bfcockpit.lua outside DCS and checks the WIKI tab.
+-- Runs Scripts/Hooks/bfcockpit.lua outside DCS and checks the WIKI and DASH
+-- tabs and the refuelling lights.
 --
 --   "D:\DCS World\bin-mt\luae.exe" bfcockpit\tools\luatest.lua
 --
@@ -190,13 +191,14 @@ function Widget:getBounds() return self.x, self.y, self.w, self.h end
 function Widget:getPosition() return self.x, self.y end
 function Widget:getSize() return self.w, self.h end
 function Widget:getClientRectSize() return self.w, self.h - 24 end
-function Widget:insertWidget(c) self.children[#self.children + 1] = c end
+function Widget:insertWidget(c) self.children[#self.children + 1] = c; c.inserted = true end
 function Widget:addMouseUpCallback(fn) self.cbs.up = fn end
 function Widget:addChangeCallback(fn) self.cbs.change = fn end
 function Widget:addHotKeyCallback(k, fn) self.cbs[k] = fn end
 function Widget:setVertScrollValue(v) self.scroll = v end
 function Widget:getVertScrollValue() return self.scroll end
 function Widget:setFocused(v) self.focused = v end
+function Widget:setOpacity(v) self.opacity = v end
 function Widget:setHintText(t) self.hint = t end
 function Widget:click() if self.cbs.up then self.cbs.up(self) end end
 function Widget:type(t) self.text = t; if self.cbs.change then self.cbs.change(self) end end
@@ -221,6 +223,15 @@ package.loaded.Button = module("Button")
 package.loaded.ScrollPane = module("ScrollPane")
 package.loaded.EditBox = module("EditBox")
 package.loaded.Skin = setmetatable({}, { __index = function() return skin end })
+-- DCS's embedded browser: remembers its callbacks and the address it was given
+package.loaded.WebViewWidget = { new = function()
+    local w = new_widget("WebView")
+    w.browserCreated = function(self, cb) self.cbs.created = cb end
+    w.onPageLoaded = function(self, cb) self.cbs.loaded = cb end
+    w.onMountFailed = function(self, cb) self.cbs.failed = cb end
+    w.cefLoadUrl = function(self, url) self.url = url end
+    return w
+end }
 
 -- ── the DLL, answering from bfdb/seed_wiki ──
 
@@ -251,6 +262,14 @@ do
 end
 
 local requests, queue, next_id = {}, {}, 1
+-- what /api/cockpit/aar answers (the refuelling lights tests set it)
+local aar_reply = nil
+-- what /api/cockpit/dash and /api/cockpit/context answer (the DASH tests)
+local dash_reply, dash_status, ctx_reply = nil, 200, nil
+-- what /api/cockpit/jtac answers (the JTAC tab tests); nil is an older bfdb
+local jtac_reply = nil
+-- a bfdb from before the route: its catch-all answers with the dashboard page
+local jtac_html = false
 local function answer(id, status, body) queue[#queue + 1] = { id = id, status = status, body = body } end
 
 local function route(method, url)
@@ -260,6 +279,18 @@ local function route(method, url)
         q[k] = v:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
     end
     if path == "/api/cockpit/plugin/version" then return 200, { version = VERSION } end
+    if path == "/api/cockpit/aar" then return 200, aar_reply or {} end
+    if path == "/api/cockpit/dash" then
+        if dash_status ~= 200 then return dash_status, nil end
+        return 200, dash_reply
+    end
+    if path == "/api/cockpit/context" and ctx_reply then return 200, ctx_reply end
+    if path == "/api/cockpit/jtac/command" then return 200, { message = "ok" } end
+    if path == "/api/cockpit/jtac" then
+        if jtac_html then return 200, nil, "<!doctype html>\n<html lang=\"en\"><head></head></html>" end
+        if jtac_reply then return 200, jtac_reply end
+        return 404, nil
+    end
     if path == "/api/cockpit/wiki/index" then
         local rows, secs, seen = {}, {}, {}
         for _, e in ipairs(page_list) do
@@ -301,9 +332,9 @@ package.loaded.bfcockpit_net = {
     random_key = function() return string.rep("k", 40) end,
     request = function(method, url, body, timeout, headers)
         local id = next_id; next_id = next_id + 1
-        requests[#requests + 1] = { method = method, url = url }
-        local status, data = route(method, url)
-        answer(id, status, data and json_encode(data) or "")
+        requests[#requests + 1] = { method = method, url = url, body = body }
+        local status, data, raw = route(method, url)
+        answer(id, status, raw or (data and json_encode(data) or ""))
         return id
     end,
     download = function(url, path, timeout)
@@ -423,6 +454,32 @@ frame()  -- creates the window
 local wid = P.widgets()
 check(wid.window ~= nil, "window created")
 P.show()
+
+-- See-through: at Scale GUI 1 the whole window fades. At any other Scale GUI
+-- DCS stops drawing a faded window's children, so only its body fades.
+do
+    local win = wid.window
+    P.set_opacity(0.6)
+    eq(win.opacity, 0.6, "Scale GUI 1: window opacity")
+    check(win.skin == P.skins.window, "Scale GUI 1: the window keeps its skin")
+    P.gui_scale(2)
+    P.set_opacity(0.6)
+    eq(win.opacity, 1, "Scale GUI 2: the window stays solid")
+    check(win.skin ~= P.skins.window, "Scale GUI 2: a faded skin")
+    eq(win.skin.skinData.states.released[1].bkg.center_center, "0x0d100991", "Scale GUI 2: body alpha 0xf2 * 0.6")
+    P.hide()
+    P.show()
+    eq(win.opacity, 1, "Scale GUI 2: still solid when shown again")
+    eq(win.skin.skinData.states.released[1].bkg.center_center, "0x0d100991", "Scale GUI 2: still faded when shown again")
+    P.set_opacity(1.0)
+    check(win.skin == P.skins.window, "Scale GUI 2: fully solid uses the normal skin")
+    P.gui_scale(1)
+    P.set_opacity(0.95)
+end
+
+-- The native wiki first: it is what the WIKI tab shows when the wiki site
+-- has failed (the site itself is checked after the DASH tab).
+BFCOCKPIT_TEST.dash.WIKI_WEB.failed = "test: the native wiki"
 P.select_tab("wiki")
 settle()
 
@@ -458,12 +515,12 @@ eq(wid.crumb.text, "WIKI", "crumb at home")
 check(find_button("Introduction") and find_button("F10 Menu Systems"), "home lists the sections")
 check(not wid.back.enabled, "back is off at home")
 
--- tab bar: seven tabs, at the smallest panel
-wid.window:setBounds(0, 0, P.px(500), P.px(300))
+-- tab bar: nine tabs, at the smallest panel
+wid.window:setBounds(0, 0, P.px(580), P.px(300))
 P.render()
 do
     local tabs = wid.tabs
-    local order = { "menu", "cargo", "status", "ewr", "log", "wiki", "wheel" }
+    local order = { "menu", "cargo", "status", "dash", "ewr", "jtac", "log", "wiki", "wheel" }
     local right = 0
     local widths = {}
     for _, id in ipairs(order) do
@@ -476,7 +533,7 @@ do
         widths[#widths + 1] = id .. "=" .. b.w
     end
     -- the opacity/close buttons start at cw - pad - 3*26 - 2*4
-    check(right <= P.px(500) - P.px(8) - 3 * P.px(26) - 2 * P.px(4), "tabs run into the tool buttons: " .. right)
+    check(right <= P.px(580) - P.px(8) - 3 * P.px(26) - 2 * P.px(4), "tabs run into the tool buttons: " .. right)
     print("tab widths at the smallest panel: " .. table.concat(widths, " "))
 end
 wid.window:setBounds(0, 0, 560, 640)
@@ -618,6 +675,51 @@ BFCOCKPIT_TEST.panel.wiki_api.open("nope/missing")
 settle()
 check(all_text():find('There is no page "nope/missing"', 1, true), "missing page")
 
+-- ── the MENU tab: F10's "More >>" pages read as one list ──
+
+do
+    -- what bflib's Pager makes of a long Actions menu: nine entries, then a
+    -- "More >>" page with the rest, one of them a submenu
+    local items = { { name = "Actions", path = { "Actions" } } }
+    for i = 1, 9 do
+        items[#items + 1] = { name = "A" .. i, path = { "Actions", "A" .. i }, command = true }
+    end
+    items[#items + 1] = { name = "More >>", path = { "Actions", "More >>" } }
+    for i = 10, 12 do
+        items[#items + 1] = { name = "A" .. i, path = { "Actions", "More >>", "A" .. i }, command = true }
+    end
+    items[#items + 1] = { name = "Sub", path = { "Actions", "More >>", "Sub" } }
+    items[#items + 1] = { name = "X", path = { "Actions", "More >>", "Sub", "X" }, command = true }
+
+    local lvl = P.menu_level(items, { "Actions" })
+    eq(#lvl, 13, "a paged level reads as one list")
+    eq(lvl[10] and lvl[10].name, "A10", "page two follows page one")
+    eq(lvl[13] and lvl[13].name, "Sub", "submenus on a page are kept")
+    eq(lvl[10] and table.concat(lvl[10].path, "/"), "Actions/More >>/A10", "paths keep the page for the server")
+    eq(table.concat(P.crumb_of({ "Actions", "More >>", "Sub" }), "/"), "Actions/Sub", "crumb skips pages")
+    eq(P.opened_by({ "Actions>>" }, "Actions>>"), "Actions", "Actions>> opens Actions")
+    eq(P.opened_by({ "Ground Forces>>" }, "Ground Forces>>"), "Ground Forces", "Ground Forces>> opens Ground Forces")
+    eq(P.opened_by({ "Actions", "Bomber>>" }, "Bomber>>"), nil, "only root entries are openers")
+    eq(P.opened_by({ "Status" }, "Status"), nil, "a plain command opens nothing")
+    eq(P.opened_by({ "Actions", "Refresh this menu" }, "Refresh this menu"), "Actions",
+       "Refresh in Actions steps back into the rebuilt Actions")
+    eq(P.opened_by({ "Ground Forces", "Refresh this menu" }, "Refresh this menu"), "Ground Forces",
+       "Refresh in Ground Forces steps back into it")
+
+    P.select_tab("menu")
+    P.state.menu = items
+    P.state.here = { "Actions" }
+    P.render()
+    local txt = all_text()
+    check(txt:find("A12", 1, true), "page-two entry in the panel")
+    check(not txt:find("More >>", 1, true), "no More >> row in the panel")
+    P.state.here = { "Actions", "More >>", "Sub" }
+    P.render()
+    eq(wid.crumb.text, "F10 > Actions > Sub", "crumb inside a paged submenu")
+    wid.back:click()
+    eq(table.concat(P.state.here, "/"), "Actions", "Back skips the page")
+end
+
 -- LUATEST_PAGE=<slug> prints that page as the panel lays it out: x offset,
 -- kind, text.
 local show_page = os.getenv("LUATEST_PAGE")
@@ -629,6 +731,408 @@ if show_page then
         print(string.format("%4d %s %s", r.x, kind, r.pic and (r.w .. "x" .. r.h) or r.text))
     end
 end
+
+-- ── the DASH tab ──
+local DASH = BFCOCKPIT_TEST.dash
+check(DASH, "dashboard test hooks")
+do
+    local d, b = DASH.range_brg(42, 41, 43, 41)
+    check(math.abs(d / 1852 - 60) < 0.3, "a degree of latitude is about 60 nm: " .. d / 1852)
+    check(math.abs(b) < 1e-6, "due north: " .. b)
+    local _, b2 = DASH.range_brg(42, 41, 42, 42)
+    check(math.abs(b2 - 89.67) < 0.5, "about east: " .. b2)
+    local _, b3 = DASH.range_brg(42, 42, 41.5, 41.5)
+    check(b3 > 180 and b3 < 270, "south-west: " .. b3)
+    eq(DASH.snap(1), 320, "map width snaps up from the smallest")
+    eq(DASH.snap(481), 560, "map width snaps up")
+    eq(DASH.snap(5000), 1280, "map width stops at the largest")
+end
+
+local function dash_data(rev)
+    return {
+        round = { number = 12, scenario = "Southern Flank", age = "3h" },
+        live = true, restart_in = 5400, updated = "12:34:56Z",
+        kpi = { online = 5, flying = 4, blue_obj = 4, red_obj = 3, neutral_obj = 0, at_risk = 2, kills_1h = 1 },
+        front = {
+            { name = "Sukhumi", kind = "Airbase", owner = "Red", lat = 42.86, lon = 41.13, health = 80,
+              rank = 1, tone = "crit", reasons = { "Under attack" } },
+            { name = "Stennis", kind = "Carrier Group", owner = "Blue", health = 100,
+              rank = 0, tone = "crit", reasons = { "Ready to capture" } },
+        },
+        kills = { { ago = "2m", killer = "Viper", killer_side = "Blue", airframe = "F-16C_50", weapon = "AIM-120C",
+                    victim = "Su-27", victim_side = "Red", air = true } },
+        captures = { { ago = "30m", objective = "Senaki", side = "Blue", by = "Viper, Goose" } },
+        air = { blue = { online = 4, types = { { type = "F-16C_50", n = 2 }, { type = "A-10C_2", n = 1 } } },
+                red = { online = 1, types = { { type = "Su-27", n = 1 } } } },
+        weather = { temp_c = 14, wind_speed_kts = 8, wind_from_deg = 270, qnh_hpa = 1013 },
+        map = { rev = rev, north = 44, south = 40, west = 38, east = 46, aspect = 0.6667,
+                widths = { 320, 400, 480, 560, 640, 800, 960, 1280 } },
+    }
+end
+dash_reply = dash_data("abc123def456")
+ctx_reply = { name = "Viper", side = "blue", points = 10, slot = { airframe = "F-16C_50", lat = 42, lon = 42, in_air = true } }
+-- The native view first: it is what shows when the browser has failed.
+DASH.WEB.failed = "test: the native view"
+P.select_tab("dash")
+local n_dl = #downloads
+for _ = 1, 40 do frame(0.1) end
+local dtext = all_text()
+check(dtext:find("ROUND 12", 1, true) and dtext:find("Southern Flank", 1, true), "round heading:\n" .. dtext:sub(1, 400))
+check(dtext:find("restart in 1:%d%d"), "restart countdown")
+check(dtext:find("AT RISK", 1, true) and dtext:find("KILLS 1H", 1, true), "headline numbers")
+check(dtext:find("BLUE 4", 1, true) and dtext:find("RED 3", 1, true), "territory bar")
+check(dtext:find("Sukhumi  Airbase", 1, true) and dtext:find("Under attack", 1, true), "front line")
+check(dtext:find("%d+ nm  %d%d%d°"), "range and bearing to a base")
+check(dtext:find("Viper (F-16C_50) killed Su-27", 1, true), "kill feed")
+check(dtext:find("Senaki taken by BLUE", 1, true), "captures")
+check(dtext:find("F-16C_50 ×2", 1, true) and dtext:find("BLUE  4 online, 3 flying", 1, true), "air picture")
+check(dtext:find("Wind 270° 8 kt", 1, true) and dtext:find("QNH 1013", 1, true), "weather")
+eq(#downloads, n_dl + 1, "one map download")
+local mdl = downloads[#downloads]
+check(mdl and mdl.path:find("Mods\\Services\\BFCockpit\\cache\\dash\\map-abc123def456-560x373.png", 1, true),
+    "map cached under BFCockpit: " .. tostring(mdl and mdl.path))
+check(mdl and mdl.url:find("/api/cockpit/dash/map?", 1, true) and mdl.url:find("rev=abc123def456", 1, true)
+    and mdl.url:find("w=560", 1, true), "map from the dash route: " .. tostring(mdl and mdl.url))
+check(mdl and not mdl.url:find("ckey", 1, true), "the map URL carries no key")
+local map_row, marker
+for _, r in ipairs(visible_rows()) do
+    if r.pic and r.skin and r.skin.skinData then
+        local pic = r.skin.skinData.states.released[1].picture
+        if pic and mdl and pic.file == mdl.path then map_row = r end
+        if pic and pic.file == DASH.MARKER then marker = r end
+    end
+end
+check(map_row, "a map row")
+check(marker, "a marker for the player's own position")
+if map_row and marker then
+    check(math.abs(map_row.h - map_row.w * 0.6667) <= 1, "map keeps its shape: " .. map_row.w .. "x" .. map_row.h)
+    -- 42N 42E on a 40-44N, 38-46E map: half way across, half way down
+    local cx, cy = marker.x + marker.w / 2, marker.y + marker.h / 2
+    check(math.abs(cx - (map_row.x + map_row.w / 2)) <= 1, "marker across: " .. cx)
+    check(math.abs(cy - (map_row.y + map_row.h / 2)) <= 1, "marker down: " .. cy)
+end
+-- the same rev again: no new download; a new rev replaces the file
+for _ = 1, 160 do frame(0.1) end
+eq(#downloads, n_dl + 1, "same map, not downloaded again")
+dash_reply = dash_data("fedcba987654")
+for _ = 1, 160 do frame(0.1) end
+eq(#downloads, n_dl + 2, "a new map when it changes")
+check(io.open(DASH.DASH_DIR .. "map-abc123def456-560x373.png", "rb") == nil, "the old map is deleted")
+local newest = io.open(DASH.DASH_DIR .. "map-fedcba987654-560x373.png", "rb")
+check(newest ~= nil, "the new map is kept")
+if newest then newest:close() end
+-- a bfdb without the route
+dash_status = 404
+BFCOCKPIT_TEST.panel.dash_api.reset()
+DASH.WEB.failed = "test: the native view"
+for _ = 1, 5 do frame(0.1) end
+check(all_text():find("no dashboard for the panel yet", 1, true), "an older bfdb says so")
+dash_status = 200
+-- The web view: the page in DCS's browser, the native view only as the
+-- fallback, and no button to pick between them.
+for _ = 1, 160 do frame(0.1) end
+do
+    local labels = {}
+    for _, c in ipairs(wid.window.children) do
+        if c.visible and (c.text == "NATIVE" or c.text == "WEB VIEW") then labels[#labels + 1] = c.text end
+    end
+    eq(#labels, 0, "no NATIVE / WEB VIEW buttons on the DASH tab")
+    -- a new server clears the failure: the page is what shows
+    BFCOCKPIT_TEST.panel.dash_api.reset()
+    frame(0.1)
+    check(DASH.web_on(), "the web view is on by default")
+    local wv = DASH.WEB.view
+    check(wv, "the DASH tab makes the browser")
+    if wv then
+        check(wv.visible and not wid.pane.visible, "the browser takes the pane's place")
+        check(wv.w == wid.pane.w and wv.h == wid.pane.h and wv.y == wid.pane.y, "at the pane's bounds")
+        check(wv.inserted, "inserted into the window")
+        eq(rawget(wv, "url"), nil, "nothing loaded before the browser exists")
+        wv.cbs.created()
+        check(wv.url and wv.url:find("https://dashboard.vectorstrike.org/?", 1, true) and wv.url:find("server=Test%20Server", 1, true)
+            and wv.url:find("theme=dark", 1, true), "loads the hosted dashboard: " .. tostring(wv.url))
+        check(wv.url and not wv.url:find("ckey", 1, true), "the page address carries no key")
+        wv.cbs.loaded()
+        local n = #requests
+        for _ = 1, 160 do frame(0.1) end
+        eq(DASH.WEB.failed, nil, "a page that loaded is kept")
+        local native_fetches = 0
+        for i = n + 1, #requests do
+            if requests[i].url:find("/api/cockpit/dash?", 1, true) then native_fetches = native_fetches + 1 end
+        end
+        eq(native_fetches, 0, "the native view does not fetch while the page shows")
+        P.hide()
+        check(not wv.visible, "the browser hides with the panel")
+        P.show()
+        frame(0.1)
+        check(wv.visible and not wid.pane.visible, "and comes back with it")
+        -- a new server: the page loads again, and this time never answers
+        local first = rawget(wv, "url")
+        wv.url = nil
+        BFCOCKPIT_TEST.panel.dash_api.reset()
+        frame(0.1)
+        check(rawget(wv, "url") ~= nil, "loaded again for a new server")
+        for _ = 1, 110 do frame(0.1) end
+        check(DASH.WEB.failed and DASH.WEB.failed:find("no answer", 1, true), "given up when the page never answers: " .. tostring(DASH.WEB.failed))
+        check(not wv.visible and wid.pane.visible, "back to the native view")
+        for _ = 1, 30 do frame(0.1) end
+        check(all_text():find("ROUND 12", 1, true), "the native view shows again")
+        check(table.concat(log, "\n"):find("dashboard web view given up", 1, true), "logged why")
+        -- the next server tries the page again
+        BFCOCKPIT_TEST.panel.dash_api.reset()
+        frame(0.1)
+        check(wv.visible and DASH.WEB.failed == nil, "a new server retries the page")
+        wv.cbs.failed()
+        frame(0.1)
+        check(DASH.WEB.failed and not wv.visible and wid.pane.visible, "onMountFailed falls back at once")
+        check(first ~= nil, "first load had an address")
+    end
+end
+check(not table.concat(log, "\n"):find("errored", 1, true), "nothing errored on the DASH tab:\n" .. table.concat(log, "\n"):sub(1, 2000))
+P.select_tab("menu")
+
+-- ── the WIKI tab as the wiki site ──
+do
+    local WW = DASH.WIKI_WEB
+    WW.failed = nil
+    P.select_tab("wiki")
+    frame(0.1)
+    local v = WW.view
+    check(v, "the WIKI tab makes its own browser")
+    if v then
+        check(v ~= DASH.WEB.view, "not the dashboard's browser")
+        check(v.visible and not wid.pane.visible, "the site takes the pane's place")
+        check(not wid.crumb.visible and not wid.back.visible, "no crumb or back button over the site")
+        for _, w in ipairs(P.wiki_api.widgets()) do check(not w.visible, "no search box over the site") end
+        -- DCS keeps drawing a browser after setVisible(false): it has to be
+        -- shrunk to nothing as well
+        local dv = DASH.WEB.view
+        check(dv == nil or (not dv.visible and dv.w == 1 and dv.h == 1), "the dashboard's browser is hidden and shrunk")
+        P.select_tab("menu")
+        check(not v.visible and v.w == 1 and v.h == 1, "leaving WIKI shrinks its browser to 1x1, never 0x0")
+        check(wid.pane.visible, "MENU gets the pane back")
+        P.select_tab("wiki")
+        check(v.visible and v.w == wid.pane.w and v.h > 0, "back on WIKI it is full size again")
+        P.hide()
+        check(not v.visible and v.w == 1 and v.h == 1, "hiding the panel shrinks the browser to 1x1")
+        check(not wid.pane.visible, "and leaves the pane hidden")
+        P.show()
+        frame(0.1)
+        check(v.visible and v.w > 0, "showing the panel brings it back")
+        v.cbs.created()
+        check(v.url and v.url:find("https://wiki.vectorstrike.org/?", 1, true) and v.url:find("server=Test%20Server", 1, true)
+            and v.url:find("theme=dark", 1, true), "loads the wiki site: " .. tostring(v.url))
+        v.cbs.loaded()
+        local n = #requests
+        for _ = 1, 50 do frame(0.1) end
+        eq(WW.failed, nil, "a site that loaded is kept")
+        local native = 0
+        for i = n + 1, #requests do
+            if requests[i].url:find("wiki", 1, true) then native = native + 1 end
+        end
+        eq(native, 0, "the native wiki does not fetch while the site shows")
+        v.cbs.failed()
+        frame(0.1)
+        check(WW.failed and not v.visible and wid.pane.visible and wid.crumb.visible, "a failed site falls back to the native wiki")
+        for _ = 1, 20 do frame(0.1) end
+        check(#visible_rows() > 0, "the native wiki draws again")
+    end
+    P.select_tab("menu")
+end
+
+
+-- ── the JTAC tab ──
+do
+    -- an older bfdb without the route says so
+    P.select_tab("jtac")
+    settle()
+    check(all_text():find("no JTAC list for the panel yet", 1, true), "an older bfdb says it has no JTAC list")
+    -- the same bfdb as it really answers: its web page, with a 200
+    jtac_html = true
+    P.state.errors.jtac = nil
+    for _ = 1, 60 do frame(0.1) end
+    check(all_text():find("no JTAC list for the panel yet", 1, true),
+        "a web page where JSON should be is 'not supported yet', not a wait: " .. all_text():sub(1, 200))
+    check(not all_text():find("Asking for your side", 1, true), "and it does not keep asking forever")
+    jtac_html = false
+
+    jtac_reply = { side = "blue", jtacs = {
+        { id = "g2", callsign = "Far 2", lat = 44, lon = 44, alt_m = 3000, airborne = true, laser_code = 1511,
+          location_name = "Far Hill", location_brg = 0, location_rng_m = 0, contacts = {}, contact_count = 0, threats = {} },
+        { id = "g1", callsign = "Axeman 1", lat = 42.1, lon = 42.0, alt_m = 300, airborne = false, laser_code = 1688,
+          ir_pointer = true, location_name = "Senaki", location_brg = 90, location_rng_m = 3000,
+          target = { typ = "T-72B", lat = 42.11, lon = 42.01, elev_ft = 820, brg = 45, rng_m = 3100, lasing = true, group_size = 4 },
+          contacts = { { typ = "T-72B", count = 4 }, { typ = "BTR-80", count = 2 } }, contact_count = 6,
+          nearest_friendly_m = 800, nearest_friendly_brg = 180, threats = { { typ = "SA-15", count = 1 } },
+          autoshift = false, focused = false,
+          units = { { key = "u1", typ = "T-72B", brg = 45, rng_m = 3100, lasable = true, threat = false, target = true },
+                    { key = "u7", typ = "BTR-80", brg = 50, rng_m = 3600, lasable = true, threat = false, target = false },
+                    { key = "u9", typ = "SA-15", brg = 80, rng_m = 24000, lasable = false, threat = true, target = false } } },
+    } }
+    for _ = 1, 60 do frame(0.1) end
+    local t = all_text()
+    check(t:find("2 JTACs on BLUE", 1, true), "counts your side's JTACs")
+    check(t:find("AXEMAN 1   CODE 1688   GROUND", 1, true), "callsign, code and kind: " .. t:sub(1, 400))
+    check(t:find("LASING T-72B (4 in the area)", 1, true), "what it is lasing")
+    check(t:find("Sees 6: 4 T-72B, 2 BTR-80", 1, true), "what it can see")
+    check(t:find("Threats near the target: 1 SA-15", 1, true), "air defences near the target")
+    check(t:find("800 m S of the target -- DANGER CLOSE", 1, true), "danger close")
+    check(t:find("IR pointer on", 1, true), "IR pointer")
+    check(t:find("Working Senaki", 1, true), "where it is working")
+    check(t:find("From you %d%d%d° ") ~= nil, "range and bearing from you")
+    local a, f = t:find("AXEMAN 1", 1, true), t:find("FAR 2", 1, true)
+    check(a and f and a < f, "nearest first")
+    check(t:find("FAR 2   CODE 1511   AIRBORNE", 1, true), "an airborne JTAC")
+
+    -- orders and the target list
+    check(t:find("> LASING T-72B 045° 1.7 nm", 1, true), "the target being lased: " .. t:sub(1, 900))
+    check(t:find("SA-15 080° 13.0 nm THREAT out of laser range", 1, true), "out of range, not clickable")
+    check(find_button("AUTO: OFF"), "auto shows its state")
+    local function sent(cmd)
+        for i = #requests, 1, -1 do
+            local r = requests[i]
+            if r.url:find("/api/cockpit/jtac/command", 1, true) then
+                return r.method == "POST" and r.body and r.body:find('"cmd":"' .. cmd .. '"', 1, true)
+                    and r.body:find('"jtac":"g1"', 1, true)
+            end
+        end
+    end
+    local lase = find_button("BTR%-80   050° 1%.9 nm   LASE >")
+    check(lase, "a contact in range is a button")
+    if lase then lase.action() end
+    settle()
+    check(sent("lase u7"), "clicking it sends lase <key> to that JTAC")
+    check(type(P.state.note) == 'table' and tostring(P.state.note.text):find("AXEMAN 1 lase BTR-80: sent", 1, true),
+        "says it was sent: " .. tostring(type(P.state.note) == 'table' and P.state.note.text))
+    P.select_tab("jtac")
+    settle()
+    local shift = find_button("^SHIFT$")
+    if shift then shift.action() end
+    settle()
+    check(sent("shift"), "SHIFT sends shift")
+    P.select_tab("jtac")
+    settle()
+    local smoke = find_button("^SMOKE$")
+    if smoke then smoke.action() end
+    settle()
+    check(sent("smoke"), "SMOKE sends smoke")
+
+    -- the F10 button: straight to F10 > JTAC when it is built
+    local b = find_button("JTAC COMMANDS IN F10")
+    check(b, "a button to the JTAC commands")
+    P.state.menu = { { path = { "JTAC" }, name = "JTAC" },
+                     { path = { "JTAC", "Senaki (2 JTAC)>>" }, name = "Senaki (2 JTAC)>>", command = true } }
+    if b then b.action() end
+    eq(P.state.tab, "menu", "the button opens MENU")
+    eq(table.concat(P.state.here, ">"), "JTAC", "at F10 > JTAC")
+
+    -- not built yet: click "JTAC>>" first, then open it once it appears
+    P.select_tab("jtac")
+    settle()
+    P.state.menu = { { path = { "JTAC>>" }, name = "JTAC>>", command = true } }
+    local n = #requests
+    b = find_button("JTAC COMMANDS IN F10")
+    if b then b.action() end
+    local invoked = false
+    for i = n + 1, #requests do
+        if requests[i].url:find("/api/cockpit/menu/invoke", 1, true) then invoked = true end
+    end
+    check(invoked, "expands F10's JTAC>> first")
+    eq(#P.state.here, 0, "waits at the top until it exists")
+    P.state.menu = { { path = { "JTAC" }, name = "JTAC" } }
+    P.render()
+    eq(table.concat(P.state.here, ">"), "JTAC", "then opens F10 > JTAC")
+    eq(P.state.want_here, nil, "and forgets the wait")
+
+    jtac_reply = { side = "neutral", jtacs = {} }
+    P.select_tab("jtac")
+    P.state.jtac = nil
+    for _ = 1, 60 do frame(0.1) end
+    check(all_text():find("Pick a slot on a side", 1, true), "no side, no JTACs")
+    P.select_tab("menu")
+end
+check(not table.concat(log, "\n"):find("errored", 1, true), "nothing errored on the JTAC tab")
+
+-- ── refuelling lights ──
+local AAR = BFCOCKPIT_TEST.aar
+check(AAR and AAR.api, "refuelling lights test hooks")
+local aar = AAR.api
+eq(aar.level(0.3, 2.5), 0, "level: centred")
+eq(aar.level(2, 2.5), -1, "level: high, green down")
+eq(aar.level(-5, 2.5), 2, "level: low, red up")
+local row, color = aar.lamp("ud", -2)
+eq(row, 1, "red D lamp at the top")
+eq(color, "red", "red D lamp colour")
+row, color = aar.lamp("ud", 1)
+eq(row, 4, "green U lamp below the centre")
+eq(color, "green", "green U lamp colour")
+eq((aar.lamp("fa", 2)), 1, "red F lamp at the top")
+eq((aar.lamp("fa", -1)), 4, "green A lamp below the centre")
+eq((aar.lamp("ud", 0)), 3, "centre lamp")
+eq(aar.lamp("ud", nil), nil, "no light, no lamp")
+-- 1 m/s faster than the tanker for 0.5 s: 0.5 m further forward
+local dcue = { source = "estimate", method = "drogue", err = { -2, 0, 0 }, tol = { 3, 1.5, 1.5 },
+               tvel = { 150, 0, 0 }, tx = { 1, 0, 0 }, ty = { 0, 1, 0 }, tz = { 0, 0, 1 }, ud = 0, fa = 1, lat = 0 }
+local perr, plights = aar.project(dcue, { 151, 0, 0 }, 0.5)
+check(math.abs(perr[1] + 1.5) < 1e-9, "projected fore/aft error")
+eq(plights.fa, 1, "still short of the basket: fly forward, green")
+perr = aar.project(dcue, { 151, 0, 0 }, 5)
+check(math.abs(perr[1] + 1) < 1e-9, "projection capped at a second")
+-- the tanker's own lights are shown as they are
+local bcue = { tanker = "Texaco 1-1", typ = "KC-135", source = "tanker", method = "boom", station = "centre",
+               ud = -2, fa = 0, tol = { 3.5, 2.5, 3 }, rel = { -30, -7, 0 }, range_m = 30.8, closure_kts = 0.5,
+               connected = false, tx = { 1, 0, 0 }, ty = { 0, 1, 0 }, tz = { 0, 0, 1 }, tvel = { 150, 0, 0 } }
+perr, plights = aar.project(bcue, { 150, 0, 0 }, 0.3)
+eq(perr, nil, "a boom cue from the tanker's lights has no error")
+eq(plights.ud, -2, "the tanker's up/down light")
+eq(plights.fa, 0, "the tanker's fore/aft light")
+eq(aar.fmt_err({ 0.1, 1.2, -0.6 }), "DN 1.2  R 0.6 m", "correction text")
+eq(aar.fmt_err({ 0, 0.1, 0 }), "ON POSITION", "on position text")
+
+-- in a jet behind a KC-135
+Export = {
+    LoGetSelfData = function() return { Name = "F-16C_50" } end,
+    LoGetVectorVelocity = function() return { x = 150, y = 0, z = 0 } end,
+}
+aar_reply = { cue = bcue, age_ms = 40 }
+local before = #requests
+for _ = 1, 40 do frame(0.1) end
+local polls = 0
+for i = before + 1, #requests do
+    if requests[i].url:find("/api/cockpit/aar", 1, true) then polls = polls + 1 end
+end
+check(polls >= 10, "polls about five times a second behind a tanker (" .. polls .. " in 4 s)")
+check(AAR.A.shown, "lights shown behind a tanker")
+local function bkg(wdg)
+    local st = wdg and wdg.skin and wdg.skin.skinData.states.released[1]
+    return st and st.bkg and st.bkg.center_center
+end
+eq(bkg(AAR.A.w.lamps.ud[1]), "0xff3b30ff", "red D lamp lit")
+eq(bkg(AAR.A.w.lamps.fa[3]), "0x3ce25eff", "fore/aft centre lamp lit")
+eq(bkg(AAR.A.w.lamps.ud[3]), "0x1f241bd0", "up/down centre lamp off")
+eq(AAR.A.w.title.text, "TEXACO 1-1", "tanker callsign")
+-- a drogue tanker: the pod light and the steering from the error
+aar_reply = { cue = { tanker = "Arco 1-1", typ = "KC130", source = "estimate", method = "drogue", station = "right",
+                      err = { -1, 2.5, 0 }, tol = { 3, 1.5, 1.5 }, rel = { -30, -1, 11.5 }, range_m = 32,
+                      closure_kts = 2, connected = false, pod = "amber",
+                      tx = { 1, 0, 0 }, ty = { 0, 1, 0 }, tz = { 0, 0, 1 }, tvel = { 150, 0, 0 } }, age_ms = 0 }
+for _ = 1, 5 do frame(0.1) end
+eq(AAR.A.w.pod.text, "CLEARED", "amber pod light")
+eq(bkg(AAR.A.w.lamps.ud[1]), "0xff3b30ff", "2.5 m high on 1.5 m: red D")
+check(AAR.A.w.info.text:find("DN 2.5", 1, true), "drogue correction text: " .. tostring(AAR.A.w.info.text))
+-- off the tanker: the lights go
+aar_reply = {}
+for _ = 1, 5 do frame(0.1) end
+check(not AAR.A.shown, "lights hidden away from a tanker")
+-- out of the jet: no polling at all
+Export = nil
+before = #requests
+for _ = 1, 30 do frame(0.1) end
+polls = 0
+for i = before + 1, #requests do
+    if requests[i].url:find("/api/cockpit/aar", 1, true) then polls = polls + 1 end
+end
+eq(polls, 0, "no polling outside a jet")
 
 print(string.format("%d checks, %d failed", checks, failures))
 os.execute('rmdir /s /q "' .. TMP .. '" 2>nul')

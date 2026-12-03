@@ -74,6 +74,12 @@ Only your own carrier groups are listed. The group transits at
 and a carrier that needs to be somewhere in 40 minutes needs to be told now.
 After a server restart the task force is put back where it was.
 
+The group steams **straight** at the mark: DCS ships don't steer round land.
+A mark the group can't reach in a straight line over open sea is refused, with
+how far out the course hits land. Go round a headland in legs, one mark at a
+time. Under way, the escorts follow the carrier in line astern rather than
+holding a screen.
+
 Practical use:
 
 - **Move it in before a push**, so the strike package isn't spending half its
@@ -136,6 +142,14 @@ WARNING: CVN Group critically damaged (21% health)! Insufficient supplies at nav
 This is the main mechanism, and it is a reason to care about naval bases you
 otherwise never visit: **lose the base, or let its materiel run down, and the
 carrier stops healing.**
+
+The carrier's stores come from the same naval base. On servers with sea
+logistics, a **naval convoy** of cargo ships and escorts sails out from it
+when the carrier group runs below
+{{cfg:warehouse.sea_logistics.supply_threshold|50}}% supply or fuel. Sink the
+enemy's on the way and their carrier's jets go without; guard your own. See
+[Logistics & Supply](./logistics.md#three-carriers) for convoys and the
+warship patrols off the naval bases.
 
 ### Carrier repair crates
 
@@ -210,6 +224,12 @@ You have captured CVN Group with its aircraft! Carrier at 50% health
 ```dcsmessage
 CVN Group has been captured by the enemy!
 ```
+
+Every ship the old owner still had afloat leaves the map when it changes
+hands; none of them sails on. The server also looks for ships of a carrier
+group that are still in the water with no record behind them (no map, no
+radar picture, no order can see those) every five minutes, and removes one
+when it finds it twice in a row.
 
 The [Capture Advisor](../f10-menu/objectives.md) states what is outstanding.
 Read the full sequence in [Capturing Objectives](./capturing-objectives.md).

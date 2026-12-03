@@ -63,6 +63,7 @@ use dcso3::{
     net::Ucid,
 };
 use enumflags2::BitFlags;
+use fxhash::FxHashMap;
 use log::{info, warn};
 use mlua::{FromLua, Value};
 use smallvec::SmallVec;
@@ -159,25 +160,31 @@ fn why_not_cost(ctx: &Context, side: Side, cost: i64) -> String {
     crate::hq::treasury::shortfall(&ctx.db, side, cost)
 }
 
-/// `side`'s treasury-paid ground groups in the field and the cap on them
-/// (`command.max_ordered_groups`), or None with no cap.
+/// `side`'s treasury-paid ground vehicles in the field and the cap on them
+/// (`command.max_ordered_vehicles`), or None with no cap.
 fn ordered_use(ctx: &Context, side: Side) -> Option<(usize, usize)> {
-    let cap = ctx.db.ephemeral.cfg.command.max_ordered_groups as usize;
-    (cap > 0).then(|| (ctx.db.ordered_groups(side), cap))
+    let cap = ctx.db.ephemeral.cfg.command.max_ordered_vehicles as usize;
+    (cap > 0).then(|| (ctx.db.ordered_vehicles(side), cap))
 }
 
-/// Why `n` more treasury-paid ground groups can't go out, if they can't.
+/// Vehicles one copy of `d` puts on the ground, for the cap: its template's
+/// size, or 1 if the mission doesn't say.
+fn vehicles_per_copy(sizes: &FxHashMap<dcso3::String, usize>, d: &Deployable) -> usize {
+    copy_size(sizes, d).unwrap_or(1).max(1)
+}
+
+/// Why `n` more treasury-paid ground vehicles can't go out, if they can't.
 fn why_not_room(used: Option<(usize, usize)>, n: usize) -> Option<String> {
     let (have, cap) = used?;
     if have + n <= cap {
         None
     } else if have >= cap {
         Some(format!(
-            "{have} of {cap} ordered ground groups are in the field: disband some first"
+            "{have} of {cap} ordered ground vehicles are in the field: disband some first"
         ))
     } else {
         Some(format!(
-            "room for {} more ordered ground group(s): {have} of {cap} are in the field",
+            "that is {n} vehicles, and there is room for {} more: {have} of {cap} ordered ground vehicles are in the field",
             cap - have
         ))
     }
@@ -202,6 +209,7 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
         }
     }
     let used = ordered_use(ctx, side);
+    let sizes = ctx.idx.vehicle_group_sizes(side);
     if let Some(deps) = ctx.db.ephemeral.cfg.deployables.get(&side) {
         for d in deps {
             if !d.kind.is_group() {
@@ -215,7 +223,7 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
                 why = format!("{out_now} of {} already deployed", d.limit);
             }
             if why.is_empty()
-                && let Some(full) = why_not_room(used, 1)
+                && let Some(full) = why_not_room(used, vehicles_per_copy(&sizes, d))
             {
                 why = full;
             }
@@ -238,8 +246,19 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
     {
         let p = &gw.purchase;
         let in_field = ctx.db.formations().filter(|f| f.side == side).count();
-        for d in deps.iter().filter(|d| purchasable(p, d)) {
+        for d in deps.iter() {
+            let size = copy_size(&sizes, d);
+            if !purchasable(p, d, size) {
+                continue;
+            }
             let name = d.path.join(" / ");
+            let short =
+                d.path.last().map(|s| s.to_string()).unwrap_or_else(|| name.clone());
+            // a listed platoon or battery says what one copy is
+            let label = match size {
+                Some(n) if n > 1 => format!("{short} ({n} vehicles each)"),
+                _ => short,
+            };
             let cost = copy_cost(ctx, p, d);
             let mut why = why_not_cost(ctx, side, cost * p.min_count.max(1) as i64);
             if in_field >= gw.max_formations_per_side as usize && why.is_empty() {
@@ -249,13 +268,16 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
                 );
             }
             if why.is_empty()
-                && let Some(full) = why_not_room(used, p.min_count.max(1) as usize)
+                && let Some(full) = why_not_room(
+                    used,
+                    p.min_count.max(1) as usize * vehicles_per_copy(&sizes, d),
+                )
             {
                 why = full;
             }
             out.push(OrderOption {
                 key: format!("formation:{name}"),
-                label: d.path.last().map(|s| s.to_string()).unwrap_or_else(|| name.clone()),
+                label,
                 category: "Formations".into(),
                 target: OrderTarget::Land,
                 cost,
@@ -334,14 +356,32 @@ fn purchase_cfg(ctx: &Context) -> Option<&GroundWarCfg> {
 
 /// Can `d` be bought as a formation? A radar or a GCI station is no
 /// manoeuvre force; drivability is checked against the template when ordered.
-fn purchasable(p: &PurchasedFormationCfg, d: &Deployable) -> bool {
+/// `size` is how many vehicles one copy of its template is (None: the
+/// mission has no such vehicle group). With no list in the config only
+/// single-vehicle deployables are sold, so "6" in the shop is six vehicles:
+/// six copies of a seven-vehicle platoon came out as 42 (Levant, 12 November
+/// 2026), and of a Hawk battery as 72. A campaign that wants whole platoons
+/// or batteries in a formation lists them in `purchase.deployables`.
+fn purchasable(p: &PurchasedFormationCfg, d: &Deployable, size: Option<usize>) -> bool {
     d.kind.is_group()
         && d.ewr.is_none()
         && d.gci.is_none()
-        && (p.deployables.is_empty() || {
+        && size.is_some_and(|n| n > 0)
+        && if p.deployables.is_empty() {
+            size == Some(1)
+        } else {
             let name = d.path.join(" / ");
             p.deployables.iter().any(|n| n.as_str() == name)
-        })
+        }
+}
+
+/// Vehicles in one copy of `d`'s template, from `sizes`
+/// (`MizIndex::vehicle_group_sizes` for `d`'s side).
+fn copy_size(sizes: &FxHashMap<dcso3::String, usize>, d: &Deployable) -> Option<usize> {
+    match &d.kind {
+        DeployableKind::Group { template } => sizes.get(template).copied(),
+        _ => None,
+    }
 }
 
 /// The treasury price of one copy of `d` in a purchased formation.
@@ -799,7 +839,8 @@ fn deploy(
     if spec.limit > 0 && deployed_count(ctx, side, &spec.path) >= spec.limit as usize {
         return Err(format_compact!("all {} allowed are already deployed", spec.limit));
     }
-    if let Some(full) = why_not_room(ordered_use(ctx, side), 1) {
+    let n = vehicles_per_copy(&ctx.idx.vehicle_group_sizes(side), &spec);
+    if let Some(full) = why_not_room(ordered_use(ctx, side), n) {
         return Err(full.into());
     }
     if wet(lua, pos)? {
@@ -882,7 +923,7 @@ pub(super) fn buy_formation(
         .deployables
         .get(&side)
         .and_then(|d| d.iter().find(|d| d.path.join(" / ") == name))
-        .filter(|d| purchasable(&p, d))
+        .filter(|d| purchasable(&p, d, copy_size(&ctx.idx.vehicle_group_sizes(side), d)))
         .cloned()
         .ok_or_else(|| format_compact!("{side:?} can't buy {name} as a formation"))?;
     let DeployableKind::Group { template } = &spec.kind else {
@@ -894,7 +935,8 @@ pub(super) fn buy_formation(
     }
     let cost = copy_cost(ctx, &p, &spec) * count as i64;
     afford(ctx, side, cost)?;
-    if let Some(full) = why_not_room(ordered_use(ctx, side), count as usize) {
+    let n = count as usize * vehicles_per_copy(&ctx.idx.vehicle_group_sizes(side), &spec);
+    if let Some(full) = why_not_room(ordered_use(ctx, side), n) {
         return Err(full.into());
     }
     let to = from_ll(lua, to)?;
@@ -987,6 +1029,13 @@ fn sail(
     Ok(())
 }
 
+/// Group and unit name prefix of the ships a surface action group or a
+/// submarine hunt sends out. They live outside the campaign db, so the birth
+/// handler leaves them alone (`modern_war::is_unmanaged`): taken for empty
+/// dynamic slots, they were destroyed the moment they spawned and the order
+/// reported "has been lost" straight away.
+pub(crate) const HUNTER_PREFIX: &str = "HUNTER ";
+
 fn spawn_hunter(
     lua: MizLua,
     side: Side,
@@ -1077,7 +1126,7 @@ fn hunt(
         .ok_or_else(|| format_compact!("no open water near {home_name} to sail from"))?;
     ctx.hunters.seq += 1;
     let id = ctx.hunters.seq;
-    let name = format!("HUNTER {side:?} {id}");
+    let name = format!("{HUNTER_PREFIX}{side:?} {id}");
     let speed = h.speed_kts.max(5.) * KTS;
     spawn_hunter(lua, side, &name, &types, start, to, speed).map_err(err)?;
     let label = if side == Side::Red {
@@ -1250,10 +1299,73 @@ pub(super) fn hunter_assets(
 
 #[cfg(test)]
 mod tests {
-    use super::why_not_room;
+    #[test]
+    fn hunter_ships_are_left_alone_at_birth() {
+        // the unit names spawn_hunter gives, Blue's surface action group and
+        // Red's submarine hunt
+        use dcso3::coalition::Side;
+        for side in [Side::Blue, Side::Red] {
+            let unit = format!("{}{side:?} 3-1", super::HUNTER_PREFIX);
+            assert!(crate::modern_war::is_unmanaged(&unit), "{unit}");
+        }
+        assert!(!crate::modern_war::is_unmanaged("RCARRIER-1"));
+    }
+
+    use super::{copy_size, purchasable, vehicles_per_copy, why_not_room};
+    use bfprotocols::cfg::{Deployable, PurchasedFormationCfg};
+    use fxhash::FxHashMap;
+
+    fn dep(path: &[&str], template: &str) -> Deployable {
+        serde_json::from_value(serde_json::json!({
+            "path": path,
+            "kind": {"Group": {"template": template}},
+            "persist": "Forever", "limit": 3, "limit_enforce": "DeleteOldest",
+            "crates": [], "repair_crate": null, "ewr": null, "jtac": null
+        }))
+        .unwrap()
+    }
 
     #[test]
-    fn ordered_group_cap() {
+    fn only_single_vehicles_by_default() {
+        let sizes: FxHashMap<dcso3::String, usize> = [
+            (dcso3::String::from("DEPT90"), 1),
+            (dcso3::String::from("DEPRARMOR"), 7),
+            (dcso3::String::from("DEPHAWK"), 12),
+        ]
+        .into_iter()
+        .collect();
+        let tank = dep(&["MBT", "T-90M"], "DEPT90");
+        let platoon = dep(&["MBT", "T-80UD / BMP-2 Platoon"], "DEPRARMOR");
+        let hawk = dep(&["SAM - Medium Range", "Hawk System"], "DEPHAWK");
+        let missing = dep(&["MBT", "Ghost"], "DEPNONE");
+        let p = PurchasedFormationCfg::default();
+        assert!(purchasable(&p, &tank, copy_size(&sizes, &tank)));
+        // six of these were 42 vehicles
+        assert!(!purchasable(&p, &platoon, copy_size(&sizes, &platoon)));
+        assert!(!purchasable(&p, &hawk, copy_size(&sizes, &hawk)));
+        assert!(!purchasable(&p, &missing, copy_size(&sizes, &missing)));
+        // a campaign can still sell whole platoons by naming them
+        let listed = PurchasedFormationCfg {
+            deployables: vec!["MBT / T-80UD / BMP-2 Platoon".into()],
+            ..Default::default()
+        };
+        assert!(purchasable(&listed, &platoon, copy_size(&sizes, &platoon)));
+        assert!(!purchasable(&listed, &tank, copy_size(&sizes, &tank)));
+        // the cap counts what each copy puts on the ground
+        assert_eq!(vehicles_per_copy(&sizes, &tank), 1);
+        assert_eq!(vehicles_per_copy(&sizes, &platoon), 7);
+        assert_eq!(vehicles_per_copy(&sizes, &missing), 1);
+        assert!(
+            why_not_room(Some((20, 24)), vehicles_per_copy(&sizes, &platoon)).is_some()
+        );
+        assert_eq!(
+            why_not_room(Some((17, 24)), vehicles_per_copy(&sizes, &platoon)),
+            None
+        );
+    }
+
+    #[test]
+    fn ordered_vehicle_cap() {
         assert_eq!(why_not_room(None, 50), None);
         assert_eq!(why_not_room(Some((3, 24)), 1), None);
         assert_eq!(why_not_room(Some((20, 24)), 4), None);

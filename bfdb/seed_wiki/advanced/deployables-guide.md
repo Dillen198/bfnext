@@ -79,6 +79,13 @@ minute later:
 KillerDog unpacked Forward FARP 3, units will spawn in 60 seconds get clear
 ```
 
+The FARP's landing pad goes down where the crates were, straight away. It is
+an invisible pad: there is no painted H, so land by the tent, ammo and fuel
+when they arrive. A new FARP starts empty and fills from its hub's deliveries,
+so give it a few minutes, or fly airframes in. Once it has helicopters you
+can **slot in at the FARP** from the dynamic-spawn list, where it shows as
+`farp <grid> <n> pad #<id>`.
+
 ## Where you can build
 
 The rules are the same whichever way the crates arrive (classic F10 menu,

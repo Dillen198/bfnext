@@ -1,10 +1,387 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.1**. Each update
+What changed for players, newest first. Current version: **v3.12**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
+
+## v3.12 — December 3, 2026
+
+**Formations and platoons keep driving**
+- Formations and crate or dashboard platoons sent on a Move or a path were
+  stopping less than a mile out. They now get their route a few km at a
+  time, the next stretch before they reach the end of the last, so DCS no
+  longer gives up on a long road.
+- A platoon on a Move returns fire only while it drives (air defence stays
+  weapons free) and opens fire when it gets there. It no longer stops to
+  chase whatever it sees within 2 km. Give it a closer Move if you want it
+  to engage something.
+- A column that stops without shooting or being shot at is re-routed after
+  5 minutes (10 with the enemy near), even near the front. Before, any enemy
+  within 6 km hid a stuck column. If a platoon is still stuck after two
+  re-routes, its Move order is dropped.
+
+## v3.11 — December 2, 2026
+
+**Refresh the Actions menu**
+- `F10 → Actions` now has a **Refresh this menu** entry at the top. The menu
+  was built once when you opened it, so the bearings and ranges to your
+  marks, and the JTACs and guns it offered, went stale as you flew. Refresh
+  rebuilds it on the spot. Editing or deleting a map mark now resets the
+  menu too, not just adding one. The cockpit panel (plugin 3.7.1) has it
+  too, and keeps you in the menu while it rebuilds.
+
+## v3.10 — December 2, 2026
+
+**Real weather is back**
+- Restarts were loading the mission's default weather (42 °C on Levant, every
+  time). Now each restart pulls the real METAR again: temp, QNH, winds, cloud
+  and fog.
+
+**Night ops**
+- Restarts can now start at a random time of day. Mostly daylight, sometimes
+  night, so check the time in the briefing before you take a jet without NVGs.
+
+**Proper unit and weapon names**
+- The dashboards say `SA-6 Kub "Gainful" TEL` and `R-33 (AA-9 Amos)` now
+  instead of `Kub 2P25 ln` and `P_33E`. Hover for the DCS name.
+
+**Update bell**
+- The bell on the dashboards shows the latest update and links here.
+
+**Website**
+- Southern Flank has a live theatre map showing who holds what.
+- The Training Range page has a sector chart and tanker cards (TACAN, freq,
+  alt, speed).
+
+## v3.9 — December 2, 2026
+
+**FARP slots are back, without the crash**
+- Spawning at a crate-built FARP is on again. Last time the FARP's pad
+  turned up twice in your game's list of helipads under one name, and
+  picking a side crashed the game while it built the slot list. Each FARP's
+  pad now has its own name (`farp <grid> <n> pad #<id>` in the spawn list),
+  and the pad is cleared away when the FARP goes, so it can't be left
+  behind as a stray spawn point.
+
+## v3.8 — December 1, 2026
+
+**Supply helos land at your FARP**
+- AI supply and troop helos sent to a crate-built FARP picked a landing spot
+  up to 400 m out from the pad, which at a FARP in a field is usually trees.
+  They'd hover over it, give up and fly home with the cargo still on board.
+  Now they come in to the FARP itself: on the pad, or right beside it clear
+  of the tent, ammo and fuel. And if the AI still won't put the skids down
+  and just hangs in a low hover over the zone for 45 seconds, it drops the
+  load from the hover, like a sling load.
+
+**FARP slots pulled for now**
+- Spawning at a crate-built FARP (new in v3.7) could crash your game the
+  moment you picked a side, so it's switched off again while we sort it
+  out. You can still fly in and out of your FARP, rearm and refuel there as
+  before; you just can't start a sortie from it.
+
+## v3.7 — December 1, 2026
+
+**A couple of stuck grunts can't lock your base any more**
+- Before, the last one or two guys from an enemy squad could keep a base
+  under THREAT, with repairs frozen, for as long as they lived. Bugged into
+  a tree line, sunk under the terrain or wedged inside a container, nobody
+  could kill them, and one Caucasus airfield sat frozen for days. Now a squad
+  only counts as a threat while more than {{cfg:threat_remnant_pct|50}}% of
+  its men are alive. The stragglers still wake the base up and the garrison
+  still goes hunting for them. Armour and other vehicles count the same as
+  before.
+
+**No more truck parade at one base**
+- Each AI troop helo that got splashed or turned back on its way to a
+  capturable base sent its squad on by road, and the HQ launched the next
+  helo straight away. One Vulcan left standing at a base in northern Israel
+  ended up pulling 7-8 trucks out of Naqoura. Now a side gets at most
+  {{cfg:helo_insertion.max_efforts_per_objective|2}} troop insertions going
+  at one base at a time, helos in the air and trucks on the road counted
+  together. The HQ won't send another helo while a truck is still driving
+  there, and any trucks still on the road when the base falls turn back.
+
+**Spawn at the FARP you built**
+- A FARP built from crates never showed up in the dynamic spawn list, so you
+  couldn't slot in there. Now it does, once a supply run has dropped
+  helicopters into its warehouse. The pad is still the invisible kind, so
+  there's no painted H: land by the tent, ammo and fuel.
+
+**Surface action groups actually sail**
+- Ordering a surface action group (or Red's sub hunt) from the dashboard got
+  you "Surface action group 1 has been lost" straight away. The ships were
+  being deleted the second they spawned. They sail now.
+
+**No more ghost fleets**
+- After Novorossiysk fell, the Black Sea Fleet's Moskva and Albatros stayed
+  out there invisible: they were swatting CH-47s, but AWACS couldn't see
+  them, they weren't on the F10 map, and Harpoons had nothing to lock. When
+  a fleet changes hands now, every ship still afloat leaves with it. Ships
+  you sank stay sunk when a fleet comes back. And every five minutes the
+  server sweeps for any fleet ship still at sea that it isn't tracking, and
+  removes it.
+
+**Convoys stop beaching themselves**
+- DCS ships go dead straight at their next waypoint and don't steer round
+  land, so supply convoys kept cutting across headlands or hugging the beach
+  and running aground, then sat there for up to three hours. Routes now keep
+  the whole convoy at least 500 m offshore and swing wide round headlands.
+  If a convoy does get stuck and sits dead in the water for ten minutes, it's
+  called off: close to its anchorage it unloads there, otherwise the cargo
+  goes back to the naval base. Warship patrols plan their loops the same way.
+
+## v3.6 — November 18, 2026
+
+**Order of battle: regiments, battalions and companies**
+- The command map has an order-of-battle panel (**O**). Each formation is a
+  battalion and its groups are companies, and up to three battalions on the
+  same task or the same stretch of front make a regiment, which keeps its
+  number for life. Each regiment shows its task (marked when it is the HQ's
+  main effort), strength and contact; each battalion where it is going and
+  how it is doing. Click to select and fly there.
+
+**Dismount from a teammate's vehicle**
+- Anyone on the side can put the squad out of a BMP, BTR, Bradley or truck a
+  player deployed (`-dismount <group id>`), not only whoever deployed it.
+  Driving one now works even when the server missed you getting in, and the
+  F10 → Troops menu is built for the vehicle whenever someone takes it over.
+
+**Carrier groups don't run aground**
+- DCS ships steam straight at their waypoint and don't steer round land, so a
+  carrier sent across a headland drove into the coast and sat there. A carrier
+  waypoint whose straight course leaves open water is now refused, saying how
+  far out it hits land. Move it round in legs.
+
+**JTAC Control page**
+- The dashboard has a **JTAC CONTROL** page for a second screen or your phone.
+  Every JTAC on your side gets a card with its code, target and the usual
+  buttons, plus a list of everything it can see: click a contact and it lases
+  that one, no more shifting through them. The cockpit panel's JTAC tab
+  (plugin 3.7.0) has the same buttons and list in game. See
+  [JTAC System](../f10-menu/jtac.md#jtac-control-on-the-dashboard).
+
+**Shot-down AI CAP stays down**
+- When you shot down a CAP the HQ had sent up, a fresh one was back within a
+  couple of minutes, every time, and went straight for your JTAC. Now the HQ
+  waits 15 minutes after losing a CAP, strike or SEAD package before it
+  sends another of the same kind, the same as players' own fighter cover.
+
+**AI fighters hunt helos flying high**
+- AI fighters left helicopters alone completely since v3.4. Now a helo
+  flying more than {{cfg:campaign_events.cap_hunts_helos_above_ft|100}} ft
+  above the ground gets the nearest AI fighter flight sent after it. Drop
+  below that and it is called off, so on the deck or landed you are still
+  left alone.
+
+**Empty bases call for help**
+- A base whose own armour and infantry were all gone never called a quick
+  reaction force, so it was the easiest one to drive a few tanks into and
+  take. It now calls one like any other base. One still won't come if every
+  formation the side may field is already out and busy.
+
+## v3.5 — November 15, 2026
+
+**The ordered-unit cap counts vehicles**
+- The cap on what the treasury may have in the field is now in vehicles, not
+  groups. A seven-vehicle platoon used one place of the 24 and now uses seven,
+  so a side can no longer field 30-odd vehicles while showing 24.
+
+**SAM sites stay put**
+- Base SAM sites no longer drive to a new spot inside their base after firing
+  or every 45 minutes or so. A site on the move can't fire, and one whose
+  vehicle couldn't reach the new spot sat packed up for hours. Sites an old
+  move left elsewhere (some on runways) are back where they were laid out.
+
+**Moved vehicles stay where you left them**
+- Every vehicle players or the treasury deployed is now tracked wherever it
+  drives, so after a restart it comes back where it was. Ural ammo trucks,
+  other trucks and SAM vehicles used to come back at their spawn point.
+
+**Captured airfields come with aircraft**
+- A captured base starts with half its airframe capacity of each type the
+  captors fly, plus any of the loser's aircraft salvaged in one piece, instead
+  of waiting hours or days for the supply line.
+
+**Better Red jets on Levant**
+- Red's Fighter Cover is a J-11A with PL-12s instead of a lone MiG-31.
+- Red SEAD is a JF-17 pair with four LD-10s each instead of Su-24Ms firing
+  Kh-58s from too far out.
+
+**AI supply and repair runs can be aimed again**
+- On the command map, clicking a base while a two-base order such as the AI
+  supply run is armed now picks the base for the order instead of opening its
+  info. So do clicks on markers sitting on a base.
+
+**A captured FARP no longer stops the server starting**
+- After a FARP changed hands, the mission failed to load on the next restart
+  ("no such template DEPBFARPPAD3"). It loads, and the FARP stays with its
+  new owner.
+
+**Crates build what you brought**
+- With crates for two things lying close together, such as an ATACMS set
+  next to a GMLRS one, unpacking could build either. It now builds the set
+  nearest you.
+
+**Restarts happen on time**
+- A server with players on no longer waits for everyone to leave once the
+  restart countdown reaches zero.
+
+## v3.4 — November 10, 2026
+
+**AI pilots are no longer all aces**
+- AI aircraft on Levant and the Southern Flank fly at a random skill instead
+  of every one at Excellent, so some spot and dodge less than others.
+- AI fighters and CAP go after aircraft only. They no longer hunt
+  helicopters, which DCS lets them see even sitting landed.
+- AI CAP, CAS and strike flights can break off and go home when a SAM or
+  fighter engages them, instead of pressing on into the threat. SEAD flights
+  still press on: the SAMs are their job.
+
+**Buying a formation gets you what you counted**
+- The formation shop sells single vehicles only, so six is six vehicles. On
+  Levant it also sold the 7-vehicle platoons, and six of one came out as 42
+  vehicles for the price of six tanks.
+
+**War will no longer ends the round**
+- On Levant and the Southern Flank a side no longer asks for terms when its
+  will to fight collapses, and the story's ceasefire events are gone. Will
+  still moves with losses and captures, and still drives the story events
+  and the Last Stand. Levant round 3 ended this way after two and a half
+  days; that will not happen again.
+
+**Troops can be unloaded anywhere**
+- Unload Troops no longer refuses inside your own base while it is
+  threatened (`you can't deploy troops here while enemies are near`). Front
+  bases near an enemy garrison stayed threatened for good, so their troops
+  could never be put down. Troops now go down at your own base, at the enemy
+  base, or out in the open.
+
+**The Last Stand**
+- A side about to lose can have one last card: when its story says so, an AI
+  aircraft flies a nuclear weapon at the enemy's biggest push. The other side
+  is warned the moment it takes off and can shoot it down; if it gets there
+  the blast destroys everything near the base, both sides' units alike. Once
+  a round. On Southern Flank 1985 it is the Soviets' MiG-21bis. See
+  [The Last Stand](../advanced/campaign-events.md#the-last-stand-nuclear-strike).
+
+**Southern Flank 1985 brought up to date**
+- Supply crates by kind, wingmen by role in period types, naval convoys on
+  six Black Sea lanes and warship patrols off Poti and Novorossiysk, fog of
+  war on the F10 map, and action cooldowns.
+- New actions: CAS, attack helicopters, air assault and a NATO paradrop,
+  supply and repair runs, Reinforce Base, recon flights, artillery fire
+  missions, and fighter, attack and SEAD waypoints.
+- Many more deployables, all 1985 kit: Patriot and S-300PS, Stinger and Igla
+  teams, Chieftain, AAV7, BMP-1, BMD-1, MT-LB, BTR-60, the 2B11 mortar and
+  more, and whole platoons and batteries.
+- Each hidden SAM site has its own close-in defence group now, which stays
+  awake when the site goes dark.
+
+## v3.3 — November 10, 2026
+
+Fixes from player reports.
+
+**Landed flights show as landed**
+- A flight that landed and then changed slot or went to spectators was shown
+  as **No landing** on the dashboard, and counted as a lost aircraft in K/D
+  and deaths. It is recorded as landed now, including a touchdown the server
+  had not finished registering. Leaving the slot in the air is still not a
+  landing. Flights already recorded keep their old outcome.
+- Changing straight from one aircraft into another no longer loses the next
+  flight's record either.
+
+**Call your wingman on the ground**
+- F10 → Wingman → Request now works before takeoff. The wingman starts up at
+  the nearest field (usually yours), circles overhead until you are airborne,
+  then joins you. If you have not taken off within 20 minutes it goes home.
+  See [Calling a wingman](../advanced/air-life.md#calling-a-wingman).
+
+**Squads that take a base are not lost when it consolidates**
+- A squad you carried in (by helicopter, or dismounted from an IFV, APC or
+  truck) can't be picked up while the base it took is consolidating. When
+  consolidation finished it used to be removed, leaving its vehicle with no
+  troops. Now it stays where it is and can be embarked or extracted again.
+  AI assault squads are still stood down. See
+  [Consolidation](../gameplay/capturing-objectives.md#step-5-consolidation).
+
+## v3.2 — November 9, 2026
+
+The engine for **Levant Ablaze**. Everything here is off unless a server's
+campaign turns it on; the linked pages say what this server does.
+
+**Put troops out of an IFV, APC or truck**
+- Driving one (Combined Arms) or one you deployed, you can dismount its squad
+  while it is stopped: F10 → Troops in the vehicle, or `-dismount` /
+  `-embark` / `-carriers` in chat. Before, the squad only got out when the
+  vehicle was destroyed.
+- One squad per vehicle: embark it again to redeploy it. If it is killed the
+  vehicle has no more troops. A destroyed vehicle only lets out a squad that
+  is actually aboard, and an armoured formation's assault uses up the squad
+  of the vehicle that sends it. See
+  [Troops](../f10-menu/troops.md#troops-in-ifvs-apcs-and-trucks).
+
+**Supply crates by kind**
+- Base Supply can offer one crate per kind of stock: fuel, air-to-air
+  missiles, air-to-ground munitions, guns, tanks and pods, ground equipment.
+  Each moves only its own kind, so a base short of AMRAAMs needs a load of
+  missiles flown in, not a slice of everything.
+- The fuel crate now moves only fuel and the weapons crate everything else,
+  whichever way it is delivered (the helicopter route used to move both).
+- A crate with nothing to move is refused (it stays on the ground), and a
+  C-130 supply run pays like any other transfer, but only when it moved
+  something. See [Logistics & Supply](../gameplay/logistics.md#supply-transfer-crates).
+
+**Wingmen by type**
+- F10 → Wingman → Request lists the kinds you can call, each priced: fighter
+  escort, CAS, strike, SEAD, an attack helicopter for helicopter pilots, and
+  on some servers a copy of your own aircraft with its slot's loadout.
+- **Orders**: cover me, engage air threats, attack near me or at your map
+  mark, hold, weapons free / return fire / hold, close or spread formation.
+  See [Wingmen](../advanced/air-life.md).
+
+**Naval convoys and patrols**
+- Cargo ships with an escort sail fixed sea lanes from a naval base to
+  coastal bases, as well as to carrier groups. The lane is drawn on the F10
+  map while a convoy is on it; sink the cargo ships and the load is lost.
+- Warship patrols sail a loop off each naval base for whoever holds it, and
+  are replaced {{cfg:naval_patrols.respawn_minutes|60}} minutes after they
+  are sunk. See
+  [Logistics & Supply](../gameplay/logistics.md#three-carriers).
+
+**Ground war**
+- Commanders can form a formation from their own deployed vehicles near them
+  (F10 → Ground Forces), and disband any formation: one formed this way
+  becomes their deployed units again where it stands, one raised from a
+  garrison goes straight back to its posts. See
+  [Ground War](../advanced/ground-war.md#a-formation-from-your-own-deployed-units).
+
+**Actions**
+- Actions can have a **cooldown** for the whole side after each use, whoever
+  called it. See [Actions Menu](../f10-menu/actions.md#costs-limits-and-refunds).
+- A bomber run counts each JTAC contact once, and a server can limit it to
+  contacts within a set radius of the aim point (before, one run could clear
+  several bases ~30 km apart).
+- At most one convoy ambush per side at a time, unless the server allows more.
+
+**Menus and the cockpit panel**
+- Every list the engine builds in F10 pages with `More >>`, including the
+  formation menus and Base Supply.
+- Cockpit panel 3.6: those pages read as one scrolling list, openers such as
+  `Actions>>` step straight into the menu they build, and supply crates say
+  what they carry.
+
+**Fixes**
+- The **Fuel** hex shows the kind of fuel a base is shortest of. An airfield
+  out of jet fuel used to read green because its other fuels were full, so
+  nothing ever relieved it.
+- On some servers AI flights (CAP, strikes, bombers, wingmen) won't take off
+  from a field low on fuel, because they burn its fuel and never give it back;
+  they use the next field out.
+- A naval convoy no longer tries to start on dry land at a naval base that
+  sits inland of the shore: it puts to sea in open water first.
 
 ## v3.1 — October 22, 2026
 
@@ -453,7 +830,7 @@ Recon-capable airframes (server-configured) get an **F10 → Recon** menu. Start
 Any target a JTAC (ground, drone, or player) has confirmed line-of-sight on now feeds the same intel picture automatically — no menu action needed. The mark stays at full confidence while the JTAC keeps watching; once it loses the target the confidence halves every {{cfg:elint.half_life_jtac_secs|3600}} seconds, so the mark stays on the map for hours instead of vanishing the moment the JTAC looks away. See [JTAC System](../f10-menu/jtac.md#f10-map-intel).
 
 **Mechanized Infantry**
-Infantry squads can board and dismount IFVs/APCs for overland transport, not just helicopters — troops embark near a friendly vehicle and can be dropped off anywhere it can drive.
+IFVs and APCs carry infantry: a squad gets out when the vehicle is destroyed, and armoured formations send it in to take a base. (Putting a squad out by hand came in v3.2.)
 
 **CSAR — Combat Search & Rescue**
 A lost aircraft's life can be won back. A downed pilot unit spawns at the crash site; a friendly helicopter can locate and extract them via the F10 → CSAR menu, giving the pilot the life back (where lives are enforced) and paying the rescuer {{cfg:csar.rescue_reward|0}} points. Come down inside a friendly objective's zone and the pilot recovers on their own — no helo needed. A downed pilot is held by an enemy-capture countdown ({{cfg:csar.capture_timer|15}} minutes here), but as long as a friendly rescue helicopter is near them the timer can't take them, so a pickup that's a few seconds late still works. See [Combat Search & Rescue](../f10-menu/csar.md).

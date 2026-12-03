@@ -24,8 +24,8 @@ use crate::{Task, admin::WarehouseKind, group, maybe, objective, objective_mut};
 use anyhow::{Context, Result, anyhow, bail};
 use bfprotocols::{
     cfg::{
-        MATERIEL_ITEM, ProductionScalingConfig, UNLIMITED_CAPACITY, Vehicle,
-        is_model_only_item,
+        ItemKind, MATERIEL_ITEM, ProductionScalingConfig, SupplyClass,
+        UNLIMITED_CAPACITY, Vehicle, classify_item, is_model_only_item,
     },
     db::group::GroupId,
     db::objective::{ObjectiveId, ObjectiveKind},
@@ -35,9 +35,10 @@ use bfprotocols::{
 use chrono::{Duration, prelude::*};
 use compact_str::{CompactString, format_compact};
 use dcso3::{
-    MizLua, String, Vector2,
+    LuaVec2, MizLua, String, Vector2,
     airbase::Airbase,
     coalition::Side,
+    land::Land,
     object::DcsObject,
     perf::record_perf,
     warehouse::{self, LiquidType},
@@ -533,6 +534,32 @@ fn convoy_stalled(
     pos: Vector2,
     now: DateTime<Utc>,
 ) -> bool {
+    convoy_stalled_for(anchor, moved_at, pos, now, STALL_SECS)
+}
+
+/// A ship that hasn't moved `STALL_MOVE_M` in this long is aground. Longer
+/// than a road convoy's: ships are slow to get under way.
+const SEA_STALL_SECS: i64 = 600;
+/// A ship stuck this close to its anchorage unloads there.
+const SEA_STALL_ARRIVED_M: f64 = 3_000.;
+
+/// What becomes of a ship stuck `left` metres from its anchorage.
+fn sea_stall_end(left: f64) -> TransportEnd {
+    if left <= SEA_STALL_ARRIVED_M {
+        TransportEnd::Delivered
+    } else {
+        TransportEnd::Returned
+    }
+}
+
+/// `convoy_stalled` with its own quiet time.
+fn convoy_stalled_for(
+    anchor: &mut Option<Vector2>,
+    moved_at: &mut Option<DateTime<Utc>>,
+    pos: Vector2,
+    now: DateTime<Utc>,
+    secs: i64,
+) -> bool {
     let from = *anchor.get_or_insert(pos);
     let since = *moved_at.get_or_insert(now);
     if (pos - from).norm() >= STALL_MOVE_M {
@@ -540,7 +567,7 @@ fn convoy_stalled(
         *moved_at = Some(now);
         false
     } else {
-        now - since >= Duration::seconds(STALL_SECS)
+        now - since >= Duration::seconds(secs)
     }
 }
 
@@ -875,6 +902,18 @@ pub struct SeaLogisticsRoute {
     pub side: Side,
     pub last_pos: Vector2,
     pub last_check: DateTime<Utc>,
+    /// The sea lane it sails, in open water, ending at the anchorage it
+    /// unloads at. Empty for a run to a carrier, which unloads at the
+    /// carrier.
+    #[serde(default)]
+    pub path: Vec<Vector2>,
+    /// Where the lead ship last made real progress, and when (see
+    /// `convoy_stalled`): a ship run aground is called off instead of
+    /// sitting there until `max_transit_minutes`.
+    #[serde(default)]
+    pub stall_anchor: Option<Vector2>,
+    #[serde(default)]
+    pub stall_since: Option<DateTime<Utc>>,
 }
 
 impl SeaLogisticsRoute {
@@ -1010,6 +1049,38 @@ pub struct HeloMission {
     /// no fuel in it starts nothing.
     #[serde(default)]
     pub ground_fuel: Option<f32>,
+    /// Since when it has hung in a low hover inside the destination zone
+    /// without touching down (see `hover_delivery`).
+    #[serde(skip)]
+    pub low_hover_since: Option<DateTime<Utc>>,
+}
+
+/// Lowest a hovering helo counts as down at its destination, metres above
+/// the ground, and slowest, metres a second.
+const HOVER_DELIVERY_AGL_M: f64 = 15.;
+const HOVER_DELIVERY_SPEED_MPS: f64 = 3.;
+/// How long such a hover has to last.
+const HOVER_DELIVERY_SECS: i64 = 45;
+
+/// Whether a helo `agl` metres up moving at `speed` inside its destination
+/// zone has hovered there long enough to count as delivered, tracking when
+/// that hover began in `since`. The AI often won't put a helicopter down at
+/// a tight spot (a field FARP, a clearing in the trees) and hangs there
+/// instead, a few metres up, until it gives up and flies home: what it
+/// carries is handed over from the hover, as a sling load or a fast rope
+/// would be.
+fn hover_delivery(
+    since: &mut Option<DateTime<Utc>>,
+    agl: f64,
+    speed: f64,
+    now: DateTime<Utc>,
+) -> bool {
+    if agl > HOVER_DELIVERY_AGL_M || speed > HOVER_DELIVERY_SPEED_MPS {
+        *since = None;
+        return false;
+    }
+    let t = *since.get_or_insert(now);
+    now - t >= chrono::Duration::seconds(HOVER_DELIVERY_SECS)
 }
 
 /// How long a helo mission may sit on the ground at its launch field before
@@ -1065,11 +1136,41 @@ impl HeloMission {
                         } else if self.airborne_at.is_none() {
                             self.ground_fuel = unit.get_fuel().ok();
                         }
+                        let dist = (self.last_pos - destination_pos).norm();
                         if !in_air {
-                            let dist = (self.last_pos - destination_pos).norm();
                             if dist <= landing_radius {
                                 self.state = HeloMissionState::Delivered;
                             }
+                        } else if dist <= landing_radius
+                            && self.airborne_at.is_some()
+                            && let (Ok(p), Ok(v), Ok(land)) = (
+                                unit.get_point(),
+                                unit.get_velocity(),
+                                dcso3::land::Land::singleton(lua),
+                            )
+                        {
+                            let ground = land
+                                .get_height(dcso3::LuaVec2(Vector2::new(p.x, p.z)))
+                                .unwrap_or(p.y);
+                            let speed = Vector2::new(v.x, v.z).norm();
+                            if hover_delivery(
+                                &mut self.low_hover_since,
+                                p.y - ground,
+                                speed,
+                                now,
+                            ) {
+                                info!(
+                                    "[HELO_MISSION] {} hovering {:.0}m up {:.0}m from its destination \
+                                     for {}s without landing, delivering from the hover",
+                                    self.id,
+                                    p.y - ground,
+                                    dist,
+                                    HOVER_DELIVERY_SECS
+                                );
+                                self.state = HeloMissionState::Delivered;
+                            }
+                        } else {
+                            self.low_hover_since = None;
                         }
                     }
                     self.state
@@ -1669,13 +1770,85 @@ fn reconcile_warehouse(
     Ok(())
 }
 
+/// What one supply-crate delivery moves: the classes the crate carries and
+/// how much of each item. Built by `Db::supply_crate_load` from the crate's
+/// name; `everything` is the admin/action transfer, which moves it all.
+#[derive(Debug, Clone)]
+pub(crate) struct Carries {
+    classes: SmallVec<[SupplyClass; 4]>,
+    /// Percent of each item, in place of `supply_transfer_size`.
+    pub(crate) size: Option<u8>,
+    /// "air-to-air missiles", for messages.
+    pub(crate) label: std::string::String,
+}
+
+impl Carries {
+    pub(crate) fn everything() -> Self {
+        Self::of(&[SupplyClass::Everything], None)
+    }
+
+    pub(crate) fn of(classes: &[SupplyClass], size: Option<u8>) -> Self {
+        let v: Vec<&str> = classes.iter().map(|c| c.label()).collect();
+        let label = match v.as_slice() {
+            [] => "nothing".into(),
+            [one] => (*one).into(),
+            [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        };
+        Carries { classes: classes.iter().copied().collect(), size, label }
+    }
+
+    /// Does it carry any liquid?
+    pub(crate) fn fuel(&self) -> bool {
+        self.classes.iter().any(|c| c.carries(ItemKind::Fuel))
+    }
+
+    /// Does it carry this equipment item? `ws3` is `Ephemeral::missile_ws3`.
+    pub(crate) fn item(&self, ws3: &FxHashMap<String, i64>, name: &str) -> bool {
+        let kind = classify_item(name, false, ws3.get(name).copied());
+        self.classes.iter().any(|c| c.carries(kind))
+    }
+}
+
+impl Db {
+    /// The load a base-supply crate named `name` carries for `side`, or None
+    /// if it isn't one. The old fuel crate carries fuel and the old weapons
+    /// crate everything but fuel -- what their names always said, and what
+    /// the C-130 already did with them.
+    pub(crate) fn supply_crate_load(&self, side: Side, name: &str) -> Option<Carries> {
+        let w = self.ephemeral.cfg.warehouse.as_ref()?;
+        if let Some(sc) = w
+            .supply_crates
+            .get(&side)
+            .and_then(|l| l.iter().find(|s| s.crate_def.name.as_str() == name))
+        {
+            return Some(Carries::of(&sc.carries, sc.transfer_size));
+        }
+        if w.supply_transfer_fuel_crate
+            .get(&side)
+            .is_some_and(|c| c.name.as_str() == name)
+        {
+            return Some(Carries::of(&[SupplyClass::Fuel], None));
+        }
+        if w.supply_transfer_weapons_crate
+            .get(&side)
+            .is_some_and(|c| c.name.as_str() == name)
+        {
+            return Some(Carries::of(&[SupplyClass::Equipment], None));
+        }
+        None
+    }
+}
+
 /// Write every weapon in the DCS warehouse resource map to the log, once per
 /// mission load, with its wsType. Warehouse items (Fat Cow stock, supply
 /// sources) are named by these strings, and there is no other way to look
 /// them up -- gun ammunition (`weapons.shells.*`) and door guns / gun pods
 /// (`weapons.gunmounts.*`) are not declared anywhere readable in the DCS
 /// install. Aircraft and vehicles are left out; they are listed elsewhere.
-fn log_resource_map(lua: MizLua) -> Result<()> {
+///
+/// Returns wsType level 3 of every missile (`weapons.missiles.*`), which the
+/// split supply crates use to tell air-to-air from air-to-ground.
+fn log_resource_map(lua: MizLua) -> Result<FxHashMap<String, i64>> {
     let map =
         warehouse::Warehouse::get_resource_map(lua).context("getting resource map")?;
     let mut weapons: Vec<(String, [i64; 4])> = vec![];
@@ -1687,10 +1860,14 @@ fn log_resource_map(lua: MizLua) -> Result<()> {
     })?;
     weapons.sort();
     info!("[RESOURCE_MAP] {} weapon items in the warehouse resource map", weapons.len());
+    let mut missiles = FxHashMap::default();
     for (name, [a, b, c, d]) in &weapons {
         info!("[RESOURCE_MAP] {name} wsType={{{a},{b},{c},{d}}}");
+        if name.starts_with("weapons.missiles.") {
+            missiles.insert(name.clone(), *c);
+        }
     }
-    Ok(())
+    Ok(missiles)
 }
 
 fn get_supplier(lua: MizLua, template: String) -> Result<warehouse::Warehouse> {
@@ -1698,6 +1875,290 @@ fn get_supplier(lua: MizLua, template: String) -> Result<warehouse::Warehouse> {
         .with_context(|| format_compact!("getting airbase {}", template))?
         .get_warehouse()
         .context("getting warehouse")
+}
+
+/// The route of a ship group sailing `path` at `speed_kph`: the first point
+/// is where it is (or starts), the rest are sailed in order.
+pub(crate) fn ship_route(
+    path: &[Vector2],
+    speed_kph: f64,
+) -> Vec<dcso3::controller::MissionPoint> {
+    use dcso3::controller::{
+        ActionTyp, AltType, MissionPoint, PointType, Task, VehicleFormation,
+    };
+    let speed = speed_kph / 3.6;
+    path.iter()
+        .enumerate()
+        .map(|(i, p)| MissionPoint {
+            action: Some(ActionTyp::Ground(VehicleFormation::Vee)),
+            airdrome_id: None,
+            helipad: None,
+            typ: PointType::TurningPoint,
+            link_unit: None,
+            pos: LuaVec2(*p),
+            alt: 0.,
+            alt_typ: Some(AltType::BARO),
+            time_re_fu_ar: None,
+            eta: (i == 0).then_some(dcso3::Time(0.)),
+            eta_locked: (i == 0).then_some(true),
+            speed,
+            speed_locked: (i == 0).then_some(true),
+            name: None,
+            task: Box::new(Task::ComboTask(vec![])),
+        })
+        .collect()
+}
+
+/// `lane` as ships `reach` metres from their group's centre can sail it
+/// (see `plan_sea_path`), with a warning naming `what` for every change.
+fn water_path(lua: MizLua, lane: &[Vector2], reach: f64, what: &str) -> Vec<Vector2> {
+    let Ok(land) = Land::singleton(lua) else {
+        return lane.to_vec();
+    };
+    let water = |p: Vector2| {
+        matches!(land.get_surface_type(LuaVec2(p)), Ok(dcso3::land::SurfaceType::Water))
+    };
+    plan_sea_path(&snap_to_water(lane, water, what), reach, &water, what)
+}
+
+/// Least clearance from the shore a ship route keeps, even for a single
+/// ship. DCS ships steam straight at their waypoint and don't steer round
+/// land: a lane that skims the coast, or a point moved just off the beach,
+/// put convoys aground.
+const SEA_SHORE_CLEARANCE_M: f64 = 500.;
+/// How far a route checks along a leg between samples.
+const SEA_LEG_STEP_M: f64 = 400.;
+/// Most detour points added to one lane.
+const SEA_MAX_DETOURS: usize = 8;
+
+/// Open water at `p` with room round it (`room`, see `formation_room`).
+fn sea_clear(p: Vector2, room: &[Vector2], water: &impl Fn(Vector2) -> bool) -> bool {
+    water(p) && room.iter().all(|o| water(p + o * 1.2))
+}
+
+/// Where the leg `a`-`b` first comes too close to land for `room`, checked
+/// every `SEA_LEG_STEP_M` after `a`, or `None` if it is clear all the way.
+fn leg_aground(
+    a: Vector2,
+    b: Vector2,
+    room: &[Vector2],
+    water: &impl Fn(Vector2) -> bool,
+) -> Option<Vector2> {
+    let len = (b - a).norm();
+    if len < 1. {
+        return None;
+    }
+    let dir = (b - a) / len;
+    let mut d = SEA_LEG_STEP_M.min(len);
+    loop {
+        let p = a + dir * d;
+        if !sea_clear(p, room, water) {
+            return Some(p);
+        }
+        if d >= len {
+            return None;
+        }
+        d = (d + SEA_LEG_STEP_M).min(len);
+    }
+}
+
+/// A sea lane ships can actually sail. Every point after the first is moved
+/// out to where the whole formation (`reach` metres round its centre, at
+/// least `SEA_SHORE_CLEARANCE_M`) has open water; the first is the ship
+/// start's (`ship_start`). A leg that runs over a headland or along the
+/// beach gets a detour point offshore, abeam of where it hits, on the side
+/// that clears it. A leg no detour within 20 km fixes is left as it is,
+/// with a warning.
+fn plan_sea_path(
+    lane: &[Vector2],
+    reach: f64,
+    water: &impl Fn(Vector2) -> bool,
+    what: &str,
+) -> Vec<Vector2> {
+    let room = formation_room(reach.max(SEA_SHORE_CLEARANCE_M));
+    let mut pts: Vec<Vector2> = lane
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            if i == 0 || sea_clear(*p, &room, water) {
+                return *p;
+            }
+            match super::objective::sea_spot(*p, &room, water) {
+                Some(q) => {
+                    warn!(
+                        "[SEA_LANE] {what}: ({:.0}, {:.0}) is too close to land, sailing via ({:.0}, {:.0})",
+                        p.x, p.y, q.x, q.y
+                    );
+                    q
+                }
+                None => *p,
+            }
+        })
+        .collect();
+    let mut detours = 0;
+    let mut i = 0;
+    while i + 1 < pts.len() {
+        let (a, b) = (pts[i], pts[i + 1]);
+        let Some(hit) = leg_aground(a, b, &room, water) else {
+            i += 1;
+            continue;
+        };
+        if detours >= SEA_MAX_DETOURS {
+            warn!(
+                "[SEA_LANE] {what}: the leg to ({:.0}, {:.0}) runs aground at ({:.0}, {:.0}); out of detours",
+                b.x, b.y, hit.x, hit.y
+            );
+            i += 1;
+            continue;
+        }
+        let dir = (b - a).normalize();
+        let abeam = Vector2::new(-dir.y, dir.x);
+        // Abeam of the grounding, nearest first, either side: one that
+        // reaches both ends cleanly is best; else one the run to it clears,
+        // and the rest of the leg is looked at again from there.
+        let mut partial = None;
+        let mut full = None;
+        'search: for k in 1..=10 {
+            let off = k as f64 * 2_000.;
+            for q in [hit + abeam * off, hit - abeam * off] {
+                if !sea_clear(q, &room, water)
+                    || leg_aground(a, q, &room, water).is_some()
+                {
+                    continue;
+                }
+                if leg_aground(q, b, &room, water).is_none() {
+                    full = Some(q);
+                    break 'search;
+                }
+                partial.get_or_insert(q);
+            }
+        }
+        match full.or(partial) {
+            Some(q) => {
+                warn!(
+                    "[SEA_LANE] {what}: the leg to ({:.0}, {:.0}) runs aground at ({:.0}, {:.0}), sailing round via ({:.0}, {:.0})",
+                    b.x, b.y, hit.x, hit.y, q.x, q.y
+                );
+                pts.insert(i + 1, q);
+                detours += 1;
+                i += 1;
+            }
+            None => {
+                warn!(
+                    "[SEA_LANE] {what}: the leg to ({:.0}, {:.0}) runs aground at ({:.0}, {:.0}) and no detour within 20 km clears it",
+                    b.x, b.y, hit.x, hit.y
+                );
+                i += 1;
+            }
+        }
+    }
+    pts
+}
+
+fn snap_to_water(
+    lane: &[Vector2],
+    water: impl Fn(Vector2) -> bool,
+    what: &str,
+) -> Vec<Vector2> {
+    lane.iter()
+        .map(|p| {
+            if water(*p) {
+                return *p;
+            }
+            match super::objective::sea_spot(*p, &[], &water) {
+                Some(q) => {
+                    warn!(
+                        "[SEA_LANE] {what}: ({:.0}, {:.0}) is on land, sailing via ({:.0}, {:.0})",
+                        p.x, p.y, q.x, q.y
+                    );
+                    q
+                }
+                None => *p,
+            }
+        })
+        .collect()
+}
+
+/// Eight points `reach` metres out around a formation's centre: whichever
+/// way the formation is turned, its ships stay inside them.
+fn formation_room(reach: f64) -> SmallVec<[Vector2; 8]> {
+    if reach <= 0. {
+        return smallvec![];
+    }
+    (0..8)
+        .map(|i| {
+            let a = i as f64 * std::f64::consts::TAU / 8.;
+            Vector2::new(a.cos(), a.sin()) * reach
+        })
+        .collect()
+}
+
+/// `p` if open water there has room for a formation (`room`, see
+/// `formation_room`), else the nearest spot that does (see `sea_spot`).
+fn put_to_sea(
+    p: Vector2,
+    room: &[Vector2],
+    water: impl Fn(Vector2) -> bool,
+) -> Option<Vector2> {
+    if water(p) && room.iter().all(|o| water(p + o * 1.2)) {
+        return Some(p);
+    }
+    super::objective::sea_spot(p, room, water)
+}
+
+/// How far ship group `template`'s ships sit from its centre, where AtPos
+/// puts it.
+fn template_reach(
+    spctx: &crate::spawnctx::SpawnCtx,
+    idx: &dcso3::env::miz::MizIndex,
+    side: Side,
+    template: &str,
+) -> f64 {
+    spctx
+        .get_template_ref(idx, dcso3::env::miz::GroupKind::Any, side, template)
+        .and_then(|t| {
+            let ps: SmallVec<[Vector2; 8]> = t
+                .group
+                .units()?
+                .into_iter()
+                .filter_map(|u| u.ok().and_then(|u| u.pos().ok()))
+                .collect();
+            let c = dcso3::centroid2d(ps.iter().copied());
+            Ok(ps.iter().map(|q| (q - c).norm()).fold(0., f64::max))
+        })
+        .unwrap_or(0.)
+}
+
+/// Where ship group `template` puts to sea near `p` (see `put_to_sea`). A
+/// naval base's own position is usually ashore, and a convoy started there
+/// failed with "you can't spawn this unit on land".
+fn ship_start(
+    lua: MizLua,
+    spctx: &crate::spawnctx::SpawnCtx,
+    idx: &dcso3::env::miz::MizIndex,
+    side: Side,
+    template: &str,
+    p: Vector2,
+    what: &str,
+) -> Vector2 {
+    let Ok(land) = Land::singleton(lua) else {
+        return p;
+    };
+    let water = |q: Vector2| {
+        matches!(land.get_surface_type(LuaVec2(q)), Ok(dcso3::land::SurfaceType::Water))
+    };
+    let reach = template_reach(spctx, idx, side, template);
+    match put_to_sea(p, &formation_room(reach), water) {
+        Some(q) => q,
+        None => {
+            warn!(
+                "[SEA_LANE] {what}: no open water with room for {template} within 30 km of \
+                 ({:.0}, {:.0})",
+                p.x, p.y
+            );
+            p
+        }
+    }
 }
 
 /// Shortest distance from `p` to the segment `a`-`b`. Used to decide whether
@@ -2133,8 +2594,13 @@ impl Db {
         for (liq, _) in &obj.warehouse.liquids {
             warehouse.set_liquid_amount(*liq, 0).context("emptying fat cow")?;
         }
-        let pad = match &obj.kind {
-            ObjectiveKind::Farp { pad_template, .. } => pad_template.clone(),
+        let pad: String = match &obj.kind {
+            ObjectiveKind::Farp { pad_template, mobile: true, .. } => {
+                pad_template.clone()
+            }
+            ObjectiveKind::Farp { .. } => {
+                crate::spawnctx::farp_pad_name(&obj.name, obj.id.inner()).into()
+            }
             _ => bail!("not a farp"),
         };
         Airbase::get_by_name(lua, pad.clone())
@@ -2144,10 +2610,12 @@ impl Db {
     }
 
     pub(super) fn init_warehouses(&mut self, lua: MizLua) -> Result<()> {
-        if let Err(e) = log_resource_map(lua) {
-            warn!("[RESOURCE_MAP] could not list the resource map: {e:?}");
+        match log_resource_map(lua) {
+            Ok(missiles) => self.ephemeral.missile_ws3 = missiles,
+            Err(e) => warn!("[RESOURCE_MAP] could not list the resource map: {e:?}"),
         }
         self.init_resource_map(lua).context("initializing resource map")?;
+        self.check_sea_lanes(lua);
         let cfg = &self.ephemeral.cfg;
         info!(
             "[WAREHOUSE] Checking warehouse config: exists = {}",
@@ -2336,6 +2804,7 @@ impl Db {
 
     pub(super) fn setup_warehouses_after_load(&mut self, lua: MizLua) -> Result<()> {
         self.init_resource_map(lua).context("initializing resource map")?;
+        self.check_sea_lanes(lua);
         let whcfg = match self.ephemeral.cfg.warehouse.as_ref() {
             Some(cfg) => cfg,
             None => return Ok(()),
@@ -2415,6 +2884,25 @@ impl Db {
                             }
                         }
                         hit.map(|(oid, _)| *oid)
+                    })
+                    .or_else(|| {
+                        // An airfield whose reference point is outside its own
+                        // objective's zone (a zone drawn round the runways of a
+                        // field whose ATC point is out by the apron; H3, found
+                        // by the load test on 9 November 2026) still belongs to
+                        // the airbase objective of the same name, as long as no
+                        // other airbase has taken it.
+                        self.persisted
+                            .objectives_by_name
+                            .get(&name)
+                            .copied()
+                            .filter(|oid| {
+                                self.persisted
+                                    .objectives
+                                    .get(oid)
+                                    .is_some_and(|o| matches!(o.kind, ObjectiveKind::Airbase))
+                                    && !self.ephemeral.airbase_by_oid.contains_key(oid)
+                            })
                     });
                     let w = airbase
                         .get_warehouse()
@@ -4457,7 +4945,37 @@ impl Db {
                                 continue;
                             }
                         };
-                        if route.check_delivery(dest_pos, delivery_distance) {
+                        let unload_at = route.path.last().copied().unwrap_or(dest_pos);
+                        let stalled = convoy_stalled_for(
+                            &mut route.stall_anchor,
+                            &mut route.stall_since,
+                            route.last_pos,
+                            ts,
+                            SEA_STALL_SECS,
+                        );
+                        let left = (route.last_pos - unload_at).norm();
+                        if stalled && left > delivery_distance {
+                            // Aground (or wedged against another ship) short
+                            // of the anchorage. Close enough to unload counts
+                            // as there; otherwise the load goes home now, not
+                            // after max_transit_minutes.
+                            let end = sea_stall_end(left);
+                            warn!(
+                                "[SEA_LANE] sea route {} stuck {:.1} km short of its anchorage at ({:.0}, {:.0}), {}",
+                                route.id,
+                                left / 1000.,
+                                route.last_pos.x,
+                                route.last_pos.y,
+                                if end == TransportEnd::Delivered {
+                                    "close enough, unloading"
+                                } else {
+                                    "returning its load"
+                                }
+                            );
+                            finished.push((route_id.clone(), side, gid, end));
+                            continue;
+                        }
+                        if route.check_delivery(unload_at, delivery_distance) {
                             let dest_name = self
                                 .persisted
                                 .objectives
@@ -5823,7 +6341,17 @@ impl Db {
                 &[],
             ),
         };
-        let land_pos = smart.as_ref().map(|s| s.land_pos).unwrap_or(dest_pos);
+        // A FARP gets its own landing spot even with threat avoidance off:
+        // the zone centre is the pad, ringed by the FARP's own tent, ammo
+        // and fuel.
+        let land_pos = smart
+            .as_ref()
+            .map(|s| s.land_pos)
+            .or_else(|| match &to {
+                Some(_) => None,
+                None => self.farp_land_pos(&land, &destination),
+            })
+            .unwrap_or(dest_pos);
 
         // Terrain elevation at the destination: a Land waypoint's altitude is
         // the ground it lands on, not sea level.
@@ -5975,6 +6503,7 @@ impl Db {
             launch_pos: Some(launch_pos),
             airborne_at: None,
             ground_fuel: None,
+            low_hover_since: None,
         };
         info!(
             "[HELO_MISSION] {} dispatched from {} to {}",
@@ -6015,6 +6544,13 @@ impl Db {
         let dest_obj = objective!(self, &destination)?;
         if dest_obj.owner() == side && !dest_obj.captureable() {
             bail!("{} is already yours and isn't under threat", dest_obj.name);
+        }
+        let efforts = self.capture_efforts_toward(side, destination);
+        if !super::ground_insertion::effort_room(efforts, cfg.max_efforts_per_objective) {
+            bail!(
+                "{} already has {efforts} troop insertion(s) on the way, wait for one to land",
+                dest_obj.name
+            );
         }
         let dest_pos = dest_obj.pos();
         let origin = self
@@ -6525,6 +7061,7 @@ impl Db {
         destination: ObjectiveId,
         cargo_type: ConvoyCargoType,
         transfers: Vec<Transfer>,
+        lane: Option<&[Vector2]>,
         now: DateTime<Utc>,
     ) -> Result<Option<CompactString>> {
         let cfg = match &self.ephemeral.cfg.warehouse {
@@ -6564,10 +7101,6 @@ impl Db {
         );
         self.ephemeral.sea_route_counter += 1;
 
-        let delta = dest_pos - origin_pos;
-        let heading = delta.y.atan2(delta.x);
-        let speed_mps = speed_kph / 3.6;
-
         use crate::db::group::DeployKind;
         use crate::spawnctx::{SpawnCtx, SpawnLoc};
         use dcso3::LuaVec2;
@@ -6581,12 +7114,35 @@ impl Db {
         let miz = Miz::singleton(lua)?;
         let idx = miz.index()?;
 
+        // A lane is sailed point by point, every point in open water; a run
+        // to a carrier goes straight from the naval base. Either way the
+        // ships put to sea where there is water for all of them: the naval
+        // base itself is usually ashore.
+        let what = format!("{origin_name} -> {dest_name}");
+        let first = lane.and_then(|l| l.first().copied()).unwrap_or(origin_pos);
+        let start = ship_start(lua, &spawn_ctx, &idx, side, &ship_template, first, &what);
+        let reach = template_reach(&spawn_ctx, &idx, side, &ship_template);
+        let path: Vec<Vector2> = match lane {
+            Some(lane) if !lane.is_empty() => {
+                let mut lane = lane.to_vec();
+                lane[0] = start;
+                water_path(lua, &lane, reach, &what)
+            }
+            _ => vec![],
+        };
+        let first_leg = match path.as_slice() {
+            [_, b, ..] => *b - start,
+            _ => dest_pos - start,
+        };
+        let heading = first_leg.y.atan2(first_leg.x);
+        let speed_mps = speed_kph / 3.6;
+
         let group_id = self.add_group(
             &spawn_ctx,
             &idx,
             side,
             SpawnLoc::AtPos {
-                pos: origin_pos,
+                pos: start,
                 offset_direction: Vector2::new(0., 0.),
                 group_heading: heading,
             },
@@ -6595,54 +7151,49 @@ impl Db {
             BitFlags::empty(),
         )?;
 
-        let route_points = vec![
-            MissionPoint {
-                action: Some(ActionTyp::Ground(VehicleFormation::Vee)),
-                airdrome_id: None,
-                helipad: None,
-                typ: PointType::TurningPoint,
-                link_unit: None,
-                pos: LuaVec2(origin_pos),
-                alt: 0.,
-                alt_typ: Some(AltType::BARO),
-                time_re_fu_ar: None,
-                eta: Some(dcso3::Time(0.)),
-                eta_locked: Some(true),
-                speed: speed_mps,
-                speed_locked: Some(true),
-                name: None,
-                task: Box::new(Task::ComboTask(vec![])),
-            },
-            MissionPoint {
-                action: Some(ActionTyp::Ground(VehicleFormation::Vee)),
-                airdrome_id: None,
-                helipad: None,
-                typ: PointType::TurningPoint,
-                link_unit: None,
-                pos: LuaVec2(dest_pos),
-                alt: 0.,
-                alt_typ: Some(AltType::BARO),
-                time_re_fu_ar: None,
-                eta: None,
-                eta_locked: None,
-                speed: speed_mps,
-                speed_locked: None,
-                name: None,
-                task: Box::new(Task::ComboTask(vec![])),
-            },
-        ];
+        let point = |pos: Vector2, first: bool| MissionPoint {
+            action: Some(ActionTyp::Ground(VehicleFormation::Vee)),
+            airdrome_id: None,
+            helipad: None,
+            typ: PointType::TurningPoint,
+            link_unit: None,
+            pos: LuaVec2(pos),
+            alt: 0.,
+            alt_typ: Some(AltType::BARO),
+            time_re_fu_ar: None,
+            eta: first.then_some(dcso3::Time(0.)),
+            eta_locked: first.then_some(true),
+            speed: speed_mps,
+            speed_locked: first.then_some(true),
+            name: None,
+            task: Box::new(Task::ComboTask(vec![])),
+        };
+        let route_points: Vec<MissionPoint> = if path.is_empty() {
+            vec![point(start, true), point(dest_pos, false)]
+        } else {
+            path.iter().enumerate().map(|(i, p)| point(*p, i == 0)).collect()
+        };
 
-        {
+        let spawned = {
             let mut perf = Perf::get_mut();
             let perf = Arc::make_mut(&mut perf.inner);
-            self.ephemeral.spawn_group(
-                perf,
-                &self.persisted,
-                &idx,
-                &spawn_ctx,
-                group!(self, group_id)?,
-                route_points,
-            )?;
+            group!(self, group_id).and_then(|group| {
+                self.ephemeral.spawn_group(
+                    perf,
+                    &self.persisted,
+                    &idx,
+                    &spawn_ctx,
+                    group,
+                    route_points,
+                )
+            })
+        };
+        if let Err(e) = spawned {
+            // don't leave a ship group in the db that DCS never got
+            if let Err(de) = self.delete_group(&group_id) {
+                error!("{what}: could not remove an unspawned ship group: {de:?}");
+            }
+            return Err(e);
         }
 
         let route = SeaLogisticsRoute {
@@ -6655,8 +7206,11 @@ impl Db {
             spawn_time: now,
             state: LogiRouteState::InTransit,
             side,
-            last_pos: origin_pos,
+            last_pos: start,
             last_check: now,
+            path,
+            stall_anchor: None,
+            stall_since: None,
         };
 
         self.ephemeral.active_sea_routes.insert(route_id.clone(), route);
@@ -6671,6 +7225,165 @@ impl Db {
         );
 
         Ok(Some(route_id))
+    }
+
+    /// Put ship group `template` to sea for `side` at the start of `path`
+    /// (every point moved to open water first), sailing the path at
+    /// `speed_kph`. Session scoped (`EventSpawn`): a restart drops it. Returns
+    /// the group and the path it was given.
+    pub(crate) fn spawn_ships_on_path(
+        &mut self,
+        lua: MizLua,
+        idx: &dcso3::env::miz::MizIndex,
+        side: Side,
+        template: &str,
+        origin: ObjectiveId,
+        path: &[Vector2],
+        speed_kph: f64,
+        what: &str,
+    ) -> Result<(GroupId, Vec<Vector2>)> {
+        use crate::db::group::DeployKind;
+        use crate::spawnctx::{SpawnCtx, SpawnLoc};
+        use bfprotocols::cfg::UnitTag;
+        if path.len() < 2 {
+            bail!("{what}: a ship route needs two points")
+        }
+        let spctx = SpawnCtx::new(lua)?;
+        let start = ship_start(lua, &spctx, idx, side, template, path[0], what);
+        let mut path = path.to_vec();
+        path[0] = start;
+        let path =
+            water_path(lua, &path, template_reach(&spctx, idx, side, template), what);
+        let leg = path[1] - start;
+        let gid = self.add_group(
+            &spctx,
+            idx,
+            side,
+            SpawnLoc::AtPos {
+                pos: start,
+                offset_direction: Vector2::new(0., 0.),
+                group_heading: leg.y.atan2(leg.x),
+            },
+            template,
+            DeployKind::Objective { origin },
+            UnitTag::EventSpawn.into(),
+        )?;
+        let spawned = {
+            let mut perf = Perf::get_mut();
+            let perf = Arc::make_mut(&mut perf.inner);
+            group!(self, gid).and_then(|group| {
+                self.ephemeral.spawn_group(
+                    perf,
+                    &self.persisted,
+                    idx,
+                    &spctx,
+                    group,
+                    ship_route(&path, speed_kph),
+                )
+            })
+        };
+        if let Err(e) = spawned {
+            if let Err(de) = self.delete_group(&gid) {
+                error!("{what}: could not remove an unspawned ship group: {de:?}");
+            }
+            return Err(e);
+        }
+        Ok((gid, path))
+    }
+
+    /// The configured sea lanes that can sail right now, by (naval base,
+    /// destination): the base is a naval base, and both ends belong to the
+    /// same side. Paths are in DCS x/y metres.
+    pub(super) fn live_sea_lanes(
+        &self,
+    ) -> FxHashMap<(ObjectiveId, ObjectiveId), Vec<Vector2>> {
+        let mut out = FxHashMap::default();
+        let Some(sea) =
+            self.ephemeral.cfg.warehouse.as_ref().and_then(|w| w.sea_logistics.as_ref())
+        else {
+            return out;
+        };
+        let by_name = |name: &str| {
+            self.persisted
+                .objectives
+                .into_iter()
+                .find(|(_, o)| o.name.as_str() == name)
+                .map(|(id, o)| (*id, o))
+        };
+        for lane in &sea.lanes {
+            let (Some((from, nb)), Some((to, dest))) =
+                (by_name(lane.from.as_str()), by_name(lane.to.as_str()))
+            else {
+                continue;
+            };
+            if nb.kind.is_naval_base()
+                && nb.owner != Side::Neutral
+                && dest.owner == nb.owner
+            {
+                out.insert(
+                    (from, to),
+                    lane.path.iter().map(|(x, y)| Vector2::new(*x, *y)).collect(),
+                );
+            }
+        }
+        out
+    }
+
+    /// Say at load what is wrong with the sea lanes, rather than leaving a
+    /// convoy that never sails to be puzzled over.
+    pub(super) fn check_sea_lanes(&self, lua: MizLua) {
+        let Some(sea) =
+            self.ephemeral.cfg.warehouse.as_ref().and_then(|w| w.sea_logistics.as_ref())
+        else {
+            return;
+        };
+        if sea.lanes.is_empty() {
+            return;
+        }
+        let land = Land::singleton(lua).ok();
+        for lane in &sea.lanes {
+            let find = |name: &str| {
+                self.persisted
+                    .objectives
+                    .into_iter()
+                    .find(|(_, o)| o.name.as_str() == name)
+            };
+            match find(lane.from.as_str()) {
+                None => warn!(
+                    "[SEA_LANE] {} -> {}: there is no objective {}",
+                    lane.from, lane.to, lane.from
+                ),
+                Some((_, o)) if !o.kind.is_naval_base() => warn!(
+                    "[SEA_LANE] {} -> {}: {} is not a naval base, so nothing sails from it",
+                    lane.from, lane.to, lane.from
+                ),
+                Some(_) => (),
+            }
+            if find(lane.to.as_str()).is_none() {
+                warn!(
+                    "[SEA_LANE] {} -> {}: there is no objective {}",
+                    lane.from, lane.to, lane.to
+                );
+            }
+            if let Some(land) = land.as_ref() {
+                for (i, (x, y)) in lane.path.iter().enumerate() {
+                    let wet = matches!(
+                        land.get_surface_type(LuaVec2(Vector2::new(*x, *y))),
+                        Ok(dcso3::land::SurfaceType::Water)
+                    );
+                    if !wet {
+                        warn!(
+                            "[SEA_LANE] {} -> {}: point {} ({x:.0}, {y:.0}) is not open water; \
+                             convoys will be moved to the nearest water there",
+                            lane.from,
+                            lane.to,
+                            i + 1
+                        );
+                    }
+                }
+            }
+        }
+        info!("[SEA_LANE] {} sea lanes configured", sea.lanes.len());
     }
 
     pub fn deliver_supplies_from_logistics_hubs(
@@ -7495,6 +8208,9 @@ impl Db {
 
             // Second pass: filter destinations to carrier groups below threshold
             let mut naval_pairs: Vec<(ObjectiveId, ObjectiveId, Side)> = Vec::new();
+            // Sea lanes (naval convoys to coastal objectives) whose ends are
+            // both still in one side's hands, by (naval base, destination).
+            let lane_paths = self.live_sea_lanes();
             for (nb_id, side, dest_ids) in &naval_hubs {
                 for dest_id in dest_ids {
                     let dest = match self.persisted.objectives.get(dest_id) {
@@ -7514,6 +8230,20 @@ impl Db {
                     }
                     naval_pairs.push((*nb_id, *dest_id, *side));
                 }
+            }
+            for (nb_id, dest_id) in lane_paths.keys() {
+                let (Some(nb), Some(dest)) = (
+                    self.persisted.objectives.get(nb_id),
+                    self.persisted.objectives.get(dest_id),
+                ) else {
+                    continue;
+                };
+                if dest.supply >= sea_supply_threshold
+                    && dest.fuel >= sea_supply_threshold
+                {
+                    continue;
+                }
+                naval_pairs.push((*nb_id, *dest_id, nb.owner));
             }
 
             let mut sea_routes_to_spawn: Vec<RouteSpawnInfo> = Vec::new();
@@ -7630,6 +8360,9 @@ impl Db {
                     route_info.destination,
                     route_info.cargo_type,
                     route_info.transfers.clone(),
+                    lane_paths
+                        .get(&(route_info.origin, route_info.destination))
+                        .map(|p| p.as_slice()),
                     now,
                 ) {
                     Ok(Some(id)) => {
@@ -7955,16 +8688,22 @@ impl Db {
                     mun_weight += weight;
                 }
             }
-            let mut liq_sum = 0.;
-            let mut liq_weight = 0.;
+            // Fuel is the scarcest liquid the side produces, not the average:
+            // only jet fuel drains (aircraft burn it), so averaged with three
+            // full liquids an airfield with none left still read ~70% -- green
+            // on the F10 map, and below no alert, airlift or HQ resupply
+            // threshold, so nothing ever relieved it.
+            let mut fuel_min: Option<u8> = None;
             for (name, inv) in &obj.warehouse.liquids {
                 let Some(pct) = inv.percent() else { continue };
                 let weight = production
                     .and_then(|p| p.liquids.get(name))
                     .map(|q| *q as f64)
                     .unwrap_or(1.);
-                liq_sum += weight * pct as f64;
-                liq_weight += weight;
+                if weight <= 0. {
+                    continue;
+                }
+                fuel_min = Some(fuel_min.map_or(pct, |m| m.min(pct)));
             }
             let mean = |sum: f64, weight: f64| -> u8 {
                 if weight <= 0. {
@@ -7974,7 +8713,7 @@ impl Db {
                 }
             };
             obj.supply = mean(mun_sum, mun_weight);
-            obj.fuel = mean(liq_sum, liq_weight);
+            obj.fuel = fuel_min.unwrap_or(0).min(100);
             // A base with no airframe entries at all (a FOB, a logistics hub)
             // isn't short of aircraft -- it just doesn't operate any.
             obj.aircraft = if air_weight <= 0. { 100 } else { mean(air_sum, air_weight) };
@@ -8012,8 +8751,13 @@ impl Db {
         {
             return Ok(ab);
         }
-        let name = match &obj.kind {
-            ObjectiveKind::Farp { pad_template, .. } => pad_template.clone(),
+        let name: String = match &obj.kind {
+            ObjectiveKind::Farp { pad_template, mobile: true, .. } => {
+                pad_template.clone()
+            }
+            ObjectiveKind::Farp { .. } => {
+                crate::spawnctx::farp_pad_name(&obj.name, obj.id.inner()).into()
+            }
             _ => obj.name.clone(),
         };
         let obj_name = obj.name.clone();
@@ -8060,6 +8804,39 @@ impl Db {
         Ok((obj, warehouse))
     }
 
+    /// `oid`'s DCS warehouse, synced into the model, or `None` for an
+    /// objective that has no DCS airbase at all -- a naval base, most hubs, a
+    /// factory -- whose stock lives in the model alone. The logistics tick
+    /// already leaves those out of its warehouse sync (`warehouse_objectives`),
+    /// but supply crates and the F10 transfer insisted on a live airbase, so
+    /// nothing a player brought to or from a naval base ever arrived.
+    pub(super) fn sync_warehouse_if_any(
+        &mut self,
+        lua: MizLua,
+        oid: ObjectiveId,
+    ) -> Result<Option<warehouse::Warehouse>> {
+        objective!(self, oid)?;
+        if !self.ephemeral.airbase_by_oid.contains_key(&oid) {
+            return Ok(None);
+        }
+        self.sync_warehouse_to_objective(lua, oid).map(|(_, w)| Some(w))
+    }
+
+    /// Push `oid`'s model to the warehouse `sync_warehouse_if_any` returned
+    /// for it, if it has one.
+    pub(super) fn push_warehouse_if_any(
+        &mut self,
+        oid: ObjectiveId,
+        wh: Option<&warehouse::Warehouse>,
+    ) -> Result<()> {
+        if let Some(wh) = wh {
+            let obj = objective_mut!(self, oid)?;
+            sync_obj_to_warehouse(obj, wh)?;
+            mark_pushed(obj);
+        }
+        Ok(())
+    }
+
     pub fn sync_objective_to_warehouse(
         &mut self,
         lua: MizLua,
@@ -8076,31 +8853,34 @@ impl Db {
         Ok((obj, warehouse))
     }
 
+    /// Move `carries` from `from` to `to`. Returns how many item types moved;
+    /// 0 means the source had none of that load to spare or the destination
+    /// was already full of it.
     pub fn transfer_supplies(
         &mut self,
         lua: MizLua,
         from: ObjectiveId,
         to: ObjectiveId,
-    ) -> Result<()> {
+        carries: &Carries,
+    ) -> Result<usize> {
         if from == to {
             bail!("you can't transfer supplies to the same objective")
         }
-        let (size, transfer_size_percent) = match self.ephemeral.cfg.warehouse.as_ref() {
-            Some(whcfg) => {
-                (whcfg.supply_transfer_size as f32 / 100., whcfg.supply_transfer_size)
-            }
-            None => return Ok(()),
+        let transfer_size_percent = match self.ephemeral.cfg.warehouse.as_ref() {
+            Some(whcfg) => carries.size.unwrap_or(whcfg.supply_transfer_size),
+            None => return Ok(0),
         };
+        let size = transfer_size_percent as f32 / 100.;
+        let ws3 = self.ephemeral.missile_ws3.clone();
         let side = objective!(self, from)?.owner;
         if side != objective!(self, to)?.owner {
             bail!("can't transfer supply from an enemy objective")
         }
         let mut transfers: SmallVec<[Transfer; 128]> = smallvec![];
-        let (_, from_wh) = self
-            .sync_warehouse_to_objective(lua, from)
-            .context("syncing from objective")?;
-        let (_, to_wh) =
-            self.sync_warehouse_to_objective(lua, to).context("syncing to objective")?;
+        let from_wh =
+            self.sync_warehouse_if_any(lua, from).context("syncing from objective")?;
+        let to_wh =
+            self.sync_warehouse_if_any(lua, to).context("syncing to objective")?;
         let from_obj = objective!(self, from)?;
         let to_obj = objective!(self, to)?;
 
@@ -8134,6 +8914,10 @@ impl Db {
                     "[SUPPLY_TRANSFER] Skipping airframe: {} (stored: {})",
                     name, inv.stored
                 );
+                continue;
+            }
+            // Not part of this crate's load.
+            if !carries.item(&ws3, name.as_str()) {
                 continue;
             }
 
@@ -8197,8 +8981,10 @@ impl Db {
             }
         }
 
-        // Transfer all liquids (fuel)
-        for (name, inv) in &from_obj.warehouse.liquids {
+        // Liquids, if the crate carries fuel
+        let liquids =
+            if carries.fuel() { Some(&from_obj.warehouse.liquids) } else { None };
+        for (name, inv) in liquids.into_iter().flatten() {
             if inv.stored > 0 {
                 let needed = match to_obj.warehouse.liquids.get(name) {
                     // If destination doesn't have this liquid type, transfer based on source inventory
@@ -8222,16 +9008,15 @@ impl Db {
         }
 
         debug!("[SUPPLY_TRANSFER] Total transfers queued: {}", transfers.len());
+        let moved = transfers.len();
         for tr in transfers {
             self.execute_transfer(&tr)?;
         }
-        sync_obj_to_warehouse(objective!(self, from)?, &from_wh)?;
-        mark_pushed(objective_mut!(self, from)?);
-        sync_obj_to_warehouse(objective!(self, to)?, &to_wh)?;
-        mark_pushed(objective_mut!(self, to)?);
+        self.push_warehouse_if_any(from, from_wh.as_ref())?;
+        self.push_warehouse_if_any(to, to_wh.as_ref())?;
         self.update_supply_status().context("updating supply status")?;
         self.ephemeral.dirty();
-        Ok(())
+        Ok(moved)
     }
 
     /// Halt a factory's production for `pause` (a strike on it). Returns
@@ -8484,6 +9269,83 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_sea_lane_point_on_land_moves_to_open_water() {
+        // Coast along x = 0: land for x < 0, sea beyond.
+        let water = |p: Vector2| p.x > 0.;
+        let lane = [Vector2::new(5_000., 0.), Vector2::new(-2_000., 10_000.)];
+        let path = snap_to_water(&lane, water, "test");
+        assert_eq!(path[0], lane[0], "a point at sea stays put");
+        assert!(path[1].x > 0., "the one on land is moved offshore: {:?}", path[1]);
+        assert!((path[1] - lane[1]).norm() <= 6_000., "and not far: {:?}", path[1]);
+    }
+
+    #[test]
+    fn a_lane_over_a_headland_sails_round_it() {
+        // Sea everywhere but a headland: land for -4 < y < 4 km, x < 10 km.
+        let water = |p: Vector2| !(p.x < 10_000. && p.y.abs() < 4_000.);
+        // straight across the headland from south to north
+        let lane = [Vector2::new(0., -20_000.), Vector2::new(0., 20_000.)];
+        let path = plan_sea_path(&lane, 300., &water, "test");
+        assert!(path.len() > 2, "no detour: {path:?}");
+        let room = formation_room(SEA_SHORE_CLEARANCE_M);
+        for w in path.windows(2) {
+            assert_eq!(leg_aground(w[0], w[1], &room, &water), None, "{path:?}");
+        }
+        assert_eq!(path.first(), lane.first());
+        assert_eq!(path.last(), lane.last());
+    }
+
+    #[test]
+    fn a_lane_point_skimming_the_beach_moves_out() {
+        // Coast along x = 0, land for x < 0. The anchorage is 100 m off the
+        // beach: in water, but a 400 m formation would be aground.
+        let water = |p: Vector2| p.x > 0.;
+        let lane = [Vector2::new(10_000., 0.), Vector2::new(100., 20_000.)];
+        let path = plan_sea_path(&lane, 400., &water, "test");
+        let end = *path.last().unwrap();
+        assert!(end.x > 400. * 1.2, "anchorage still on the beach: {end:?}");
+        // a lane well out at sea is left alone
+        let open = [Vector2::new(10_000., 0.), Vector2::new(10_000., 30_000.)];
+        assert_eq!(plan_sea_path(&open, 400., &water, "test"), open.to_vec());
+    }
+
+    #[test]
+    fn a_ship_aground_is_called_off() {
+        let t0 = Utc::now();
+        let (mut anchor, mut since) = (None, None);
+        let p = Vector2::new(0., 0.);
+        assert!(!convoy_stalled_for(&mut anchor, &mut since, p, t0, SEA_STALL_SECS));
+        // five minutes stopped is not yet aground for a ship
+        let t5 = t0 + Duration::minutes(5);
+        assert!(!convoy_stalled_for(&mut anchor, &mut since, p, t5, SEA_STALL_SECS));
+        let t10 = t0 + Duration::minutes(10);
+        assert!(convoy_stalled_for(&mut anchor, &mut since, p, t10, SEA_STALL_SECS));
+        // stuck at the anchorage unloads; far short of it returns the load
+        assert!(sea_stall_end(2_000.) == TransportEnd::Delivered);
+        assert!(sea_stall_end(20_000.) == TransportEnd::Returned);
+    }
+
+    #[test]
+    fn a_convoy_puts_to_sea_with_room_for_every_ship() {
+        // Coast along x = 0: land for x < 0, sea beyond. The naval base is
+        // ashore, as Mersin's is; the convoy's ships sit up to 800 m out.
+        let water = |p: Vector2| p.x > 0.;
+        let room = formation_room(800.);
+        let base = Vector2::new(-1_000., 0.);
+        let start = put_to_sea(base, &room, water).expect("open sea nearby");
+        assert!(room.iter().all(|o| water(start + o)), "a ship ashore at {start:?}");
+        // At sea already, with room: stays put.
+        let off = Vector2::new(5_000., 0.);
+        assert_eq!(put_to_sea(off, &room, water), Some(off));
+        // In water but too close in for the escorts: moved out.
+        let shore = Vector2::new(300., 0.);
+        let p = put_to_sea(shore, &room, water).expect("open sea nearby");
+        assert!(p.x > 800., "escorts would be on the beach at {p:?}");
+        // A single ship needs only its own spot.
+        assert!(formation_room(0.).is_empty());
+    }
+
+    #[test]
     fn convoy_stall_needs_five_quiet_minutes() {
         let t0 = Utc::now();
         let (mut anchor, mut moved) = (None, None);
@@ -8654,7 +9516,26 @@ mod tests {
             launch_pos: Some(Vector2::new(0., 0.)),
             airborne_at: None,
             ground_fuel: fuel,
+            low_hover_since: None,
         }
+    }
+
+    #[test]
+    fn a_helo_hanging_low_over_a_farp_delivers() {
+        let t0 = Utc::now();
+        let s = |n: i64| t0 + chrono::Duration::seconds(n);
+        let mut since = None;
+        // 8 m up, barely moving, inside the zone: counts after 45 s
+        assert!(!hover_delivery(&mut since, 8., 1., s(0)));
+        assert!(!hover_delivery(&mut since, 8., 1., s(30)));
+        assert!(hover_delivery(&mut since, 8., 1., s(50)));
+        // climbing away or flying through resets it
+        let mut since = None;
+        assert!(!hover_delivery(&mut since, 8., 1., s(0)));
+        assert!(!hover_delivery(&mut since, 60., 1., s(30)));
+        assert!(!hover_delivery(&mut since, 8., 1., s(50)));
+        assert!(!hover_delivery(&mut since, 8., 20., s(60)));
+        assert!(since.is_none());
     }
 
     #[test]

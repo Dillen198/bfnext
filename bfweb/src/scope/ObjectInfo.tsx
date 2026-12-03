@@ -6,6 +6,7 @@ import { type Terrain } from "./dcs/terrain";
 import { type ObjectSettings } from "./objectSettings";
 import { type TacviewObject } from "./tacview";
 import { tagToString } from "./tacview/record/objectProperty";
+import { unitName } from "@shared/web/names";
 import {
   formatDDM,
   formatDMS,
@@ -101,7 +102,7 @@ export default function ObjectInfo(props: ObjectInfoProps): ReactElement {
       </div>
       <div className="flex flex-row p-2">
         <div className="flex flex-col">
-          <div>{object.name}</div>
+          <div title={object.name ?? undefined}>{unitName(object.name)}</div>
           <div>{object.pilot}</div>
           {(object.type?.includes("Air") ?? false) && (
             <>

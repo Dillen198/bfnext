@@ -85,6 +85,15 @@ export interface ServerInstance {
 export interface Objective {
   id: string
   owner: Side
+  /** The rest is there for the server pages' maps. */
+  name?: string
+  kind?: string
+  lat?: number
+  lon?: number
+  health?: number
+  supply?: number
+  fuel?: number
+  threatened?: boolean
 }
 
 /** `/api/online` also carries names and aircraft; the site only counts. */

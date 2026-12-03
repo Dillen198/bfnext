@@ -47,6 +47,7 @@ pub mod balance;
 pub mod battle;
 pub mod capture_report;
 pub mod cargo;
+pub mod carrier;
 pub mod combat;
 pub mod economy;
 pub mod emergency_repair;
@@ -57,6 +58,7 @@ pub mod formation;
 pub mod garrison;
 pub mod ghosts;
 pub mod ground_insertion;
+pub mod ground_move;
 pub mod group;
 pub mod helo_route;
 pub mod intel;
@@ -65,6 +67,7 @@ pub mod logistics;
 pub mod map_layer;
 pub mod markup;
 pub mod mizinit;
+pub mod nuclear;
 pub mod objective;
 pub mod persisted;
 pub mod player;
@@ -431,6 +434,9 @@ impl Db {
         db.ephemeral.set_cfg(miz, idx, cfg, to_bg)?;
         // the round's story changes to the action list (Cfg::story)
         db.story_sync_actions();
+        if !db.ephemeral.cfg.garrison.sam_relocate {
+            db.home_garrison_sams();
+        }
         db.load_veterans(path);
         // Restore the capture/last-stand timers that have to outlive a
         // restart (see Persisted::last_stand_state).

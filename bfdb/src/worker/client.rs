@@ -237,9 +237,9 @@ async fn session(
             Ok(Message::Text(t)) => match serde_json::from_str::<Msg>(t.as_str()) {
                 Ok(Msg::Reply { id, ok, err }) => peer.resolve(id, ok, err),
                 Ok(Msg::Req { id, op }) => {
-                    let (svc, peer) = (svc.clone(), peer.clone());
+                    let (svc, peer, link) = (svc.clone(), peer.clone(), link.clone());
                     tokio::spawn(async move {
-                        let r = answer(&svc, op).await;
+                        let r = answer(&svc, &link, op).await;
                         peer.reply(id, r);
                     });
                 }
@@ -292,24 +292,9 @@ fn start_services(svc: &Arc<Services>, link: &Arc<Link>) {
                 host.id.to_string(),
             );
             tokio::spawn(async move {
-                use crate::milatc::live::Frame;
                 loop {
                     match rx.recv().await {
-                        Ok(f) => match &*f {
-                            Frame::On { station, who, text } => link.send(&Msg::LiveOn {
-                                inst: inst.clone(),
-                                station: station.to_string(),
-                                who: who.to_string(),
-                                text: text.to_string(),
-                            }),
-                            Frame::Off { station } => link.send(&Msg::LiveOff {
-                                inst: inst.clone(),
-                                station: station.to_string(),
-                            }),
-                            Frame::Audio { station, pcm } => {
-                                link.send_binary(link::audio_frame(&inst, station, pcm))
-                            }
-                        },
+                        Ok(f) => forward(&link, &inst, &f),
                         Err(broadcast::error::RecvError::Lagged(_)) => continue,
                         Err(_) => break,
                     }
@@ -328,8 +313,92 @@ fn start_services(svc: &Arc<Services>, link: &Arc<Link>) {
     }
 }
 
+/// One live-feed frame of board `inst`, on to bfdb.
+fn forward(link: &Link, inst: &str, f: &crate::milatc::live::Frame) {
+    use crate::milatc::live::Frame;
+    match f {
+        Frame::On { station, who, text } => link.send(&Msg::LiveOn {
+            inst: inst.to_string(),
+            station: station.to_string(),
+            who: who.to_string(),
+            text: text.to_string(),
+        }),
+        Frame::Off { station } => link
+            .send(&Msg::LiveOff { inst: inst.to_string(), station: station.to_string() }),
+        Frame::Audio { station, pcm } => {
+            link.send_binary(link::audio_frame(inst, station, pcm))
+        }
+    }
+}
+
+/// How long a campaign ATC board's feed is forwarded after bfdb last said
+/// someone is listening (`Op::AtcListen`; it asks every 20 s).
+pub(crate) const LISTEN_LEASE: Duration = Duration::from_secs(60);
+
+/// The campaign ATC boards being forwarded, and until when.
+fn leases() -> &'static Mutex<HashMap<String, Instant>> {
+    static L: std::sync::OnceLock<Mutex<HashMap<String, Instant>>> =
+        std::sync::OnceLock::new();
+    L.get_or_init(Default::default)
+}
+
+/// Is `board` one of this worker's campaign ATC boards?
+pub(crate) fn campaign_board(svc: &Services, board: &str) -> bool {
+    svc.hosts.iter().any(|(h, c)| {
+        !h.cfg.is_range()
+            && c.as_ref().and_then(|c| c.campaign_atc.as_ref()).is_some_and(|a| a.enabled)
+            && board
+                .strip_prefix(&*h.id)
+                .and_then(|r| r.strip_prefix('/'))
+                .is_some_and(|side| side == "blue" || side == "red")
+    })
+}
+
+/// Forward a campaign ATC board's live feed to bfdb until its lease runs
+/// out. Subscribing is also what makes the feed play (and a paid voice
+/// speak, as it would for a listener in-process), so it is held only while
+/// someone listens.
+fn listen(svc: &Services, link: &Arc<Link>, board: String) -> Result<(), RemoteErr> {
+    if !campaign_board(svc, &board) {
+        return Err(RemoteErr::new(404, "no campaign ATC on that board"));
+    }
+    let fresh = leases()
+        .lock()
+        .unwrap()
+        .insert(board.clone(), Instant::now() + LISTEN_LEASE)
+        .is_none();
+    if fresh {
+        let mut rx = crate::milatc::live::subscribe(&board);
+        let link = link.clone();
+        tokio::spawn(async move {
+            let mut check = tokio::time::interval(Duration::from_secs(5));
+            loop {
+                tokio::select! {
+                    f = rx.recv() => match f {
+                        Ok(f) => forward(&link, &board, &f),
+                        Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(_) => break,
+                    },
+                    _ = check.tick() => {
+                        let mut l = leases().lock().unwrap();
+                        if l.get(&board).is_none_or(|t| *t <= Instant::now()) {
+                            l.remove(&board);
+                            break;
+                        }
+                    }
+                }
+            }
+        });
+    }
+    Ok(())
+}
+
 /// One of bfdb's requests.
-async fn answer(svc: &Services, op: Op) -> Result<serde_json::Value, RemoteErr> {
+async fn answer(
+    svc: &Services,
+    link: &Arc<Link>,
+    op: Op,
+) -> Result<serde_json::Value, RemoteErr> {
     use base64::Engine as _;
     let b64 = base64::engine::general_purpose::STANDARD;
     match op {
@@ -345,6 +414,9 @@ async fn answer(svc: &Services, op: Op) -> Result<serde_json::Value, RemoteErr> 
         }
         Op::AtcTranscript { inst, since } => {
             Ok(crate::milatc::transcript_json(&inst, since))
+        }
+        Op::AtcListen { inst } => {
+            listen(svc, link, inst).map(|_| serde_json::Value::Null)
         }
         Op::AtcAudio { inst, id } => match crate::milatc::audio_wav(&inst, id) {
             Some(w) => Ok(serde_json::json!({ "wav": b64.encode(&**w) })),

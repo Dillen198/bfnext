@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
 import { campaign } from '../config/campaign'
 import { fmtHours } from '../lib/format'
+import { unitName } from '@shared/web/names'
 import { useDashLook } from '../lib/look'
 import QueryState from './QueryState'
 
@@ -40,7 +41,19 @@ export function AirframeUsage() {
     queryFn: api.aircraftUsage,
     refetchInterval: 120_000,
   })
-  const rows = useMemo(() => (q.data ?? []).slice(0, 12), [q.data])
+  // By readable name (`name`); `raw` keeps DCS's type names for the title.
+  const rows = useMemo(() => {
+    const m = new Map<string, { name: string; raw: string[]; sorties: number; hours: number }>()
+    for (const r of q.data ?? []) {
+      const name = unitName(r.vehicle)
+      const e = m.get(name) ?? { name, raw: [], sorties: 0, hours: 0 }
+      e.raw.push(r.vehicle)
+      e.sorties += r.sorties
+      e.hours += r.hours
+      m.set(name, e)
+    }
+    return [...m.values()].sort((a, b) => b.sorties - a.sorties || b.hours - a.hours).slice(0, 12)
+  }, [q.data])
   const max = rows.length ? Math.max(...rows.map(r => r.sorties)) : 1
   const totalSorties = (q.data ?? []).reduce((a, r) => a + r.sorties, 0)
   const totalHours = (q.data ?? []).reduce((a, r) => a + r.hours, 0)
@@ -68,8 +81,8 @@ export function AirframeUsage() {
         <div className="lb-cs-head" aria-hidden="true"><span>Airframe</span><span /><span>Sorties</span><span>Hours</span></div>
         <ol className="lb-cs-list">
           {rows.map((r, i) => (
-            <li key={r.vehicle} className={i === 0 ? 'first' : undefined}>
-              <span className="nm" title={r.vehicle}>{r.vehicle}</span>
+            <li key={r.raw.join()} className={i === 0 ? 'first' : undefined}>
+              <span className="nm" title={r.raw.join(', ')}>{r.name}</span>
               <DBar frac={r.sorties / max} />
               <span className="v">{r.sorties.toLocaleString()}</span>
               <span className="h">{r.hours.toFixed(1)}h</span>
@@ -86,9 +99,9 @@ export function AirframeUsage() {
         {totalSorties.toLocaleString()} sorties · {fmtHours(totalHours)} airborne · {(q.data ?? []).length} types
       </div>
       {rows.map(r => (
-        <div key={r.vehicle} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '3px 0', fontSize: '0.68rem' }}>
-          <span style={{ width: 132, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {r.vehicle}
+        <div key={r.raw.join()} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '3px 0', fontSize: '0.68rem' }}>
+          <span style={{ width: 132, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.raw.join(', ')}>
+            {r.name}
           </span>
           <Bar frac={r.sorties / max} color="var(--accent)" />
           <span className="font-mono-vs" style={{ width: 42, textAlign: 'right', flexShrink: 0, color: 'var(--text-muted)' }}>

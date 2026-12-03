@@ -446,6 +446,43 @@ pub(super) fn choose_landing_point(
         .unwrap_or(center)
 }
 
+/// Rings round a FARP's pad, in metres, where a helo mission may put down,
+/// nearest first. A crate-built FARP sits where the crates were landed, so
+/// the clearing is right there; the zone-wide rings (`choose_landing_point`)
+/// put helos out in whatever was 400 m away, at a field FARP usually trees,
+/// and the AI hovered, gave up and went home.
+const FARP_LANDING_RINGS_M: [f64; 6] = [0., 40., 60., 90., 130., 180.];
+/// Room a helo needs from the FARP's own tent, ammo and fuel when landing
+/// beside them. The 45 m kept from any campaign unit everywhere else ruled
+/// out the whole FARP centre.
+const FARP_UNIT_CLEARANCE_M: f64 = 25.;
+
+/// Where a helo mission puts down at a FARP whose pad is at `center`: the
+/// pad itself if `usable` passes it, else the nearest spot on the rings
+/// round it that does, else the pad anyway.
+pub(super) fn farp_landing_point(
+    center: Vector2,
+    mut usable: impl FnMut(Vector2) -> bool,
+) -> Vector2 {
+    const BEARINGS: usize = 12;
+    for r in FARP_LANDING_RINGS_M {
+        if r == 0. {
+            if usable(center) {
+                return center;
+            }
+            continue;
+        }
+        for k in 0..BEARINGS {
+            let a = k as f64 * 2. * PI / BEARINGS as f64;
+            let p = center + Vector2::new(a.cos(), a.sin()) * r;
+            if usable(p) {
+                return p;
+            }
+        }
+    }
+    center
+}
+
 // ─── Re-route bookkeeping ────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -789,6 +826,11 @@ impl Db {
     /// across a 30m pad, and clear of every campaign unit -- a garrison that
     /// is despawned now wakes up the moment the zone is contested.
     fn landing_spot_usable(&self, land: &Land, p: Vector2) -> bool {
+        self.landing_spot_clear(land, p, LANDING_UNIT_CLEARANCE_M)
+    }
+
+    /// `landing_spot_usable`, keeping `clearance` metres from campaign units.
+    fn landing_spot_clear(&self, land: &Land, p: Vector2, clearance: f64) -> bool {
         use dcso3::land::SurfaceType;
         match land.get_surface_type(LuaVec2(p)) {
             Ok(SurfaceType::Land | SurfaceType::Road | SurfaceType::Runway) => (),
@@ -801,10 +843,23 @@ impl Db {
                 _ => return false,
             }
         }
-        self.persisted
-            .units
-            .into_iter()
-            .all(|(_, u)| (u.pos - p).norm() >= LANDING_UNIT_CLEARANCE_M)
+        self.persisted.units.into_iter().all(|(_, u)| (u.pos - p).norm() >= clearance)
+    }
+
+    /// Where a helo mission to FARP `dest` puts down (`farp_landing_point`),
+    /// or `None` when `dest` isn't a FARP.
+    pub(super) fn farp_land_pos(
+        &self,
+        land: &Land,
+        dest: &ObjectiveId,
+    ) -> Option<Vector2> {
+        let obj = self.persisted.objectives.get(dest)?;
+        if !obj.kind.is_farp() {
+            return None;
+        }
+        Some(farp_landing_point(obj.zone.pos(), |p| {
+            self.landing_spot_clear(land, p, FARP_UNIT_CLEARANCE_M)
+        }))
     }
 
     /// Plan a helo mission's route from `from` to `dest` for `side`, or
@@ -830,14 +885,17 @@ impl Db {
         // Troops only capture from inside the zone, and they spread out when
         // they dismount: keep the spot well inside it.
         let margin = (r * 0.2).clamp(100., 400.);
-        let land_pos = choose_landing_point(
-            obj.zone.pos(),
-            (r - margin).max(0.),
-            &hazards,
-            from,
-            |p| obj.zone.contains_circle(p, margin),
-            |p| self.landing_spot_usable(land, p),
-        );
+        let land_pos = match self.farp_land_pos(land, dest) {
+            Some(p) => p,
+            None => choose_landing_point(
+                obj.zone.pos(),
+                (r - margin).max(0.),
+                &hazards,
+                from,
+                |p| obj.zone.contains_circle(p, margin),
+                |p| self.landing_spot_usable(land, p),
+            ),
+        };
         let planned = plan_track(from, land_pos, &threats);
         let near_route = threats.iter().any(|t| {
             planned
@@ -1234,6 +1292,23 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_farp_helo_lands_by_the_pad_not_out_in_the_trees() {
+        let c = v(10_000., 10_000.);
+        // pad clear: land on it
+        assert_eq!(farp_landing_point(c, |_| true), c);
+        // tent, ammo and fuel within 30 m of the pad: the nearest clear spot
+        // beside them, not the 400 m ring
+        let parts = [c + v(20., 0.), c + v(-15., 15.), c + v(0., -25.)];
+        let p = farp_landing_point(c, |p| {
+            parts.iter().all(|q| (p - *q).norm() >= FARP_UNIT_CLEARANCE_M)
+        });
+        let d = (p - c).norm();
+        assert!(d > 0. && d <= 60., "{d:.0} m from the pad");
+        // nowhere usable: the pad anyway
+        assert_eq!(farp_landing_point(c, |_| false), c);
+    }
 
     fn v(x: f64, y: f64) -> Vector2 {
         Vector2::new(x, y)

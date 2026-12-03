@@ -61,7 +61,7 @@ All three can be changed in **Options → Special → Vector Strike** (see
 ## The panel
 
 Every tab shares the same frame: the **tabs** across the top (MENU, CARGO,
-STATUS, EWR, LOG, WIKI, WHEEL), **-** / **+** to
+STATUS, DASH, EWR, LOG, WIKI, WHEEL), **-** / **+** to
 make the panel more see-through or more solid, **X** to hide it, and a **status
 line** at the bottom that shows the result of what you just did (or your keys).
 Drag the panel by its title bar and resize it from its edges; its position,
@@ -80,7 +80,11 @@ size and opacity are remembered.
   spawned. 3 more needed…", "you must land to spawn crates"), so you don't
   have to catch it in the corner of the screen.
 - **☆ / ★** pins a command to your [wheel](#the-wheel) (★ means it's pinned).
-- No `More >>` pages: long lists just scroll.
+- No `More >>` pages: the F10 menu splits long lists into pages of nine, and
+  the panel puts the pages back together into one list that scrolls (from
+  3.6).
+- Clicking an opener such as `Actions>>` or `Ground Forces>>` takes you
+  straight into the menu it builds (from 3.6).
 
 Here is the MENU tab inside **Cargo** in a Huey (on the web you can click the
 rows; the replies are the server's real wording):
@@ -113,7 +117,9 @@ under [F10 Menu Systems](../f10-menu/overview.md).
   bearing.
 - **Quick buttons** — Unpack, Load, Unload, List Cargo, Destroy: the same F10
   commands, one click away. Only the ones your aircraft has are shown.
-- **BASE SUPPLY** — repair kits and fuel / weapons transfer crates.
+- **BASE SUPPLY** — repair kits and supply crates. Since 3.6 each supply
+  crate says what it carries (fuel, air-to-air missiles, air-to-ground
+  munitions ...), on servers that split supply by kind.
 - **BUILD SOMETHING** — every deployable, grouped by category. Pick one:
 
 ![A cargo category: each deployable with the crates it needs, weights and cost](/api/wiki/images/de33e85d-f738-4cb7-b515-9fe24e15592e)
@@ -136,6 +142,42 @@ heading and speed, airborne or on the ground, your **home base**, the base
 you're parked at, the **nearest objective** with range and bearing, and any
 **takeoff hold** still counting down.
 
+### DASH — the campaign at a glance
+
+The front page of the web dashboard, in the cockpit. It refreshes every 15
+seconds while it is open.
+
+- **The round**: its number and scenario, how long it has run, and how long
+  until the server restarts.
+- **The numbers**: pilots online, pilots flying, bases at risk (about to fall,
+  under attack or badly damaged) and kills in the last hour, then a bar with
+  each side's share of the objectives.
+- **The map**: each side's ground shaded in its colour, the front line, and
+  every base (squares are airbases, triangles FOBs, diamonds logistics hubs,
+  dots FARPs and the rest). An orange ring is a base under attack, a dashed
+  yellow ring one ready to capture. A **yellow crosshair** is you. The picture
+  is drawn by the server and only downloaded again when a base changes hands
+  or comes under attack; your crosshair moves every few seconds.
+- **Front line**: the bases that need attention, most urgent first, with why
+  (ready to capture, under attack, defences, supply or fuel low, just taken)
+  and their **range and bearing from your jet**.
+- **Air picture**: how many of each side are online and flying, and in what.
+- **Kills** and **captures**: the latest few, with how long ago.
+- **Weather**: wind, temperature, QNH, cloud base and visibility.
+
+It needs no key, so it works in single player too: there it shows the
+campaign's main server.
+
+**NATIVE / WEB VIEW.** The two buttons at the top choose how the tab is drawn.
+NATIVE (the default) is the panel's own view described above. WEB VIEW shows
+the [web dashboard](https://dashboard.vectorstrike.org) itself in DCS's
+built-in browser instead, on the server you're flying on. Your choice is
+remembered. DCS's browser is not always reliable (it changes with DCS
+updates and may not work in VR), so if the page doesn't load within ten
+seconds the panel goes back to NATIVE on its own and says why in the status
+line; press WEB VIEW to try again. The web view doesn't show your own
+position on its map, and works only on public campaigns.
+
 ### EWR — the radar picture
 
 ![The EWR tab showing threats with BRAA calls](/api/wiki/images/9e5839e7-b4cc-46a0-a092-497663354263)
@@ -144,6 +186,22 @@ you're parked at, the **nearest objective** with range and bearing, and any
   picture of enemy aircraft, your own side, or known enemy ground units.
 - **EWR CALLS ON/OFF** — turns the automatic EWR radio calls on or off for you.
 - **IMPERIAL / METRIC** — the units those calls and this picture use.
+
+### JTAC — your side's JTACs
+
+- Every JTAC on your side, nearest first: its laser code, what it is lasing,
+  what it can see and any air defences near its target.
+- **SHIFT**, **AUTO**, **IR**, **SMOKE** and **9-LINE** under each one do what
+  the F10 JTAC menu does, without digging through it.
+- Below that is what the JTAC can see. Click a contact that says **LASE** and
+  the JTAC lases that one; it stays on it until you put it back on **AUTO**.
+  Anything out of laser range is listed but can't be picked.
+- **JTAC COMMANDS IN F10** opens the F10 JTAC menu for laser codes, artillery
+  and bombers.
+
+The same thing is on the dashboard as the
+[JTAC Control page](../f10-menu/jtac.md#jtac-control-on-the-dashboard), for a
+second screen or your phone.
 
 ### LOG — everything the server told you
 
@@ -184,8 +242,8 @@ leaving the sim. It works in single player too.
 - **On the wheel.** Add the WIKI tab to your wheel with **+ PANEL** in the
   [WHEEL editor](#building-your-own-wheel).
 
-The panel is at least 500 pixels wide (at 100% panel size) so pages stay
-readable.
+The panel is at least 520 pixels wide (at 100% panel size) so pages stay
+readable and all eight tabs fit.
 
 A page open in the WIKI tab looks like this (an illustration: the rows depend
 on the page):

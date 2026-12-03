@@ -98,6 +98,12 @@ pub(crate) enum Op {
     AtcTranscript { inst: String, since: i64 },
     /// `milatc::audio_wav`, base64 in the reply.
     AtcAudio { inst: String, id: u64 },
+    /// A campaign ATC board (`"<instance>/<side>"`) has listeners on the
+    /// dashboard: forward its live feed for the next minute
+    /// (`client::LISTEN_LEASE`). bfdb asks again every 20 s while anyone is
+    /// listening. An older worker cannot read it and logs it; the campaign's
+    /// live feed then stays silent, nothing else changes.
+    AtcListen { inst: String },
     /// `news_llm::write_dispatch` with the worker's writer, in `voice`. The
     /// voice defaults, so a request from an older bfdb (which sends none) is
     /// written in the default voice; an older worker ignores it and answers

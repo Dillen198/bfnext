@@ -5,17 +5,20 @@ import { useInstance } from '../context/InstanceContext'
 import { appliesTo, fmtUtc, maintenanceVisible, type NoticeLevel as Level } from '@shared/web/status'
 import { lasted, ROUND_NEWS_MS, useReadState as useSharedReadState } from '@shared/web/notifications'
 import { STATUS_PAGE, useStatusFile } from './statusFile'
+import { CHANGELOG_URL, RELEASE_NEWS_MS, latestRelease, releaseSummary } from '@shared/web/changelog'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// What the notification bell lists. Two sources:
+// What the notification bell lists. Three sources:
 //   * status.json: every hand-written notice, and maintenance windows from a
 //     week out until they end -- the ones for the selected server, or for all.
 //   * bfdb: each server's last won round, for a week after it ends.
+//   * the players' changelog (a wiki page, @shared/web/changelog): the newest
+//     release, for two weeks. Writing the changelog is what posts it.
 // Read state is per viewer and per browser (localStorage). It only drives the
 // unread count; nothing here is lost if storage is unavailable.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type NotificationKind = 'round' | Level
+export type NotificationKind = 'round' | 'update' | Level
 
 export interface AppNotification {
   /** Stable across polls, so read state survives a refetch. */
@@ -72,6 +75,14 @@ export function useNotifications(): AppNotification[] {
     refetchInterval: 60_000,
     staleTime: 30_000,
   })
+  // The changelog changes a few times a week at most.
+  const log = useQuery({
+    queryKey: ['changelog'],
+    queryFn: api.changelog,
+    refetchInterval: 15 * 60_000,
+    staleTime: 10 * 60_000,
+    retry: false,
+  })
   const fileAt = file.dataUpdatedAt
   const instAt = inst.dataUpdatedAt
 
@@ -110,8 +121,20 @@ export function useNotifications(): AppNotification[] {
       const r = roundNotification(i, now, multi)
       if (r) out.push(r)
     }
+    const release = log.data && latestRelease(log.data.content)
+    if (release && (!now || now - release.time < RELEASE_NEWS_MS)) {
+      out.push({
+        id: `changelog:${release.version}`,
+        kind: 'update',
+        title: `Update ${release.version} is live`,
+        message: releaseSummary(release),
+        time: release.time,
+        color: 'var(--accent)',
+        link: { href: CHANGELOG_URL, label: 'Changelog', external: true },
+      })
+    }
     return out.sort((a, b) => b.time - a.time)
-  }, [file.data, inst.data, fileAt, instAt, current?.id, multi])
+  }, [file.data, inst.data, log.data, fileAt, instAt, current?.id, multi])
 }
 
 /** Which notifications this viewer has seen, and a way to mark them seen. */

@@ -43,9 +43,11 @@ as **`Actions>>`**, which is a command, not a folder:
    objectives, the open tasks on the board.
 2. Open F10 again and go into `Actions`.
 
-The submenu goes back to being `Actions>>` when you place a new map mark and
-after an action you picked has started, so the next time you open it the lists
-are fresh. If a list looks stale, select `Actions>>` again.
+The submenu goes back to being `Actions>>` when you place, edit or delete a map
+mark and after an action you picked has started, so the next time you open it
+the lists are fresh. The first entry in `Actions` is **`Refresh this menu`**:
+it builds the whole menu again where it is, with the bearings and ranges from
+where you are now and the JTACs and guns that are up now.
 
 Where an entry needs a place, it lists **your own F10 map marks**, nearest
 first, each with its bearing and range from you (`CAS1 045/12km`, or
@@ -64,6 +66,7 @@ kind of action, so it is the same everywhere.
 ```f10menu
 {"root":"F10 Other","items":[
  {"label":"Actions","note":"Built when you select Actions>>. Actions appear in config order, nine to a page.","items":[
+  {"label":"Refresh this menu","note":"Builds the menu again: marks, bearings and ranges, JTACs and guns as they are now."},
   {"label":"AWACS(100 pts)","note":"A spawn action: lists your map marks.","items":[
    {"label":"CAS1 045/12km","says":"action AWACS started","note":"A second message shows the charge: 1150(-100) points perform action AWACS"},
    {"label":"Mark 1 310/38km","says":"action AWACS started"},
@@ -215,6 +218,13 @@ group shows the distance and the price for that group, for example
 `CAS1 3km (30 pts)`, because a move is charged per step of distance. The menu
 title says so: `Move(10 pts/km)`.
 
+A moving group keeps to the roads, returns fire only while it drives (air
+defence stays weapons free), and opens fire when it gets to the mark. If it
+stops for 5 minutes without shooting or being shot at, it gets a fresh road
+route, then a straight line across country. After that the order is
+dropped. If you drive it somewhere else yourself (Combined Arms), the Move
+order is dropped and the group is yours.
+
 ### Orbit marks
 
 A flight sent to a mark leaves its own marks on your side's F10 map: an orbit
@@ -278,6 +288,14 @@ many times your side may use it before the server restarts. At the limit:
 could not start Fat Cow, blue is out of Fat Cow actions
 ```
 
+**Cooldown.** Some actions make your side wait after each use, whoever called
+it: a player, a commander or the AI HQ. The wait counts from the last call
+that started, and a server restart clears it:
+
+```dcsmessage
+could not start F-16 CAS, F-16 CAS is on cooldown for blue: available again in 12 min
+```
+
 **Geo limit.** Some actions can only be aimed within a set distance of a
 friendly objective:
 
@@ -321,7 +339,7 @@ Point-to-point actions report back when they arrive:
 
 | Action | On arrival | If it fails there |
 | --- | --- | --- |
-| Bomber (within 10 km of the target) | strikes up to its target count among your side's JTAC contacts within 15 km, then flies home | — |
+| Bomber (within 10 km of the target) | strikes up to its target count among your side's JTAC contacts near the target (each contact once; on some servers only those within a set radius of it), then flies home | — |
 | Logistics Repair | repairs one step of the objective's logistics | `repair mission failed ...` to your side |
 | Logistics Transfer | moves supply between the two objectives | `transfer mission failed ...` to your side |
 | Paratrooper | drops the squad, which is yours | `paratroop mission failed ...` to you |

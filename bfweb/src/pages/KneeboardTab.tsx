@@ -12,6 +12,7 @@ import {
   Headphones,
 } from '@icons'
 import type { Briefing, SituationReport } from '../api'
+import { searchable, unitName } from '@shared/web/names'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function fmtCoord(lat: number, lon: number): string {
@@ -450,7 +451,7 @@ export function buildPdf(b: Briefing, sit?: SituationReport) {
 
   page('ARTILLERY',
     [{ h: 'BATTERY', w: 110 }, { h: 'TYPE', w: 150 }, { h: 'MIN', w: 48 }, { h: 'MAX', w: 48 }, { h: 'GUNS', w: 40 }, { h: 'POSITION', w: 124 }],
-    b.artillery.map(a => [a.group, a.typ, `${(a.min_range_m / 1000).toFixed(1)}km`, `${(a.max_range_m / 1000).toFixed(1)}km`, String(a.alive), fmtCoord(a.lat, a.lon)]))
+    b.artillery.map(a => [a.group, unitName(a.typ), `${(a.min_range_m / 1000).toFixed(1)}km`, `${(a.max_range_m / 1000).toFixed(1)}km`, String(a.alive), fmtCoord(a.lat, a.lon)]))
 
   page('DEPLOYABLES',
     [{ h: 'ITEM', w: 200 }, { h: 'COST', w: 50 }, { h: 'CRATES', w: 55 }, { h: 'LIMIT', w: 50 }, { h: 'OUT', w: 45 }, { h: 'TAGS', w: 120 }],
@@ -458,7 +459,7 @@ export function buildPdf(b: Briefing, sit?: SituationReport) {
 
   page('RWR THREATS / HARM CODES',
     [{ h: 'SAM / RADAR TYPE', w: 225 }, { h: 'HARM', w: 70 }, { h: 'BAND', w: 70 }, { h: 'RANGE', w: 70 }, { h: 'SEEN', w: 55 }],
-    b.threats.map(t => [t.typ, t.harm_code ?? '—', t.band ?? '—', t.max_range_km != null ? `${t.max_range_km.toFixed(0)}km` : '—', String(t.count)]))
+    b.threats.map(t => [unitName(t.typ), t.harm_code ?? '—', t.band ?? '—', t.max_range_km != null ? `${t.max_range_km.toFixed(0)}km` : '—', String(t.count)]))
 
   doc.save(`briefing-${b.side.toLowerCase()}-${Date.now()}.pdf`)
 }
@@ -516,7 +517,7 @@ export default function KneeboardTab({ briefing: b }: { briefing: Briefing }) {
           empty="No friendly artillery batteries."
           columns={[
             { key: 'group', label: 'Battery', value: a => a.group, w: 3 },
-            { key: 'typ', label: 'Type', value: a => a.typ, w: 4 },
+            { key: 'typ', label: 'Type', value: a => searchable(a.typ, unitName(a.typ)), render: a => <span title={a.typ}>{unitName(a.typ)}</span>, w: 4 },
             { key: 'min', label: 'Min', align: 'right', value: a => a.min_range_m, render: a => `${(a.min_range_m / 1000).toFixed(1)}km`, w: 1.4 },
             { key: 'max', label: 'Max', align: 'right', value: a => a.max_range_m, render: a => `${(a.max_range_m / 1000).toFixed(1)}km`, color: '#facc15', w: 1.4 },
             { key: 'guns', label: 'Guns', align: 'right', value: a => a.alive, w: 1 },
@@ -548,7 +549,7 @@ export default function KneeboardTab({ briefing: b }: { briefing: Briefing }) {
           initialSortDir="desc"
           empty="No enemy SAM radars detected in play."
           columns={[
-            { key: 'typ', label: 'SAM / Radar Type', value: t => t.typ, w: 5 },
+            { key: 'typ', label: 'SAM / Radar Type', value: t => searchable(t.typ, unitName(t.typ)), render: t => <span title={t.typ}>{unitName(t.typ)}</span>, w: 5 },
             { key: 'harm', label: 'HARM', value: t => t.harm_code ?? '', render: t => <span style={{ fontWeight: 700, color: t.harm_code ? '#f87171' : 'var(--text-dim)' }}>{t.harm_code ?? '—'}</span>, w: 1.4 },
             { key: 'band', label: 'Band', value: t => t.band ?? '', render: t => t.band ?? '—', w: 1.4 },
             { key: 'range', label: 'Range', align: 'right', value: t => t.max_range_km ?? 0, render: t => t.max_range_km != null ? `${t.max_range_km.toFixed(0)}km` : '—', w: 1.5 },

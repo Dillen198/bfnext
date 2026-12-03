@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { IconComponent } from '@icons'
 import type { WireframeName } from '../lib/wireframe'
@@ -17,6 +17,8 @@ interface Props {
   stamp?: ReactNode
   /** The file's name, for pages no function key opens (the MORE menu's). */
   file?: string
+  /** The header element, for the PDF export to put across the top of its page. */
+  ref?: Ref<HTMLDivElement>
 }
 
 /**
@@ -24,11 +26,11 @@ interface Props {
  * it and the file's name above a stencilled title, a typed line under it.
  * Folder-coloured on paper, a label plate on the consoles.
  */
-export default function PageHeader({ title, sub, right, icon: Icon, stamp, file }: Props) {
+export default function PageHeader({ title, sub, right, icon: Icon, stamp, file, ref }: Props) {
   const { pathname } = useLocation()
   const key = keyFor(pathname)
   return (
-    <div className="page-header">
+    <div ref={ref} className="page-header">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
         {Icon && (
           <span className="page-header-icon">

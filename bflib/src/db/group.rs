@@ -71,6 +71,10 @@ use std::collections::VecDeque;
 /// objective label and ring on the map, so redrawing it every second for every
 /// vehicle under way is what actually froze the F10 picture.
 const GROUP_MARK_MIN_MOVE: f64 = 500.;
+/// How long a destroyed protected static stays down before it is put back
+/// (`Db::respawn_protected_static`): long enough for the explosion that
+/// killed it to be over.
+const PROTECTED_RESPAWN_DELAY_SECS: i64 = 10;
 
 /// A friendly field a flight takes off from, and the spot on it where the
 /// flight starts (see `Db::launch_spot`).
@@ -204,7 +208,7 @@ pub enum DeployKind {
         jtac: Option<bfprotocols::cfg::JtacState>,
         /// Paid for by the treasury: ordered out from the command map, or a
         /// copy in a bought formation. Any commander of the side may disband
-        /// it, and it counts toward `command.max_ordered_groups`.
+        /// it, and it counts toward `command.max_ordered_vehicles`.
         #[serde(default)]
         ordered: bool,
     },
@@ -719,6 +723,7 @@ impl Db {
                 self.persisted.units_by_name.remove_cow(&unit.name);
                 units.push(unit.name);
             }
+            self.persisted.carriers.remove_cow(uid);
         }
         self.ephemeral.dirty();
         match group.kind {
@@ -796,20 +801,30 @@ impl Db {
         Ok(())
     }
 
-    /// `side`'s treasury-paid ground groups with anyone left alive in them,
-    /// in the field or marching with a bought formation: what
-    /// `command.max_ordered_groups` caps.
-    pub fn ordered_groups(&self, side: Side) -> usize {
+    /// `side`'s live vehicles in treasury-paid ground groups, in the field or
+    /// marching with a bought formation: what `command.max_ordered_vehicles`
+    /// caps. A seven-vehicle platoon counts seven while all of it lives.
+    pub fn ordered_vehicles(&self, side: Side) -> usize {
         let Some(gids) = self.persisted.groups_by_side.get(&side) else { return 0 };
         gids.into_iter()
             .filter_map(|gid| self.persisted.groups.get(gid))
             .filter(|g| matches!(g.origin, DeployKind::Deployed { ordered: true, .. }))
-            .filter(|g| {
+            .map(|g| {
                 g.units
                     .into_iter()
-                    .any(|u| self.persisted.units.get(u).is_some_and(|u| !u.dead))
+                    .filter(|u| self.persisted.units.get(u).is_some_and(|u| !u.dead))
+                    .count()
             })
-            .count()
+            .sum()
+    }
+
+    /// Deployed by players or the treasury (crates, the command map, troops):
+    /// such a group can be driven anywhere, so its units' positions are
+    /// always tracked and saved, whatever their tags.
+    pub(super) fn is_deployed_group(&self, gid: &GroupId) -> bool {
+        self.persisted.groups.get(gid).is_some_and(|g| {
+            matches!(g.origin, DeployKind::Deployed { .. } | DeployKind::Troop { .. })
+        })
     }
 
     /// Disband a group `disbandable` allows. Nothing is refunded: nobody
@@ -1646,6 +1661,11 @@ impl Db {
         // past this many the next field out is too far to matter anyway.
         const MAX_FIELDS_TRIED: usize = 8;
         let extra = &self.ephemeral.cfg.extra_fixed_wing_objectives;
+        let min_fuel = if rotary {
+            0
+        } else {
+            self.ephemeral.cfg.warehouse.as_ref().map_or(0, |w| w.ai_launch_min_fuel_pct)
+        };
         let ranked = rank_launch_fields(
             self.persisted
                 .objectives
@@ -1654,6 +1674,7 @@ impl Db {
                     o.owner == side
                         && !o.captureable()
                         && is_launch_kind(&o.kind, rotary, extra.contains(&o.name))
+                        && (o.fuel() >= min_fuel || o.warehouse.liquids.len() == 0)
                         && ok(id)
                 })
                 .map(|(id, o)| (*id, o.zone.pos())),
@@ -1814,13 +1835,17 @@ impl Db {
             // them a squad that walked into a zone never counted. AI aircraft
             // too: an enemy base wakes when they come within the cull
             // distance (`cull_or_respawn_objectives`), and untracked they only
-            // ever counted from where they were born.
+            // ever counted from where they were born. And everything players
+            // deployed, whatever its tags: a Ural ammo truck or a SAM launcher
+            // moved by Combined Arms waypoints fires no event, and untracked
+            // it came back at its spawn point after every restart.
             if unit.tags.contains(UnitTag::Driveable)
                 || unit.tags.contains(UnitTag::Boat)
                 || unit.tags.contains(UnitTag::Aircraft)
                 || unit.tags.contains(UnitTag::Helicopter)
                 || self.persisted.troops.contains(&unit.group)
                 || self.persisted.dismounts.contains(&unit.group)
+                || self.is_deployed_group(&unit.group)
             {
                 self.ephemeral.units_able_to_move.insert(uid);
             }
@@ -2216,23 +2241,71 @@ impl Db {
     }
 
     /// If `id` is a tracked "immortal" decoration static (see `init_protected_statics`),
-    /// respawn it from its original template so it looks like it was never destroyed.
-    /// Safe to call for any dead static id; no-ops if it isn't a protected one.
+    /// queue it to be put back from its original template so it looks like it
+    /// was never destroyed. Safe to call for any dead static id; no-ops if it
+    /// isn't a protected one.
+    ///
+    /// Never spawned here: this runs inside DCS's hit and dead events, which
+    /// DCS raises from `lLandObject::TakeDamage` before it sets the object's
+    /// life. Spawning a static of the same name there deletes the object DCS
+    /// is still damaging, and the next `SetLife` on it is an access
+    /// violation that takes the server down (the Red Storm crashes of 10-13
+    /// November 2026: an Abrams round, a Mk-82 or a Shilka burst killing a
+    /// compound static). `respawn_due_protected_statics` puts it back from
+    /// the timed events, `PROTECTED_RESPAWN_DELAY` later.
     pub fn respawn_protected_static(
+        &mut self,
+        id: &DcsOid<ClassStatic>,
+        now: DateTime<Utc>,
+    ) {
+        if let Some(protected) = self.ephemeral.protected_statics.remove(id) {
+            self.ephemeral.protected_respawns.push((
+                now + chrono::Duration::seconds(PROTECTED_RESPAWN_DELAY_SECS),
+                protected,
+            ));
+        }
+    }
+
+    /// Put back the protected statics whose delay is up (see
+    /// `respawn_protected_static`). From the timed events only.
+    pub fn respawn_due_protected_statics(
         &mut self,
         lua: MizLua,
         idx: &MizIndex,
-        id: &DcsOid<ClassStatic>,
+        now: DateTime<Utc>,
     ) -> Result<()> {
-        if let Some(protected) = self.ephemeral.protected_statics.remove(id) {
-            let spctx = SpawnCtx::new(lua)?;
-            let template = spctx.get_template(
+        if self.ephemeral.protected_respawns.is_empty() {
+            return Ok(());
+        }
+        let (due, wait): (Vec<_>, Vec<_>) =
+            std::mem::take(&mut self.ephemeral.protected_respawns)
+                .into_iter()
+                .partition(|(at, _)| *at <= now);
+        self.ephemeral.protected_respawns = wait;
+        if due.is_empty() {
+            return Ok(());
+        }
+        let spctx = SpawnCtx::new(lua)?;
+        for (_, protected) in due {
+            let template = match spctx.get_template(
                 idx,
                 GroupKind::Static,
                 protected.side,
                 protected.template_name.as_str(),
-            )?;
-            spctx.spawn(template)?;
+            ) {
+                Ok(t) => t,
+                Err(e) => {
+                    warn!(
+                        "protected static '{}': no template {e:?}",
+                        protected.template_name
+                    );
+                    continue;
+                }
+            };
+            if let Err(e) = spctx.spawn(template) {
+                warn!("respawning protected static '{}': {e:?}", protected.template_name);
+                continue;
+            }
             match StaticObject::get_by_name(lua, protected.template_name.as_str()) {
                 Ok(Static::Static(obj)) => {
                     let new_id = obj.object_id()?;

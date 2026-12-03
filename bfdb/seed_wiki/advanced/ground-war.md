@@ -52,9 +52,11 @@ vehicle. Across country it goes at 0.6 of its road speed. Where the road
 would be a long detour, it drives straight across country instead.
 
 A deployed formation advancing in contact crawls, and one that is out of fuel
-and ammunition moves at half speed. A formation that gets stuck on the
-terrain is re-routed a few times; if that fails it halts and your side is
-told:
+and ammunition moves at half speed. A formation in DCS is given its route
+a few km at a time, the next stretch before it reaches the end of the last.
+One that stops for 5 minutes without firing or being fired on (10 with the
+enemy near) is stuck: it is re-routed a few times, and if that fails it
+halts and your side is told:
 
 ```dcsmessage
 3rd Mech Coy (Senaki) is stuck on the terrain and has halted. Give it a new order.
@@ -169,7 +171,10 @@ the ground war is on; only the quick reaction force needs it.
   {{cfg:garrison.qrf_delay_secs|60}} s brings a **quick reaction force**: the
   nearest idle formation within {{cfg:garrison.qrf_range_m|40000}} m, or a
   new one raised at a neighbouring base. A side has at most
-  {{cfg:garrison.qrf_max|2}} out at once.
+  {{cfg:garrison.qrf_max|2}} out at once. A base with no armour or infantry
+  of its own left still calls one. None comes when every formation the side
+  may field ({{cfg:ground_war.max_formations_per_side|6}}) is already out
+  and busy, and there is none idle in reach.
 - **It moves about.** While a live base is quiet, some of its armour shifts
   to new spots inside the base every
   {{cfg:garrison.patrol_secs|480}} seconds or so. Airfields are the
@@ -214,6 +219,9 @@ base is broken (the same point at which troops could capture it, see
 [Capturing Objectives](../gameplay/capturing-objectives.md)), the formation
 **sends infantry in** as a capture squad: its infantry group if it has one,
 or a squad that dismounts from one of its IFVs or APCs (the vehicle stays).
+Each vehicle carries one squad: once it has sent its squad in, it has none
+left for the next assault (see
+[Troops in IFVs, APCs and trucks](../f10-menu/troops.md#troops-in-ifvs-apcs-and-trucks)).
 From there the normal capture timer and consolidation hold apply: kill the
 squad and the capture fails. After an assault goes in, the next one at the
 same base waits ten minutes.
@@ -365,6 +373,29 @@ so you can see it on the ground and fly over it.
 Raising a formation costs {{cfg:ground_war.raise_cost|0}} of your points
 (free unless the server sets a price). Orders are free.
 
+### A formation from your own deployed units
+
+On servers that allow it, a commander can turn the vehicles they deployed
+into a formation: **F10 → Ground Forces → Form a formation from my deployed
+units**. It takes up to {{cfg:ground_war.form_max_groups|6}} of your deployed
+ground groups within {{cfg:ground_war.form_radius_m|3000}} m of you, the
+nearest first, that can drive and still have a vehicle alive (static units
+such as SAM sites stay out). They stay where they are and wait for orders,
+and from then on it is a formation like any other: Attack, Defend, Hold,
+Withdraw, the front line and the rules above all apply. It counts toward your
+side's formation limit.
+
+```dcsmessage
+6th Mech Coy (Masyaf) formed and awaiting your orders
+```
+
+**Disband into deployed units here** gives them back: the surviving vehicles
+become your deployed units again, where they stand. A formation raised from a
+garrison has **Disband (back to the garrison)** instead, which puts it straight
+back at its posts at home (or your nearest base) instead of driving there.
+Your side is told either way. A formation carrying out another commander's
+order can't be disbanded until that order runs out.
+
 ### F10 → Ground Forces
 
 The entry reads **Ground Forces>>** until you open it: opening it builds the
@@ -393,7 +424,8 @@ spare. Carrier groups never appear: nothing drives to sea.
    ]},
    {"label":"Hold position","says":"3rd Mech Coy (Senaki): holding position. Yours for 60 min, then the AI takes it back."},
    {"label":"Withdraw to Senaki and refit","says":"3rd Mech Coy (Senaki): withdrawing to Senaki, 11 km by road. Yours for 60 min, then the AI takes it back.","note":"Its home base while that is still yours, else your base nearest it. On arrival it rejoins that garrison."},
-   {"label":"Hand back to AI command","says":"3rd Mech Coy (Senaki) is back under AI command."}
+   {"label":"Hand back to AI command","says":"3rd Mech Coy (Senaki) is back under AI command."},
+   {"label":"Disband (back to the garrison)","says":"3rd Mech Coy (Senaki) disbanded, back in the garrison at Senaki","note":"A formation formed from deployed units reads Disband into deployed units here: 'its vehicles are deployed units again where they stand'."}
   ]},
   {"label":"4th Armd Coy (Kutaisi) (holding, 100%)","items":[
    {"label":"Attack","items":[
@@ -404,8 +436,10 @@ spare. Carrier groups never appear: nothing drives to sea.
    ]},
    {"label":"Hold position","says":"4th Armd Coy (Kutaisi): holding position. Yours for 60 min, then the AI takes it back."},
    {"label":"Withdraw to Kutaisi and refit","says":"4th Armd Coy (Kutaisi): withdrawing to Kutaisi, 1 km by road. Yours for 60 min, then the AI takes it back."},
-   {"label":"Hand back to AI command","says":"4th Armd Coy (Kutaisi) is back under AI command."}
+   {"label":"Hand back to AI command","says":"4th Armd Coy (Kutaisi) is back under AI command."},
+   {"label":"Disband (back to the garrison)","says":"4th Armd Coy (Kutaisi) disbanded, back in the garrison at Kutaisi"}
   ]},
+  {"label":"Form a formation from my deployed units (within 3 km)","says":"6th Mech Coy (Kutaisi) formed and awaiting your orders","note":"Only on servers that allow it, and only with deployed vehicles near you."},
   {"label":"Raise a formation","note":"Only when a base near you has groups to spare.","items":[
    {"label":"From Kutaisi (2 groups, 4 km)","says":"5th Mech Coy (Kutaisi) raised and awaiting orders.","note":"Your side hears 'Viper has raised 5th Mech Coy (Kutaisi). It awaits orders.' The new formation holds at its base until someone orders it."},
    {"label":"From Zestaponi (1 groups, 31 km)","says":"can't raise a formation: Zestaponi is under threat and can't spare its garrison."}
@@ -435,6 +469,9 @@ carried out, the reply says why. The ones you will meet most:
 | can't raise a formation: Kutaisi is still consolidating. | Just captured |
 | can't raise a formation: Kutaisi has no armour or infantry it can spare. | Everything left must stay home |
 | raising a formation costs {{cfg:ground_war.raise_cost|0}} points. | The server charges for raising, and you can't pay |
+| can't form a formation: you have no deployed vehicles that can drive within 3.0 km of you | None of your deployed ground units are near enough, or none can drive |
+| get into a slot near your deployed units first | Forming needs to know where you are |
+| can't disband: 3rd Mech Coy (Senaki) is carrying out Viper's order | Another commander's order still stands |
 
 Formations under orders also report their progress to your side:
 
@@ -488,6 +525,28 @@ driving: a column on a road, a line deployed across a field.
  {"icon": "gc-group", "name": "Yellow number", "text": "The control group it is in (Ctrl+1 to set, 1 to select), as in any RTS."}
 ]
 ```
+
+#### Order of battle (O)
+
+Press **O**, or the **ORBAT** button, for your side's order of battle. Every
+formation is a **battalion**, and each of its DCS groups is a **company**
+(A Coy, B Coy...). Up to three battalions make a **regiment**: when a
+formation is raised it joins a regiment already on its task (the same
+objective), else the nearest one within 40 km, else a new one. It keeps its
+regiment for life, so "2nd Regiment / 1st Bn" is the same unit all round.
+Regiment numbers are per side and come free when a regiment's last battalion
+is gone.
+
+For each regiment the panel shows the task most of its battalions are on
+("attacking HJ01"), **MAIN EFFORT** when that is the HQ's main effort, its
+strength, and how many battalions are in contact. Under it, each battalion's
+order, distance and time to go, morale, supply, kills and losses, and who
+commands it if it isn't the AI; **+** opens its companies, each with its
+vehicles left and what they are. The last few things that happened to the
+regiment are underneath; click one to fly there. Click a regiment to select
+all its battalions, or a battalion to select it, and give orders as usual.
+The order of battle only groups and names what is already in the field: it
+puts nothing more in DCS.
 
 #### The enemy
 

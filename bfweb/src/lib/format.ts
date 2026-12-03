@@ -9,6 +9,19 @@
  * numbers on screen.
  */
 
+import { unitName, weaponName } from '@shared/web/names'
+
+export { readableNewsDay } from '@shared/web/names'
+
+/** A warehouse line's readable name. The keys are DCS's: an airframe by its
+ *  type ("F-16C_50"), everything else prefixed ("weapons.missiles.AIM_120C",
+ *  "vehicles.<type>", "Fortifications.<type>"). */
+export function stockName(key: string): string {
+  if (key.startsWith('weapons.')) return weaponName(key.slice(key.lastIndexOf('.') + 1))
+  const m = /^(?:vehicles|Fortifications)\.(.+)$/.exec(key)
+  return unitName(m ? m[1] : key)
+}
+
 /** Kill/death ratio. Infinite when a pilot has kills and no deaths, which is
  *  a real state on a fresh campaign and must not read as 0.00. */
 export function kd(air: number, ground: number, deaths: number): string {
@@ -23,6 +36,13 @@ export function sl(sorties: number, landings: number): string {
 
 /** Decimal hours as "3h 05m". Rounds to the nearest minute first, so 1.999h
  *  reads 2h 00m rather than 1h 60m. */
+/** A squadron tag as shown beside a name: a plain one gets brackets
+ *  ("[VS1]"), one that brings its own symbols ("[.ID]", "=VS1=") is shown
+ *  as it is. Matches bfdb's `squadrons::shown_tag`. */
+export function shownTag(tag: string): string {
+  return /^[A-Za-z0-9]+$/.test(tag) ? `[${tag}]` : tag
+}
+
 export function fmtHours(h: number): string {
   const total = Math.round(h * 60)
   const hh = Math.floor(total / 60)

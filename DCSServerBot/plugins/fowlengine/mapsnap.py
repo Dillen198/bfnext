@@ -259,7 +259,13 @@ def _fresh_profile(base: str) -> str:
     """A new, empty profile directory under `base` for one capture, after
     clearing earlier ones. A reused profile that a leftover browser still
     holds makes the next launch hand over to that browser and exit, and no
-    new DevTools port is ever written."""
+    new DevTools port is ever written.
+
+    The path is made absolute: the bot hands over its relative `config`
+    dir, and Edge relaunches itself from its own folder, where a relative
+    --user-data-dir points nowhere -- it then stops on a modal "couldn't
+    create the data directory" box instead of starting."""
+    base = os.path.abspath(base)
     os.makedirs(base, exist_ok=True)
     for name in os.listdir(base):
         if name.startswith("run-"):

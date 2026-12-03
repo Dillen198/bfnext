@@ -241,6 +241,9 @@ author set.
   `The server isn't configured to restart automatically`.
 - The **situation briefing** header carries the mission's time of day, for
   example `=== SITUATION -- Blue 14:05 ===`.
+- Some servers **start each restart at a random time of day**: mostly
+  daylight, sometimes night. Check the briefing before you take a jet without
+  NVGs.
 
 Campaign timers run on **DCS's own clock**, not the wall clock: repairs,
 production, cooldowns, capture holds and the like stop while the server is

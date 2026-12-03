@@ -116,9 +116,23 @@ const COLUMN_GAP_M: f64 = 30.;
 /// this close (see `Db::lay_on_road`).
 const ROAD_SNAP_M: f64 = 2_000.;
 /// A live formation that has moved less than this...
-const STALL_MOVE_M: f64 = 150.;
-/// ...in this long, with no enemy close, is stuck on the terrain.
-const STALL_SECS: i64 = 300;
+pub(super) const STALL_MOVE_M: f64 = 150.;
+/// ...in this long, without firing or being fired on, is stuck. With an
+/// enemy close it is given twice as long: DCS halts ground units that have
+/// the enemy in view.
+pub(super) const STALL_SECS: i64 = 300;
+/// A stall check that has re-routed a formation starts counting again once
+/// it has driven this far from where it was stuck.
+const STALL_RECOVERED_M: f64 = 1_000.;
+/// A ground group that fired, or was hit, this recently is fighting, not
+/// stuck (`Db::note_ground_fire`).
+pub(super) const GROUND_FIRE_SECS: i64 = 120;
+/// DCS is handed about this much of a ground route at a time...
+pub(super) const LEG_M: f64 = 8_000.;
+/// ...and the next leg when the group is this close to the end of it. The
+/// whole road in one task made DCS's road planner give up ("CREATING PATH
+/// MAKES TOO LONG") and the group stopped short.
+pub(super) const LEG_RENEW_M: f64 = 2_000.;
 /// How long the AI leaves an order alone after a formation got stuck on it for good.
 const GAVE_UP_SECS: i64 = 2 * 3600;
 /// An enemy this close means a formation is in contact: fighting, not
@@ -150,7 +164,7 @@ fn heading_of(v: Vector2) -> f64 {
 }
 
 /// Distance from `p` to the segment `a`-`b`.
-fn seg_dist(a: Vector2, b: Vector2, p: Vector2) -> f64 {
+pub(super) fn seg_dist(a: Vector2, b: Vector2, p: Vector2) -> f64 {
     let ab = b - a;
     let len2 = ab.norm_squared();
     if len2 < 1. {
@@ -279,6 +293,16 @@ pub struct Formation {
     /// down, never into a garrison (`Db::release_purchased_group`).
     #[serde(default)]
     pub purchased: bool,
+    /// Formed by a player from their own deployed units (it is `purchased`
+    /// too): disbanding it gives them back as deployed units where they
+    /// stand, where a bought one is removed (`Db::form_from_deployed`).
+    #[serde(default)]
+    pub formed: bool,
+    /// The regiment it serves in, numbered per side from 1; 0 until the
+    /// ground war's tick assigns one (`groundwar::oob`). The formation is
+    /// the battalion; its groups are the companies.
+    #[serde(default)]
+    pub regiment: u32,
 }
 
 fn full() -> f64 {
@@ -357,8 +381,10 @@ pub struct FormationRt {
     spawnq: VecDeque<(FormationId, GroupId)>,
     /// Live formations whose DCS groups need their route (re)issued.
     route_dirty: FxHashSet<FormationId>,
-    /// (anchor, since, re-routes so far)
-    stall: FxHashMap<FormationId, (Vector2, DateTime<Utc>, u8)>,
+    stall: FxHashMap<FormationId, Stall>,
+    /// The last point of the leg of its route a live formation was handed
+    /// (`LEG_M`), while more of the route is to come.
+    leg_end: FxHashMap<FormationId, Vector2>,
     /// Orders a formation got stuck on for good, and when. The AI commander
     /// doesn't hand the same one back for `GAVE_UP_SECS`: it used to, every
     /// few minutes, and the company stalled on the same ridge all night.
@@ -397,6 +423,40 @@ pub struct FormationRt {
     /// When each side was last told its artillery is firing near a ~5 km
     /// cell.
     fire_said: FxHashMap<(Side, i64, i64), DateTime<Utc>>,
+}
+
+/// The stall check's state for one live formation on the move.
+#[derive(Debug, Clone, Copy)]
+struct Stall {
+    /// Where it was when the clock last started.
+    anchor: Vector2,
+    since: DateTime<Utc>,
+    /// Re-routes so far.
+    attempts: u8,
+    /// Where the last re-route found it: `attempts` goes back to 0 once it
+    /// has driven `STALL_RECOVERED_M` from there.
+    rerouted_at: Option<Vector2>,
+}
+
+impl Stall {
+    fn new(pos: Vector2, now: DateTime<Utc>) -> Self {
+        Self { anchor: pos, since: now, attempts: 0, rerouted_at: None }
+    }
+}
+
+/// The first leg of `path` (from `from`): the points up to about `leg_m`
+/// along it, at least one, and whether that is all of it.
+pub(super) fn leg_of(from: Vector2, path: &[Vector2], leg_m: f64) -> (&[Vector2], bool) {
+    let mut prev = from;
+    let mut d = 0.;
+    for (i, p) in path.iter().enumerate() {
+        d += dist(prev, *p);
+        prev = *p;
+        if d >= leg_m && i + 1 < path.len() {
+            return (&path[..=i], false);
+        }
+    }
+    (path, true)
 }
 
 /// Where a side last saw an enemy formation.
@@ -620,7 +680,7 @@ fn ring_slot(center: Vector2, i: usize) -> Vector2 {
 
 /// Thin a road polyline to about `spacing` metres between points, always
 /// keeping the last.
-fn decimate(pts: &[Vector2], spacing: f64) -> Vec<Vector2> {
+pub(super) fn decimate(pts: &[Vector2], spacing: f64) -> Vec<Vector2> {
     let mut out: Vec<Vector2> = vec![];
     for (i, p) in pts.iter().enumerate() {
         let last = i + 1 == pts.len();
@@ -659,7 +719,8 @@ pub(super) fn ground_point(
 }
 
 /// The DCS route for one of a formation's groups from `from` along `path`.
-/// An empty path is a halt where it stands.
+/// An empty path is a halt where it stands. `final_leg`: `path` ends at the
+/// destination; otherwise it is one leg (`leg_of`) and the next follows.
 fn dcs_route(
     land: &Land,
     from: Vector2,
@@ -667,6 +728,7 @@ fn dcs_route(
     off_road: bool,
     deployed: bool,
     (speed, last_leg): (f64, f64),
+    final_leg: bool,
 ) -> Vec<MissionPoint> {
     // Deployed for a fight, it advances in line abreast across country; on
     // the march it keeps to the road.
@@ -704,7 +766,7 @@ fn dcs_route(
     }
     let n = pts.len();
     for (i, p) in pts.into_iter().enumerate() {
-        if i + 1 == n {
+        if i + 1 == n && final_leg {
             // The last leg is off road: an "On Road" end point snaps to the
             // road nearest the objective, which can be kilometres short.
             route.push(ground_point(
@@ -1047,12 +1109,14 @@ impl Db {
     /// `cfg.dismount` squad for `f`'s side: (its group, where it is, the
     /// squad's template). Garrisons keep their last infantry group at home,
     /// so on most maps this is how an armoured formation takes a base.
-    fn troop_carrier(&self, f: &Formation) -> Option<(GroupId, Vector2, String)> {
+    /// Only a vehicle still carrying the squad it started with: one whose
+    /// squad is out or used up has nobody to send (`db::carrier`).
+    fn troop_carrier(&self, f: &Formation) -> Option<(GroupId, UnitId, Vector2, String)> {
         for gid in &f.groups {
             let Some(g) = self.persisted.groups.get(gid) else { continue };
             for uid in &g.units {
                 let Some(u) = self.persisted.units.get(uid) else { continue };
-                if u.dead {
+                if u.dead || !self.carries_own_squad(uid) {
                     continue;
                 }
                 let squad = self
@@ -1062,7 +1126,7 @@ impl Db {
                     .get(&u.typ)
                     .and_then(|d| d.template.get(&f.side));
                 if let Some(t) = squad {
-                    return Some((*gid, u.pos, t.clone()));
+                    return Some((*gid, *uid, u.pos, t.clone()));
                 }
             }
         }
@@ -1237,6 +1301,11 @@ impl Db {
         if matches!(obj.kind, ObjectiveKind::CarrierGroup { .. }) {
             bail!("a carrier group has no ground forces to send")
         }
+        // a destroyed base, or a special SAM site (those stay owned at health
+        // 0), has nothing left to raise a formation from
+        if obj.health() == 0 || obj.kind.is_special_sam_site() {
+            bail!("{oname} has no garrison left to raise a formation from")
+        }
         if obj.threatened {
             bail!("{oname} is under threat and can't spare its garrison")
         }
@@ -1324,6 +1393,8 @@ impl Db {
             roe: None,
             pace: Pace::Normal,
             purchased: false,
+            formed: false,
+            regiment: 0,
         };
         self.persisted.formations.insert_cow(id, f);
         if let Err(e) = self.update_objective_status(&oid, now) {
@@ -1492,6 +1563,8 @@ impl Db {
             roe: None,
             pace: Pace::Normal,
             purchased: true,
+            formed: false,
+            regiment: 0,
         };
         self.persisted.formations.insert_cow(id, f);
         let what = match self.move_formation_to(rt, lua, id, to, via, by, now) {
@@ -1522,6 +1595,163 @@ impl Db {
             now,
         );
         Ok((id, what))
+    }
+
+    /// A formation `by` forms from their own deployed vehicles within
+    /// `form_radius_m` of `at` (where they are): up to `form_max_groups` of
+    /// their deployed ground groups that can drive and still have a vehicle
+    /// alive, the nearest first. The groups leave the deployed list for the
+    /// formation and stay where they are (those in DCS stay in DCS). It is
+    /// `purchased` (never part of a garrison) and `formed`: disbanding it
+    /// gives the groups back as `by`'s deployed units where they stand.
+    pub fn form_from_deployed(
+        &mut self,
+        rt: &mut FormationRt,
+        lua: MizLua,
+        side: Side,
+        by: Ucid,
+        at: Vector2,
+        now: DateTime<Utc>,
+    ) -> Result<FormationId> {
+        let cfg = self.ground_war_cfg()?;
+        if !cfg.form_from_deployed {
+            bail!("forming formations from deployed units is off on this server")
+        }
+        let in_field = self.formations().filter(|f| f.side == side).count();
+        if in_field >= cfg.max_formations_per_side as usize {
+            bail!(
+                "{side:?} already has {in_field} formations in the field, the most it can have"
+            )
+        }
+        let total = self.formations().count();
+        if cfg.live_only && total >= cfg.max_live_formations as usize {
+            bail!("the server can run no more than {total} formations in DCS at once")
+        }
+        let reach = cfg.form_radius_m;
+        let mut cands: Vec<(f64, GroupId)> = vec![];
+        for gid in &self.persisted.deployed {
+            let Some(g) = self.persisted.groups.get(gid) else { continue };
+            if g.side != side || g.kind != Some(GroupCategory::Ground) {
+                continue;
+            }
+            let DeployKind::Deployed { player, .. } = &g.origin else { continue };
+            if *player != by || !self.group_can_drive(gid) {
+                continue;
+            }
+            let alive: SmallVec<[Vector2; 16]> = g
+                .units
+                .into_iter()
+                .filter_map(|u| self.persisted.units.get(u))
+                .filter(|u| !u.dead)
+                .map(|u| u.pos)
+                .collect();
+            if alive.is_empty() {
+                continue;
+            }
+            let d = dist(centroid2d(alive.iter().copied()), at);
+            if d <= reach {
+                cands.push((d, *gid));
+            }
+        }
+        if cands.is_empty() {
+            bail!(
+                "you have no deployed vehicles that can drive within {:.1} km of you",
+                reach / 1000.
+            )
+        }
+        cands.sort_by(|a, b| a.0.total_cmp(&b.0));
+        cands.truncate(cfg.form_max_groups.max(1) as usize);
+        let gids: Vec<GroupId> = cands.into_iter().map(|(_, g)| g).collect();
+        let home = self
+            .objectives()
+            .filter(|(_, o)| o.owner() == side && !crate::groundwar::at_sea(o.kind()))
+            .min_by(|(_, a), (_, b)| dist(a.pos(), at).total_cmp(&dist(b.pos(), at)))
+            .map(|(oid, o)| (*oid, o.supply()))
+            .ok_or_else(|| anyhow!("{side:?} holds no base to form up from"))?;
+        let mut strength0 = 0;
+        let mut pts = vec![];
+        let (mut armor, mut inf) = (false, false);
+        for gid in &gids {
+            // The formation spawns and despawns it now, not the deployed list,
+            // and its pin stands for it on the F10 map.
+            self.persisted.deployed.remove_cow(gid);
+            if let Some((mark, _)) = self.ephemeral.group_marks.remove(gid) {
+                self.ephemeral.msgs().delete_mark(mark);
+            }
+            let g = group!(self, gid)?;
+            if Group::get_by_name(lua, &g.name).is_ok() {
+                rt.live.insert(*gid);
+            }
+            for uid in &g.units {
+                if let Some(u) = self.persisted.units.get(uid)
+                    && !u.dead
+                {
+                    strength0 += 1;
+                    pts.push(u.pos);
+                    armor |= u.tags.contains(UnitTag::Armor);
+                    inf |= u.tags.contains(UnitTag::Infantry)
+                        || u.tags.contains(UnitTag::APC);
+                }
+            }
+        }
+        let pname =
+            self.persisted.players.get(&by).map(|p| p.name.clone()).unwrap_or_default();
+        let id = self.formations().map(|f| f.id).max().unwrap_or(0) + 1;
+        let kind = match (armor, inf) {
+            (true, true) => "Mech Battlegroup",
+            (true, false) => "Armd Battlegroup",
+            _ => "Battlegroup",
+        };
+        let name = String::from(format_compact!("{} {kind} ({pname})", ordinal(id)));
+        let pos = centroid2d(pts);
+        let f = Formation {
+            id,
+            name: name.clone(),
+            side,
+            home: home.0,
+            groups: gids.clone(),
+            strength0,
+            order: Order::Hold,
+            posture: Posture::Holding,
+            pos,
+            heading: 0.,
+            path: vec![],
+            trail: vec![],
+            off_road: false,
+            commander: Some(by),
+            locked_until: None,
+            order_ts: now,
+            created: now,
+            supply: (home.1 as f64 / 100.).clamp(0.3, 1.),
+            morale: 1.,
+            deployment: Deployment::Deployed,
+            deployment_ts: Some(now),
+            broken: false,
+            losses: 0,
+            kills: 0,
+            damage: 0.,
+            roe: None,
+            pace: Pace::Normal,
+            purchased: true,
+            formed: true,
+            regiment: 0,
+        };
+        self.persisted.formations.insert_cow(id, f);
+        self.ephemeral.dirty();
+        info!(
+            "ground war: {side:?} {pname} formed {name} ({id}) from {} deployed groups, \
+             {strength0} vehicles",
+            gids.len()
+        );
+        rt.event(
+            side,
+            "raised",
+            format_compact!("{name} formed from deployed units, {strength0} vehicles"),
+            Some(pos),
+            Some(id),
+            now,
+        );
+        Ok(id)
     }
 
     /// The road from `from` to `to` as map points, or a straight line
@@ -2170,6 +2400,14 @@ impl Db {
                 let excess = f.trail.len() - 40;
                 f.trail.drain(..excess);
             }
+            // Near the end of the leg DCS was handed: the next one, before
+            // the column comes to a halt there.
+            if f.posture == Posture::Moving
+                && rt.leg_end.get(&id).is_some_and(|e| dist(*e, c) < LEG_RENEW_M)
+            {
+                rt.leg_end.remove(&id);
+                rt.route_dirty.insert(id);
+            }
         }
     }
 
@@ -2308,6 +2546,11 @@ impl Db {
                 }
             }
         }
+        // What DCS was handed: one leg of the route, or all that was left.
+        let _ = match rt.leg_end.get(&f.id) {
+            Some(e) => write!(out, " [leg ends {:.0} m from it]", dist(*e, f.pos)),
+            None => write!(out, " [last leg]"),
+        };
         out
     }
 
@@ -2356,9 +2599,45 @@ impl Db {
         }
     }
 
-    /// Unstick live formations DCS has wedged on the terrain: a fresh road
-    /// route first, then straight across country, then give up and hold.
+    /// When any of `groups` last fired or was hit (`note_ground_fire`).
+    fn last_ground_fire<'a>(
+        &self,
+        groups: impl IntoIterator<Item = &'a GroupId>,
+    ) -> Option<DateTime<Utc>> {
+        groups
+            .into_iter()
+            .filter_map(|g| self.ephemeral.ground_fire.get(g))
+            .max()
+            .copied()
+    }
+
+    /// A ground unit fired, or was hit: its group is fighting. The stall
+    /// checks (`unstick_live`, `tend_moves`) leave a group that is fighting
+    /// alone, and only that: an enemy merely within a few km used to stop
+    /// them looking at all, and near the front a stuck column was never
+    /// noticed.
+    pub(crate) fn note_ground_fire(&mut self, uid: &UnitId, now: DateTime<Utc>) {
+        let Some(u) = self.persisted.units.get(uid) else { return };
+        let gid = u.group;
+        if self
+            .persisted
+            .groups
+            .get(&gid)
+            .is_some_and(|g| g.kind == Some(GroupCategory::Ground))
+        {
+            self.ephemeral.ground_fire.insert(gid, now);
+        }
+    }
+
+    /// Unstick live formations DCS has stopped: a fresh road route first,
+    /// then straight across country, then give up and hold. Fighting is not
+    /// being stuck (DCS stops ground units to shoot), but fighting means
+    /// shots: a formation that has the enemy near and fires at nothing is
+    /// given twice as long, not forever.
     fn unstick_live(&mut self, rt: &mut FormationRt, lua: MizLua, now: DateTime<Utc>) {
+        self.ephemeral
+            .ground_fire
+            .retain(|_, t| (now - *t).num_seconds() <= GROUND_FIRE_SECS * 5);
         let ids: SmallVec<[FormationId; 16]> = self
             .formations()
             .filter(|f| f.posture == Posture::Moving && rt.is_live(f))
@@ -2366,34 +2645,49 @@ impl Db {
             .collect();
         for id in ids {
             let Some(f) = self.persisted.formations.get(&id) else { continue };
-            // Fighting is not being stuck: DCS stops ground units to shoot,
-            // at an enemy formation or at any enemy unit in DCS in reach.
-            let engaged =
+            let fired = self.last_ground_fire(f.groups.iter());
+            let fighting =
+                fired.is_some_and(|t| (now - t).num_seconds() <= GROUND_FIRE_SECS);
+            let near =
                 self.engaged(f) || self.enemy_live_ground_near(f.side, f.pos, ENGAGED_M);
             let (pos, dest, side, name) =
                 (f.pos, f.destination(), f.side, f.name.clone());
-            let e = rt.stall.entry(id).or_insert((pos, now, 0));
-            if dist(pos, e.0) >= STALL_MOVE_M || engaged {
-                e.0 = pos;
-                e.1 = now;
+            let st = rt.stall.entry(id).or_insert_with(|| Stall::new(pos, now));
+            if st.rerouted_at.is_some_and(|p| dist(pos, p) >= STALL_RECOVERED_M) {
+                st.attempts = 0;
+                st.rerouted_at = None;
+            }
+            if dist(pos, st.anchor) >= STALL_MOVE_M || fighting {
+                st.anchor = pos;
+                st.since = now;
                 continue;
             }
-            if now - e.1 < Duration::seconds(STALL_SECS) {
+            let wait = if near { STALL_SECS * 2 } else { STALL_SECS };
+            if now - st.since < Duration::seconds(wait) {
                 continue;
             }
-            e.0 = pos;
-            e.1 = now;
-            e.2 += 1;
-            let attempt = e.2;
+            st.anchor = pos;
+            st.since = now;
+            st.attempts += 1;
+            st.rerouted_at = Some(pos);
+            let attempt = st.attempts;
+            let stall = *st;
             {
                 let Some(f) = self.persisted.formations.get(&id) else { continue };
                 let report = self.dcs_report(rt, lua, f);
+                let fire = match fired {
+                    Some(t) => {
+                        format_compact!("last fire {}s ago", (now - t).num_seconds())
+                    }
+                    None => "no fire".into(),
+                };
                 warn!(
-                    "ground war: {name} has not moved in {} min ({:?}, {:?}, {} route points): {report}",
-                    STALL_SECS / 60,
+                    "ground war: {name} has not moved in {} min ({:?}, {:?}, {} route points, {fire}, enemy within {} km: {near}): {report}",
+                    wait / 60,
                     f.order,
                     f.deployment,
-                    f.path.len()
+                    f.path.len(),
+                    ENGAGED_M / 1000.,
                 );
             }
             let Some(dest) = dest else { continue };
@@ -2411,14 +2705,17 @@ impl Db {
                     f.path = path;
                     f.off_road = off_road;
                     let column = f.deployment == Deployment::Column;
-                    if attempt == 1 && column {
+                    if attempt == 1 && column && !near {
                         // Where it stands may be ground DCS can't drive off
                         // (`lay_on_road`): out of DCS, and `plan_live` brings
                         // it straight back in from the road. Same attempt
                         // count, so a second stall still goes across country.
+                        // Not with the enemy near: a column that vanishes
+                        // and comes back up to 2 km away in front of them is
+                        // worse than a fresh route where it stands.
                         info!("ground war: {name} goes back into DCS from the road");
                         self.dematerialize(rt, lua, id, now);
-                        rt.stall.insert(id, (pos, now, attempt));
+                        rt.stall.insert(id, stall);
                     } else {
                         rt.route_dirty.insert(id);
                     }
@@ -2661,13 +2958,18 @@ impl Db {
         let (side, home) = (f.side, f.home);
         // (group the squad comes from, where it gets out, template, the
         // group itself becomes the squad)
+        // the vehicle whose squad goes in, when it is not a whole group
+        let mut carrier = None;
         let (gid, from, template, whole_group) = match self.infantry_group(f) {
             Some(gid) => {
                 let g = group!(self, gid)?;
                 (gid, self.group_center(&gid)?, g.template_name.clone(), true)
             }
             None => match self.troop_carrier(f) {
-                Some((gid, pos, template)) => (gid, pos, template, false),
+                Some((gid, uid, pos, template)) => {
+                    carrier = Some(uid);
+                    (gid, pos, template, false)
+                }
                 None => return Ok(false),
             },
         };
@@ -2704,6 +3006,10 @@ impl Db {
             None,
         )
         .context("spawning the assault squad")?;
+        if let Some(uid) = carrier {
+            // its one squad is used up: it won't send or drop another
+            self.carrier_squad_used(&uid);
+        }
         if !whole_group {
             return Ok(true);
         }
@@ -2850,6 +3156,19 @@ impl Db {
                 .formations
                 .remove_cow(&id)
                 .ok_or_else(|| anyhow!("no such formation {id}"))?;
+            if f.formed {
+                // formed from a player's deployed units: they get them back,
+                // where they stand, as deployed units again
+                for gid in &f.groups {
+                    self.release_purchased_group(rt, *gid, now)?;
+                }
+                self.forget_formation(rt, id);
+                self.ephemeral.dirty();
+                info!("ground war: {side:?} {name} disbanded into deployed units");
+                return Ok(format_compact!(
+                    "{name} disbanded: its vehicles are deployed units again where they stand"
+                ));
+            }
             for gid in &f.groups {
                 rt.spawnq.retain(|(_, g)| g != gid);
                 rt.live.remove(gid);
@@ -3017,6 +3336,7 @@ impl Db {
         rt.halted.remove(&id);
         rt.route_dirty.remove(&id);
         rt.stall.remove(&id);
+        rt.leg_end.remove(&id);
         rt.contact_ts.remove(&id);
         rt.supplied.remove(&id);
         rt.cut_off_said.remove(&id);
@@ -3274,6 +3594,7 @@ impl Db {
         }
         rt.route_dirty.remove(&id);
         rt.stall.remove(&id);
+        rt.leg_end.remove(&id);
         info!("ground war: formation {id} back to the map only");
     }
 
@@ -3335,7 +3656,12 @@ impl Db {
             }
         }
         let from = self.group_center(&gid)?;
-        let route = dcs_route(&land, from, &path, off_road, deployed, speed);
+        let (leg, final_leg) = leg_of(from, &path, LEG_M);
+        match leg.last() {
+            Some(end) if !final_leg => rt.leg_end.insert(id, *end),
+            _ => rt.leg_end.remove(&id),
+        };
+        let route = dcs_route(&land, from, leg, off_road, deployed, speed, final_leg);
         let spctx = SpawnCtx::new(lua)?;
         let spawned = self
             .ephemeral
@@ -3380,9 +3706,15 @@ impl Db {
                     continue;
                 }
                 let from = self.group_center(gid).unwrap_or(f.pos);
+                let (leg, final_leg) = leg_of(from, &path, LEG_M);
+                match leg.last() {
+                    Some(end) if !final_leg => rt.leg_end.insert(id, *end),
+                    _ => rt.leg_end.remove(&id),
+                };
                 let res = Group::get_by_name(lua, &g.name).and_then(|group| {
                     set_march_ai(&group, roe)?;
-                    let route = dcs_route(&land, from, &path, off_road, deployed, speed);
+                    let route =
+                        dcs_route(&land, from, leg, off_road, deployed, speed, final_leg);
                     group
                         .get_controller()?
                         .set_task(Task::Mission { airborne: Some(false), route })
@@ -4535,6 +4867,31 @@ mod tests {
         assert_eq!(d.first(), pts.first());
         assert_eq!(d.last(), pts.last());
         assert!(d.len() <= 7);
+    }
+
+    #[test]
+    fn a_long_route_is_handed_over_in_legs() {
+        let from = Vector2::new(0., 0.);
+        let path: Vec<Vector2> =
+            (1..=100).map(|i| Vector2::new(i as f64 * 200., 0.)).collect();
+        let (leg, last) = leg_of(from, &path, 8_000.);
+        assert!(!last);
+        assert_eq!(*leg.last().unwrap(), Vector2::new(8_000., 0.));
+        // the rest, from the end of that leg
+        let (leg, last) = leg_of(Vector2::new(8_000., 0.), &path[leg.len()..], 8_000.);
+        assert!(!last);
+        assert_eq!(*leg.last().unwrap(), Vector2::new(16_000., 0.));
+    }
+
+    #[test]
+    fn a_short_route_or_one_point_is_the_last_leg() {
+        let from = Vector2::new(0., 0.);
+        let path = vec![Vector2::new(3_000., 0.), Vector2::new(5_000., 0.)];
+        assert_eq!(leg_of(from, &path, 8_000.), (&path[..], true));
+        // one far point across country: all of it, whatever its length
+        let far = vec![Vector2::new(30_000., 0.)];
+        assert_eq!(leg_of(from, &far, 8_000.), (&far[..], true));
+        assert_eq!(leg_of(from, &[], 8_000.), (&[][..], true));
     }
 
     #[test]

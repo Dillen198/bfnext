@@ -1,3 +1,4 @@
+import { CHANGELOG_SLUG } from '@shared/web/changelog'
 import {
   createInstanceStore, deadline, errorMessage, LONG_TIMEOUT_MS, REQUEST_TIMEOUT_MS,
   wsUrl as sharedWsUrl, type AuthUser,
@@ -220,6 +221,8 @@ export interface Round {
   number?: number | null
   /** Which DCS server instance ran this round. */
   instance?: string
+  /** An admin's name for the round; null (or missing) shows `scenario`. */
+  name?: string | null
   scenario: string
   start: string
   end: string | null
@@ -456,6 +459,40 @@ export interface GroundFormation {
   kills: number
   /** Bought from the treasury: a disband removes it rather than sending it home. */
   purchased?: boolean
+  /** Its regiment (GroundRegiment.id); 0 or absent = not assigned yet. */
+  regiment?: number
+  /** Its place in that regiment: "1st Bn". */
+  battalion?: string
+  /** One per DCS group. */
+  companies?: GroundCompany[]
+}
+
+/** One of a battalion's companies: one of the formation's DCS groups. */
+export interface GroundCompany {
+  name: string
+  alive: number
+  total: number
+  role: string
+  typ: string
+}
+
+/** Up to three formations (battalions) the engine groups as a regiment. */
+export interface GroundRegiment {
+  id: number
+  name: string
+  /** "attacking HJ01", "defending Damascus", "holding"... */
+  task: string
+  order: 'attack' | 'defend' | 'withdraw' | 'hold' | string
+  objective: number | null
+  objective_name: string | null
+  /** Its task is the HQ's main effort. */
+  main_effort?: boolean
+  /** Formation ids, first raised first. */
+  battalions: number[]
+  alive: number
+  total: number
+  pos: LatLon
+  engaged?: number
 }
 
 export interface GroundEnemyContact {
@@ -546,6 +583,8 @@ export interface GroundPicture {
   time: number
   spot_m: number
   engage_m: number
+  /** The side's formations grouped into regiments (engines from Nov 2026). */
+  regiments?: GroundRegiment[]
   /** Added by bfdb: this viewer may give orders. */
   can_command: boolean
   /** Added by bfdb: an admin looking in at a side with ?side=. */
@@ -1131,6 +1170,42 @@ export type TacAirClass =
 export type TacTrackSource = 'groundradar' | 'awacs' | 'fused' | 'datalink'
 export type TacGroundClass =
   | 'armor' | 'airdefense' | 'artillery' | 'infantry' | 'airbase' | 'naval' | 'unknown'
+/** One contact a JTAC sees (bfprotocols `CasUnit`). `key` goes back in
+ *  `lase <key>`. */
+export interface CockpitJtacUnit {
+  key: string
+  typ: string
+  lat: number
+  lon: number
+  brg: number
+  rng_m: number
+  lasable: boolean
+  threat: boolean
+  target: boolean
+}
+
+/** One JTAC (bfprotocols `CasJtac`), the fields the JTAC tab reads. */
+export interface CockpitJtac {
+  id: string
+  callsign: string
+  lat: number
+  lon: number
+  laser_code: number
+  ir_pointer: boolean
+  location_name: string
+  target: { typ: string; lat: number; lon: number; elev_ft: number; brg: number; rng_m: number; lasing: boolean; group_size: number } | null
+  contact_count: number
+  autoshift?: boolean
+  focused?: boolean
+  units?: CockpitJtacUnit[]
+}
+
+export interface CockpitJtacs {
+  side: string
+  jtacs: CockpitJtac[]
+  me: { nearest_jtac: string | null; jtac_brg: number; jtac_rng_m: number } | null
+}
+
 export type TacGroundSource = 'recon' | 'sf' | 'awacs' | 'ewr' | 'jtac' | 'humint'
 export type TacSide = 'Blue' | 'Red' | 'Neutral'
 
@@ -1316,6 +1391,51 @@ export function connectGciTranscript(
   return reconnectingSocket('/ws/gci', (d) => {
     try { onCall(JSON.parse(d) as GciCall) } catch { /* ignore */ }
   }, onStatus, onReset)
+}
+
+// ── Campaign ATC (coalition-locked: /api/atc, /api/atc/audio, /api/atc/live) ──
+/** One ATC frequency: a field's position, or a theatre-wide controller. */
+export interface AtcStation {
+  id: string
+  /** The field ("Incirlik"); a theatre-wide controller's area. */
+  field: string
+  /** "atis" | "clearance" | "ground" | "tower" | "departure" | "approach" | "final" | "control" | ... */
+  position: string
+  /** What the controller calls itself: "Incirlik Tower". */
+  name: string
+  /** The tab's name ("Tower"). */
+  label?: string
+  freq: string
+}
+
+/** One transmission, as transcribed. */
+export interface AtcLine {
+  /** Unix ms. */
+  t: number
+  station: string
+  who: string
+  text: string
+  pilot: boolean
+  ai: boolean
+  /** The aircraft it is from or to ("F-16C"). */
+  aircraft?: string
+  /** Its kept audio (`api.atc.audioUrl`), while bfdb still has it. */
+  audio?: number
+}
+
+export interface AtcTranscript {
+  /** Whose controllers these are: always the caller's own, unless an admin picked. */
+  side: 'blue' | 'red'
+  /** A dashboard admin may pick the side. */
+  can_switch: boolean
+  stations: AtcStation[]
+  lines: AtcLine[]
+}
+
+/** The WebSocket URL of the caller's side's live ATC feed. `station` is a
+ *  station id, several comma-separated, or `all`. */
+export function atcLiveUrl(station: string, side?: 'blue' | 'red'): string {
+  return wsUrl(`/api/atc/live?station=${encodeURIComponent(station)}${side ? `&side=${side}` : ''}`)
 }
 
 /** Connect to the live unit WebSocket.
@@ -2321,6 +2441,10 @@ export interface LastRound {
 /** What to call a round: its number on its server (see `numberRounds`). */
 export const roundNo = (r: { id: number; number?: number | null }) => r.number ?? r.id
 
+/** A round's title: the name an admin gave it, else its scenario, else "Round N". */
+export const roundTitle = (r: { id: number; number?: number | null; name?: string | null; scenario?: string }) =>
+  r.name || r.scenario || `Round ${roundNo(r)}`
+
 /**
  * Fill in `number` where bfdb did not send it -- a bfdb from before v2.7,
  * which a server keeps running until its auto-update applies the new one.
@@ -2495,6 +2619,8 @@ export const api = {
     return res.json()
   },
   gciTranscript: () => get<GciCall[]>('/gci/transcript'),
+  /** The players' changelog, a wiki page (see @shared/web/changelog). Not instance-scoped. */
+  changelog: () => get<{ content: string; updated_at: string }>(`/wiki/pages/${CHANGELOG_SLUG}`),
   /** Round history for the selected instance, or every instance's when
    *  `all` is set (each row carries its own `instance` id either way). */
   rounds: (all = false) => get<Round[]>(all ? '/rounds?instance=all' : '/rounds').then(numberRounds),
@@ -2648,6 +2774,15 @@ export const api = {
     cfg:         () => get<Record<string, unknown>>('/admin/cfg'),
     cfgSchema:   () => get<JsonSchema>('/admin/cfg/schema'),
     cfgSave:     (cfg: Record<string, unknown>) => post<{ ok: boolean }>('/admin/cfg', { cfg }),
+    /** Name a round (null or blank goes back to its scenario). */
+    renameRound: (id: number, name: string | null) =>
+                   post<{ ok: boolean; name: string | null }>(`/admin/rounds/${id}/rename`, { name }),
+    /** Delete a finished round and everything in it; pilots' totals lose its share. */
+    deleteRound: (id: number) => post<{ ok: boolean }>(`/admin/rounds/${id}/delete`, {}),
+    /** Merge round `id` into round `into`; answers with the surviving round's id
+     *  (`into`, unless `id` is the live round). */
+    mergeRound:  (id: number, into: number) =>
+                   post<{ ok: boolean; id: number }>(`/admin/rounds/${id}/merge`, { into }),
   },
   /** The OPS page: server box, processes, engine updates, bot config. bfdb
    *  forwards these to the DCSServerBot plugin, which owns all of it. */
@@ -2783,6 +2918,12 @@ export const api = {
     /** Click one F10 item -- fires the engine's own handler for it. */
     menuInvoke: (path: string[], playerId?: string) =>
       post<{ message: string }>(`/cockpit/menu/invoke${cockpitIdent(playerId, '?')}`, { path }),
+    /** Your side's JTACs: code, target, and every contact each one sees. */
+    jtacs: (playerId?: string) =>
+      get<CockpitJtacs>(`/cockpit/jtac${cockpitIdent(playerId, '?')}`),
+    /** One `-jtac <id> <cmd>` order, run as if typed in your chat. */
+    jtacCommand: (jtac: string, cmd: string, playerId?: string) =>
+      post<{ message: string }>(`/cockpit/jtac/command${cockpitIdent(playerId, '?')}`, { jtac, cmd }),
     /** The overlay plugin version this server ships, for the in-panel
      *  "your copy is out of date" notice. Unauthenticated -- a player needs it
      *  before anything knows who they are. */
@@ -2791,6 +2932,14 @@ export const api = {
     pluginDownloadUrl: () => `${BASE}/cockpit/plugin/download`,
     /** The installer for that version (a redirect to its GitHub release). */
     pluginInstallerUrl: () => `${BASE}/cockpit/plugin/installer`,
+  },
+  /** The campaign's military ATC for the caller's coalition. `side` is
+   *  admin-only; a pilot always gets their own side's controllers. */
+  atc: {
+    transcript: (since: number, side?: 'blue' | 'red') =>
+      get<AtcTranscript>(`/atc?since=${since}${side ? `&side=${side}` : ''}`),
+    audioUrl: (id: number, side?: 'blue' | 'red') =>
+      `${BASE}${withInstance(`/atc/audio/${id}${side ? `?side=${side}` : ''}`)}`,
   },
   intel: {
     /** Recon captures visible to the caller's coalition in the active round.

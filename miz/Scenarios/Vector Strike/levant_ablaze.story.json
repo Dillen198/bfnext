@@ -7,7 +7,7 @@
         "id": "shield_blind",
         "title": "The shield goes blind",
         "side": "Red",
-        "text": "{by} have knocked out the Air Defence Academy. Batteries across the south lose their cueing and start fighting on their own.",
+        "text": "{by} have knocked out the Air Defence Academy. Batteries from Homs to Aleppo, the coast and the Euphrates lose their cueing and start fighting on their own.",
         "trigger": { "ObjectiveDestroyed": { "objective": "Air Defence Academy HQ", "owner": "Red" } },
         "effects": [
           { "Will": { "side": "Red", "delta": -3 } },
@@ -143,28 +143,6 @@
           { "Will": { "side": "Red", "delta": -5 } },
           { "Stock": { "side": "Red", "item": "fuel", "pct": 20 } },
           { "Points": { "points": 150 } }
-        ]
-      },
-      {
-        "id": "rsii_asks_terms",
-        "title": "The coalition asks for terms",
-        "side": "Red",
-        "requires": ["shield_blind"],
-        "text": "With its shield broken and its will to fight gone, the RSII asks for a ceasefire in the Levant.",
-        "trigger": { "WillBelow": { "side": "Red", "value": 12 } },
-        "effects": [
-          { "EndRound": { "winner": "Blue" } }
-        ]
-      },
-      {
-        "id": "nato_stands_down",
-        "title": "NATO stands down",
-        "side": "Blue",
-        "requires": ["incirlik_hit"],
-        "text": "With Incirlik hit and the Alliance's will to fight gone, NATO agrees a ceasefire in the Levant.",
-        "trigger": { "WillBelow": { "side": "Blue", "value": 12 } },
-        "effects": [
-          { "EndRound": { "winner": "Red" } }
         ]
       }
     ]

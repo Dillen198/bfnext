@@ -52,7 +52,8 @@ use dcso3::{
     env::miz::{GroupKind, MizIndex},
     land::Land,
     net::Ucid,
-    object::DcsObject,
+    object::{DcsObject, DcsOid},
+    unit::{ClassUnit, Unit},
     warehouse::LiquidType,
 };
 use enumflags2::BitFlags;
@@ -1050,8 +1051,14 @@ impl Db {
             }
         }
         self.ephemeral.slot_info.retain(|_, si| &si.objective != oid);
-        if let ObjectiveKind::Farp { spec: _, mobile: _, pad_template } = obj.kind {
+        if let ObjectiveKind::Farp { spec: _, mobile, pad_template } = obj.kind {
             self.ephemeral.return_pad_template(&pad_template);
+            // Its pad is a heliport of its own (`farp_pad_name`): nothing
+            // reuses the name, so it has to go, or it stays a spawn point.
+            if !mobile {
+                let pad = crate::spawnctx::farp_pad_name(&obj.name, obj.id.inner());
+                self.ephemeral.push_despawn(GroupId::new(), Despawn::Static(pad.into()));
+            }
         }
         self.persisted.farps.remove_cow(oid);
         self.persisted.fat_cow_expiry.remove_cow(oid);
@@ -1316,19 +1323,21 @@ impl Db {
             owner: obj.owner,
             pos: llpos,
         });
+        let name_for_pad = name.clone();
         self.persisted.objectives.insert_cow(oid, obj);
         self.persisted.objectives_by_name.insert_cow(name, oid);
         self.persisted.farps.insert_cow(oid);
-        // move the pad to the new location
+        // put the pad down at the new location, under its own name
+        let pad_name = crate::spawnctx::farp_pad_name(&name_for_pad, oid.inner());
         spctx
-            .move_farp_pad(idx, side, pad_template.as_str(), pos)
+            .move_farp_pad(idx, side, pad_template.as_str(), &pad_name, pos)
             .context("moving farp pad")?;
-        let airbase = Airbase::get_by_name(spctx.lua(), pad_template.clone())
-            .with_context(|| format_compact!("getting airbase {pad_template}"))?;
+        let airbase = Airbase::get_by_name(spctx.lua(), pad_name.as_str().into())
+            .with_context(|| format_compact!("getting airbase {pad_name}"))?;
         airbase.set_coalition(side)?;
-        let airbase = airbase.object_id().with_context(|| {
-            format_compact!("getting airbase {pad_template} object id")
-        })?;
+        let airbase = airbase
+            .object_id()
+            .with_context(|| format_compact!("getting airbase {pad_name} object id"))?;
         self.ephemeral.airbase_by_oid.insert(oid, airbase);
         self.init_farp_warehouse(&oid).context("initializing farp warehouse")?;
         // A Fat Cow is stocked once, from what it flew in with;
@@ -1807,6 +1816,9 @@ impl Db {
                 .collect(),
         };
         let mut is_close_to_enemies: FxHashSet<UnitId> = FxHashSet::default();
+        // Soldiers left over from a squad that has lost most of its men: they
+        // wake a base but no longer threaten it (`threat_remnant_pct`).
+        let remnants = self.threat_remnants();
         let mut check_close_units =
             |units: &Map<UnitId, SpawnedUnit>,
              close_units: &FxHashSet<UnitId>,
@@ -1842,7 +1854,7 @@ impl Db {
                                     dist.sqrt() / 1000.
                                 ));
                             }
-                            if unarmed {
+                            if unarmed || remnants.contains(uid) {
                             } else if air {
                                 // AI aircraft wake a base but don't threaten it:
                                 // threatened locks its slots and stops its repairs,
@@ -2218,6 +2230,42 @@ impl Db {
         }
         self.check_threatened_garrisons(now);
         Ok((became_threatened, became_clear))
+    }
+
+    /// Living infantry whose squad is down to `threat_remnant_pct` or less of
+    /// its original strength, among the units the threat check reads. They
+    /// still wake an objective, but don't hold it threatened: one or two
+    /// soldiers stuck in trees, underground or inside a container would
+    /// otherwise freeze its repairs for as long as they live.
+    pub(crate) fn threat_remnants(&self) -> FxHashSet<UnitId> {
+        let pct = self.ephemeral.cfg.threat_remnant_pct;
+        let mut out = FxHashSet::default();
+        if pct == 0 {
+            return out;
+        }
+        // squad -> remnant?, so a squad is counted once however many of its
+        // soldiers are close to a base
+        let mut squads: FxHashMap<GroupId, bool> = FxHashMap::default();
+        for uid in &self.ephemeral.units_potentially_close_to_enemies {
+            let Some(unit) = self.persisted.units.get(uid) else { continue };
+            if unit.dead || !unit.tags.0.contains(UnitTag::Infantry) {
+                continue;
+            }
+            let remnant = *squads.entry(unit.group).or_insert_with(|| {
+                self.persisted.groups.get(&unit.group).is_some_and(|g| {
+                    let alive = g
+                        .units
+                        .into_iter()
+                        .filter(|u| self.persisted.units.get(u).is_some_and(|u| !u.dead))
+                        .count();
+                    squad_is_remnant(alive, g.units.len(), pct)
+                })
+            });
+            if remnant {
+                out.insert(*uid);
+            }
+        }
+        out
     }
 
     /// A threatened base fights with its own garrison, so that garrison has
@@ -4005,14 +4053,26 @@ impl Db {
                 obj.last_activate = now;
                 gids
             };
-            // The squads that took the base are absorbed by the garrison that
+            // AI squads that took the base are absorbed by the garrison that
             // is moving in -- that is what "consolidated" means, and it is
             // what the no-consolidation path has always done at the moment of
             // capture. Leaving them spawned left every captured objective
-            // carrying its assault force forever: permanent extra units, and
-            // a squad that still counted as capture troops elsewhere.
-            let n = stood_down.len();
-            for gid in stood_down {
+            // carrying its assault force forever.
+            //
+            // A player's squad is different: someone paid for it and carried
+            // it in, and it could not be picked up while the hold ran. Deleting
+            // it here made it vanish from under the APC or helicopter waiting
+            // to lift it back out, so it is released from the hold instead and
+            // is an ordinary squad again, ready to be loaded.
+            let (kept, removed): (Vec<GroupId>, Vec<GroupId>) =
+                stood_down.into_iter().partition(|gid| {
+                    self.persisted
+                        .groups
+                        .get(gid)
+                        .is_some_and(|g| player_squad(&g.origin))
+                });
+            let n = removed.len();
+            for gid in removed {
                 if let Err(e) = self.delete_group(&gid) {
                     warn!("could not stand down assault group {gid}: {e:?}");
                 }
@@ -4021,13 +4081,7 @@ impl Db {
                 10,
                 false,
                 owner,
-                if n > 0 {
-                    format_compact!(
-                        "{name} consolidated -- garrison moving in, assault troops stood down"
-                    )
-                } else {
-                    format_compact!("{name} consolidated -- garrison moving in")
-                },
+                consolidated_msg(&name, n, kept.len()),
             );
             let obj = objective!(self, oid)?;
             self.ephemeral.create_objective_markup(&self.persisted, obj);
@@ -4363,13 +4417,33 @@ impl Db {
                 // "BCARRIER"), not the "-<gid>" bflib name, so despawn by
                 // that name -- object_id_by_gid may not have tracked the
                 // ships that DCS spawned from the raw template.
+                // `push_despawn_live`: these ships are at sea, a repair
+                // respawn still queued for them must not cancel this out.
                 if let Some(live_oid) = self.ephemeral.object_id_by_gid.get(gid) {
-                    self.ephemeral.push_despawn(*gid, Despawn::Group(live_oid.clone()));
+                    self.ephemeral
+                        .push_despawn_live(*gid, Despawn::Group(live_oid.clone()));
                 } else if let Some(group) = self.persisted.groups.get(gid) {
-                    self.ephemeral.push_despawn(
+                    self.ephemeral.push_despawn_live(
                         *gid,
                         Despawn::GroupByName(group.template_name.to_string()),
                     );
+                }
+                // And every ship afloat by its own object id. The group
+                // despawn alone missed when its id had gone stale (another
+                // task force spawned under the same DCS group name), and the
+                // survivors sailed on with no db record: Zobrist's Moskva
+                // and Albatros after Novorossiysk fell.
+                if let Some(group) = self.persisted.groups.get(gid) {
+                    for uid in &group.units {
+                        let afloat =
+                            self.persisted.units.get(uid).is_some_and(|u| !u.dead);
+                        if afloat
+                            && let Some(o) = self.ephemeral.object_id_by_uid.get(uid)
+                        {
+                            let o = o.clone().erased();
+                            self.ephemeral.push_despawn_live(*gid, Despawn::Unit(o));
+                        }
+                    }
                 }
                 // Mark all units dead in our DB
                 if let Some(group) = self.persisted.groups.get(gid) {
@@ -4593,6 +4667,88 @@ impl Db {
             obj_name, owner, template
         );
         Ok(true)
+    }
+
+    /// Remove carrier-template ships that DCS still has but the db holds
+    /// dead or doesn't know at all. Those shoot, but no radar picture, map,
+    /// order or capture can see them, so nothing else ever cleans them up.
+    /// A ship has to be found that way on two sweeps in a row
+    /// (`GHOST_SHIP_SWEEP_SECS` apart) before it goes, so one caught between
+    /// a spawn and its registration is left alone. Returns how many went.
+    pub fn sweep_ghost_ships(
+        &mut self,
+        lua: MizLua,
+        now: DateTime<Utc>,
+    ) -> Result<usize> {
+        if self
+            .ephemeral
+            .ghost_ship_sweep
+            .is_some_and(|t| now - t < Duration::seconds(GHOST_SHIP_SWEEP_SECS))
+        {
+            return Ok(0);
+        }
+        self.ephemeral.ghost_ship_sweep = Some(now);
+        // DCS names a carrier task force after its bare miz template.
+        let names: FxHashSet<&str> = self
+            .persisted
+            .objectives
+            .into_iter()
+            .filter(|(_, o)| o.kind.is_carrier_group())
+            .flat_map(|(_, o)| o.groups.into_iter().flat_map(|(_, g)| g.into_iter()))
+            .filter_map(|gid| self.persisted.groups.get(gid))
+            .map(|g| g.template_name.as_str())
+            .collect();
+        if names.is_empty() {
+            self.ephemeral.ghost_ships.clear();
+            return Ok(0);
+        }
+        let coalition = dcso3::coalition::Coalition::singleton(lua)?;
+        let mut watch: FxHashSet<DcsOid<ClassUnit>> = FxHashSet::default();
+        let mut remove: SmallVec<[(Unit, CompactString); 2]> = SmallVec::new();
+        for side in [Side::Red, Side::Blue, Side::Neutral] {
+            for group in coalition.get_groups(side)? {
+                let group = group?;
+                let gname = group.get_name()?;
+                if !names.contains(gname.as_str()) {
+                    continue;
+                }
+                for unit in group.get_units()? {
+                    let unit = unit?;
+                    let oid = unit.object_id()?;
+                    let tracked = self
+                        .ephemeral
+                        .uid_by_object_id
+                        .get(&oid)
+                        .and_then(|uid| self.persisted.units.get(uid))
+                        .is_some_and(|u| !u.dead);
+                    let what = format_compact!(
+                        "{side:?} {} '{}' of {gname}",
+                        unit.as_object()?.get_type_name()?,
+                        unit.get_name()?
+                    );
+                    match ghost_ship_step(
+                        tracked,
+                        self.ephemeral.ghost_ships.contains(&oid),
+                    ) {
+                        GhostShipStep::Keep => (),
+                        GhostShipStep::Watch => {
+                            info!("[GHOST_SHIP] {what} is at sea with no live db record");
+                            watch.insert(oid);
+                        }
+                        GhostShipStep::Remove => remove.push((unit, what)),
+                    }
+                }
+            }
+        }
+        self.ephemeral.ghost_ships = watch;
+        let n = remove.len();
+        for (unit, what) in remove {
+            warn!("[GHOST_SHIP] removing {what}: still at sea with no live db record");
+            if let Err(e) = unit.destroy() {
+                warn!("[GHOST_SHIP] could not remove {what}: {e:?}");
+            }
+        }
+        Ok(n)
     }
 
     /// Spawn missing task forces for any carrier objective that is owned by a
@@ -4917,9 +5073,246 @@ pub(super) fn sea_spot(
     None
 }
 
+/// Where the straight run from `from` to `to` first leaves open water,
+/// checked every 250 m up to and including `to`, or `None` if it is water
+/// all the way. A DCS ship group steams straight at its waypoint and does not
+/// steer round land: a carrier sent across a headland runs into the coast and
+/// stops there. The first kilometre is not checked, so a ship lying close
+/// inshore can still sail.
+pub(super) fn land_on_sea_path(
+    from: Vector2,
+    to: Vector2,
+    is_water: impl Fn(Vector2) -> bool,
+) -> Option<Vector2> {
+    const STEP_M: f64 = 250.;
+    const SKIP_M: f64 = 1_000.;
+    let len = (to - from).norm();
+    if len < 1. {
+        return None;
+    }
+    let dir = (to - from) / len;
+    let mut d = SKIP_M.min(len);
+    loop {
+        let p = from + dir * d;
+        if !is_water(p) {
+            return Some(p);
+        }
+        if d >= len {
+            return None;
+        }
+        d = (d + STEP_M).min(len);
+    }
+}
+
+/// A squad a player bought and carried in, as opposed to an AI assault
+/// squad (the all-zero ucid) or a dismount from a destroyed vehicle. These
+/// outlast a consolidation hold, see `Db::check_capture_hold`.
+fn player_squad(origin: &DeployKind) -> bool {
+    matches!(origin, DeployKind::Troop { player, .. } if *player != Ucid::default())
+}
+
+/// The side's "consolidated" line: `removed` AI squads were absorbed by the
+/// garrison, `kept` player squads were released to be picked up again.
+fn consolidated_msg(name: &str, removed: usize, kept: usize) -> CompactString {
+    match (removed > 0, kept > 0) {
+        (false, false) => format_compact!("{name} consolidated -- garrison moving in"),
+        (true, false) => format_compact!(
+            "{name} consolidated -- garrison moving in, assault troops stood down"
+        ),
+        (false, true) => format_compact!(
+            "{name} consolidated -- garrison moving in; the player squads holding it can be \
+             picked up again"
+        ),
+        (true, true) => format_compact!(
+            "{name} consolidated -- garrison moving in, AI assault troops stood down; the \
+             player squads holding it can be picked up again"
+        ),
+    }
+}
+
+/// Whether a squad with `alive` of its `total` soldiers left is a remnant
+/// that no longer threatens a base: `pct`% of its strength or less. `pct` 0
+/// never makes one.
+fn squad_is_remnant(alive: usize, total: usize, pct: u8) -> bool {
+    pct > 0 && total > 0 && alive * 100 <= total * pct as usize
+}
+
+/// How often `sweep_ghost_ships` looks for carrier ships the db has lost.
+const GHOST_SHIP_SWEEP_SECS: i64 = 300;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GhostShipStep {
+    Keep,
+    Watch,
+    Remove,
+}
+
+/// What a ghost-ship sweep does with one carrier-template ship in DCS:
+/// leave a tracked one, watch an untracked one the first time and remove it
+/// the second.
+fn ghost_ship_step(tracked: bool, seen_last_sweep: bool) -> GhostShipStep {
+    match (tracked, seen_last_sweep) {
+        (true, _) => GhostShipStep::Keep,
+        (false, false) => GhostShipStep::Watch,
+        (false, true) => GhostShipStep::Remove,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_squad_at_half_strength_or_less_stops_threatening() {
+        // Zobrist's case: a 4-man squad down to 1 or 2 men
+        assert!(squad_is_remnant(1, 4, 50));
+        assert!(squad_is_remnant(2, 4, 50));
+        // more than half left: still a threat
+        assert!(!squad_is_remnant(3, 4, 50));
+        assert!(!squad_is_remnant(4, 4, 50));
+        // a lone soldier who was always alone is a whole squad
+        assert!(!squad_is_remnant(1, 1, 50));
+        assert!(squad_is_remnant(1, 2, 50));
+        // 0 turns it off
+        assert!(!squad_is_remnant(1, 10, 0));
+        assert!(!squad_is_remnant(0, 0, 50));
+    }
+
+    /// A squad of `alive` living and `dead` dead soldiers of `side`, every
+    /// one of them in the set the threat check reads.
+    fn squad(
+        db: &mut Db,
+        side: Side,
+        alive: usize,
+        dead: usize,
+        infantry: bool,
+    ) -> Vec<UnitId> {
+        let gid = GroupId::new();
+        let tag = if infantry { UnitTag::Infantry } else { UnitTag::Armor };
+        let mut units = crate::db::SetS::new();
+        let mut out = vec![];
+        for i in 0..alive + dead {
+            let uid = UnitId::new();
+            let name: String = format!("sq-{gid}-{i}").into();
+            db.persisted.units.insert_cow(
+                uid,
+                SpawnedUnit {
+                    name: name.clone(),
+                    id: uid,
+                    group: gid,
+                    side,
+                    typ: bfprotocols::cfg::Vehicle("Soldier M4".into()),
+                    tags: bfprotocols::cfg::UnitTags(tag.into()),
+                    template_name: name.clone(),
+                    spawn_pos: Vector2::new(0., 0.),
+                    spawn_heading: 0.,
+                    spawn_position: dcso3::Position3::default(),
+                    pos: Vector2::new(0., 0.),
+                    heading: 0.,
+                    position: dcso3::Position3::default(),
+                    dead: i >= alive,
+                    moved: None,
+                    airborne_velocity: None,
+                },
+            );
+            units.insert_cow(uid);
+            db.ephemeral.units_potentially_close_to_enemies.insert(uid);
+            out.push(uid);
+        }
+        let name: String = format!("sq-{gid}").into();
+        db.persisted.groups.insert_cow(
+            gid,
+            SpawnedGroup {
+                id: gid,
+                name: name.clone(),
+                template_name: name,
+                side,
+                kind: Some(dcso3::group::GroupCategory::Ground),
+                class: ObjGroupClass::Other,
+                origin: DeployKind::Objective { origin: ObjectiveId::from(1) },
+                units,
+                tags: bfprotocols::cfg::UnitTags(tag.into()),
+            },
+        );
+        out
+    }
+
+    #[test]
+    fn remnant_soldiers_are_left_out_of_the_threat() {
+        let mut db = Db::default();
+        let whole = squad(&mut db, Side::Red, 4, 0, true);
+        let worn = squad(&mut db, Side::Red, 3, 1, true);
+        let remnant = squad(&mut db, Side::Red, 2, 6, true);
+        let tank = squad(&mut db, Side::Red, 1, 3, false);
+        let r = db.threat_remnants();
+        assert!(whole.iter().all(|u| !r.contains(u)));
+        assert!(worn.iter().all(|u| !r.contains(u)));
+        // the two living soldiers of an 8-man squad; the dead aren't listed
+        assert_eq!(remnant.iter().filter(|u| r.contains(u)).count(), 2);
+        // vehicles are never remnants
+        assert!(tank.iter().all(|u| !r.contains(u)));
+        // threat_remnant_pct 0: every soldier threatens again
+        let mut cfg = (*db.ephemeral.cfg).clone();
+        cfg.threat_remnant_pct = 0;
+        db.ephemeral.cfg = Arc::new(cfg);
+        assert!(db.threat_remnants().is_empty());
+    }
+
+    #[test]
+    fn an_untracked_carrier_ship_goes_on_the_second_sweep() {
+        // a ship the db holds alive: never touched
+        assert_eq!(ghost_ship_step(true, false), GhostShipStep::Keep);
+        assert_eq!(ghost_ship_step(true, true), GhostShipStep::Keep);
+        // the db lost it (dead, or never registered): watched once, then
+        // removed if it's still there five minutes later
+        assert_eq!(ghost_ship_step(false, false), GhostShipStep::Watch);
+        assert_eq!(ghost_ship_step(false, true), GhostShipStep::Remove);
+    }
+
+    fn troop_origin(player: Ucid) -> DeployKind {
+        let spec = bfprotocols::cfg::Cfg::default()
+            .troops
+            .into_values()
+            .flatten()
+            .next()
+            .expect("the default config has troops");
+        DeployKind::Troop {
+            player,
+            origin: None,
+            moved_by: None,
+            spec,
+            cost_fraction: 1.,
+            jtac: None,
+        }
+    }
+
+    #[test]
+    fn only_player_squads_outlast_consolidation() {
+        let ucid: Ucid = "0123456789abcdef0123456789abcdef".parse().unwrap();
+        assert!(player_squad(&troop_origin(ucid)));
+        // The all-zero ucid is an AI squad.
+        assert!(!player_squad(&troop_origin(Ucid::default())));
+        assert!(!player_squad(&DeployKind::Dismount {
+            from_group: GroupId::from(7),
+            can_capture: true,
+        }));
+    }
+
+    #[test]
+    fn consolidation_message_says_what_happened_to_the_squads() {
+        assert_eq!(
+            consolidated_msg("Senaki", 0, 0),
+            "Senaki consolidated -- garrison moving in"
+        );
+        assert_eq!(
+            consolidated_msg("Senaki", 2, 0),
+            "Senaki consolidated -- garrison moving in, assault troops stood down"
+        );
+        assert!(consolidated_msg("Senaki", 0, 1).contains("can be picked up again"));
+        assert!(
+            consolidated_msg("Senaki", 1, 1).contains("AI assault troops stood down")
+        );
+    }
 
     #[test]
     fn carriers_put_to_sea_clear_of_the_coast() {
@@ -4931,6 +5324,25 @@ mod tests {
         assert!(p.x - 1_200. > 2_000., "escort would be ashore at {p:?}");
         // Nothing but land: no departure point.
         assert!(sea_spot(Vector2::new(0., 0.), &formation, |_| false).is_none());
+    }
+
+    #[test]
+    fn a_carrier_course_across_a_headland_is_caught() {
+        // Open sea, with a headland (land for 5 < x < 8 km, y < 3 km).
+        let water = |p: Vector2| !(p.x > 5_000. && p.x < 8_000. && p.y < 3_000.);
+        let v = Vector2::new;
+        // straight across it: aground where it meets the headland
+        let p = land_on_sea_path(v(0., 0.), v(12_000., 0.), water).expect("aground");
+        assert!(p.x > 5_000. && p.x < 5_300., "{p:?}");
+        // round its tip: clear
+        assert_eq!(land_on_sea_path(v(0., 5_000.), v(12_000., 5_000.), water), None);
+        // a destination ashore is caught even when the run there is short
+        assert!(land_on_sea_path(v(4_000., 0.), v(6_000., 0.), water).is_some());
+        // lying close inshore: the first kilometre is not held against it
+        let beach = |p: Vector2| p.x > 500.;
+        assert_eq!(land_on_sea_path(v(0., 0.), v(10_000., 0.), beach), None);
+        // already there
+        assert_eq!(land_on_sea_path(v(0., 0.), v(0., 0.), |_| false), None);
     }
 
     #[test]

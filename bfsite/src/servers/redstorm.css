@@ -1,6 +1,6 @@
 /* Southern Flank 1985: Cold War staff paper. Manila folders, typewritten
-   orders, stencil heads, a SECRET stamp; NATO blue and Soviet red on a staff
-   overlay. In the dark site theme it is the map room at night. */
+   orders, stencil heads, a SECRET stamp; NATO blue and Soviet red on a situation
+   map of the real theatre. In the dark site theme it is the map room at night. */
 
 .rs-classif {
   margin-top: 64px; padding: 5px 16px; text-align: center;
@@ -29,7 +29,11 @@
 }
 :root[data-theme="dark"] .rs-stamp { mix-blend-mode: normal; opacity: 0.6; }
 .rs-hero-grid { position: relative; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 960px) { .rs-hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; } }
+@media (min-width: 960px) {
+  .rs-hero-grid { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); align-items: center; }
+  /* below the SECRET stamp */
+  .rs-hero-grid > .rs-map { margin-top: 64px; }
+}
 .rs-eyebrow { font-family: var(--rs-cond); font-weight: 600; font-size: 0.86rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-ink); max-width: 80%; }
 .rs-title { margin: 10px 0 0; font-family: var(--rs-stencil); font-weight: 700; font-size: clamp(2.5rem, 7.5vw, 5rem); line-height: 0.92; text-transform: uppercase; color: var(--ink); }
 .rs-title span { color: var(--ussr); }
@@ -45,19 +49,59 @@
 .rs-btn.ghost { color: var(--ink); background: transparent; }
 .rs-btn.ghost:hover { color: var(--paper); background: var(--ink); border-color: var(--ink); }
 
-.rs-overlay { width: 100%; height: auto; display: block; box-shadow: 0 10px 24px -18px rgba(40,30,10,0.7); transform: rotate(0.6deg); }
-.rs-ov-paper { fill: var(--paper); stroke: var(--folder-edge); }
-.rs-ov-grid { stroke: color-mix(in srgb, var(--nato) 14%, transparent); stroke-width: 0.6; }
-.rs-ov-feba { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 10 4 2 4; }
-.rs-ov-feba-l { font-family: var(--rs-cond); font-weight: 700; font-size: 11px; letter-spacing: 0.2em; fill: var(--ink); }
-.rs-ov-axis { font-family: var(--rs-cond); font-weight: 700; font-size: 11px; letter-spacing: 0.24em; fill: var(--muted-ink); }
-.rs-ov-unit rect, .rs-ov-unit path { stroke-width: 1.6; }
-.rs-ov-unit.b rect { fill: color-mix(in srgb, var(--nato) 14%, var(--paper)); stroke: var(--nato); }
-.rs-ov-unit.b path { stroke: var(--nato); fill: none; }
-.rs-ov-unit.r path { fill: color-mix(in srgb, var(--ussr) 16%, var(--paper)); stroke: var(--ussr); }
-.rs-ov-unit text { font-family: var(--rs-type); font-size: 10px; text-anchor: middle; fill: var(--ink); }
-.rs-ov-arrow { fill: none; stroke: var(--ussr); stroke-width: 1.4; opacity: 0.5; }
-.rs-ov-note { font-family: var(--rs-type); font-size: 8px; fill: var(--muted-ink); letter-spacing: 0.08em; }
+.rs-map { position: relative; margin: 0; transform: rotate(0.5deg); }
+.rs-map-views { position: absolute; left: 10px; top: 10px; z-index: 1; display: flex; gap: 4px; }
+.rs-map-views button {
+  padding: 3px 9px; cursor: pointer; font-family: var(--rs-cond); font-weight: 700; font-size: 0.74rem; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink); background: color-mix(in srgb, var(--paper) 88%, transparent); border: 1px solid var(--folder-edge);
+}
+.rs-map-views button[aria-pressed="true"] { color: var(--paper); background: var(--ink); border-color: var(--ink); }
+.rs-map-views button:focus-visible { outline: 2px solid var(--ussr); outline-offset: 2px; }
+.rs-map > svg {
+  width: 100%; height: auto; display: block;
+  --cm-land: var(--paper); --cm-sea: var(--sea); --cm-ink: var(--ink-2); --cm-blue: var(--nato); --cm-red: var(--ussr); --cm-paper: var(--paper);
+  --cm-hold-opacity: 0.24; --cm-hold-blue: color-mix(in srgb, var(--nato) 70%, #4c9bff);
+  box-shadow: 0 12px 28px -18px rgba(40,30,10,0.75);
+}
+.rs-map-land { fill: var(--paper); }
+.rs-map-frame { fill: none; stroke: var(--folder-edge); stroke-width: 1; }
+.rs-map-place text { font-family: var(--rs-cond); font-style: italic; font-size: 13px; letter-spacing: 0.32em; text-transform: uppercase; fill: var(--muted-ink); opacity: 0.85; }
+.rs-map-place text.sea { fill: color-mix(in srgb, var(--nato) 45%, var(--muted-ink)); font-size: 15px; }
+.rs-map-place text.small { font-size: 10px; }
+.rs-map-lbl text {
+  font-family: var(--rs-type); font-weight: 700; font-size: 10.5px; fill: var(--ink); pointer-events: none;
+  paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round;
+}
+.rs-map svg.front .rs-map-lbl text { font-size: 7.6px; stroke-width: 2.4px; }
+.rs-map svg.front .rs-map-place text { font-size: 9.5px; }
+.rs-map svg.front .rs-map-place text.sea { font-size: 11px; }
+@media (max-width: 600px) {
+  .rs-map svg.front .rs-map-lbl text { font-size: 10.5px; stroke-width: 3px; }
+  .rs-map-lbl text.minor { display: none; }
+  .rs-map-views { left: 6px; top: 6px; }
+  .rs-map-views button { padding: 1px 6px; font-size: 0.62rem; }
+}
+.rs-map-obj { cursor: pointer; outline: none; }
+.rs-map-obj:hover, .rs-map-obj.on, .rs-map-obj:focus-visible { filter: drop-shadow(0 0 3px var(--ink)); }
+.rs-map-obj.on .cm-sym rect, .rs-map-obj.on .cm-sym > path { stroke-width: 2.2; }
+.rs-map-threat { fill: none; stroke: var(--stamp); stroke-width: 1.4; stroke-dasharray: 3 2; animation: rs-threat 1.6s ease-in-out infinite; }
+@keyframes rs-threat { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .rs-map-threat { animation: none; } }
+.rs-map-scale path { fill: none; stroke: var(--ink); stroke-width: 1.2; }
+.rs-map-scale text { font-family: var(--rs-type); font-size: 9px; fill: var(--ink); }
+.rs-map figcaption { margin-top: 10px; display: grid; gap: 8px; }
+.rs-map-read { min-height: 1.5em; font-family: var(--rs-type); font-size: 0.84rem; color: var(--ink-2); }
+.rs-map-read b { color: var(--ink); text-transform: uppercase; letter-spacing: 0.06em; margin-right: 6px; }
+.rs-map-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-family: var(--rs-cond); font-weight: 600; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted-ink); }
+.rs-map-key li { display: inline-flex; align-items: center; gap: 6px; }
+.rs-map-key svg { width: 22px; height: 14px; overflow: visible; }
+.rs-map-key .k-b { fill: color-mix(in srgb, var(--nato) 18%, var(--paper)); stroke: var(--nato); stroke-width: 1.5; }
+.rs-map-key .k-r { fill: color-mix(in srgb, var(--ussr) 18%, var(--paper)); stroke: var(--ussr); stroke-width: 1.5; }
+.rs-map-key .k-rail, .rs-map-key .k-ties, .rs-map-key .k-road, .rs-map-key .k-ridge { fill: none; stroke: var(--ink-2); }
+.rs-map-key .k-rail { stroke-width: 1.2; }
+.rs-map-key .k-ties { stroke-width: 5; stroke-dasharray: 1 4; }
+.rs-map-key .k-road { stroke-width: 1.4; stroke-dasharray: 5 2.5; }
+.rs-map-key .k-ridge { stroke-width: 7; stroke-dasharray: 1 3; stroke: color-mix(in srgb, var(--ink-2) 55%, var(--paper)); }
 
 .rs-sitrep {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 16px; padding: 12px 16px;
@@ -126,6 +170,19 @@
 .rs-when span { font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
 .rs-ev-text { margin: 0; font-size: 0.88rem; line-height: 1.6; }
 .rs-redact { display: inline-block; padding: 0 6px; margin: 0 1px; background: var(--ink); color: var(--paper); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.5; }
+.rs-docline { margin: 8px 0 0; font-family: var(--rs-type); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-ink); line-height: 1.9; }
+.rs-docline > span, .rs-xw { white-space: nowrap; }
+.rs-sheet .rs-docline { margin: -10px 0 18px; }
+.rs-order .rs-docline { margin: 2px 0 10px; }
+/* A declassified file's redaction: a rough black bar, the width of what it hides. */
+.rs-x {
+  display: inline-block; width: calc(var(--w) * 1ch); height: 1.05em; margin: 0 3px; vertical-align: -0.16em;
+  background: #15120d; transform: rotate(-0.5deg);
+  clip-path: polygon(0 10%, 4% 0, 52% 6%, 97% 0, 100% 14%, 99% 90%, 95% 100%, 46% 94%, 3% 100%, 0 88%);
+}
+.rs-x:nth-of-type(2n) { transform: rotate(0.4deg); }
+:root[data-theme="dark"] .rs-x { background: #000; box-shadow: inset 0 0 0 1px rgba(232,222,197,0.08); }
+.rs-x-code { margin: 0 4px 0 -1px; font-size: 0.72em; font-weight: 700; color: var(--stamp); vertical-align: 0.4em; letter-spacing: 0; }
 .rs-effs { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
 .rs-effs li { font-size: 0.72rem; padding: 2px 6px; border: 1px dashed var(--rule); color: var(--ink-2); background: var(--paper); }
 

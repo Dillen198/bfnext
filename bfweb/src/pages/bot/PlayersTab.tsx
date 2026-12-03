@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type BotFleet, type BotPlayer, type BotServer } from '../../api'
 import { cell, duration, mainTable } from '../../lib/botconsole'
+import { unitName } from '@shared/web/names'
 import { ActionForm, Btn, Card, ConfirmBtn, Empty, Pill, ResultView, Table, useAction, useCatalog, useRead, useRunner } from './ui'
 import { CELL, DIM, INPUT, MONO, TH } from './style'
 import { Ban, Comms, Eye, EyeOff, Image, Pilot, Search, UserX, X } from '@icons'
@@ -116,7 +117,7 @@ export function PlayerRows({ servers, onOpenRecord, filter = '' }: { servers: Bo
                 <div style={{ fontSize: '0.56rem', color: 'var(--text-dim)', ...MONO }}>{p.ucid}</div>
               </td>
               <td style={CELL}>{p.side ? <Pill tone={p.side === 'BLUE' ? 'busy' : p.side === 'RED' ? 'down' : 'dim'}>{p.side}</Pill> : '—'}</td>
-              <td style={CELL}>{p.unit_type && p.side !== 'SPECTATOR' ? <>{p.unit_type}{p.group_name && <div style={{ fontSize: '0.58rem', color: 'var(--text-dim)' }}>{p.group_name}</div>}</> : '—'}</td>
+              <td style={CELL}>{p.unit_type && p.side !== 'SPECTATOR' ? <><span title={p.unit_type}>{unitName(p.unit_type)}</span>{p.group_name && <div style={{ fontSize: '0.58rem', color: 'var(--text-dim)' }}>{p.group_name}</div>}</> : '—'}</td>
               {many && <td style={CELL}>{s.display_name || s.name}</td>}
               <td style={{ ...CELL, textAlign: 'right' }}><PlayerActions s={s} p={p} onOpenRecord={onOpenRecord} /></td>
             </tr>

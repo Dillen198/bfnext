@@ -416,6 +416,20 @@ pub(crate) async fn atc_audio(inst: &str, id: u64) -> Option<Arc<Vec<u8>>> {
     }
 }
 
+/// A dashboard listener is on a campaign ATC board's live feed (`board` is
+/// `"<instance>/<side>"`). In-process the listener's own subscription is what
+/// makes the feed play; the worker cannot see bfdb's listeners, so it is
+/// asked to forward the board's feed for a while, and asked again every 20 s
+/// while the listener stays.
+pub(crate) async fn atc_listen(board: &str) {
+    let Some(h) = hub() else { return };
+    if let Err(e) =
+        h.request(Op::AtcListen { inst: board.into() }, Duration::from_secs(5)).await
+    {
+        log::debug!("campaign ATC live feed {board} from the worker: {e}");
+    }
+}
+
 /// Run a request from blocking code (the diary's pass runs under
 /// `block_in_place`, the picture route under `spawn_blocking`).
 fn blocking_request(op: Op, timeout: Duration) -> Result<serde_json::Value, RemoteErr> {
@@ -635,6 +649,46 @@ mod tests {
             .await
             .unwrap_err();
         assert!(e.msg.contains("no picture provider"), "{}", e.msg);
+        // this worker runs no campaign ATC: no board's feed to forward
+        let e = hub
+            .request(
+                Op::AtcListen { inst: "default/blue".into() },
+                Duration::from_secs(5),
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(e.status, 404);
         session.abort();
+    }
+
+    /// The boards a worker forwards a live feed for: its own campaign
+    /// instances' two sides, only while campaign ATC is on.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn campaign_atc_boards() {
+        let h = crate::route_tests::harness();
+        let cfg = h.db.instances().all()[0].clone();
+        let link = Arc::new(Link::default());
+        let host = EngineHost::remote(cfg, false, link);
+        let gci = |on: bool| {
+            Some(
+                serde_json::from_value::<crate::gci::GciConfig>(
+                    serde_json::json!({ "campaignAtc": { "enabled": on } }),
+                )
+                .unwrap(),
+            )
+        };
+        let on =
+            client::test_services(vec![(host.clone(), gci(true))], Default::default());
+        assert!(client::campaign_board(&on, "default/blue"));
+        assert!(client::campaign_board(&on, "default/red"));
+        assert!(!client::campaign_board(&on, "default"));
+        assert!(!client::campaign_board(&on, "default/green"));
+        assert!(!client::campaign_board(&on, "other/blue"));
+        assert!(!client::campaign_board(&on, "defaultx/blue"));
+        let off =
+            client::test_services(vec![(host.clone(), gci(false))], Default::default());
+        assert!(!client::campaign_board(&off, "default/blue"));
+        let none = client::test_services(vec![(host, None)], Default::default());
+        assert!(!client::campaign_board(&none, "default/blue"));
     }
 }

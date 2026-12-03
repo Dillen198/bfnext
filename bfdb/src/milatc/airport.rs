@@ -16,6 +16,7 @@
 
 use super::Pos;
 use crate::voice::FreqSpec;
+use bfprotocols::atc::AtcRunway;
 use serde::Deserialize;
 use std::{
     cmp::Ordering,
@@ -253,6 +254,68 @@ struct FieldFile {
     arrival: ArrivalProc,
 }
 
+/// Two ends DCS names alike ("13" twice) are parallel runways: the one on
+/// the left of the landing direction becomes "13L", the other "13R".
+fn name_parallels(rs: &mut [FileRunway]) {
+    let n = rs.len();
+    for i in 0..n {
+        if rs[i].name.ends_with(|c: char| c.is_ascii_alphabetic()) {
+            continue;
+        }
+        let same: Vec<usize> = (0..n).filter(|&j| rs[j].name == rs[i].name).collect();
+        if same.len() != 2 {
+            continue;
+        }
+        let (a, b) = (same[0], same[1]);
+        // right of the landing direction is positive; flat earth is plenty
+        // over the width of an airfield
+        let h = rs[a].hdg_true.to_radians();
+        let k_lon = rs[a].thr_lat.to_radians().cos();
+        let side = |r: &FileRunway| {
+            let (n, e) = (r.thr_lat, r.thr_lon * k_lon);
+            -n * h.sin() + e * h.cos()
+        };
+        let (l, r) = if side(&rs[a]) < side(&rs[b]) { (a, b) } else { (b, a) };
+        let base = rs[l].name.clone();
+        rs[l].name = format!("{base}L");
+        rs[r].name = format!("{base}R");
+    }
+}
+
+/// Give each end its strip's name, "06R/24L": its partner is the end
+/// pointing the other way whose threshold lies a runway length ahead.
+fn pair_ends(rs: &mut [FileRunway]) {
+    let k_lat = 111_132.;
+    let pos = |r: &FileRunway| {
+        P2::new(r.thr_lat * k_lat, r.thr_lon * 111_320. * r.thr_lat.to_radians().cos())
+    };
+    let names: Vec<String> = (0..rs.len())
+        .map(|i| {
+            let far = pos(&rs[i]).offset(rs[i].hdg_true, rs[i].length_m);
+            let other = (0..rs.len())
+                .filter(|&j| {
+                    j != i && angdiff(rs[j].hdg_true, rs[i].hdg_true + 180.).abs() < 20.
+                })
+                .min_by(|&a, &b| pos(&rs[a]).dist(far).total_cmp(&pos(&rs[b]).dist(far)))
+                .filter(|&j| pos(&rs[j]).dist(far) < 0.25 * rs[i].length_m.max(400.));
+            match other {
+                Some(j) => {
+                    let (a, b) = (&rs[i].name, &rs[j].name);
+                    if a <= b {
+                        format!("{a}/{b}")
+                    } else {
+                        format!("{b}/{a}")
+                    }
+                }
+                None => rs[i].name.clone(),
+            }
+        })
+        .collect();
+    for (r, n) in rs.iter_mut().zip(names) {
+        r.pair = n;
+    }
+}
+
 // ─── the airport ───────────────────────────────────────────────────────────
 
 /// One runway end.
@@ -282,6 +345,9 @@ impl RwyEnd {
         direction_of(&self.name)
     }
 }
+
+/// A runway end as DCS reports it: designator, threshold, true heading.
+pub(crate) type DcsEnd = (String, P2, f64);
 
 pub(crate) fn direction_of(name: &str) -> &str {
     let n = name.trim_end_matches(|c: char| c.is_alphabetic());
@@ -358,7 +424,71 @@ pub(crate) struct Airport {
 
 impl Airport {
     pub(crate) fn from_json(json: &str) -> anyhow::Result<Self> {
-        let f: FieldFile = serde_json::from_str(json)?;
+        Self::from_file(serde_json::from_str(json)?)
+    }
+
+    /// An airfield with no file: its runways from DCS and nothing else. No
+    /// taxi network, holds or ramps, so Ground taxis "to and hold short of"
+    /// the runway, and the pattern and approach altitudes are set from the
+    /// field's elevation. `ends` is every runway end with its threshold and
+    /// TRUE landing heading (the campaign picture's `ends`).
+    pub(crate) fn from_runways(
+        dcs_name: &str,
+        callsign: &str,
+        elev_ft: i32,
+        ends: &[AtcRunway],
+        clearance_limit: &str,
+    ) -> anyhow::Result<Self> {
+        let mut rs: Vec<FileRunway> = ends
+            .iter()
+            .filter_map(|e| {
+                Some(FileRunway {
+                    name: e.name.trim().to_uppercase(),
+                    pair: String::new(),
+                    thr_lat: e.thr_lat?,
+                    thr_lon: e.thr_lon?,
+                    hdg_true: e.heading as f64,
+                    length_m: e.length_m as f64,
+                    width_m: e.width_m as f64,
+                })
+            })
+            .collect();
+        anyhow::ensure!(!rs.is_empty(), "{dcs_name}: DCS reports no runway thresholds");
+        name_parallels(&mut rs);
+        pair_ends(&mut rs);
+        let round_up = |ft: i32, to: i32| (ft + to - 1).div_euclid(to) * to;
+        let elev = elev_ft.max(0);
+        let departure = DepartureProc {
+            clearance_limit: clearance_limit.to_string(),
+            initial_alt_ft: round_up(elev + 3000, 1000),
+            ..Default::default()
+        };
+        let arrival = ArrivalProc {
+            pattern_alt_ft: round_up(elev + 1500, 100),
+            approach_alt_ft: round_up(elev + 2500, 500),
+            ..Default::default()
+        };
+        let mut ap = Self::from_file(FieldFile {
+            icao: String::new(),
+            dcs_name: dcs_name.to_string(),
+            callsign: callsign.to_string(),
+            runways: rs,
+            nodes: vec![],
+            edges: vec![],
+            holds: vec![],
+            ramps: vec![],
+            positions: HashMap::new(),
+            runway_use: HashMap::new(),
+            departure,
+            arrival,
+        })?;
+        // DCS's own thresholds: nothing to line up
+        ap.aligned = Some(P2::default());
+        ap.elev_ft = elev_ft;
+        Ok(ap)
+    }
+
+    fn from_file(f: FieldFile) -> anyhow::Result<Self> {
         anyhow::ensure!(!f.runways.is_empty(), "airfield file has no runways");
         let lat0 = f.runways[0].thr_lat;
         let lon0 = f.runways[0].thr_lon;
@@ -438,6 +568,19 @@ impl Airport {
 
     /// Does this airfield answer to a DCS airbase name? "Andersen AFB" matches
     /// "Andersen AFB" and "Andersen".
+    /// The one of `names` this airport is: its exact DCS name if there, else
+    /// the first loose match. Exact first, so "H3" is not "H3 Northwest".
+    pub(crate) fn pick_named<'a, T>(
+        &self,
+        items: &'a [T],
+        name: impl Fn(&T) -> &str,
+    ) -> Option<&'a T> {
+        items
+            .iter()
+            .find(|x| name(x).eq_ignore_ascii_case(&self.dcs_name))
+            .or_else(|| items.iter().find(|x| self.is_named(name(x))))
+    }
+
     pub(crate) fn is_named(&self, dcs: &str) -> bool {
         let a = self.dcs_name.to_lowercase();
         let b = dcs.to_lowercase();
@@ -448,14 +591,15 @@ impl Airport {
     }
 
     /// Shift the file's geometry onto DCS's. `dcs` is each runway end DCS
-    /// reports, by designator, with its threshold. Each is paired with the
-    /// file's runway end of the same direction nearest to it (so parallels
-    /// that DCS names the other way round, "06L" for "06R", still match),
-    /// and the median shift is applied. Returns the shift, metres, or `None`
+    /// reports: its designator, threshold and true landing heading. Each is
+    /// paired with the file's runway end pointing the same way (within 20
+    /// degrees) nearest to it, whatever DCS calls it: parallels it names the
+    /// other way round ("06L" for "06R") and a strip it misnames ("30" for an
+    /// 03) still match. The median shift is applied. Returns the shift, metres, or `None`
     /// when no runway could be paired or the two disagree by more than a few
     /// hundred metres (the wrong airfield, or a terrain that is not built
     /// from real data).
-    pub(crate) fn align(&mut self, dcs: &[(String, P2)]) -> Option<f64> {
+    pub(crate) fn align(&mut self, dcs: &[DcsEnd]) -> Option<f64> {
         let d = self.alignment(dcs)?;
         let mag = d.dist(P2::default());
         if mag > 400. {
@@ -479,16 +623,13 @@ impl Airport {
     }
 
     /// Each DCS runway end with the file's end it matches (index, DCS threshold).
-    fn pairs(&self, dcs: &[(String, P2)]) -> Vec<(usize, P2)> {
+    fn pairs(&self, dcs: &[DcsEnd]) -> Vec<(usize, P2)> {
         dcs.iter()
-            .filter_map(|(name, p)| {
-                let dir = direction_of(name);
+            .filter_map(|(_, p, hdg)| {
                 self.runways
                     .iter()
                     .enumerate()
-                    .filter(|(_, r)| {
-                        r.direction() == dir || r.name.eq_ignore_ascii_case(name)
-                    })
+                    .filter(|(_, r)| angdiff(r.hdg, *hdg).abs() <= 20.)
                     .min_by(|a, b| a.1.thr.dist(*p).total_cmp(&b.1.thr.dist(*p)))
                     .map(|(i, _)| (i, *p))
             })
@@ -496,7 +637,7 @@ impl Airport {
     }
 
     /// The shift that puts the file on DCS (median over the runway ends).
-    pub(crate) fn alignment(&self, dcs: &[(String, P2)]) -> Option<P2> {
+    pub(crate) fn alignment(&self, dcs: &[DcsEnd]) -> Option<P2> {
         let pairs = self.pairs(dcs);
         if pairs.is_empty() {
             return None;
@@ -728,26 +869,28 @@ impl Airport {
         avoid: &[(P2, f64)],
     ) -> Option<TaxiRoute> {
         let rwy = self.runway(runway)?;
-        let mut cands: Vec<usize> = self
-            .holds
-            .iter()
-            .enumerate()
-            .filter(|(_, h)| {
-                h.pair == rwy.pair && h.near_end == rwy.name && h.from_thr < 700.
-            })
-            .map(|(i, _)| i)
-            .collect();
-        if cands.is_empty() {
-            cands = self
+        // Farther holds are tried when the nearer ones cannot be reached
+        // (a network that joins up only past them): those of this end near
+        // the threshold, then all of this end's, then any along the strip.
+        let tiers: [&dyn Fn(&Hold) -> bool; 3] = [
+            &|h| h.near_end == rwy.name && h.from_thr < 700.,
+            &|h| h.near_end == rwy.name,
+            &|_| true,
+        ];
+        let (path, cands) = tiers.iter().find_map(|keep| {
+            let cands: Vec<usize> = self
                 .holds
                 .iter()
                 .enumerate()
-                .filter(|(_, h)| h.pair == rwy.pair && h.near_end == rwy.name)
+                .filter(|(_, h)| h.pair == rwy.pair && keep(h))
                 .map(|(i, _)| i)
                 .collect();
-        }
-        let goals: Vec<usize> = cands.iter().map(|&i| self.holds[i].node).collect();
-        let (path, _) = self.shortest(from, &goals, avoid)?;
+            let goals: Vec<usize> = cands.iter().map(|&i| self.holds[i].node).collect();
+            if goals.is_empty() {
+                return None;
+            }
+            self.shortest(from, &goals, avoid).map(|(path, _)| (path, cands))
+        })?;
         let last = *path.last()?;
         let hold = cands.into_iter().find(|&i| self.holds[i].node == last);
         let mut r = self.describe(path, hold);
@@ -953,6 +1096,30 @@ mod tests {
     }
 
     #[test]
+    fn unreachable_near_holds_fall_back_to_farther_ones() {
+        let mut a = andersen();
+        let ramp = a.ramps.iter().find(|r| r.name == "south ramp").unwrap().p;
+        // cut every hold near 06R's threshold off the network
+        let near: Vec<usize> = a
+            .holds
+            .iter()
+            .filter(|h| h.near_end == "06R" && h.from_thr < 700.)
+            .map(|h| h.node)
+            .collect();
+        assert!(!near.is_empty());
+        let edges = a.edges.clone();
+        for adj in a.adj.iter_mut() {
+            adj.retain(|&ei| {
+                !near.contains(&edges[ei].a) && !near.contains(&edges[ei].b)
+            });
+        }
+        let r = a.route_to_runway(ramp, "06R").expect("a farther hold");
+        let h = &a.holds[r.hold.expect("ends at a hold")];
+        assert_eq!(h.pair, a.runway("06R").unwrap().pair);
+        assert!(!near.contains(&h.node));
+    }
+
+    #[test]
     fn every_ramp_has_a_route_and_a_holding_point_for_both_directions() {
         let a = andersen();
         for ramp in &a.ramps {
@@ -978,7 +1145,7 @@ mod tests {
         let mut a = andersen();
         let shift = P2::new(30., -20.);
         // DCS calls 06L "06R" and the other way round
-        let dcs: Vec<(String, P2)> = a
+        let dcs: Vec<DcsEnd> = a
             .runways
             .iter()
             .map(|r| {
@@ -989,7 +1156,11 @@ mod tests {
                     "24R" => "24L",
                     n => n,
                 };
-                (swapped.to_string(), P2::new(r.thr.n + shift.n, r.thr.e + shift.e))
+                (
+                    swapped.to_string(),
+                    P2::new(r.thr.n + shift.n, r.thr.e + shift.e),
+                    r.hdg,
+                )
             })
             .collect();
         let m = a.align(&dcs).expect("aligned");
@@ -1009,10 +1180,10 @@ mod tests {
     fn alignment_shifts_the_network() {
         let mut a = andersen();
         let before = a.node(0);
-        let dcs: Vec<(String, P2)> = a
+        let dcs: Vec<DcsEnd> = a
             .runways
             .iter()
-            .map(|r| (r.name.clone(), P2::new(r.thr.n + 30., r.thr.e - 20.)))
+            .map(|r| (r.name.clone(), P2::new(r.thr.n + 30., r.thr.e - 20.), r.hdg))
             .collect();
         let mag = a.align(&dcs).unwrap();
         assert!((mag - 36.06).abs() < 0.1);
@@ -1020,12 +1191,32 @@ mod tests {
         assert!((after.n - before.n - 30.).abs() < 1e-6);
         // a wildly different "Andersen" is refused
         let mut b = andersen();
-        let far: Vec<(String, P2)> = b
+        let far: Vec<DcsEnd> = b
             .runways
             .iter()
-            .map(|r| (r.name.clone(), P2::new(r.thr.n + 5000., r.thr.e)))
+            .map(|r| (r.name.clone(), P2::new(r.thr.n + 5000., r.thr.e), r.hdg))
             .collect();
         assert!(b.align(&far).is_none());
+    }
+
+    #[test]
+    fn a_misnamed_dcs_runway_still_pairs_by_heading() {
+        // DCS calls every end "30": the names say nothing, the headings do
+        let mut a = andersen();
+        let before: Vec<P2> = a.runways.iter().map(|r| r.thr).collect();
+        let dcs: Vec<DcsEnd> = a
+            .runways
+            .iter()
+            .map(|r| ("30".to_string(), P2::new(r.thr.n + 30., r.thr.e - 20.), r.hdg))
+            .collect();
+        let mag = a.align(&dcs).unwrap();
+        assert!((mag - 36.06).abs() < 0.1, "{mag}");
+        for (r, b) in a.runways.iter().zip(&before) {
+            assert!((r.thr.n - b.n - 30.).abs() < 1e-6, "{}", r.name);
+        }
+        // and an end pointing nowhere near any runway pairs with none
+        let lost: Vec<DcsEnd> = vec![("06".into(), before[0], 150.)];
+        assert!(a.alignment(&lost).is_none());
     }
 
     #[test]
@@ -1037,5 +1228,35 @@ mod tests {
         let q = r.thr.offset(r.hdg, r.len - 400.);
         assert_eq!(a.on_runway(q, 5.).unwrap().name, "24L");
         assert!(a.on_runway(r.thr.offset(r.hdg + 90., 200.), 5.).is_none());
+    }
+
+    /// Every airfield file in bfdb/data/atc loads, and Ground can taxi a
+    /// departure from its first ramp to a hold-short point of some runway.
+    #[test]
+    fn every_airfield_file_loads_and_routes() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/atc");
+        let mut n = 0;
+        for e in std::fs::read_dir(&dir).expect("data/atc") {
+            let p = e.unwrap().path();
+            if p.extension().and_then(|x| x.to_str()) != Some("json") {
+                continue;
+            }
+            let name = p.display().to_string();
+            let a = Airport::from_json(&std::fs::read_to_string(&p).unwrap())
+                .unwrap_or_else(|e| panic!("{name}: {e:#}"));
+            assert!(!a.runways.is_empty(), "{name}: no runways");
+            assert!(!a.holds.is_empty(), "{name}: no hold-short points");
+            let ramp = a.ramps.first().unwrap_or_else(|| panic!("{name}: no ramps"));
+            let r = a
+                .runways
+                .iter()
+                .find_map(|rw| a.route_to_runway(ramp.p, &rw.name))
+                .unwrap_or_else(|| {
+                    panic!("{name}: no route from {} to a runway", ramp.name)
+                });
+            assert!(r.hold.is_some(), "{name}: the route ends at no hold");
+            n += 1;
+        }
+        assert!(n > 0, "no airfield files in {}", dir.display());
     }
 }

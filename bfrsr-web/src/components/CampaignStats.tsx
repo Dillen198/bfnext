@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
 import { campaign } from '../config/campaign'
 import { fmtHours } from '../lib/format'
+import { unitName } from '@shared/web/names'
 import QueryState from './QueryState'
 
 /**
@@ -26,7 +27,21 @@ export function AirframeUsage() {
     queryFn: api.aircraftUsage,
     refetchInterval: 120_000,
   })
-  const rows = useMemo(() => (q.data ?? []).slice(0, 12), [q.data])
+  // By readable name: two DCS types can share one (the raw names go in the
+  // tooltip).
+  const all = useMemo(() => {
+    const m = new Map<string, { name: string; raw: string[]; sorties: number; hours: number }>()
+    for (const r of q.data ?? []) {
+      const name = unitName(r.vehicle)
+      const e = m.get(name) ?? { name, raw: [], sorties: 0, hours: 0 }
+      e.raw.push(r.vehicle)
+      e.sorties += r.sorties
+      e.hours += r.hours
+      m.set(name, e)
+    }
+    return [...m.values()].sort((a, b) => b.sorties - a.sorties || b.hours - a.hours)
+  }, [q.data])
+  const rows = all.slice(0, 12)
   const max = rows.length ? Math.max(...rows.map(r => r.sorties)) : 1
   const totalSorties = (q.data ?? []).reduce((a, r) => a + r.sorties, 0)
   const totalHours = (q.data ?? []).reduce((a, r) => a + r.hours, 0)
@@ -46,12 +61,12 @@ export function AirframeUsage() {
   return (
     <div style={{ padding: '12px 16px 14px' }}>
       <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: 'var(--text-dim)', marginBottom: 9 }}>
-        {totalSorties.toLocaleString()} sorties · {fmtHours(totalHours)} airborne · {(q.data ?? []).length} types
+        {totalSorties.toLocaleString()} sorties · {fmtHours(totalHours)} airborne · {all.length} types
       </div>
       {rows.map(r => (
-        <div key={r.vehicle} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '3px 0', fontSize: '0.68rem' }}>
-          <span style={{ width: 132, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {r.vehicle}
+        <div key={r.name} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '3px 0', fontSize: '0.68rem' }}>
+          <span style={{ width: 132, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.raw.join(', ')}>
+            {r.name}
           </span>
           <Bar frac={r.sorties / max} color="var(--accent)" />
           <span className="font-mono-vs" style={{ width: 42, textAlign: 'right', flexShrink: 0, color: 'var(--text-muted)' }}>

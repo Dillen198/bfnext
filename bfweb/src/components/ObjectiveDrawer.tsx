@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, type Warehouse, type WarehouseItem } from '../api'
 import { campaign } from '../config/campaign'
-import { ago } from '../lib/format'
+import { ago, stockName } from '../lib/format'
 import QueryState from './QueryState'
 import CaptureBlockers from './CaptureBlockers'
 import { useAuth } from '../context/AuthContext'
@@ -25,15 +25,16 @@ const sideColor = (owner: string) =>
   owner === 'Blue' ? campaign.blueColor : owner === 'Red' ? campaign.redColor : 'var(--text-dim)'
 
 /** Split the flat equipment map into the four families DCS names imply, so
- *  the panel is not one 300-row wall of `weapons.bombs.Mk_82`. */
+ *  the panel is not one 300-row wall of `weapons.bombs.Mk_82`. Keys stay
+ *  DCS's; rows show `stockName(key)`. */
 function groupItems(equipment: Record<string, WarehouseItem>) {
   const groups: Record<string, [string, WarehouseItem][]> = {
     Airframes: [], Vehicles: [], Weapons: [], Fortifications: [],
   }
   for (const [k, v] of Object.entries(equipment)) {
-    if (k.startsWith('weapons.')) groups.Weapons.push([k.replace(/^weapons\./, ''), v])
-    else if (k.startsWith('vehicles.')) groups.Vehicles.push([k.replace(/^vehicles\./, ''), v])
-    else if (k.startsWith('Fortifications.')) groups.Fortifications.push([k.replace(/^Fortifications\./, ''), v])
+    if (k.startsWith('weapons.')) groups.Weapons.push([k, v])
+    else if (k.startsWith('vehicles.')) groups.Vehicles.push([k, v])
+    else if (k.startsWith('Fortifications.')) groups.Fortifications.push([k, v])
     else groups.Airframes.push([k, v])
   }
   // Sorted by how DEPLETED a line is, not by how many are stored. Sorting by
@@ -191,10 +192,10 @@ function DesertStockBar({ item }: { item: WarehouseItem }) {
   )
 }
 
-function DesertStockRow({ k, v }: { k: string; v: WarehouseItem }) {
+function DesertStockRow({ k, v, label = k }: { k: string; v: WarehouseItem; label?: string }) {
   return (
     <div className="stock-row ob-stock">
-      <span className="stock-label" title={k}>{k}</span>
+      <span className="stock-label" title={k}>{label}</span>
       <DesertStockBar item={v} />
     </div>
   )
@@ -332,7 +333,7 @@ function DesertDrawer({ objective, onClose, onOpen, w, q, groups, lowCount, gate
                                 this panel anyone acts on. */}
                             {countBelow(items, 0.2) > 0 && <span className="short">{countBelow(items, 0.2)} under 20%</span>}
                           </div>
-                          {items.slice(0, 25).map(([k, v]) => <DesertStockRow key={k} k={k} v={v} />)}
+                          {items.slice(0, 25).map(([k, v]) => <DesertStockRow key={k} k={k} v={v} label={stockName(k)} />)}
                           {items.length > 25 && <div className="ob-stock-more">+ {items.length - 25} more</div>}
                         </div>
                       ),
@@ -530,7 +531,7 @@ export default function ObjectiveDrawer({
                       </div>
                       {items.slice(0, 25).map(([k, v]) => (
                         <div key={k} className="stock-row" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 14px', fontSize: '0.66rem' }}>
-                          <span className="stock-label" style={{ width: 150, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{k}</span>
+                          <span className="stock-label" style={{ width: 150, flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={k}>{stockName(k)}</span>
                           <StockBar item={v} />
                         </div>
                       ))}

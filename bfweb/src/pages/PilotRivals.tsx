@@ -6,6 +6,7 @@ import React, { useMemo, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 import type { Pilot, PilotKill, PilotSortie } from '../api'
 import { fmtDuration, fmtHours, kd } from '../lib/format'
+import { unitName } from '@shared/web/names'
 import { Award, Rankings, ArrowRight } from '@icons'
 import { Card as LvCard } from '../components/Levant'
 import { useDashLook } from '../lib/look'
@@ -29,20 +30,24 @@ function Card({ title, icon: Icon, right, children }: { title: string; icon: typ
   )
 }
 
-function PilotName({ ucid, name }: { ucid?: string | null; name: string }) {
+function PilotName({ ucid, name, title }: { ucid?: string | null; name: string; title?: string }) {
   return ucid
     ? <RouterLink to={`/pilots?ucid=${ucid}`} style={{ color: 'var(--text)', textDecoration: 'none', fontWeight: 600 }}>{name}</RouterLink>
-    : <span style={{ color: 'var(--text-muted)' }}>{name}</span>
+    : <span style={{ color: 'var(--text-muted)' }} title={title}>{name}</span>
 }
 
-function TopList({ rows, empty, unit }: { rows: { key: string; ucid?: string | null; name: string; n: number }[]; empty: string; unit: string }) {
+/** A ranked row: a pilot, or (no ucid) a unit type shown by its readable
+ *  name with DCS's in `title`. */
+type TopRow = { key: string; ucid?: string | null; name: string; title?: string; n: number }
+
+function TopList({ rows, empty, unit }: { rows: TopRow[]; empty: string; unit: string }) {
   if (rows.length === 0) return <div style={{ fontSize: '0.66rem', color: 'var(--text-dim)' }}>{empty}</div>
   return (
     <div style={{ display: 'grid', gap: 4 }}>
       {rows.map((r, i) => (
         <div key={r.key} className="flex items-baseline gap-2" style={{ fontSize: '0.72rem' }}>
           <span style={{ color: 'var(--text-dim)', width: 12 }}>{i + 1}</span>
-          <PilotName ucid={r.ucid} name={r.name} />
+          <PilotName ucid={r.ucid} name={r.name} title={r.title} />
           <span className="ml-auto font-mono" style={{ color: 'var(--text-muted)', fontSize: '0.66rem' }}>{r.n} {unit}{r.n === 1 ? '' : 's'}</span>
         </div>
       ))}
@@ -52,7 +57,7 @@ function TopList({ rows, empty, unit }: { rows: { key: string; ucid?: string | n
 
 /** TopList in the desert look: a rank, the name (a link when it is a
  *  player), the count. */
-function TopListDesert({ rows, empty, unit }: { rows: { key: string; ucid?: string | null; name: string; n: number }[]; empty: string; unit: string }) {
+function TopListDesert({ rows, empty, unit }: { rows: TopRow[]; empty: string; unit: string }) {
   if (rows.length === 0) return <p className="pl-none">{empty}</p>
   return (
     <ol className="pl-top">
@@ -61,7 +66,7 @@ function TopListDesert({ rows, empty, unit }: { rows: { key: string; ucid?: stri
           <span className="rk">{i + 1}</span>
           {r.ucid
             ? <RouterLink className="nm" to={`/pilots?ucid=${r.ucid}`}>{r.name}</RouterLink>
-            : <span className="nm ai">{r.name}</span>}
+            : <span className="nm ai" title={r.title}>{r.name}</span>}
           <span className="n"><b>{r.n}</b> {unit}{r.n === 1 ? '' : 's'}</span>
         </li>
       ))}
@@ -76,12 +81,15 @@ export function RivalsCard({ ucid, sorties, kills, pilots }: { ucid: string; sor
   const knowsKillers = sorties.some(s => s.killed_by !== undefined)
 
   const nemesis = useMemo(() => {
-    const m = new Map<string, { ucid: string | null; name: string; n: number }>()
+    const m = new Map<string, { ucid: string | null; name: string; title?: string; n: number }>()
     for (const s of sorties) {
       if (!s.killed_by) continue
       const u = realUcid(s.killed_by_ucid)
-      const key = u ?? `type:${s.killed_by}`
-      const e = m.get(key) ?? { ucid: u, name: (u && names.get(u)) || s.killed_by, n: 0 }
+      // No pilot: killed_by is the killer's unit type.
+      const key = u ?? `type:${unitName(s.killed_by)}`
+      const e = m.get(key) ?? (u
+        ? { ucid: u, name: names.get(u) || s.killed_by, n: 0 }
+        : { ucid: null, name: unitName(s.killed_by), title: s.killed_by, n: 0 })
       e.n++
       m.set(key, e)
     }
@@ -122,7 +130,7 @@ export function RivalsCard({ ucid, sorties, kills, pilots }: { ucid: string; sor
             <span className="ds-k">Best sortie</span>
             {best ? (
               <div className="pl-best">
-                <strong>{best.aircraft.replace(/_/g, ' ')}</strong>
+                <strong title={best.aircraft}>{unitName(best.aircraft)}</strong>
                 <dl>
                   <div><dt>A/A</dt><dd className="a">{best.air_kills ?? 0}</dd></div>
                   <div><dt>A/G</dt><dd className="g">{best.ground_kills ?? 0}</dd></div>
@@ -161,7 +169,7 @@ export function RivalsCard({ ucid, sorties, kills, pilots }: { ucid: string; sor
           <div style={{ ...label, marginBottom: 6 }}>Best sortie</div>
           {best ? (
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'grid', gap: 2 }}>
-              <span style={{ color: 'var(--text)', fontWeight: 600 }}>{best.aircraft.replace(/_/g, ' ')}</span>
+              <span style={{ color: 'var(--text)', fontWeight: 600 }} title={best.aircraft}>{unitName(best.aircraft)}</span>
               <span>{best.air_kills ?? 0} A/A · {best.ground_kills ?? 0} A/G · {fmtDuration(best.duration_secs)}</span>
               <span style={{ color: 'var(--text-dim)' }}>{new Date(best.takeoff).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span>
               {best.sortie_id !== undefined && (

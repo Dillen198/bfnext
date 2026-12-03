@@ -280,6 +280,7 @@ async fn api_gets_are_answered_by_their_route_not_the_spa() {
         "/api/admin/cfg/schema",
         "/api/cockpit/plugin/version",
         "/api/cockpit/context",
+        "/api/cockpit/aar",
         "/api/replay/status",
     ] {
         let r = h.get(path, None).await;
@@ -307,6 +308,21 @@ async fn squadron_posts_route_instead_of_405() {
         assert_eq!(r.status(), 401, "{path}");
         assert!(ctype(&r).starts_with("application/json"), "{path}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn squadron_tag_with_symbols_is_found_by_its_encoded_path() {
+    // Tags carry symbols ("[.ID]"); the dashboard percent-encodes them and
+    // warp hands the segment over still encoded.
+    let h = harness();
+    let owner: dcso3::net::Ucid = "0123456789abcdef0123456789abcdef".parse().unwrap();
+    h.db.squadrons().create(owner, "[.ID]", "Garuda virtual Air Wing").unwrap();
+    let r = h.get("/api/squadrons/%5B.ID%5D", None).await;
+    assert_eq!(r.status(), 200);
+    let v: serde_json::Value = serde_json::from_slice(r.body()).unwrap();
+    assert_eq!(v["tag"], "[.ID]");
+    let r = h.get("/api/squadrons/%5B.id%5D", None).await;
+    assert_eq!(r.status(), 200);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -603,6 +619,159 @@ async fn cockpit_auth() {
     let player = h.session(false);
     let r = h.get("/api/cockpit/context", Some(&player)).await;
     assert_eq!(r.status(), 403);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cockpit_aar_needs_the_key() {
+    let h = harness();
+    let r = h.get("/api/cockpit/aar", None).await;
+    assert_eq!(r.status(), 401);
+    let r = h.get("/api/cockpit/aar?playerid=3", None).await;
+    assert_eq!(r.status(), 401);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn unknown_api_route_is_a_404_not_the_dashboard() {
+    let h = harness();
+    let r = h.get("/api/cockpit/no-such-route", None).await;
+    assert_eq!(r.status(), 404);
+    let body: serde_json::Value = serde_json::from_slice(r.body()).unwrap();
+    assert_eq!(body["error"], "no such API route");
+    // a dashboard page address still gets the dashboard
+    let r = h.get("/command", None).await;
+    assert_eq!(r.status(), 200);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cockpit_jtac_needs_the_key() {
+    let h = harness();
+    let r = h.get("/api/cockpit/jtac", None).await;
+    assert_eq!(r.status(), 401);
+    let r = h.get("/api/cockpit/jtac?playerid=3", None).await;
+    assert_eq!(r.status(), 401);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cockpit_jtac_command_needs_the_key() {
+    let h = harness();
+    let body = r#"{"jtac":"42","cmd":"shift"}"#;
+    let r = h.post_json("/api/cockpit/jtac/command", None, None, body).await;
+    assert_ne!(r.status(), 200);
+    let r = h.post_json("/api/cockpit/jtac/command?playerid=3", None, None, body).await;
+    assert_ne!(r.status(), 200);
+}
+
+#[test]
+fn cockpit_jtac_reply() {
+    use bfprotocols::cas::{CasFlight, CasJtac, CasPicture, CasTarget};
+    let jtac = CasJtac {
+        id: "g42".into(),
+        callsign: "Axeman 1".into(),
+        lat: 33.5,
+        lon: 36.2,
+        alt_m: 600,
+        airborne: false,
+        laser_code: 1688,
+        ir_pointer: true,
+        location_name: "Rosh Pina".into(),
+        location_brg: 270,
+        location_rng_m: 4000,
+        target: Some(CasTarget {
+            typ: "T-72B".into(),
+            lat: 33.51,
+            lon: 36.21,
+            elev_ft: 820,
+            brg: 45,
+            rng_m: 3100,
+            lasing: true,
+            group_size: 4,
+        }),
+        contacts: vec![],
+        contact_count: 6,
+        nearest_friendly_m: Some(2500),
+        nearest_friendly_brg: 180,
+        artillery_available: false,
+        threats: vec![],
+        autoshift: false,
+        focused: false,
+        units: vec![],
+    };
+    let flight = |ucid: &str, near: &str| CasFlight {
+        ucid: ucid.into(),
+        unit_id: Some(7),
+        callsign: "Hawg 1".into(),
+        player_name: "someone".into(),
+        lat: 33.0,
+        lon: 36.0,
+        alt_m: 3000,
+        heading: 90,
+        speed_ms: 150,
+        nearest_jtac: Some(near.into()),
+        jtac_brg: 12,
+        jtac_rng_m: 20000,
+    };
+    let picture = CasPicture {
+        jtacs: vec![jtac],
+        flights: vec![flight("me", "Axeman 1"), flight("them", "Other")],
+        bullseye: Some((33.0, 35.0)),
+    };
+    let v: serde_json::Value =
+        serde_json::from_str(&jtac_reply("blue", Some(picture), "me")).unwrap();
+    assert_eq!(v["side"], "blue");
+    assert_eq!(v["jtacs"][0]["callsign"], "Axeman 1");
+    assert_eq!(v["jtacs"][0]["laser_code"], 1688);
+    assert_eq!(v["jtacs"][0]["target"]["lasing"], true);
+    assert_eq!(v["me"]["nearest_jtac"], "Axeman 1");
+    assert_eq!(v["me"]["jtac_rng_m"], 20000);
+    // other pilots and their ucids, and the bullseye, never leave bfdb
+    let s = v.to_string();
+    assert!(!s.contains("them") && !s.contains("someone") && !s.contains("flights"));
+    assert!(v.get("bullseye").is_none());
+    // a caller with no side, or not in the picture
+    let v: serde_json::Value =
+        serde_json::from_str(&jtac_reply("neutral", None, "me")).unwrap();
+    assert_eq!(v["jtacs"].as_array().map(|a| a.len()), Some(0));
+    assert!(v["me"].is_null());
+}
+
+#[test]
+fn cockpit_aar_reply() {
+    use bfprotocols::aar::{AarCue, AarCues, CueSource, Station};
+    use bfprotocols::range::RefuelMethod;
+    let cue = AarCue {
+        tanker: "Texaco 1-1".into(),
+        typ: "KC-135".into(),
+        method: RefuelMethod::Boom,
+        station: Station::Centre,
+        source: CueSource::Tanker,
+        ud: Some(-1),
+        fa: Some(0),
+        lat: None,
+        err: None,
+        tol: [3.5, 2.5, 3.0],
+        rel: [-30., -9., 0.],
+        range_m: 31.3,
+        closure_kts: 1.,
+        connected: false,
+        pod: None,
+        tx: [1., 0., 0.],
+        ty: [0., 1., 0.],
+        tz: [0., 0., 1.],
+        tvel: [150., 0., 0.],
+    };
+    let mut cues = AarCues { t: 10., cues: Default::default() };
+    cues.cues.insert("abc".into(), cue);
+    let m = std::sync::Mutex::new(Some((cues, std::time::Instant::now())));
+    let v: serde_json::Value = serde_json::from_str(&aar_reply(&m, "abc")).unwrap();
+    assert_eq!(v["cue"]["ud"], -1);
+    assert_eq!(v["cue"]["source"], "tanker");
+    // someone else's: nothing
+    let v: serde_json::Value = serde_json::from_str(&aar_reply(&m, "xyz")).unwrap();
+    assert!(v["cue"].is_null());
+    // nothing from the engine yet
+    let none = std::sync::Mutex::new(None);
+    let v: serde_json::Value = serde_json::from_str(&aar_reply(&none, "abc")).unwrap();
+    assert!(v["cue"].is_null());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1234,4 +1403,164 @@ fn scratch_dir_is_removed_only_once_its_database_is_closed() {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     assert!(!p.exists(), "left behind after the database closed");
+}
+
+/// A stand-in for the bot's `getuser`: each Discord id in `links` is linked
+/// to its ucid, every other one is not linked (404).
+async fn link_bot(links: std::collections::HashMap<String, String>) -> String {
+    use warp::Filter;
+    let links = Arc::new(links);
+    let getuser = warp::path!("stats" / "getuser")
+        .and(warp::body::form::<std::collections::HashMap<String, String>>())
+        .map(move |f: std::collections::HashMap<String, String>| {
+            match f.get("discord_id").and_then(|d| links.get(d)) {
+                Some(u) => warp::reply::with_status(
+                    warp::reply::json(&serde_json::json!([{ "ucid": u }])),
+                    warp::http::StatusCode::OK,
+                ),
+                None => warp::reply::with_status(
+                    warp::reply::json(&serde_json::json!({ "detail": "not found" })),
+                    warp::http::StatusCode::NOT_FOUND,
+                ),
+            }
+        });
+    let listener = tokio::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0)))
+        .await
+        .unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(warp::serve(getuser).incoming(listener).run());
+    format!("http://{addr}/stats")
+}
+
+/// Campaign ATC (`routes::campaign_atc`): a pilot only ever gets their own
+/// coalition's controllers, whatever they ask for; an admin picks a side.
+#[tokio::test(flavor = "multi_thread")]
+async fn campaign_atc_is_locked_to_the_callers_coalition() {
+    use crate::milatc::live::Frame;
+    use bfprotocols::stats::Stat;
+    // Discord ids are cached by the link lookup for the whole test process:
+    // fresh ones, so no other test's answer is reused.
+    let snowflake = || (Uuid::new_v4().as_u128() % 1_000_000_000_000_000_000).to_string();
+    let (blue_id, red_id) = (snowflake(), snowflake());
+    let blue_ucid: dcso3::net::Ucid = "0123456789abcdef0123456789abc0b1".parse().unwrap();
+    let red_ucid: dcso3::net::Ucid = "0123456789abcdef0123456789abc0f2".parse().unwrap();
+    let bot = link_bot(
+        [
+            (blue_id.clone(), blue_ucid.to_string()),
+            (red_id.clone(), red_ucid.to_string()),
+        ]
+        .into_iter()
+        .collect(),
+    )
+    .await;
+    let h = harness_with(serde_json::json!({ "instances": [{ "id": "atc" }] }), |rc| {
+        rc.bot_link_cfg = Arc::new(Some(BotLinkConfig {
+            base_url: bot,
+            api_key: "rest".into(),
+            ops_key: "opskey".into(),
+        }));
+    });
+    h.db.ingest_test_stats(
+        "atc",
+        vec![
+            Stat::NewRound { sortie: "campaign".into() },
+            Stat::Register {
+                name: "Blue Pilot".into(),
+                id: blue_ucid,
+                side: dcso3::coalition::Side::Blue,
+                initial_points: 0,
+            },
+            Stat::Register {
+                name: "Red Pilot".into(),
+                id: red_ucid,
+                side: dcso3::coalition::Side::Red,
+                initial_points: 0,
+            },
+        ],
+    );
+    let pilot = |discord_id: &str| {
+        let id = Uuid::new_v4();
+        h.db.create_session(
+            id,
+            SessionData {
+                discord_id: discord_id.to_string(),
+                username: "pilot".into(),
+                avatar: None,
+                is_admin: false,
+                expires: chrono::Utc::now() + chrono::Duration::hours(1),
+                roles: 0,
+            },
+        )
+        .unwrap();
+        format!("session={id}")
+    };
+    let (blue, red) = (pilot(&blue_id), pilot(&red_id));
+
+    // nobody, and a player with no side, get nothing
+    assert_eq!(h.get("/api/atc", None).await.status(), 401);
+    let unlinked = h.session(false);
+    assert_eq!(h.get("/api/atc", Some(&unlinked)).await.status(), 403);
+    assert_eq!(h.get("/api/atc/audio/7", None).await.status(), 401);
+    assert_eq!(h.get("/api/atc/audio/7", Some(&unlinked)).await.status(), 403);
+
+    // a pilot gets their own side, and asking for the other changes nothing
+    let side = |r: TestResp| {
+        assert_eq!(r.status(), 200);
+        let v = body_json(r);
+        assert_eq!(v["stations"], serde_json::json!([]), "{v}");
+        assert_eq!(v["lines"], serde_json::json!([]), "{v}");
+        (v["side"].as_str().unwrap().to_string(), v["can_switch"].as_bool().unwrap())
+    };
+    assert_eq!(side(h.get("/api/atc", Some(&blue)).await), ("blue".into(), false));
+    assert_eq!(
+        side(h.get("/api/atc?side=red", Some(&blue)).await),
+        ("blue".into(), false)
+    );
+    assert_eq!(side(h.get("/api/atc?since=5", Some(&red)).await), ("red".into(), false));
+    // an admin picks
+    let admin = h.session(true);
+    assert_eq!(side(h.get("/api/atc", Some(&admin)).await), ("blue".into(), true));
+    assert_eq!(
+        side(h.get("/api/atc?side=red", Some(&admin)).await),
+        ("red".into(), true)
+    );
+    // audio no longer kept (or another side's) is not found
+    let r = h.get("/api/atc/audio/7", Some(&blue)).await;
+    assert_eq!(r.status(), 404);
+
+    // the live feed: refused to anyone without a side
+    let refused =
+        warp::test::ws().path("/api/atc/live").handshake(h.routes.clone()).await;
+    assert!(refused.is_err());
+    let refused = warp::test::ws()
+        .path("/api/atc/live")
+        .header("cookie", unlinked.as_str())
+        .handshake(h.routes.clone())
+        .await;
+    assert!(refused.is_err());
+    // a blue pilot hears Blue's frequencies, never Red's
+    let mut ws = warp::test::ws()
+        .path("/api/atc/live?side=red")
+        .header("cookie", blue.as_str())
+        .handshake(h.routes.clone())
+        .await
+        .expect("a blue pilot opens the feed");
+    let on = |station: &str| Frame::On {
+        station: Arc::from(station),
+        who: Arc::from("Incirlik Tower"),
+        text: Arc::from("hi"),
+    };
+    let mut heard = None;
+    for _ in 0..100 {
+        crate::milatc::live::inject("atc/red", on("red:tower"));
+        crate::milatc::live::inject("atc/blue", on("blue:tower"));
+        if let Ok(Ok(m)) =
+            tokio::time::timeout(std::time::Duration::from_millis(50), ws.recv()).await
+        {
+            heard = Some(m.to_str().unwrap().to_string());
+            break;
+        }
+    }
+    let heard = heard.expect("the blue feed");
+    assert!(heard.contains("\"on\":\"blue:tower\""), "{heard}");
 }

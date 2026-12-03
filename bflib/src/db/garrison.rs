@@ -32,6 +32,7 @@ details.
 use super::{
     Db,
     formation::{FormationId, FormationRt, Order, Posture, good_ground, ground_point},
+    group::DeployKind,
     objective::ObjGroupClass,
 };
 use bfprotocols::{
@@ -400,6 +401,46 @@ impl Db {
         }
     }
 
+    /// With SAM relocation off (`GarrisonCfg::sam_relocate`), put every base
+    /// SAM site a past move left somewhere else back where it was laid out,
+    /// before anything spawns: moved sites were the ones found stuck,
+    /// packed up, or parked on a runway.
+    pub(super) fn home_garrison_sams(&mut self) {
+        let mut sams: SmallVec<[GroupId; 64]> = SmallVec::new();
+        for (_, o) in &self.persisted.objectives {
+            for (_, gids) in &o.groups {
+                for gid in gids {
+                    if let Some(g) = self.persisted.groups.get(gid)
+                        && g.kind == Some(GroupCategory::Ground)
+                        && g.tags.contains(UnitTag::SAM)
+                        && matches!(g.origin, DeployKind::Objective { .. })
+                    {
+                        sams.push(*gid);
+                    }
+                }
+            }
+        }
+        let mut moved = 0;
+        for gid in sams {
+            let Some(g) = self.persisted.groups.get(&gid) else { continue };
+            for uid in &g.units {
+                if let Some(u) = self.persisted.units.get_mut_cow(uid)
+                    && dist(u.pos, u.spawn_pos) > 1.
+                {
+                    u.pos = u.spawn_pos;
+                    u.position = u.spawn_position;
+                    moved += 1;
+                }
+            }
+        }
+        if moved > 0 {
+            info!(
+                "garrison: SAM relocation is off, {moved} SAM unit(s) back where they were laid out"
+            );
+            self.ephemeral.dirty();
+        }
+    }
+
     /// The live SAM groups of `oid` that can relocate: every vehicle in them
     /// drives.
     fn mobile_sams(&self, oid: &ObjectiveId) -> SmallVec<[GroupId; 8]> {
@@ -550,6 +591,11 @@ impl Db {
                     .collect();
                 bases.sort_by(|a, b| a.1.total_cmp(&b.1));
                 let mut raised = None;
+                // Why no QRF came, for the log: players notice a base nobody
+                // defends, and this used to say nothing above debug.
+                let mut why = std::string::String::from(
+                    "no friendly base in reach can spare a garrison",
+                );
                 for (b, _) in bases.into_iter().take(4) {
                     let spare = self
                         .formation_candidates(&gw, &b, side)
@@ -562,8 +608,14 @@ impl Db {
                             raised = Some(id);
                             break;
                         }
-                        Err(e) => log::debug!("garrison: raising a QRF at {b}: {e:?}"),
+                        Err(e) => why = format!("raising one at {b}: {e}"),
                     }
+                }
+                if raised.is_none() {
+                    info!(
+                        "garrison: no QRF for {oid} ({side:?}): no idle formation within {:.0} km, {why}",
+                        cfg.qrf_range_m / 1000.
+                    );
                 }
                 raised?
             }
@@ -571,7 +623,7 @@ impl Db {
         match self.order_formation(rt, lua, id, Order::Defend(oid), None, now) {
             Ok(_) => Some(id),
             Err(e) => {
-                log::debug!("garrison: QRF {id} to {oid}: {e:?}");
+                info!("garrison: QRF {id} to {oid} refused: {e:?}");
                 None
             }
         }
@@ -673,10 +725,10 @@ impl Db {
                 }
             }
             let threat = near.first().map(|(_, p)| *p);
+            // A base with no armour or infantry left still calls for a QRF:
+            // it used to skip the lot, so the emptiest base, the one a
+            // couple of tanks could drive into and take, never asked for help.
             let groups = self.sortie_groups(&oid);
-            if groups.is_empty() {
-                continue;
-            }
             let qrf_count = qrfs_out(grt, side, self);
             let st = grt.bases.entry(oid).or_default();
             if let Some(t) = threat {
@@ -692,7 +744,7 @@ impl Db {
                     || st
                         .routed_at
                         .is_none_or(|r| now - r >= Duration::seconds(REROUTE_SECS));
-                if due {
+                if due && !groups.is_empty() {
                     st.aim = Some(aim);
                     st.routed_at = Some(now);
                     st.out = true;
@@ -829,7 +881,7 @@ impl Db {
             }
             // Not at an airfield: armour wandering about there ends up on a
             // taxiway, and DCS AI won't taxi past it.
-            if !cfg.patrol || airfield {
+            if !cfg.patrol || airfield || groups.is_empty() {
                 continue;
             }
             let avg = cfg.patrol_secs.max(60) as f64;

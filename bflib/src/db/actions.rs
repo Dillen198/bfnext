@@ -26,23 +26,22 @@ use bfprotocols::{
         objective::{ObjectiveId, ObjectiveKind},
     },
     perf::PerfInner,
-    stats::Stat,
+    stats::{EnId, Stat},
 };
 use chrono::{Duration, prelude::*};
 use compact_str::format_compact;
 use dcso3::{
-    LuaVec2, LuaVec3, MizLua, String, Time, Vector2, Vector3,
+    LuaVec2, LuaVec3, MizLua, String, Vector2, Vector3,
     attribute::Attribute,
     centroid2d, change_heading,
     coalition::Side,
     controller::{
-        ActionTyp, AiOption, AlarmState, AltType, BeaconSystem, BeaconType, Command,
-        GroundOption, GroundRoe, MissionPoint, NavalOption, OrbitPattern, PointType,
-        TacanBand, Task, TurnMethod, VehicleFormation,
+        ActionTyp, AiOption, AltType, BeaconSystem, BeaconType, Command, GroundRoe,
+        MissionPoint, NavalOption, OrbitPattern, PointType, TacanBand, Task, TurnMethod,
     },
     env::miz::MizIndex,
     group::Group,
-    land::{Land, RoadType},
+    land::Land,
     net::Ucid,
     object::DcsObject,
     pointing_towards2,
@@ -52,10 +51,14 @@ use dcso3::{
 };
 use enumflags2::BitFlags;
 use fxhash::FxHashSet;
-use log::{debug, error, info, warn};
+use log::{error, info, warn};
 use rand::{Rng, thread_rng};
 use smallvec::{SmallVec, smallvec};
 use std::{cmp::max, vec};
+
+/// A bomber flight launches at least this far from its target when any field
+/// that far has room (else from 10 km, like every other flight).
+const BOMBER_REAR_LAUNCH_M: f64 = 100_000.;
 
 /// Build the task that activates a TACAN beacon for an AI aircraft, if the
 /// action's config asked for one. Falls back to the first 3 alphanumeric
@@ -664,6 +667,16 @@ fn group_airborne(lua: MizLua, name: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// AI combat flights may break off and go home when a threat engages them
+/// (13 November 2026): with only "evade fire" they pressed on into SAM
+/// coverage like kamikazes and, at Excellent skill, dodged most of what was
+/// fired. SEAD flights keep "evade fire": the SAMs are their job.
+fn threat_abort() -> Task {
+    Task::WrappedOption(AiOption::Air(dcso3::controller::AirOption::ReactionOnThreat(
+        dcso3::controller::AirReactionToThreat::AllowAbortMission,
+    )))
+}
+
 impl Db {
     /// Launch one of `side`'s configured Fighters / Attackers / SEAD actions
     /// on the engine's own account, for air_life's AI packages. It flies the
@@ -877,6 +890,19 @@ impl Db {
                 bail!("{side} is out of {} actions", cmd.name)
             }
         }
+        if let Some(wait) = cmd.action.cooldown_secs
+            && let Some(last) =
+                self.ephemeral.actions_last_used.get(&side).and_then(|m| m.get(&cmd.name))
+        {
+            let left = wait as i64 - (self.ephemeral.now() - *last).num_seconds();
+            if left > 0 {
+                bail!(
+                    "{} is on cooldown for {side}: available again in {} min",
+                    cmd.name,
+                    (left + 59) / 60
+                )
+            }
+        }
         match cmd.action.geo_limit {
             ActionGeoLimit::Unlimited => (),
             ActionGeoLimit::NearFriendlyObjective { max } => {
@@ -1081,6 +1107,12 @@ impl Db {
             .or_default()
             .entry(cmd.name.clone())
             .or_default() += 1;
+        let now = self.ephemeral.now();
+        self.ephemeral
+            .actions_last_used
+            .entry(side)
+            .or_default()
+            .insert(cmd.name.clone(), now);
         Ok(())
     }
 
@@ -1512,20 +1544,25 @@ impl Db {
             },
             _ => (None, None, None),
         };
+        // Aircraft only (13 November 2026): DCS AI sees a helicopter even
+        // sitting landed in a valley, so fighters hunting helicopters put an
+        // AMRAAM into a Ka-50 that had not taken off. Helicopters are left to
+        // SAMs, guns, attack helicopters and players.
         let main_task = Task::EngageTargets {
             target_types: vec![
                 Attribute::Fighters,
                 Attribute::MultiroleFighters,
                 Attribute::BattleAirplanes,
                 Attribute::Battleplanes,
-                Attribute::Helicopters,
-                Attribute::AttackHelicopters,
             ],
             max_dist: Some(30_000.),
             priority: None,
         };
         let init_task = Task::ComboTask({
-            let mut tasks = vec![Task::WrappedCommand(Command::SetUnlimitedFuel(true))];
+            let mut tasks = vec![
+                Task::WrappedCommand(Command::SetUnlimitedFuel(true)),
+                threat_abort(),
+            ];
             if let Some(f) = freq {
                 tasks.push(Task::WrappedCommand(Command::SetFrequency {
                     frequency: f,
@@ -1641,7 +1678,10 @@ impl Db {
             priority: None,
         };
         let init_task = Task::ComboTask({
-            let mut tasks = vec![Task::WrappedCommand(Command::SetUnlimitedFuel(true))];
+            let mut tasks = vec![
+                Task::WrappedCommand(Command::SetUnlimitedFuel(true)),
+                threat_abort(),
+            ];
             if let Some(f) = freq {
                 tasks.push(Task::WrappedCommand(Command::SetFrequency {
                     frequency: f,
@@ -1862,7 +1902,6 @@ impl Db {
         if group.side != side {
             bail!("can't move an enemy unit")
         }
-        self.ephemeral.groups_with_move_missions.insert(args.group, args.pos);
         // Only units in DCS: a dead one put back here has no object to read
         // and was warned about on every position pass.
         for uid in &group.units {
@@ -1888,111 +1927,9 @@ impl Db {
                 | DeployKind::Dismount { .. } => (),
             }
         }
-        let land = Land::singleton(spctx.lua())?;
-        let alt0 = land.get_height(LuaVec2(pos))?;
-        let alt1 = land.get_height(LuaVec2(args.pos))?;
-        let group =
-            Group::get_by_name(spctx.lua(), &group.name).context("getting group")?;
-        let con = group.get_controller()?;
-        let att = Task::EngageTargets {
-            target_types: vec![
-                Attribute::Fighters,
-                Attribute::MultiroleFighters,
-                Attribute::BattleAirplanes,
-                Attribute::Battleplanes,
-                Attribute::Helicopters,
-                Attribute::AttackHelicopters,
-                Attribute::GroundUnits,
-                Attribute::GroundVehicles,
-                Attribute::ArmedGroundUnits,
-            ],
-            max_dist: Some(2_000.),
-            priority: None,
-        };
-        let mut route: Vec<MissionPoint> = vec![MissionPoint {
-            action: Some(ActionTyp::Ground(VehicleFormation::OffRoad)),
-            airdrome_id: None,
-            helipad: None,
-            typ: PointType::TurningPoint,
-            link_unit: None,
-            pos: LuaVec2(pos),
-            alt: alt0,
-            alt_typ: Some(AltType::BARO),
-            time_re_fu_ar: None,
-            eta: Some(Time(0.)),
-            eta_locked: Some(true),
-            speed: 20.,
-            speed_locked: Some(true),
-            name: None,
-            task: Box::new(Task::ComboTask(vec![
-                Task::WrappedOption(AiOption::Ground(GroundOption::AlarmState(
-                    AlarmState::Green,
-                ))),
-                Task::WrappedOption(AiOption::Ground(GroundOption::AlarmState(
-                    AlarmState::Auto,
-                ))),
-                att.clone(),
-            ])),
-        }];
-        // Route along roads automatically. DCS's findPathOnRoads gives the
-        // road-network path between here and the destination; feed each point
-        // as an On Road waypoint so the group actually uses roads instead of
-        // driving straight through terrain. A final Off Road leg still puts it
-        // on the exact spot the player designated.
-        match land.find_path_on_roads(RoadType::Road, LuaVec2(pos), LuaVec2(args.pos)) {
-            std::result::Result::Ok(path) => {
-                let pts: Vec<_> = path.into_iter().filter_map(|w| w.ok()).collect();
-                // DCS caps route length; decimate a long road path so we stay
-                // well under it while still following the road.
-                let step = (pts.len() / 80).max(1);
-                for wp in pts.iter().step_by(step).copied() {
-                    let alt = land.get_height(wp).unwrap_or(0.0);
-                    route.push(MissionPoint {
-                        action: Some(ActionTyp::Ground(VehicleFormation::OnRoad)),
-                        airdrome_id: None,
-                        helipad: None,
-                        typ: PointType::TurningPoint,
-                        link_unit: None,
-                        pos: wp,
-                        alt,
-                        alt_typ: Some(AltType::BARO),
-                        time_re_fu_ar: None,
-                        eta: None,
-                        eta_locked: None,
-                        speed: 20.,
-                        speed_locked: None,
-                        name: None,
-                        task: Box::new(Task::ComboTask(vec![])),
-                    });
-                }
-            }
-            std::result::Result::Err(e) => {
-                debug!("move: no road path for {:?}, going direct: {e}", args.group)
-            }
-        }
-        route.push(MissionPoint {
-            action: Some(ActionTyp::Ground(VehicleFormation::OffRoad)),
-            airdrome_id: None,
-            helipad: None,
-            typ: PointType::TurningPoint,
-            time_re_fu_ar: None,
-            link_unit: None,
-            pos: LuaVec2(args.pos),
-            alt: alt1,
-            alt_typ: Some(AltType::BARO),
-            speed: 20.,
-            speed_locked: None,
-            eta: None,
-            eta_locked: None,
-            name: Some(String::from("move")),
-            task: Box::new(Task::ComboTask(vec![
-                Task::WrappedOption(AiOption::Ground(GroundOption::AlarmState(
-                    AlarmState::Red,
-                ))),
-                att,
-            ])),
-        });
-        con.set_task(Task::Mission { airborne: Some(false), route })?;
+        // The route, a leg at a time, and the watch on it: `ground_move`.
+        let now = self.ephemeral.now();
+        self.start_move(spctx.lua(), args.group, pos, args.pos, now)?;
         Ok(None)
     }
 
@@ -2062,6 +1999,39 @@ impl Db {
         }
 
         if let Some((obj_id, template)) = carrier_info {
+            // DCS ships steam straight at the waypoint and don't steer round
+            // land: a course across a headland ran the task force into the
+            // coast, where it sat for good. Refuse it and say where.
+            let lead = self.persisted.groups.get(&args.group).and_then(|g| {
+                g.units
+                    .into_iter()
+                    .filter_map(|u| self.persisted.units.get(u))
+                    .find(|u| !u.dead)
+                    .map(|u| u.pos)
+            });
+            if let Some(from) = lead {
+                let land = Land::singleton(lua)?;
+                let water = |p: Vector2| {
+                    matches!(
+                        land.get_surface_type(LuaVec2(p)),
+                        std::result::Result::Ok(dcso3::land::SurfaceType::Water)
+                    )
+                };
+                if let Some(p) = super::objective::land_on_sea_path(from, args.pos, water)
+                {
+                    let out_km = (p - from).norm() / 1000.;
+                    warn!(
+                        "[CARRIER_WAYPOINT] refused: the course from ({:.0}, {:.0}) to \
+                         ({:.0}, {:.0}) leaves open water {out_km:.1} km out at ({:.0}, {:.0})",
+                        from.x, from.y, args.pos.x, args.pos.y, p.x, p.y
+                    );
+                    bail!(
+                        "the carrier group can't steer round land: that course leaves open water \
+                         about {out_km:.0} km out. Pick a point with open sea all the way, or \
+                         move it in legs"
+                    )
+                }
+            }
             info!(
                 "[CARRIER_WAYPOINT] Setting waypoint for carrier template: {}",
                 template
@@ -3309,9 +3279,7 @@ impl Db {
         aims: Vec<StrikeAim>,
     ) -> Result<Vec<MissionPoint>> {
         use bfprotocols::cfg::StrikeMission as M;
-        use dcso3::controller::{
-            AirOption, AirReactionToThreat, AirRoe, AttackParams, WeaponExpend,
-        };
+        use dcso3::controller::{AirOption, AirRoe, AttackParams, WeaponExpend};
         let group = group!(self, gid)?;
         let home = match &group.origin {
             DeployKind::Action { rtb: Some(h), .. } => *h,
@@ -3400,9 +3368,7 @@ impl Db {
         };
         let quiet = Task::ComboTask(vec![
             Task::WrappedOption(AiOption::Air(AirOption::Roe(AirRoe::WeaponHold))),
-            Task::WrappedOption(AiOption::Air(AirOption::ReactionOnThreat(
-                AirReactionToThreat::EvadeFire,
-            ))),
+            threat_abort(),
         ]);
         Ok(vec![
             wpt("takeoff", launch, quiet),
@@ -3553,17 +3519,29 @@ impl Db {
                 })?;
                 LaunchField { oid, name, pos }
             }
-            None => self
-                .pick_launch_field_where(
-                    spctx.lua(),
-                    side,
-                    args.pos,
-                    rotary,
-                    heavy,
-                    10_000.,
-                    |oid| need.as_ref().is_none_or(|n| self.air_stock_field_ok(oid, n)),
-                )
-                .ok_or_else(|| match need.as_ref() {
+            None => {
+                let pick = |min_dist_m: f64| {
+                    self.pick_launch_field_where(
+                        spctx.lua(),
+                        side,
+                        args.pos,
+                        rotary,
+                        heavy,
+                        min_dist_m,
+                        |oid| need.as_ref().is_none_or(|n| self.air_stock_field_ok(oid, n)),
+                    )
+                };
+                // A heavy bomber (the B-1B air-starts: no stand fits it) came
+                // out of the nearest field to its target, so it appeared at
+                // altitude right over the front and struck before anyone could
+                // get airborne. It comes from the rear when it can.
+                if matches!(action.kind, ActionKind::Bomber(_)) {
+                    pick(BOMBER_REAR_LAUNCH_M).or_else(|| pick(10_000.))
+                } else {
+                    pick(10_000.)
+                }
+            }
+            .ok_or_else(|| match need.as_ref() {
                     None => anyhow!(
                         "no friendly {} more than 10 km from the target has room to launch \
                          this flight",
@@ -4204,16 +4182,28 @@ impl Db {
         let mut rng = thread_rng();
         let land = Land::singleton(lua)?;
         let act = Trigger::singleton(lua)?.action()?;
-        for (i, (_, ct)) in jtacs.contacts_near_point(side, target, 15_000.).enumerate() {
-            if i < cfg.targets as usize {
-                let dir = Vector2::new(rng.gen_range(0. ..1.), rng.gen_range(0. ..1.))
-                    .normalize();
-                let mag = rng.gen_range(0. ..cfg.accuracy as f64);
-                let pos = Vector2::new(ct.pos.x, ct.pos.z) + dir * mag;
-                let alt = land.get_height(LuaVec2(pos))?;
-                let pos = Vector3::new(pos.x, alt, pos.y);
-                act.explosion(LuaVec3(pos), cfg.power as f32)?
+        // Every friendly JTAC within 15 km lends its contacts, but a contact
+        // only counts once (two JTACs seeing one tank used to spend two of the
+        // run's targets on it), and with `strike_radius_m` only those within
+        // that much of the aim point: without it a run reached each JTAC's
+        // whole spotting range, ~30 km, and cleared several bases at once.
+        let radius = cfg.strike_radius_m.map(|r| r as f64);
+        let mut hit: FxHashSet<EnId> = FxHashSet::default();
+        for (id, ct) in jtacs.contacts_near_point(side, target, 15_000.) {
+            if hit.len() >= cfg.targets as usize {
+                break;
             }
+            let at = Vector2::new(ct.pos.x, ct.pos.z);
+            if radius.is_some_and(|r| (at - target).magnitude() > r) || !hit.insert(*id) {
+                continue;
+            }
+            // a miss in any direction (the old offset only ever fell north-east)
+            let a = rng.gen_range(0. ..std::f64::consts::TAU);
+            let mag = rng.gen_range(0. ..cfg.accuracy.max(1) as f64);
+            let pos = at + Vector2::new(a.cos(), a.sin()) * mag;
+            let alt = land.get_height(LuaVec2(pos))?;
+            let pos = Vector3::new(pos.x, alt, pos.y);
+            act.explosion(LuaVec3(pos), cfg.power as f32)?
         }
         Ok(())
     }
@@ -4269,7 +4259,8 @@ impl Db {
         if let Some(ucid) = ucid {
             self.ephemeral.stat(Stat::SupplyTransfer { from: src, to: tgt, by: ucid });
         }
-        self.transfer_supplies(lua, src, tgt)
+        let all = super::logistics::Carries::everything();
+        self.transfer_supplies(lua, src, tgt, &all).map(|_| ())
     }
 
     fn deployable_to_point(
@@ -4668,7 +4659,8 @@ impl Db {
         // under an `ActionKind::Move` arm no group ever reaches -- a move
         // creates no action group -- so it never ran and the map grew by one
         // entry per move for the life of the server.
-        self.ephemeral.groups_with_move_missions.retain(|gid, dst| {
+        self.tend_moves(lua, now);
+        self.ephemeral.groups_with_move_missions.retain(|gid, m| {
             match self.persisted.groups.get(gid) {
                 None => false,
                 Some(group) => {
@@ -4677,9 +4669,10 @@ impl Db {
                             .units
                             .into_iter()
                             .filter_map(|uid| self.persisted.units.get(uid))
+                            .filter(|u| !u.dead)
                             .map(|u| u.pos),
                     );
-                    if (pos - *dst).magnitude() > 100. {
+                    if (pos - m.dest).magnitude() > super::ground_move::ARRIVED_M {
                         true
                     } else {
                         for uid in &group.units {
@@ -4693,6 +4686,11 @@ impl Db {
                                         && !unit.tags.contains(UnitTag::Boat)
                                         && !self.persisted.troops.contains(gid)
                                         && !self.persisted.dismounts.contains(gid)
+                                        && !matches!(
+                                            group.origin,
+                                            DeployKind::Deployed { .. }
+                                                | DeployKind::Troop { .. }
+                                        )
                                     {
                                         self.ephemeral
                                             .units_able_to_move
@@ -4847,6 +4845,50 @@ impl Db {
             WithPosAndGroup { cfg: MoveCfg { troop: 1, deployable: 1 }, pos, group: gid },
         )?;
         Ok(())
+    }
+
+    /// Where `gid` is headed now, and a few words on why, for the command
+    /// map: a ground group's move order, an AI flight's orbit point (the
+    /// loiter missions keep it in `loc`, and a Station order moves it), the
+    /// station it flies to once airborne, the field it is returning to, or the
+    /// target it was sent at.
+    pub(crate) fn current_waypoint(
+        &self,
+        gid: &GroupId,
+    ) -> Option<(Vector2, &'static str)> {
+        if let Some(m) = self.ephemeral.groups_with_move_missions.get(gid) {
+            return Some((m.dest, "Moving to waypoint"));
+        }
+        if let Some((p, _)) = self.ephemeral.pending_air_station.get(gid) {
+            return Some((*p, "Taking off for station"));
+        }
+        let DeployKind::Action { spec, loc, destination, rtb, .. } =
+            &self.persisted.groups.get(gid)?.origin
+        else {
+            return None;
+        };
+        match &spec.kind {
+            ActionKind::Rtb => rtb.map(|p| (p, "Returning to base")),
+            ActionKind::Awacs(_)
+            | ActionKind::Tanker(_)
+            | ActionKind::Drone(_)
+            | ActionKind::Recon(_)
+            | ActionKind::CruiseMissileSpawn(_)
+            | ActionKind::Fighters(_)
+            | ActionKind::Attackers(_)
+            | ActionKind::Sead(_) => {
+                let SpawnLoc::InAir { pos, .. } = loc else { return None };
+                let near = self
+                    .group_center(gid)
+                    .is_ok_and(|c| (c - *pos).magnitude() <= 15_000.);
+                Some((*pos, if near { "On station" } else { "Flying to station" }))
+            }
+            // Delivered (`advance_actions` takes the destination): on the
+            // way home to the field it came from.
+            _ => destination
+                .map(|p| (p, "Inbound to target"))
+                .or_else(|| rtb.map(|p| (p, "Returning to base"))),
+        }
     }
 
     /// The longest reach of `gid`'s live guns and launchers, if it has any.

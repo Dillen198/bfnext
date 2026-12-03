@@ -23,6 +23,27 @@ REQUIRED_PATH_KEYS = ('bftools', 'base', 'weapon', 'options')
 # which is a much worse outcome than one unenforced setting.
 MAP_VIEWS = ('all', 'allies', 'onlyallies', 'myaircraft', 'onlymap')
 
+# A clock window for random_time, as bftools parses it (HourWindow in
+# bftools/src/random_time.rs): "7-14", "21:30-03:00", "21-3" (past midnight).
+_CLOCK = r'(\d{1,2})(?::(\d{2}))?'
+HOUR_WINDOW_RE = re.compile(rf'^\s*{_CLOCK}\s*-\s*{_CLOCK}\s*$')
+
+
+def parse_hour_window(raw) -> str | None:
+    """The window as bftools takes it, or None if it is not one."""
+    m = HOUR_WINDOW_RE.match(str(raw))
+    if not m:
+        return None
+    ends = []
+    for h, mm in (m.group(1, 2), m.group(3, 4)):
+        h, mm = int(h), int(mm or 0)
+        if h > 24 or mm > 59 or (h == 24 and mm > 0):
+            return None
+        ends.append((h * 60 + mm) % (24 * 60))
+    if ends[0] == ends[1]:
+        return None  # empty
+    return str(raw).strip().replace(' ', '')
+
 
 class BFWeatherException(Exception):
     pass
@@ -66,6 +87,14 @@ class BFWeather(Extension):
                 checkwx_api_key: 'your-checkwxapi.com-key'
                 metar_station: 'UGKO'                 # ICAO the weather comes from
                 live_time: false                      # optional, default false
+                random_time: true                     # optional: a random start time on
+                # every restart instead of the template's -- day most times, night
+                # by chance. Wins over live_time if both are set
+                night_chance: 0.3                     # optional, 0..1, default 0.3
+                day_hours: '7-14'                     # optional, local times a day
+                # start is picked from, default 7-14
+                night_hours: '21-3'                   # optional, may run past
+                # midnight, default 21-3
                 options_overrides: 'E:\\...\\overrides.json'  # optional -- a path that does not
                 # exist is skipped with a warning rather than failing the build
                 dtc: 'E:\\...\\cartridges'            # optional folder of DCS Data Transfer
@@ -145,6 +174,46 @@ class BFWeather(Extension):
             return None
         return value
 
+    def _time_args(self) -> list[str]:
+        """--live-time or --random-time and its settings.
+
+        Like the map views, a bad value is dropped with a warning rather than
+        handed to bftools: bftools would refuse it, and a failed build costs
+        the restart its weather and its time.
+        """
+        cfg = self.config
+        if not cfg.get('random_time'):
+            return ['--live-time'] if cfg.get('live_time') else []
+        if cfg.get('live_time'):
+            self.log.warning(
+                f"  => {self.name}: random_time and live_time are both set -- using random_time."
+            )
+        args = ['--random-time']
+        if cfg.get('night_chance') is not None:
+            try:
+                chance = float(cfg['night_chance'])
+            except (TypeError, ValueError):
+                chance = None
+            if chance is None or not 0 <= chance <= 1:
+                self.log.warning(
+                    f"  => {self.name}: night_chance {cfg['night_chance']!r} is not between 0 "
+                    f"and 1 -- using the default."
+                )
+            else:
+                args += ['--night-chance', str(chance)]
+        for key in ('day_hours', 'night_hours'):
+            if cfg.get(key) is None:
+                continue
+            window = parse_hour_window(cfg[key])
+            if window is None:
+                self.log.warning(
+                    f"  => {self.name}: {key} {cfg[key]!r} is not a window like '7-14' or "
+                    f"'21-3' -- using the default."
+                )
+            else:
+                args += ['--' + key.replace('_', '-'), window]
+        return args
+
     def _build_command(self, output: str) -> list[str]:
         cfg = self.config
         cmd = [
@@ -159,8 +228,7 @@ class BFWeather(Extension):
         ]
         if cfg.get('warehouse'):
             cmd += ['--warehouse', os.path.expandvars(cfg['warehouse'])]
-        if cfg.get('live_time'):
-            cmd.append('--live-time')
+        cmd += self._time_args()
         options_overrides = self._optional_path('options_overrides')
         if options_overrides:
             cmd += ['--options-overrides', options_overrides]
@@ -221,8 +289,21 @@ class BFWeather(Extension):
         if not os.path.exists(output) or os.path.getsize(output) == 0:
             raise BFWeatherException(f"bftools reported success but {output} is missing or empty")
 
-    @override
+    # DCSServerBot 3.0.5 renamed the hook the bot calls before a mission
+    # loads: beforeMissionLoad(filename) became modify_mission(filename, *,
+    # preset). Each bot calls only its own name, so both are defined here.
+
+    async def modify_mission(self, filename: str, *,
+                             preset: dict | list | str | None = None) -> tuple[str, bool]:
+        # 3.0.5+: `filename` is the bot's temp copy of the mission; the bot
+        # makes the writable mission from it itself. `preset` is for MizEdit.
+        return await self._rebuild(filename, writable=False)
+
     async def beforeMissionLoad(self, filename: str) -> tuple[str, bool]:
+        # before 3.0.5
+        return await self._rebuild(filename, writable=True)
+
+    async def _rebuild(self, filename: str, *, writable: bool) -> tuple[str, bool]:
         if not self.is_available():
             return filename, False
         tmpfd, tmpname = tempfile.mkstemp(suffix='.miz')
@@ -233,7 +314,7 @@ class BFWeather(Extension):
             # proof step: make sure the rebuilt mission actually parses
             # before it ever touches the live mission slot
             await asyncio.to_thread(MizFile, tmpname)
-            new_filename = utils.create_writable_mission(filename)
+            new_filename = utils.create_writable_mission(filename) if writable else filename
             await asyncio.to_thread(shutil.copy2, tmpname, new_filename)
             self.log.info(f"{self.name}: applied live weather/time to {new_filename}.")
             return new_filename, True

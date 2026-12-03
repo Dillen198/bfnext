@@ -294,6 +294,12 @@ pub enum AdminCommand {
     QueryAtc {
         side: Side,
     },
+    /// Show a player the text of an ATC transmission addressed to them
+    /// (bfdb's spoken controllers subtitle what they say).
+    AtcText {
+        unit_id: i64,
+        text: std::string::String,
+    },
     /// The unit range database harvested out of the running DCS install,
     /// tagged with its version so bfdb can snapshot and diff it across updates.
     QueryUnitDb,
@@ -402,6 +408,14 @@ pub enum AdminCommand {
     /// and crates nearby.
     CockpitCargo {
         ucid: Ucid,
+    },
+    /// A JTAC order from the dashboard's JTAC tab: one of
+    /// `COCKPIT_JTAC_COMMANDS`, run exactly as `-jtac <jtac> <cmd>` from the
+    /// caller's chat, so the same rules and replies apply.
+    CockpitJtac {
+        ucid: Ucid,
+        jtac: std::string::String,
+        cmd: std::string::String,
     },
     /// DCSServerBot-derived server state, pushed in from bfdb: the scheduled
     /// restart time and the current surface weather, for the F10 Info menu.
@@ -2839,6 +2853,29 @@ pub(crate) fn query_cas(
             }
         };
 
+        let target_id = jt.target().as_ref().map(|t| t.id);
+        let units: Vec<bfprotocols::cas::CasUnit> = jt
+            .ranked_contacts()
+            .take(bfprotocols::cas::CAS_UNITS_MAX)
+            .map(|(id, c, lasable)| {
+                let p = Vector2::new(c.pos.x, c.pos.z);
+                let (brg, rng_m) = bearing_range(loc.pos, p);
+                let (lat, lon) = to_ll(c.pos.x, c.pos.z);
+                bfprotocols::cas::CasUnit {
+                    key: crate::jtac::contact_key(id).to_string(),
+                    typ: c.typ.to_string(),
+                    lat,
+                    lon,
+                    brg,
+                    rng_m,
+                    lasable,
+                    threat: c.tags.contains(UnitTag::SAM)
+                        || c.tags.contains(UnitTag::AAA),
+                    target: target_id.as_ref() == Some(id),
+                }
+            })
+            .collect();
+
         let location_brg = loc.bearing.to_degrees().rem_euclid(360.0) as u16;
         let location_rng_m = loc.distance as u32;
 
@@ -2864,6 +2901,9 @@ pub(crate) fn query_cas(
             nearest_friendly_brg,
             artillery_available: !jt.nearby_artillery().is_empty(),
             threats: summarize(threat),
+            autoshift: jt.autoshift(),
+            focused: jt.focus().is_some(),
+            units,
         });
     }
 
@@ -3166,6 +3206,23 @@ pub(super) enum Caller {
 /// one long stall; whatever is over the budget waits for the next tick.
 const ADMIN_COMMANDS_PER_TICK: usize = 20;
 
+/// The `-jtac` commands the dashboard's JTAC tab may send. Nothing that
+/// spends points (move, arty, bomber): those stay in F10 and chat, where
+/// the player sees the price.
+const COCKPIT_JTAC_COMMANDS: &[&str] = &[
+    "shift",
+    "autoshift",
+    "pointer",
+    "smoke",
+    "code",
+    "lase",
+    "focus",
+    "filter",
+    "building",
+    "status",
+    "9line",
+];
+
 /// Log target for the admin audit trail, so it can be filtered out of (or
 /// grepped for in) the engine log, which bfdb already tails and archives.
 const AUDIT_TARGET: &str = "bflib::admin_audit";
@@ -3207,6 +3264,7 @@ impl AdminCommand {
                 | Self::QueryGci { .. }
                 | Self::QueryCas { .. }
                 | Self::QueryAtc { .. }
+                | Self::AtcText { .. }
                 | Self::QueryUnitDb
                 | Self::ResolvePlayerId { .. }
                 | Self::EwrToggle { .. }
@@ -3221,6 +3279,7 @@ impl AdminCommand {
                 | Self::CockpitMenuInvoke { .. }
                 | Self::CockpitMessages { .. }
                 | Self::CockpitCargo { .. }
+                | Self::CockpitJtac { .. }
                 | Self::SetServerInfo { .. }
                 | Self::SetCommanders { .. }
                 | Self::QueryCommand { .. }
@@ -3475,9 +3534,10 @@ fn run_admin_command(
         AdminCommand::TransferSupply { from, to } => {
             let from = airbase!(&from);
             let to = airbase!(&to);
-            match ctx.db.transfer_supplies(lua, from, to) {
+            let all = crate::db::logistics::Carries::everything();
+            match ctx.db.transfer_supplies(lua, from, to, &all) {
                 Err(e) => reply_err!("transfer inventory failed {:?}", e),
-                Ok(()) => reply_ok!("transfer complete. disconnect"),
+                Ok(_) => reply_ok!("transfer complete. disconnect"),
             }
         }
         AdminCommand::LogLogistics => match ctx.db.admin_log_logistics() {
@@ -3926,6 +3986,15 @@ fn run_admin_command(
                 Err(e) => reply_err!("failed to serialize atc picture: {e:?}"),
             }
         }
+        AdminCommand::AtcText { unit_id, text } => {
+            ctx.db.ephemeral.msgs().panel_to_unit(
+                10,
+                false,
+                dcso3::env::miz::UnitId::from(unit_id),
+                text,
+            );
+            reply_ok!("ok")
+        }
         AdminCommand::QueryCas { side } => {
             let picture = query_cas(ctx, lua, side);
             match serde_json::to_string(&picture) {
@@ -4125,6 +4194,24 @@ fn run_admin_command(
                 Err(e) => reply_err!("{e:?}"),
             }
         }
+        AdminCommand::CockpitJtac { ucid, jtac, cmd } => {
+            let cmd = cmd.trim();
+            let verb = cmd.split_whitespace().next().unwrap_or("");
+            let jtid = jtac.parse::<crate::jtac::JtId>();
+            match (ctx.connected.id_by_ucid.get(&ucid).copied(), jtid) {
+                _ if !COCKPIT_JTAC_COMMANDS.contains(&verb) => {
+                    reply_err!("the dashboard can't send the JTAC command {verb}")
+                }
+                (None, _) => reply_err!("join the server to command a JTAC"),
+                (_, Err(e)) => reply_err!("bad JTAC id {jtac}: {e:?}"),
+                (Some(id), Ok(jtid)) => {
+                    // Replies come back as the player's chat, like the command
+                    // typed by hand; the panel re-reads the JTAC for the result.
+                    ctx.jtac_commands.push((id, jtid, cmd.into()));
+                    reply_ok!("ok")
+                }
+            }
+        }
         AdminCommand::CockpitCargo { ucid } => {
             match crate::cockpit::cargo(ctx, lua, &ucid)
                 .and_then(|c| Ok(serde_json::to_string(&c)?))
@@ -4142,9 +4229,16 @@ fn run_admin_command(
             // out. Keep the running countdown unless the time actually
             // moved; the bot's own value jitters by a second or two
             // between pushes, so allow a minute of slack.
+            //
+            // No time from the bot never cancels a countdown: bfdb sends
+            // none once the bot's restart moment has passed, and dropping
+            // ours then left the server running past zero, waiting for the
+            // last player to leave (player report, 15 Nov 2026). The
+            // countdown that is running (the bot's, or `cfg.shutdown`'s)
+            // still ends in a save and a restart.
             let now = Utc::now();
             ctx.shutdown = match (restart_at, ctx.shutdown) {
-                (None, _) => None,
+                (None, cur) => cur,
                 (Some(at), Some(cur)) if (cur.when - at).num_seconds().abs() <= 60 => {
                     Some(cur)
                 }

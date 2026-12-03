@@ -5,6 +5,7 @@ import L from 'leaflet'
 import { api, type CarpSolution, type CockpitMenuItem } from '../api'
 import { useAuth } from '../context/AuthContext'
 import { campaign } from '../config/campaign'
+import { unitName } from '@shared/web/names'
 
 // Standalone page (no dashboard chrome). Normally loaded inside DCS itself
 // by bfcockpit/Scripts/Hooks/bfcockpit.lua, a Hooks script each player installs, via a
@@ -328,7 +329,7 @@ function ContextStrip({ playerId }: { playerId?: string }) {
       {data.crates > 0 && cell('CRATES', data.crates)}
       {s ? (
         <>
-          {cell('A/C', s.airframe)}
+          {cell('A/C', <span title={s.airframe}>{unitName(s.airframe)}</span>)}
           {cell('ALT', `${s.alt_ft} ft`)}
           {cell('HDG', `${String(s.heading_deg).padStart(3, '0')}°`)}
           {cell('GS', `${s.speed_kts} kt`)}

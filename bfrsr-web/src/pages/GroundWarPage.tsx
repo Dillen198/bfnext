@@ -15,7 +15,7 @@ import { useQuery } from '@tanstack/react-query'
 import Map, { type MapRef, type ViewStateChangeEvent } from 'react-map-gl/maplibre'
 import type { MapLibreEvent, Map as MlMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Aircraft, ChevronsLeft, Defend, Info, Pin, Plus, Shield, Strike, X } from '@icons'
+import { Aircraft, Armor, ChevronsLeft, Defend, Info, Pin, Plus, Shield, Strike, X } from '@icons'
 
 import { api, type CommandMe, type CommandOrder, type Frontlines, type GroundBattle, type GroundCommand, type GroundEvent, type GroundObjective, type GroundPicture, type LatLon, type OrderOption, type CombatLogLine } from '../api'
 import { useAuth } from '../context/AuthContext'
@@ -38,6 +38,7 @@ import { AssetLines, AssetMarker, AssetPanel, BaseOrders, EnemyAirMarker, Launch
 import { formationBase, isFormationKey } from './groundwar/buyFormation'
 import { ALL_LAYERS, MODE_TEXT, TARGET_TEXT, enemyAirOf, shown, useCommandFeed, useTacPicture, type AssetMode, type Layers } from './groundwar/commandFeed'
 import { Coverage, RoutePreview, SupplyNetwork, Territory, Threats } from './groundwar/overlays'
+import { OrbatPanel } from './groundwar/orbat'
 import { rankFor } from '../ranks'
 import type { PressEvent } from '@shared/web/a11y'
 import './groundwar/groundwar.css'
@@ -195,7 +196,19 @@ export default function GroundWarPage(): ReactElement {
   const [selEnemyId, setSelEnemyId] = useState<number | null>(null)
   const [selAssetId, setSelAssetId] = useState<number | null>(null)
   const [assetMode, setAssetMode] = useState<AssetMode>('none')
-  const [showLaunch, setShowLaunch] = useState(false)
+  const [showLaunch, setShowLaunchRaw] = useState(false)
+  const [showOrbat, setShowOrbatRaw] = useState(false)
+  // the command panel and the order of battle share the left side
+  const setShowLaunch = (v: boolean | ((s: boolean) => boolean)) => setShowLaunchRaw((s) => {
+    const n = typeof v === 'function' ? v(s) : v
+    if (n) setShowOrbatRaw(false)
+    return n
+  })
+  const setShowOrbat = (v: boolean | ((s: boolean) => boolean)) => setShowOrbatRaw((s) => {
+    const n = typeof v === 'function' ? v(s) : v
+    if (n) setShowLaunchRaw(false)
+    return n
+  })
   /** A catalogue order waiting for its target (and, for a transfer, the base it is from;
    *  for a formation bought from the treasury, how many -- its route goes in `wps`). */
   const [pending, setPending] = useState<{ opt: OrderOption; from?: number; count?: number } | null>(null)
@@ -406,9 +419,31 @@ export default function GroundWarPage(): ReactElement {
     else armAsset(verb)
     return true
   }
+  /** Where a marker click landed, for an armed catalogue order: the map
+   *  point under the pointer, or the marker's own position from a key press. */
+  const pressAt = (e: PressEvent, fallback: LatLon | undefined): LatLon | null => {
+    const map = getMap()
+    if (map && 'clientX' in e) {
+      const r = map.getContainer().getBoundingClientRect()
+      const ll = map.unproject([e.clientX - r.left, e.clientY - r.top])
+      return [ll.lat, ll.lng]
+    }
+    return fallback ?? null
+  }
+  /** A click on a marker while a catalogue order is armed aims the order
+   *  (at the base under the pointer) instead of selecting the marker. A
+   *  base's own marker used to just show its info, so two-base orders such
+   *  as the AI supply run could never be aimed. */
+  const aimPending = (e: PressEvent, obj: number | null, fallback: LatLon | undefined): boolean => {
+    if (!pending) return false
+    const at = pressAt(e, fallback)
+    if (at) applyOrder(obj, at)
+    return true
+  }
   const pickAsset = (e: PressEvent, id: number) => {
     if (inputRef.current?.wasDrag()) return
     e.stopPropagation()
+    if (aimPending(e, hoverObj.current, cp?.assets.find((a) => a.id === id)?.pos)) return
     setSelAssetId(id)
     setSel([])
     setSelObjId(null)
@@ -486,6 +521,7 @@ export default function GroundWarPage(): ReactElement {
   const pickFormation = (e: PressEvent, id: number) => {
     if (inputRef.current?.wasDrag()) return
     e.stopPropagation()
+    if (aimPending(e, hoverObj.current, pic?.formations.find((f) => f.id === id)?.pos)) return
     // While an order is armed, a click anywhere aims it at the base under the cursor.
     if (mode !== 'none') return applyMode(hoverObj.current)
     setSelObjId(null)
@@ -507,6 +543,7 @@ export default function GroundWarPage(): ReactElement {
     e.stopPropagation()
     const o = pic?.objectives.find((x) => x.id === id)
     if (!o || !pic) return
+    if (pending) return applyOrder(id, o.pos)
     if (mode !== 'none') return applyMode(id)
     setSelObjId(id)
     setSel([])
@@ -516,6 +553,7 @@ export default function GroundWarPage(): ReactElement {
   const pickEnemy = (e: PressEvent, id: number) => {
     if (inputRef.current?.wasDrag()) return
     e.stopPropagation()
+    if (aimPending(e, hoverObj.current, pic?.enemy.find((x) => x.id === id)?.pos)) return
     if (mode !== 'none') return applyMode(hoverObj.current)
     setSelEnemyId(id)
     setSel([])
@@ -755,6 +793,7 @@ export default function GroundWarPage(): ReactElement {
         case 'b': if (!L.assetKey('rtb')) L.toast('Select an AI flight to send home.', false); break
         case 'v': L.armAsset('barrage'); break
         case 'l': setShowLaunch((s) => !s); break
+        case 'o': setShowOrbat((s) => !s); break
         case 'a': L.enterMode('attack'); break
         case 'd': L.enterMode('defend'); break
         case 'h': if (L.selIds.length) L.hold(); else L.toast('Select formations to hold.', false); break
@@ -829,6 +868,7 @@ export default function GroundWarPage(): ReactElement {
     { key: '␣', label: 'CENTRE', icon: Pin, disabled: selIds.length ? null : 'Nothing selected', run: () => centre(selIds) },
     { key: 'F', label: follow ? 'FOLLOWING' : 'FOLLOW ME', icon: Aircraft, active: follow, disabled: selfPlayer ? null : 'Your aircraft is not live in DCS', run: toggleFollow },
     { key: 'L', label: 'COMMAND', icon: Strike, active: showLaunch, disabled: cp ? null : cmdQ.isError ? (engineBusy ? "The game server isn't answering right now -- retrying" : "This server's engine predates the command map") : 'The command picture has not arrived', run: () => setShowLaunch((s) => !s) },
+    { key: 'O', label: 'ORBAT', icon: Armor, active: showOrbat, disabled: null, run: () => setShowOrbat((s) => !s) },
     { key: '?', label: 'CONTROLS', icon: Info, disabled: null, run: () => setHelp(true) },
   ]
 
@@ -963,6 +1003,10 @@ export default function GroundWarPage(): ReactElement {
           armed={pending?.opt.key ?? null} onArm={armOrder} onArmFormation={armFormation}
           onOrder={(o, c) => void order(o, c)} onFocus={(p) => flyTo(p, 11)} onBarrage={() => armAsset('barrage')}
           onClose={() => setShowLaunch(false)} />
+      )}
+      {showOrbat && (
+        <OrbatPanel pic={pic} onEvent={onEvent} onClose={() => setShowOrbat(false)}
+          onPick={(ids, pos) => { selectOnly(ids.filter((id) => pic.formations.some((f) => f.id === id))); flyTo(pos) }} />
       )}
       <LayerToggles layers={layers} set={setLayers} note={assetNote} />
       <Toasts toasts={toasts} onDismiss={(id) => setToasts((t) => t.filter((x) => x.id !== id))} />

@@ -34,7 +34,7 @@ describe('capture report helpers', () => {
   })
 
   it('words located and unlocated targets', () => {
-    expect(targetLine(unit())).toEqual({ what: 'T-72B (armor)', where: '37S BA 12345 67890' })
+    expect(targetLine(unit())).toEqual({ what: 'MBT T-72B (armor)', where: '37S BA 12345 67890' })
     expect(targetLine(unit({ label: null, count: 3, class: 'infantry', lat: null, lon: null, grid: null })))
       .toEqual({ what: '3 infantry units', where: 'position unknown' })
     expect(targetLine(unit({ grid: null })).where).toBe('33.5000, 36.3000')
@@ -82,7 +82,7 @@ describe('CaptureBlockers panel', () => {
       })} />,
     )
     expect(html).toContain('→ Destroy 4 more garrison units.')
-    expect(html).toContain('Soldier AK (infantry)')
+    expect(html).toContain('Infantry AK-74 (infantry)')
     expect(html).toContain('37S BA 12345 67890')
     expect(html).toContain('2 ship units')
     expect(html).toContain('position unknown')

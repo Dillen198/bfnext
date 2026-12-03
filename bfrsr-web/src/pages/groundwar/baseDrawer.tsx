@@ -9,6 +9,7 @@
 // without it). Where a value isn't known it says so instead of showing 0.
 import { useMemo, type ReactElement } from 'react'
 import { Objective as ObjIcon, X } from '@icons'
+import { unitName, weaponName } from '@shared/web/names'
 import type {
   Asset, CaptureEvent, GroundEnemyContact, GroundObjective, GroundPicture, Objective, SupplyLink, Warehouse, WarehouseItem,
 } from '../../api'
@@ -51,12 +52,20 @@ function amount(n: number, big: boolean): string {
   return n < 1_000_000 ? `${Math.round(n / 100) / 10}k` : `${Math.round(n / 100_000) / 10}M`
 }
 
-function Stock({ name, item }: { name: string; item: WarehouseItem }) {
+/** A stock line's readable name. Weapon lines are `bombs.Mk_82`: the weapon
+ *  is the last part. Liquids are DCS's own words; the rest are unit types. */
+function lineName(family: string, k: string): string {
+  if (family === 'WEAPONS') return weaponName(k.slice(k.lastIndexOf('.') + 1))
+  return family === 'LIQUIDS' ? k : unitName(k)
+}
+
+/** `raw`: the DCS name behind `name`, for the tooltip. */
+function Stock({ name, raw, item }: { name: string; raw?: string; item: WarehouseItem }) {
   const p = fill(item) * 100
   const col = p < 20 ? 'var(--gw-bad)' : p < 50 ? 'var(--gw-warn)' : 'var(--gw-good)'
   const big = Math.max(item.stored, item.capacity) >= 10_000
   return (
-    <div className="tm-stock" title={`${name}: ${item.stored.toLocaleString()} of ${item.capacity ? item.capacity.toLocaleString() : 'no limit'}`}>
+    <div className="tm-stock" title={`${name}${raw && raw !== name ? ` (${raw})` : ''}: ${item.stored.toLocaleString()} of ${item.capacity ? item.capacity.toLocaleString() : 'no limit'}`}>
       <span>{name}</span>
       <div><i style={{ width: `${item.capacity > 0 ? p : 100}%`, background: item.capacity > 0 ? col : 'var(--gw-dim)' }} /></div>
       <b>{amount(item.stored, big)}{item.capacity > 0 && <small>/{amount(item.capacity, big)}</small>}</b>
@@ -78,7 +87,7 @@ function families(w: Warehouse): Family[] {
     else by.AIRFRAMES.push([k, v])
   }
   for (const [k, v] of Object.entries(w.liquids)) by.LIQUIDS.push([k, v])
-  for (const l of Object.values(by)) l.sort((a, b) => fill(a[1]) - fill(b[1]) || a[0].localeCompare(b[0]))
+  for (const [f, l] of Object.entries(by)) l.sort((a, b) => fill(a[1]) - fill(b[1]) || lineName(f, a[0]).localeCompare(lineName(f, b[0])))
   return Object.entries(by).filter(([, l]) => l.length > 0)
 }
 
@@ -99,7 +108,7 @@ function WarehouseStock({ w }: { w: Warehouse }) {
               <span>{name} <small>{items.length}</small></span>
               {n > 0 && <span className="bad">{n} LOW</span>}
             </summary>
-            {items.map(([k, v]) => <Stock key={k} name={k} item={v} />)}
+            {items.map(([k, v]) => <Stock key={k} name={lineName(name, k)} raw={k} item={v} />)}
           </details>
         )
       })}
@@ -319,7 +328,7 @@ export function ContactDrawer({ e, side, onClose }: { e: GroundEnemyContact; sid
           <h3>SEEN UP CLOSE</h3>
           <div className="gw-chips">
             {Object.entries(e.units.reduce<Record<string, number>>((m, u) => ({ ...m, [u.typ]: (m[u.typ] ?? 0) + 1 }), {}))
-              .map(([t, n]) => <span key={t} className="gw-chip tm-chip">{n} × {t}</span>)}
+              .map(([t, n]) => <span key={t} className="gw-chip tm-chip" title={t}>{n} × {unitName(t)}</span>)}
           </div>
         </>
       )}

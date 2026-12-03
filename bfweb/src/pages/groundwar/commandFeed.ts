@@ -5,6 +5,16 @@ import { useQuery } from '@tanstack/react-query'
 import { api, connectTacmap, type AirTrack, type Asset, type CommandPicture, type OrderTarget, type TacPicture } from '../../api'
 import type { CommandMock } from '../commandMock'
 import type { Side } from './theme'
+import { unitName } from '@shared/web/names'
+
+/** An asset's name with the DCS type in it (an AI asset is named by its
+ *  type, a player's asset "Player - Type") read as DCS shows the type. */
+export function assetName(a: Asset): string {
+  if (!a.typ) return a.name
+  if (a.name === a.typ) return unitName(a.typ)
+  if (a.name.endsWith(` - ${a.typ}`)) return `${a.name.slice(0, -a.typ.length)}${unitName(a.typ)}`
+  return a.name
+}
 
 // ── Feeds ────────────────────────────────────────────────────────────────
 

@@ -17,6 +17,7 @@ for more details.
 use super::{
     cargo::{C130Cargo, Cargo},
     ghosts::GhostTracker,
+    ground_move::MoveMission,
     group::{DeployKind, SpawnedGroup, SpawnedUnit},
     intel::IntelDatabase,
     logistics::LogiStage,
@@ -234,6 +235,12 @@ pub struct Ephemeral {
     /// `Db::takeoff`) and only the deslot that follows a landing closes it (see
     /// `Db::player_deslot`), so land-rearm-launch counts once instead of twice.
     pub(super) open_sorties: FxHashMap<Ucid, Option<DateTime<Utc>>>,
+    /// Pilots whose `Stat::Deslot` already went out when they picked a new
+    /// slot (see `Db::player_changing_slot`). DCS asks about the new slot
+    /// before it pulls the pilot out of the old aircraft, so the deslot that
+    /// follows would reach bfdb after the new `Stat::Slot` and wipe it. Set
+    /// until the pilot is born into the new slot or picks another one.
+    pub(super) deslot_sent: FxHashSet<Ucid>,
     pub(super) cargo: FxHashMap<SlotId, Cargo>,
     /// C-130 physical cargo tracking: crate_name -> C130Cargo (tracked by name because DCS changes object ID when loading/dropping)
     pub(super) c130_crates: FxHashMap<String, C130Cargo>,
@@ -334,6 +341,9 @@ pub struct Ephemeral {
     /// Neutral decoration statics inside objective zones that get respawned in place
     /// whenever they're destroyed, so they behave as if immortal.
     pub(super) protected_statics: FxHashMap<DcsOid<ClassStatic>, ProtectedStatic>,
+    /// Protected statics that died, and when to put each back
+    /// (`Db::respawn_protected_static`, `Db::respawn_due_protected_statics`).
+    pub(super) protected_respawns: Vec<(DateTime<Utc>, ProtectedStatic)>,
     /// Real map-terrain buildings registered as logistics-relevant, still standing.
     pub(super) tracked_scenery: FxHashMap<DcsOid<ClassObject>, TrackedScenery>,
     /// Round-robin queue for batched `is_exist()` polling of `tracked_scenery`
@@ -357,7 +367,13 @@ pub struct Ephemeral {
     pub(super) global_pad_templates: FxHashSet<String>,
     force_to_spectators: BTreeMap<DateTime<Utc>, SmallVec<[Ucid; 1]>>,
     pub(super) units_able_to_move: IndexSet<UnitId, FxBuildHasher>,
-    pub(super) groups_with_move_missions: FxHashMap<GroupId, Vector2>,
+    /// Ground groups driving to a Move order's point, and how far along
+    /// (`super::ground_move`).
+    pub(super) groups_with_move_missions: FxHashMap<GroupId, MoveMission>,
+    /// When a unit of each ground group last fired or was hit
+    /// (`Db::note_ground_fire`): the stall checks leave a group that is
+    /// fighting alone.
+    pub(super) ground_fire: FxHashMap<GroupId, DateTime<Utc>>,
     pub(super) units_potentially_close_to_enemies: FxHashSet<UnitId>,
     /// Objectives that have been targeted by artillery/missile strikes, keyed by
     /// ObjectiveId. Entries expire after ARTY_WAKE_SECS seconds and cause the
@@ -365,6 +381,18 @@ pub struct Ephemeral {
     pub(crate) artillery_targeted: FxHashMap<ObjectiveId, DateTime<Utc>>,
     pub(super) production_by_side: FxHashMap<Side, Arc<Production>>,
     pub(super) actions_taken: FxHashMap<Side, FxHashMap<String, u32>>,
+    /// Side -> action name -> when it was last used, for `Action::cooldown_secs`.
+    pub(super) actions_last_used: FxHashMap<Side, FxHashMap<String, DateTime<Utc>>>,
+    /// wsType level 3 of every missile in the DCS resource map, read once at
+    /// load: it is what tells an air-to-air missile from an air-to-ground
+    /// one for the split supply crates.
+    pub(super) missile_ws3: FxHashMap<String, i64>,
+    /// A player slot group in the .miz for each (side, aircraft type), for
+    /// "a copy of my aircraft" wingmen: its loadout and paint come along.
+    pub(crate) clone_templates: FxHashMap<(Side, String), String>,
+    /// This session launched the round's nuclear strike flight: one
+    /// from an earlier session was dropped by the restart.
+    pub(crate) nuclear_launched: bool,
     /// Battery -> when it last fired a player-requested mission, for the
     /// per-battery `ArtilleryCfg::cooldown_secs`.
     pub(super) arty_last_fired: FxHashMap<GroupId, DateTime<Utc>>,
@@ -506,6 +534,10 @@ pub struct Ephemeral {
     /// repair. Divides the repair timer (see check_carrier_repairs). Not
     /// persisted -- a repair spanning a restart just reverts to base speed.
     pub(crate) carrier_repair_crates: FxHashMap<ObjectiveId, u32>,
+    /// Carrier-template ships in DCS with no live db unit, seen on the last
+    /// sweep (`sweep_ghost_ships`), and when that sweep ran.
+    pub(super) ghost_ships: FxHashSet<DcsOid<ClassUnit>>,
+    pub(super) ghost_ship_sweep: Option<DateTime<Utc>>,
     /// When the last emergency repair crate landed at each objective, for
     /// its per-objective cooldown. Not persisted -- a restart clears it.
     pub(crate) emergency_repair_last: FxHashMap<ObjectiveId, DateTime<Utc>>,
@@ -614,6 +646,7 @@ impl Default for Ephemeral {
             to_bg: None,
             players_by_slot: IndexMap::default(),
             open_sorties: FxHashMap::default(),
+            deslot_sent: FxHashSet::default(),
             cargo: FxHashMap::default(),
             c130_crates: FxHashMap::default(),
             c130_spawn_queue: BTreeMap::default(),
@@ -649,6 +682,7 @@ impl Default for Ephemeral {
             gid_by_object_id: FxHashMap::default(),
             uid_by_static: FxHashMap::default(),
             protected_statics: FxHashMap::default(),
+            protected_respawns: Vec::new(),
             tracked_scenery: FxHashMap::default(),
             scenery_check_queue: VecDeque::default(),
             scenery_destroyed_by_objective: FxHashMap::default(),
@@ -661,10 +695,15 @@ impl Default for Ephemeral {
             force_to_spectators: BTreeMap::default(),
             units_able_to_move: IndexSet::default(),
             groups_with_move_missions: FxHashMap::default(),
+            ground_fire: FxHashMap::default(),
             units_potentially_close_to_enemies: FxHashSet::default(),
             artillery_targeted: FxHashMap::default(),
             production_by_side: FxHashMap::default(),
             actions_taken: FxHashMap::default(),
+            actions_last_used: FxHashMap::default(),
+            missile_ws3: FxHashMap::default(),
+            clone_templates: FxHashMap::default(),
+            nuclear_launched: false,
             arty_last_fired: FxHashMap::default(),
             delayspawnq: BTreeMap::default(),
             awacs_stn: 0o77777,
@@ -714,6 +753,8 @@ impl Default for Ephemeral {
             restart_notices: Vec::new(),
             last_under_attack_notif: FxHashMap::default(),
             carrier_repair_crates: FxHashMap::default(),
+            ghost_ships: FxHashSet::default(),
+            ghost_ship_sweep: None,
             emergency_repair_last: FxHashMap::default(),
             capture_total_secs: FxHashMap::default(),
             intel_db: IntelDatabase::default(),
@@ -739,6 +780,24 @@ const ETA_BUCKET_SECS: i64 = 15;
 const AIRBASE_GONE_RETRY_MIN: i64 = 10;
 
 pub(super) const RAMP_BLOCK_SECS: i64 = 30 * 60;
+
+/// Whether an objective of this kind is meant to have a DCS airbase a flight
+/// can start from: an airfield, a FARP or FOB pad, or a carrier deck. Hubs,
+/// factories, ports, SAM sites and command centres are only trigger zones, so
+/// a flight launched from one air-starts by design rather than by fault.
+fn kind_has_dcs_airfield(kind: &ObjectiveKind) -> bool {
+    match kind {
+        ObjectiveKind::Airbase
+        | ObjectiveKind::Fob
+        | ObjectiveKind::Farp { .. }
+        | ObjectiveKind::CarrierGroup { .. } => true,
+        ObjectiveKind::Logistics
+        | ObjectiveKind::NavalBase
+        | ObjectiveKind::Factory { .. }
+        | ObjectiveKind::SpecialSamSite
+        | ObjectiveKind::CommandCenter => false,
+    }
+}
 
 fn bucket_eta(secs: i64) -> i64 {
     if secs <= 0 {
@@ -1334,6 +1393,18 @@ impl Ephemeral {
         }
     }
 
+    /// `push_despawn` for a group known to be live in DCS: a spawn still
+    /// queued for it (a repair) is dropped, but the despawn goes ahead, where
+    /// `push_despawn` would take the two to cancel out and leave the live
+    /// group standing.
+    pub fn push_despawn_live(&mut self, gid: GroupId, ds: Despawn) {
+        self.spawnq.retain(|sp_gid| sp_gid != &gid);
+        let e = (gid, ds);
+        if !self.despawnq.contains(&e) {
+            self.despawnq.push_back(e)
+        }
+    }
+
     pub fn push_spawn(&mut self, gid: GroupId) {
         let mut queued_despawn = false;
         self.despawnq.retain(|(ds_gid, _)| {
@@ -1637,6 +1708,17 @@ impl Ephemeral {
                     }
                     Entry::Vacant(e) => {
                         e.insert(fuel_cr.clone());
+                    }
+                }
+            }
+            // Register the split supply crates
+            for sc in whcfg.supply_crates.get(&side).into_iter().flatten() {
+                match idx.crates_by_name.entry(sc.crate_def.name.clone()) {
+                    Entry::Occupied(_) => {
+                        bail!("multiple {} crates for side {side}", sc.crate_def.name)
+                    }
+                    Entry::Vacant(e) => {
+                        e.insert(sc.crate_def.clone());
                     }
                 }
             }
@@ -2265,6 +2347,46 @@ impl Ephemeral {
             // Must disable lateActivation in the clone so coalition.addGroup() spawns it immediately.
             miz_template.group.set("lateActivation", false)?;
 
+            // Leave the sunk ships out. addGroup spawns every unit in the
+            // table, and one the db holds dead came back at its miz position
+            // with no db record ("not matched to any persisted unit"): a
+            // ship that shoots, but that no radar picture, map or order can
+            // see, and that no capture or despawn ever touches again.
+            {
+                let units: mlua::Table = miz_template.group.raw_get("units")?;
+                let mut all: Vec<(std::string::String, mlua::Table)> = vec![];
+                for u in units.clone().sequence_values::<mlua::Table>() {
+                    let u = u?;
+                    let name: std::string::String = u.raw_get("name")?;
+                    all.push((name, u));
+                }
+                let keep =
+                    live_template_units(all.iter().map(|(n, _)| n.as_str()), |n| {
+                        by_tname.contains_key(n)
+                    });
+                if keep.len() < all.len() {
+                    for i in 1..=all.len() {
+                        units.raw_set(i, mlua::Value::Nil)?;
+                    }
+                    for (slot, i) in keep.iter().enumerate() {
+                        units.raw_set(slot + 1, all[*i].1.clone())?;
+                    }
+                    info!(
+                        "[CARRIER_SPAWN] {} spawning {} of {} ships, the rest are sunk",
+                        group.template_name,
+                        keep.len(),
+                        all.len()
+                    );
+                }
+                if keep.is_empty() {
+                    info!(
+                        "[CARRIER_SPAWN] {} has no ship afloat, nothing to spawn",
+                        group.template_name
+                    );
+                    return Ok(None);
+                }
+            }
+
             // Set each unit's position in the cloned template to the saved position.
             // Also update the group centroid and route waypoints to prevent circling.
             {
@@ -2672,6 +2794,9 @@ impl Ephemeral {
                 unit_tbl.raw_set("skill", "High")?;
                 unit_tbl.raw_set("playerCanDrive", false)?;
                 unit_tbl.raw_set("coldAtStart", false)?;
+                if let Some(livery) = self.cfg.ground_liveries.get(su.typ.0.as_str()) {
+                    unit_tbl.raw_set("livery_id", livery.as_str())?;
+                }
                 units_tbl.raw_set(i + 1, unit_tbl)?;
             }
             let point = centroid2d(points.iter().copied());
@@ -2736,6 +2861,9 @@ impl Ephemeral {
                     format_compact!("getting template {}", group.template_name)
                 })?;
             template.group.set("lateActivation", false)?;
+            // A player slot used as a template (a wingman copy of the
+            // player's aircraft) must spawn as an AI flight, not a slot.
+            template.group.raw_remove("dynSpawnTemplate")?;
             template.group.set("hidden", false)?;
             template.group.set("visible", true)?;
             template.group.set_name(group.name.clone())?;
@@ -3176,6 +3304,22 @@ impl Ephemeral {
                                 group.name
                             )
                         }
+                        // A logistics hub, factory or port has no runway and
+                        // no pad, so an air cargo flight dispatched from one
+                        // air-starts near it by design (`spawn_air_route`)
+                        // and still delivers. That is not a missing airbase
+                        // and used to raise a warning on every dispatch.
+                        _ if ab_start.is_none()
+                            && !group.tags.contains(UnitTag::CAP)
+                            && launch_oid
+                                .and_then(|o| persisted.objectives.get(&o))
+                                .is_some_and(|o| !kind_has_dcs_airfield(&o.kind)) =>
+                        {
+                            info!(
+                                "[GROUND_START] {} starts in the air near its origin {:?}: that objective has no airfield or pad",
+                                group.name, group.origin
+                            )
+                        }
                         _ => warn!(
                             "[GROUND_START] {} has no resolvable airbase for {:?} -- leaving template waypoint 0, so this flight will air-start (a CAP is then scrapped by enforce_cap_ground_start)",
                             group.name, group.origin
@@ -3198,7 +3342,7 @@ impl Ephemeral {
                         let opts = vec![
                             dcso3::controller::Task::WrappedOption(dcso3::controller::AiOption::Air(dcso3::controller::AirOption::Roe(dcso3::controller::AirRoe::WeaponFree))),
                             dcso3::controller::Task::WrappedOption(dcso3::controller::AiOption::Air(dcso3::controller::AirOption::RadarUsing(dcso3::controller::AirRadarUsing::ForContinuousSearch))),
-                            dcso3::controller::Task::WrappedOption(dcso3::controller::AiOption::Air(dcso3::controller::AirOption::ReactionOnThreat(dcso3::controller::AirReactionToThreat::EvadeFire))),
+                            dcso3::controller::Task::WrappedOption(dcso3::controller::AiOption::Air(dcso3::controller::AirOption::ReactionOnThreat(dcso3::controller::AirReactionToThreat::AllowAbortMission))),
                             dcso3::controller::Task::WrappedOption(dcso3::controller::AiOption::Air(dcso3::controller::AirOption::Silence(false))),
                             *first.task.clone()
                         ];
@@ -3294,6 +3438,18 @@ impl Ephemeral {
                                 }
                             }
                             unit.raw_remove("unitId")?;
+                            if let Ok(skill) = unit.raw_get::<String>("skill")
+                                && matches!(skill.as_str(), "Client" | "Player")
+                            {
+                                unit.raw_set("skill", "Excellent")?;
+                            }
+                            if matches!(
+                                template.category,
+                                GroupKind::Plane | GroupKind::Helicopter
+                            ) && let Some(skill) = self.cfg.ai_air_skill
+                            {
+                                unit.raw_set("skill", skill.as_str())?;
+                            }
                             if matches!(
                                 template.category,
                                 GroupKind::Plane | GroupKind::Helicopter
@@ -3597,6 +3753,23 @@ impl Ephemeral {
 }
 
 #[cfg(test)]
+mod airfield_kind_tests {
+    use super::*;
+
+    /// Air cargo dispatched from a hub air-starts on purpose; only an
+    /// objective that should have a field is worth a warning when none
+    /// resolves (the IL-76/C-17 logistics flights warned on every dispatch).
+    #[test]
+    fn hubs_have_no_field_airbases_do() {
+        assert!(!kind_has_dcs_airfield(&ObjectiveKind::Logistics));
+        assert!(!kind_has_dcs_airfield(&ObjectiveKind::NavalBase));
+        assert!(!kind_has_dcs_airfield(&ObjectiveKind::CommandCenter));
+        assert!(kind_has_dcs_airfield(&ObjectiveKind::Airbase));
+        assert!(kind_has_dcs_airfield(&ObjectiveKind::Fob));
+    }
+}
+
+#[cfg(test)]
 mod clock_tests {
     use super::*;
     use chrono::{Duration, TimeZone};
@@ -3621,5 +3794,34 @@ mod clock_tests {
         e.clock.advance(31. * 60.);
         assert!(!e.ramp_blocked(&oid));
         assert_eq!(e.now(), t0 + Duration::minutes(31));
+    }
+}
+
+/// Which units of a carrier template to spawn, by index: the ones `alive`
+/// says the db holds afloat.
+fn live_template_units<'a>(
+    names: impl IntoIterator<Item = &'a str>,
+    alive: impl Fn(&str) -> bool,
+) -> Vec<usize> {
+    names.into_iter().enumerate().filter(|(_, n)| alive(n)).map(|(i, _)| i).collect()
+}
+
+#[cfg(test)]
+mod carrier_spawn_tests {
+    use super::*;
+
+    /// Zobrist's Black Sea Fleet: three of five ships sunk. Only the two
+    /// afloat go back into DCS, the sunk ones don't return as untracked
+    /// ghosts.
+    #[test]
+    fn sunk_ships_stay_out_of_a_respawned_task_force() {
+        let names = ["MOSCOW", "REZKY", "REZKY-2", "ALBATROS", "ELNYA"];
+        let afloat = ["MOSCOW", "ALBATROS"];
+        let keep = live_template_units(names, |n| afloat.contains(&n));
+        assert_eq!(keep, vec![0, 3]);
+        // all sunk: nothing to spawn
+        assert!(live_template_units(names, |_| false).is_empty());
+        // none sunk: the whole template
+        assert_eq!(live_template_units(names, |_| true).len(), 5);
     }
 }

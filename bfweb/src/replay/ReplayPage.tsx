@@ -18,7 +18,7 @@ import {
 } from '@icons'
 import { API_ROOT } from '../api'
 import {
-  TrackStore, fetchMeta, fetchHumans, fetchRangeHits, sideHex, objLabel, isAir, isWeapon, isEffect, isStepChannel,
+  TrackStore, fetchMeta, fetchHumans, fetchRangeHits, sideHex, objLabel, readableType, unitLabel, isAir, isWeapon, isEffect, isStepChannel,
   fmtDuration, fmtClock, gameClock, M_TO_FT, MS_TO_KT,
   type RecMeta, type RecEvent, type RecFlight, type RecObject, type State, type RangeHit, type TrackSource, type Kind,
 } from './data'
@@ -715,8 +715,8 @@ function focusG(store: TrackSource, idx: number, t: number): number | null {
 /** What it is: Tacview's long name for the type, else the recorded one. */
 function TypeLine({ o }: { o: RecObject }) {
   const tv = tacviewType(o.n)
-  const text = tv?.long ? `${tv.long}${o.n && tv.short !== o.n ? ` · ${o.n}` : ''}` : (o.n ?? o.k).replace(/_/g, ' ')
-  return <div className="rp-focus-sub rp-long" title={text}>{text}</div>
+  const text = tv?.long ? `${tv.long}${o.n && tv.short !== o.n ? ` · ${o.n}` : ''}` : readableType(o)
+  return <div className="rp-focus-sub rp-long" title={o.n ?? text}>{text}</div>
 }
 
 function Identity({ o }: { o: RecObject }) {
@@ -1018,7 +1018,7 @@ function Timeline({ meta, range, t, focus, span, onSeek }: {
 /** One line for an event, as the Events list and the timeline show it. */
 function eventText(meta: RecMeta, ev: RecEvent): string {
   const name = (i?: number | null) => (i != null && meta.objects[i] ? objLabel(meta.objects[i]) : 'unknown')
-  const wname = (i?: number | null) => (i != null && meta.objects[i] ? (meta.objects[i].n ?? 'weapon').replace(/_/g, ' ') : null)
+  const wname = (i?: number | null) => (i != null && meta.objects[i] ? (meta.objects[i].n ? readableType(meta.objects[i]) : 'weapon') : null)
   switch (ev.k) {
     case 'fired': {
       const at = ev.tg != null ? ` at ${name(ev.tg)}` : ''
@@ -1062,7 +1062,7 @@ function FlightList({ meta, humans, t, focus, onPick }: {
     const s = q.trim().toLowerCase()
     return meta.flights
       .filter(f => who === 'all' || !humans || (who === 'players') === humans.has(f.i))
-      .filter(f => !s || f.pilot.toLowerCase().includes(s) || f.aircraft.toLowerCase().includes(s))
+      .filter(f => !s || f.pilot.toLowerCase().includes(s) || f.aircraft.toLowerCase().includes(s) || unitLabel(f.aircraft).toLowerCase().includes(s))
       .sort((x, y) => (x.color ?? '').localeCompare(y.color ?? '') || x.t0 - y.t0)
   }, [meta, q, who, humans])
   const shown = onlyAirborne ? list.filter(f => t >= f.t0 && t <= f.t1) : list
@@ -1113,7 +1113,7 @@ function FlightRowView({ f, live, on, onPick }: { f: RecFlight; live: boolean; o
       <span className="rp-dot" style={{ background: sideHex(f.color) }} />
       <span className="rp-row-main">
         <span className="rp-row-name">{f.pilot}</span>
-        <span className="rp-row-sub">{f.aircraft.replace(/_/g, ' ')} · {fmtDuration(f.t1 - f.t0)}</span>
+        <span className="rp-row-sub" title={f.aircraft}>{unitLabel(f.aircraft)} · {fmtDuration(f.t1 - f.t0)}</span>
       </span>
       <span className="rp-row-stats">
         {f.kills > 0 && <span className="k">{f.kills}K</span>}
@@ -1154,7 +1154,7 @@ function ObjectTree({ meta, t, focus, measure, onPick }: {
     meta.objects.forEach((o, i) => {
       if (isEffect(o.k)) return
       if (!all && (t < o.t0 || t > o.t1)) return
-      if (s && !`${o.p ?? ''} ${o.n ?? ''} ${o.g ?? ''} ${o.cs ?? ''}`.toLowerCase().includes(s)) return
+      if (s && !`${o.p ?? ''} ${o.n ?? ''} ${o.n ? readableType(o) : ''} ${o.g ?? ''} ${o.cs ?? ''}`.toLowerCase().includes(s)) return
       const side = o.c === 'Blue' || o.c === 'Red' ? o.c : null
       const cat = CATS.find(c => c.test(o.k))?.key ?? 'stat'
       const key = `${side}|${cat}`
@@ -1194,8 +1194,8 @@ function ObjectTree({ meta, t, focus, measure, onPick }: {
             onContextMenu={ev => { if (versusClick(ev.nativeEvent)) { ev.preventDefault(); onPick(i, true) } }}
             title="Click to follow; Ctrl-click to measure to it"
           >
-            <span className="rp-row-name">{o.p ?? (o.n ?? o.k).replace(/_/g, ' ')}</span>
-            {o.p && <span className="rp-row-sub">{(o.n ?? '').replace(/_/g, ' ')}</span>}
+            <span className="rp-row-name">{o.p ?? readableType(o)}</span>
+            {o.p && <span className="rp-row-sub" title={o.n ?? undefined}>{o.n ? readableType(o) : ''}</span>}
           </button>,
         )
       }

@@ -84,6 +84,7 @@ pub struct Rpcs {
     _query_gci: Proc,
     _query_cas: Proc,
     _query_atc: Proc,
+    _atc_text: Proc,
     // Action API
     _spawn_deployable: Proc,
     _spawn_troop: Proc,
@@ -104,6 +105,7 @@ pub struct Rpcs {
     _cockpit_menu_invoke: Proc,
     _cockpit_messages: Proc,
     _cockpit_cargo: Proc,
+    _cockpit_jtac: Proc,
     _set_server_info: Proc,
     _intel_marks: Proc,
 }
@@ -1125,6 +1127,27 @@ impl Rpcs {
             Some(wait.clone()),
             side: Chars = Value::Null; "The side (blue, red)"
         )?;
+        let _q = Arc::clone(q);
+        let atc_text = define_rpc!(
+            publisher,
+            base.append("atc-text"),
+            "Show a player the text of a spoken ATC transmission addressed to them",
+            |mut c: RpcCall, unit: Chars, text: Chars| {
+                let (tx, rx) = oneshot::channel();
+                let unit_id = match unit.trim().parse::<i64>() {
+                    Ok(u) => u,
+                    Err(e) => {
+                        c.reply.send(Value::Error(format!("bad unit id: {e}").into()));
+                        return None
+                    }
+                };
+                _q.push((AdminCommand::AtcText { unit_id, text: text.to_string() }, tx));
+                Some((c, rx))
+            },
+            Some(wait.clone()),
+            unit: Chars = Value::Null; "The player's unit id",
+            text: Chars = Value::from(""); "The text to show"
+        )?;
         // ==================== Action API ====================
         let _q = Arc::clone(q);
         let spawn_deployable = define_rpc!(
@@ -1538,6 +1561,33 @@ impl Rpcs {
             ucid: Chars = Value::Null; "The calling player's ucid"
         )?;
         let _q = Arc::clone(q);
+        let cockpit_jtac = define_rpc!(
+            publisher,
+            base.append("cockpit-jtac"),
+            "Give one of the caller's side's JTACs an order from the dashboard, as -jtac <jtac> <cmd> would",
+            |mut c: RpcCall, ucid: Chars, jtac: Chars, cmd: Chars| {
+                let (tx, rx) = oneshot::channel();
+                let ucid = match Ucid::from_str(&ucid) {
+                    Ok(ucid) => ucid,
+                    Err(e) => {
+                        c.reply.send(Value::Error(format!("{e:?}").into()));
+                        return None
+                    }
+                };
+                let cmd = AdminCommand::CockpitJtac {
+                    ucid,
+                    jtac: jtac.as_ref().into(),
+                    cmd: cmd.as_ref().into(),
+                };
+                _q.push((cmd, tx));
+                Some((c, rx))
+            },
+            Some(wait.clone()),
+            ucid: Chars = Value::Null; "The calling player's ucid",
+            jtac: Chars = Value::Null; "The JTAC's id, as query-cas lists it",
+            cmd: Chars = Value::Null; "The order, e.g. shift, autoshift, pointer, smoke, code 1688, lase u123"
+        )?;
+        let _q = Arc::clone(q);
         let set_server_info = define_rpc!(
             publisher,
             base.append("set-server-info"),
@@ -1630,6 +1680,7 @@ impl Rpcs {
             _query_gci: query_gci,
             _query_cas: query_cas,
             _query_atc: query_atc,
+            _atc_text: atc_text,
             // Action API
             _spawn_deployable: spawn_deployable,
             _spawn_troop: spawn_troop,
@@ -1649,6 +1700,7 @@ impl Rpcs {
             _cockpit_menu_invoke: cockpit_menu_invoke,
             _cockpit_messages: cockpit_messages,
             _cockpit_cargo: cockpit_cargo,
+            _cockpit_jtac: cockpit_jtac,
             _set_server_info: set_server_info,
             _intel_marks: intel_marks,
         })

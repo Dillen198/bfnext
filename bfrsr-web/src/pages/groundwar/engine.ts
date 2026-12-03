@@ -13,6 +13,7 @@ import maplibregl, { type GeoJSONSource, type Map as MlMap } from 'maplibre-gl'
 import type { Feature, FeatureCollection, Point } from 'geojson'
 import type { GroundPicture, LatLon, LivePlayer } from '../../api'
 import { dist, lerp, lerpHeading, offset, offsetEN } from './geo'
+import { unitName } from '@shared/web/names'
 import { playerSvg, vehicleImageId } from './sprites'
 import { ATTACK, FIRE, NEAR_ZOOM, PENCIL, SIDE_BRIGHT, SIDE_COLOR, WITHDRAW, other, type Side } from './theme'
 
@@ -286,7 +287,8 @@ export class BattlefieldEngine {
         const nm = document.createElement('b')
         nm.textContent = p.is_self ? `YOU · ${p.name}` : p.name
         const sub = document.createElement('span')
-        sub.textContent = `${p.typ} · ${alt}${Math.round(p.speed_kts)} KT`
+        sub.textContent = `${unitName(p.typ)} · ${alt}${Math.round(p.speed_kts)} KT`
+        sub.title = p.typ
         tr.tag.append(nm, sub)
       }
     }

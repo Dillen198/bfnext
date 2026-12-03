@@ -293,11 +293,12 @@ pub(crate) fn altimeter(inhg: f64) -> String {
 }
 
 /// The surface wind for the written form: "wind 070 at 12", "wind calm".
-pub(crate) fn wind(from: u16, kts: u16) -> String {
+/// `from` is true; it is spoken magnetic, `magvar` degrees east.
+pub(crate) fn wind(from: u16, kts: u16, magvar: f64) -> String {
     if kts < 3 {
         "wind calm".into()
     } else {
-        format!("wind {} at {kts}", hdg(from as f64))
+        format!("wind {} at {kts}", hdg(from as f64 - magvar))
     }
 }
 

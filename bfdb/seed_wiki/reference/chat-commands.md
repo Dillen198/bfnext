@@ -25,6 +25,8 @@ you typed it into, like any message.
 -brief: auto-generated situational briefing (full report: F10 > Info > Situation)
 -transfer <amount> [<player> | objective:<objective>]: transfer points to another player or objective
 -delete <groupid>: delete a group you deployed for a partial refund
+-dismount [groupid]: put the squad out of the IFV/APC/truck you drive or your side deployed
+-embark [groupid]: take a nearby squad aboard it, -carriers: list yours
 -action <name> <args>: perform an action, -action help for a list of actions
 -bind <uuid>: link your account to the web dashboard (uuid from its login page)
 -jtac list | -jtac <id> <cmd>: work a JTAC from chat, -jtac help for the commands
@@ -79,6 +81,7 @@ you typed it into, like any message.
 | `-jtac <id> filter <type>` / `filter clear` | Only lase that unit type, e.g. `filter SAM`; repeat to add types |
 | `-jtac <id> code <code>` | Set the laser code, 1111-1788 |
 | `-jtac <id> pointer` | Toggle the IR pointer |
+| `-jtac <id> lase <target>` | Lase one contact; the JTAC Control page sends this when you click one |
 | `-jtac <id> arty <gun id\|all> <rounds>` | Artillery on the current target |
 | `-jtac <id> bomber [mission]` | Call a bomber mission on the current target |
 

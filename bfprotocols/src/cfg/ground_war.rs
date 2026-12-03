@@ -110,6 +110,20 @@ pub struct GroundWarCfg {
     /// Default 0.
     #[serde(default)]
     pub raise_cost: u32,
+    /// A player may form a formation from their own deployed vehicles near
+    /// them (F10 "Ground Forces > Form a formation from my deployed units")
+    /// and later disband it: its groups go back to being their deployed
+    /// units where they stand. Default true.
+    #[serde(default = "default_true")]
+    pub form_from_deployed: bool,
+    /// How far from the player their deployed vehicles may be to join a
+    /// formation they form. Default 3000 m.
+    #[serde(default = "default_form_radius")]
+    pub form_radius_m: f64,
+    /// Most deployed groups one formation takes (the nearest first).
+    /// Default 6.
+    #[serde(default = "default_form_max_groups")]
+    pub form_max_groups: u32,
     /// How hard formations bend the F10 front line, as a fraction of an
     /// objective's weight. 0 = the line follows objectives only. Default 0.6.
     #[serde(default = "default_frontline_weight")]
@@ -179,8 +193,11 @@ pub struct PurchasedFormationCfg {
     pub cost_factor: f64,
     /// Deployables that can be bought this way, by menu path joined with
     /// " / " (as the command map names them). Empty = every group
-    /// deployable that isn't a radar or a GCI station; templates whose
-    /// vehicles can't drive are refused when ordered.
+    /// deployable of a single vehicle that isn't a radar or a GCI station,
+    /// so the shop's count is a count of vehicles; list a platoon or a
+    /// battery here to sell it whole (its label then says how many
+    /// vehicles one copy is). Templates whose vehicles can't drive are
+    /// refused when ordered.
     #[serde(default)]
     pub deployables: Vec<String>,
 }
@@ -508,6 +525,12 @@ fn default_player_lock() -> u32 {
 fn default_order_cooldown() -> u32 {
     30
 }
+fn default_form_radius() -> f64 {
+    3000.
+}
+fn default_form_max_groups() -> u32 {
+    6
+}
 fn default_frontline_weight() -> f64 {
     0.6
 }
@@ -551,6 +574,9 @@ mod tests {
         assert_eq!(c.max_live_formations, 6);
         assert!(c.ai.is_none());
         assert!(matches!(c.command_rule, Rule::AlwaysAllowed));
+        assert!(c.form_from_deployed);
+        assert_eq!(c.form_radius_m, 3000.);
+        assert_eq!(c.form_max_groups, 6);
         let a: GroundAiCfg = serde_json::from_str("{}").unwrap();
         assert_eq!(a.sides, vec![Side::Blue, Side::Red]);
         assert!(a.follow_tempo);
@@ -614,8 +640,11 @@ pub struct GarrisonCfg {
     /// NASAMS...) relocate inside their base: `sam_scoot_secs` after they
     /// stop firing, and about every `sam_redeploy_secs` while quiet. Where
     /// they end up is saved, so a site is rarely where it was last round.
-    /// Default true.
-    #[serde(default = "default_true")]
+    /// Default false: in DCS a site on the move can't fire, and one whose
+    /// vehicle can't reach the new spot stays packed up for hours. With it
+    /// off, sites a past move left elsewhere go back to where they were
+    /// laid out when the campaign loads.
+    #[serde(default)]
     pub sam_relocate: bool,
     /// Quiet seconds after its last launch before a site moves. Default 90.
     #[serde(default = "default_sam_scoot_secs")]
@@ -643,7 +672,7 @@ impl Default for GarrisonCfg {
             qrf_max: default_qrf_max(),
             patrol: true,
             patrol_secs: default_patrol_secs(),
-            sam_relocate: true,
+            sam_relocate: false,
             sam_scoot_secs: default_sam_scoot_secs(),
             sam_redeploy_secs: default_sam_redeploy_secs(),
             sam_move_m: default_sam_move_m(),

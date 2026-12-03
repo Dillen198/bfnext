@@ -163,6 +163,8 @@ pub(crate) struct Flight {
     pub t_phase: f64,
     /// The position the pilot was last heard on or last sent to.
     pub freq: Option<Pos>,
+    /// The pilot has called one of this field's positions.
+    pub called: bool,
     pub t_handoff: f64,
     pub runway: Option<String>,
     pub route: Option<TaxiRoute>,
@@ -253,6 +255,7 @@ impl Flight {
             phase: if airborne { Phase::Enroute } else { Phase::Ground },
             t_phase: now,
             freq: None,
+            called: false,
             t_handoff: now,
             runway: None,
             route: None,
@@ -334,6 +337,28 @@ impl Flight {
 }
 
 /// "Viper 1-1" from a DCS group name like "Viper 1-1", "Viper11", "VIPER 1".
+/// What ATIS says about the campaign's state of a field: "Caution, field
+/// under threat. Rearm and refuel available. "
+pub(crate) fn field_status(f: &AtcAirfield) -> String {
+    let mut s = String::new();
+    if !f.open {
+        s.push_str("Field closed, no services. ");
+        return s;
+    }
+    if f.threatened {
+        s.push_str("Caution, field under threat. ");
+    }
+    let rearm = f.logi > 0 && f.supply > 0;
+    let refuel = f.logi > 0 && f.fuel > 0;
+    s.push_str(match (rearm, refuel) {
+        (true, true) => "Rearm and refuel available. ",
+        (true, false) => "Rearm available, no fuel. ",
+        (false, true) => "Refuel available, no rearm. ",
+        (false, false) => "No rearm or refuel. ",
+    });
+    s
+}
+
 pub(crate) fn guess_callsign(group: &str) -> Option<String> {
     let g = group.trim();
     let word: String = g.chars().take_while(|c| c.is_alphabetic()).collect();
@@ -359,6 +384,13 @@ pub(crate) struct CtlCfg {
     pub handoff_out: Option<(String, f64)>,
     pub gca_interval_s: f64,
     pub atis_interval_s: f64,
+    /// Say nothing unprompted to a player who has not called: no "taxiing
+    /// without a clearance" for someone who never meant to use ATC. The
+    /// campaign's controllers are optional; the range's are not.
+    pub engaged_only: bool,
+    /// ATIS reports the campaign's state of the field: closed, under threat,
+    /// whether it can rearm and refuel.
+    pub campaign_status: bool,
 }
 
 impl Default for CtlCfg {
@@ -368,13 +400,18 @@ impl Default for CtlCfg {
             handoff_out: None,
             gca_interval_s: 5.,
             atis_interval_s: 60.,
+            engaged_only: false,
+            campaign_status: false,
         }
     }
 }
 
 #[derive(Debug, Clone, Default)]
 struct Weather {
+    /// Degrees true, like the airport's geometry.
     wind_from: u16,
+    /// Magnetic variation, degrees east: what is spoken is magnetic.
+    magvar: f64,
     wind_kts: u16,
     qnh_inhg: f64,
     temp_c: i16,
@@ -398,6 +435,8 @@ pub(crate) struct Controller {
     /// The direction of operation, "06" or "24".
     pub direction: String,
     wx: Weather,
+    /// The campaign's word on the field, for ATIS ("" when not reported).
+    status: String,
     atis: Atis,
     next_squawk: u16,
     pub have_picture: bool,
@@ -441,6 +480,7 @@ impl Controller {
             traffic: vec![],
             direction: String::new(),
             wx: Weather::default(),
+            status: String::new(),
             atis: Atis::default(),
             next_squawk: sq,
             have_picture: false,
@@ -508,7 +548,12 @@ impl Controller {
     }
 
     fn wind(&self) -> String {
-        wind(self.wx.wind_from, self.wx.wind_kts)
+        wind(self.wx.wind_from, self.wx.wind_kts, self.wx.magvar)
+    }
+
+    /// A true heading as spoken: magnetic, three digits.
+    fn mhdg(&self, true_deg: f64) -> String {
+        hdg(true_deg - self.wx.magvar)
     }
 
     fn altimeter(&self) -> String {
@@ -569,6 +614,7 @@ impl Controller {
         self.ap.elev_ft = field.elev_ft;
         self.wx = Weather {
             wind_from: field.wind_from_deg,
+            magvar: field.magvar_deg,
             wind_kts: field.wind_speed_kts,
             qnh_inhg: field.qnh_inhg,
             temp_c: field.temp_c,
@@ -576,6 +622,9 @@ impl Controller {
             cloud_base_ft: field.cloud_base_ft,
             cloud_cover: field.cloud_cover.clone(),
         };
+        if self.cfg.campaign_status {
+            self.status = field_status(field);
+        }
         let prefer = (!self.direction.is_empty()).then(|| self.direction.clone());
         let dir = self.ap.direction_for_wind(
             field.wind_from_deg as f64,
@@ -650,7 +699,16 @@ impl Controller {
         if let Some(a) = self.atis_due(now) {
             out.push(a);
         }
+        out.retain(|tx| {
+            tx.to.is_none_or(|k| self.flights.get(&k).is_none_or(|f| self.talks_to(f)))
+        });
         self.with_readbacks(out, now)
+    }
+
+    /// Whether the controllers speak to this flight unprompted (see
+    /// [`CtlCfg::engaged_only`]).
+    fn talks_to(&self, f: &Flight) -> bool {
+        !self.cfg.engaged_only || f.called || f.is_ai()
     }
 
     /// Put an AI pilot's readback after every controller transmission to an
@@ -771,7 +829,7 @@ impl Controller {
         let mut closed: Vec<&String> = self.closed.keys().collect();
         closed.sort();
         let key = (
-            format!("{} {closed:?}", self.dep_runway()),
+            format!("{} {closed:?} {}", self.dep_runway(), self.status),
             (self.wx.wind_from / 30) * 30,
             (self.wx.wind_kts / 5) * 5,
             (self.wx.qnh_inhg * 100.).round() as i32,
@@ -846,6 +904,7 @@ impl Controller {
                 c.why
             ));
         }
+        s.push_str(&self.status);
         s.push_str(&format!(
             "Overhead pattern altitude {}. Precision approaches available on request. ",
             alt(self.ap.arrival.pattern_alt_ft)
@@ -878,6 +937,9 @@ impl Controller {
     }
 
     fn say(&self, f: &mut Flight, pos: Pos, text: String, now: f64, out: &mut Vec<Tx>) {
+        if !self.talks_to(f) {
+            return;
+        }
         f.last.insert(pos, text.clone());
         self.last_said.borrow_mut().insert(pos, now);
         let mut tx = Tx::new(pos, text, Some(f.key), now + STALE_S + 6.);
@@ -1316,16 +1378,29 @@ impl Controller {
         }
     }
 
+    /// "backtrack approved, " for a departure holding short more than 700 m
+    /// down the runway (where the only holds it could reach are), so it
+    /// takes the full length.
+    fn backtrack(&self, f: &Flight, runway: &str) -> &'static str {
+        match self.ap.runway(runway).map(|r| r.frame(f.ac.p)) {
+            Some((along, cross)) if along > 700. && cross.abs() < 300. => {
+                "backtrack approved, "
+            }
+            _ => "",
+        }
+    }
+
     fn takeoff_clearance(&self, f: &Flight, runway: &str, now: f64) -> String {
         let wake = self.wake_departing(f, runway, now);
+        let bt = self.backtrack(f, runway);
         let mut t = format!(
-            "{}, {wake}{}, runway {runway}, cleared for takeoff.",
+            "{}, {wake}{}, runway {runway}, {bt}cleared for takeoff.",
             f.call,
             self.wind()
         );
         if f.squawk.is_none() && self.has(Pos::Departure) {
             t = format!(
-                "{}, {wake}{}, runway {runway}, cleared for takeoff, fly runway heading, climb and maintain {}.",
+                "{}, {wake}{}, runway {runway}, {bt}cleared for takeoff, fly runway heading, climb and maintain {}.",
                 f.call,
                 self.wind(),
                 alt(self.ap.departure.initial_alt_ft)
@@ -1509,7 +1584,7 @@ impl Controller {
                 let old = f.vector_hdg.unwrap_or(f.ac.hdg);
                 if angdiff(v, f.ac.hdg).abs() > 20. && angdiff(v, old).abs() > 10. {
                     let dir = if angdiff(v, f.ac.hdg) > 0. { "right" } else { "left" };
-                    let t = format!("{}, turn {dir} heading {}.", f.call, hdg(v));
+                    let t = format!("{}, turn {dir} heading {}.", f.call, self.mhdg(v));
                     self.say(f, Pos::Approach, t, now, out);
                     f.vector_hdg = Some(v);
                     f.t_vector = now;
@@ -1581,7 +1656,7 @@ impl Controller {
         } else {
             let side = if ang > 0. { "right" } else { "left" };
             let corr = (-ang * 3.).clamp(-10., 10.);
-            let h = hdg(r.hdg + corr);
+            let h = self.mhdg(r.hdg + corr);
             let deg = if ang.abs() < 1.2 {
                 format!("slightly {side} of course")
             } else if ang.abs() < 3. {
@@ -1944,6 +2019,7 @@ impl Controller {
         };
         let Some(mut f) = self.flights.remove(&key) else { return out };
         f.freq = Some(pos);
+        f.called = true;
         self.answer(&mut f, pos, heard, parsed, now, &mut out);
         self.flights.insert(key, f);
         out
@@ -1969,6 +2045,15 @@ impl Controller {
             return;
         };
         use Intent::*;
+        // Control's requests, said on a field's frequency: "RTB" to Approach
+        // is a request for an approach, "pushing" is leaving the frequency.
+        let mut p = p;
+        p.intent = match p.intent {
+            Rtb => RequestApproach,
+            RequestFlightFollowing => CheckIn,
+            Push => RequestFrequencyChange,
+            i => i,
+        };
         // Things any position answers.
         match p.intent {
             None => return,
@@ -2260,7 +2345,7 @@ impl Controller {
             format!(
                 "{}, {fac}, roger your emergency. Runway {rwy} is yours, fly heading {}, descend at pilot's discretion, {}, {}. Say souls on board and fuel remaining.",
                 f.call,
-                hdg(brg),
+                self.mhdg(brg),
                 self.wind(),
                 self.altimeter()
             )
@@ -2572,8 +2657,11 @@ impl Controller {
                 f.set_phase(Phase::TakeoffCleared, now);
             }
             Some(why) if why == "departing traffic" => {
-                let t =
-                    format!("{}, {fac}, runway {rwy}, line up and wait, {why}.", f.call);
+                let bt = self.backtrack(f, &rwy);
+                let t = format!(
+                    "{}, {fac}, runway {rwy}, {bt}line up and wait, {why}.",
+                    f.call
+                );
                 self.say(f, pos, t, now, out);
                 f.takeoff_waiting = true;
                 f.set_phase(Phase::LinedUp, now);
@@ -2675,7 +2763,7 @@ impl Controller {
                         let v = if f.is_ai() {
                             format!(", proceed direct {}", self.ap.callsign)
                         } else {
-                            self.vector(f).map(|h| format!(", fly heading {}", hdg(h))).unwrap_or_default()
+                            self.vector(f).map(|h| format!(", fly heading {}", self.mhdg(h))).unwrap_or_default()
                         };
                         if let Some(h) = self.vector(f).filter(|_| !f.is_ai()) {
                             f.vector_hdg = Some(h);
@@ -3716,6 +3804,8 @@ mod tests {
             runways: vec![],
             active_runway: None,
             brc: None,
+            ends: vec![],
+            magvar_deg: 0.,
             wind_from_deg: 70,
             wind_speed_kts: 12,
             qnh_inhg: 29.92,
@@ -3750,8 +3840,8 @@ mod tests {
     impl World {
         fn new() -> Self {
             let mut ap = Airport::from_json(BUILTIN_ANDERSEN).unwrap();
-            let dcs: Vec<(String, P2)> =
-                ap.runways.iter().map(|r| (r.name.clone(), r.thr)).collect();
+            let dcs: Vec<crate::milatc::airport::DcsEnd> =
+                ap.runways.iter().map(|r| (r.name.clone(), r.thr, r.hdg)).collect();
             ap.align(&dcs).unwrap();
             let f = field(&ap);
             let mut c = Controller::new(ap, CtlCfg::default());
@@ -3937,6 +4027,73 @@ mod tests {
             later.extend(texts(&w.tick()));
         }
         assert!(later.iter().any(|t| t.contains("hold short runway 06R")), "{later:?}");
+    }
+
+    #[test]
+    fn engaged_only_leaves_silent_pilots_alone() {
+        for engaged_only in [false, true] {
+            let mut w = World::new();
+            w.c.cfg.engaged_only = engaged_only;
+            let r = w.c.ap.runway("06R").unwrap().clone();
+            // taxis onto the runway without a word to anyone
+            w.put(2, r.thr.offset(66., 600.), 612, 156., 10., true);
+            let said: Vec<String> = (0..5).flat_map(|_| texts(&w.tick())).collect();
+            let told = said.iter().any(|t| t.contains("without a clearance"));
+            assert_eq!(told, !engaged_only, "engaged_only {engaged_only}: {said:?}");
+            // once it calls, it is worked like anyone else
+            let rr = w.say(2, Pos::Ground, "Andersen Ground, Viper 11, radio check");
+            assert!(!rr.is_empty(), "{rr:?}");
+        }
+    }
+
+    #[test]
+    fn a_hold_far_down_the_runway_backtracks() {
+        let mut w = World::new();
+        let r = w.c.ap.runway("06R").unwrap().clone();
+        // beside the runway, 1500 m from 06R's threshold
+        w.put(1, r.thr.offset(r.hdg, 1500.).offset(r.hdg + 90., 80.), 612, 0., 0., true);
+        w.tick();
+        let f = w.c.flights.get(&1).expect("a flight");
+        assert_eq!(w.c.backtrack(f, "06R"), "backtrack approved, ");
+        // and at the threshold, none
+        w.put(1, r.thr.offset(r.hdg, 100.).offset(r.hdg + 90., 80.), 612, 0., 0., true);
+        w.tick();
+        let f = w.c.flights.get(&1).expect("a flight");
+        assert_eq!(w.c.backtrack(f, "06R"), "");
+    }
+
+    #[test]
+    fn field_status_says_what_a_field_can_do() {
+        let mut f = World::new().f;
+        f.logi = 100;
+        f.supply = 100;
+        f.fuel = 100;
+        f.open = true;
+        f.threatened = false;
+        assert_eq!(field_status(&f), "Rearm and refuel available. ");
+        f.fuel = 0;
+        assert_eq!(field_status(&f), "Rearm available, no fuel. ");
+        f.threatened = true;
+        assert_eq!(
+            field_status(&f),
+            "Caution, field under threat. Rearm available, no fuel. "
+        );
+        f.open = false;
+        assert_eq!(field_status(&f), "Field closed, no services. ");
+    }
+
+    #[test]
+    fn wind_is_spoken_magnetic() {
+        let mut w = World::new();
+        // the picture's wind is true; the field has 5 degrees east variation
+        w.f.wind_from_deg = 245;
+        w.f.magvar_deg = 5.;
+        let ramp = w.c.ap.ramps.iter().find(|r| r.name == "south ramp").unwrap().p;
+        w.put(1, ramp, 612, 0., 0., true);
+        w.tick();
+        let r = w.say(1, Pos::Ground, "Andersen Ground, Viper 11, request taxi");
+        let all = texts(&r).join(" | ");
+        assert!(all.contains("wind 240 at 12"), "{all}");
     }
 
     #[test]

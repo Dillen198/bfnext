@@ -216,6 +216,68 @@ def _map_range_atc(src: dict) -> dict:
     return out
 
 
+# The `campaign_atc:` sub-block (the military ATC at every field a coalition
+# holds, plus each side's Control). Rendered under gci.json's "campaignAtc"
+# key -- see bfdb/src/milatc/campaign.rs CampaignAtcConfig. When enabled it
+# replaces the `atc:` tower.
+_CAMPAIGN_ATC_KEY_MAP = {
+    "enabled": "enabled",
+    "sides": "sides",          # [blue, red]; default both
+    "poll_ms": "pollMs",
+    "positions": "positions",  # [atis, clearance, ground, tower, departure, approach, final]
+    "data_dir": "dataDir",     # airfield files (taxi routes)
+    # {Incirlik: {off: true | callsign: .. | data: path | positions: {tower: [{mhz: 360.1}]}}}
+    # -- inner keys are single words and pass through.
+    "fields": "fields",
+    "clearance_limit": "clearanceLimit",
+    "handoff_to_gci": "handoffToGci",
+    "require_clearance": "requireClearance",
+    "gca_interval_secs": "gcaIntervalSecs",
+    "atis_interval_secs": "atisIntervalSecs",
+    "publish_pilot_audio": "publishPilotAudio",
+}
+_CAMPAIGN_FREQ_PLAN_KEY_MAP = {
+    "base_mhz": "baseMhz",
+    "field_step_mhz": "fieldStepMhz",
+    "offsets": "offsets",        # {tower: 0.3}
+    "modulation": "modulation",
+}
+_CAMPAIGN_CONTROL_KEY_MAP = {
+    "enabled": "enabled",
+    "blue_callsign": "blueCallsign",  # Sentry
+    "red_callsign": "redCallsign",    # Bastion
+    "blue_freqs": "blueFreqs",        # [{mhz: 299.0}]
+    "red_freqs": "redFreqs",          # [{mhz: 298.0}]
+    "handoff_nm": "handoffNm",
+    "advisory_nm": "advisoryNm",
+}
+
+
+def _pick(src: dict, keys: dict) -> dict:
+    return {camel: src[snake] for snake, camel in keys.items()
+            if snake in src and src[snake] != ""}
+
+
+def _map_campaign_atc(src: dict) -> dict:
+    """`campaign_atc:` YAML -> the camelCase "campaignAtc" object. As with
+    range_atc, the language model's key travels only in the environment."""
+    out = _pick(src, _CAMPAIGN_ATC_KEY_MAP)
+    for snake, camel, keys in (
+        ("freq_plan", "freqPlan", _CAMPAIGN_FREQ_PLAN_KEY_MAP),
+        ("control", "control", _CAMPAIGN_CONTROL_KEY_MAP),
+        ("llm", "llm", _RANGE_ATC_LLM_KEY_MAP),
+        ("tts", "tts", _RANGE_ATC_TTS_KEY_MAP),
+    ):
+        sub_src = src.get(snake)
+        if isinstance(sub_src, dict):
+            out[camel] = _pick(sub_src, keys)
+    voices = src.get("voices")
+    if isinstance(voices, dict):
+        out["voices"] = {pos: _pick(v, _RANGE_ATC_VOICE_KEY_MAP)
+                         for pos, v in voices.items() if isinstance(v, dict)}
+    return out
+
+
 def range_atc_on(merged: dict) -> bool:
     """Is the military ATC switched on in an instance's effective `gci:`?"""
     r = merged.get("range_atc")
@@ -268,6 +330,9 @@ def _map_gci(src: dict, mask: bool = False) -> dict:
     range_atc = src.get("range_atc")
     if isinstance(range_atc, dict):
         out["rangeAtc"] = _map_range_atc(range_atc)
+    campaign_atc = src.get("campaign_atc")
+    if isinstance(campaign_atc, dict):
+        out["campaignAtc"] = _map_campaign_atc(campaign_atc)
     return out
 
 
@@ -333,6 +398,10 @@ def effective_instance_gci(global_gci: Optional[dict], inst: Optional[dict]) -> 
         merged_ratc = dict(global_gci["range_atc"])
         merged_ratc.update(inst_gci["range_atc"])
         merged["range_atc"] = merged_ratc
+    if isinstance(global_gci.get("campaign_atc"), dict) and isinstance(inst_gci.get("campaign_atc"), dict):
+        merged_catc = dict(global_gci["campaign_atc"])
+        merged_catc.update(inst_gci["campaign_atc"])
+        merged["campaign_atc"] = merged_catc
     if instance_kind(inst) == "range" and "enabled" not in inst_gci:
         merged["enabled"] = False
     return merged
