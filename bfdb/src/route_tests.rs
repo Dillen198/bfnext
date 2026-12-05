@@ -510,6 +510,48 @@ async fn require_admin_gates() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn player_sessions_slide_and_logout_clears_them() {
+    let h = harness();
+    let id = Uuid::new_v4();
+    let week = chrono::Utc::now() + chrono::Duration::days(7);
+    let mk = |expires, admin: bool| SessionData {
+        discord_id: "42".into(),
+        username: "tester".into(),
+        avatar: None,
+        is_admin: admin,
+        expires,
+        roles: if admin { admin::Role::ALL } else { 0 },
+    };
+    h.db.create_session(id, mk(week, false)).unwrap();
+    let r = h.get("/api/auth/me", Some(&format!("session={id}"))).await;
+    assert_eq!(r.status(), 200);
+    let set: Vec<_> = r.headers().get_all("set-cookie").iter().collect();
+    assert_eq!(set.len(), 1, "{set:?}");
+    let c = set[0].to_str().unwrap();
+    assert!(c.starts_with(&format!("session={id};")), "{c}");
+    assert!(c.contains("Max-Age=2592000"), "{c}");
+    let s = h.db.get_session(id).unwrap().unwrap();
+    assert!(s.expires > chrono::Utc::now() + chrono::Duration::days(29));
+
+    // The shared cookie is read too, and admins keep their fixed lifetime.
+    let admin = Uuid::new_v4();
+    h.db.create_session(admin, mk(chrono::Utc::now() + chrono::Duration::hours(1), true))
+        .unwrap();
+    let r = h.get("/api/auth/me", Some(&format!("shared_session={admin}"))).await;
+    let body: serde_json::Value = serde_json::from_slice(r.body()).unwrap();
+    assert_eq!(body["user"]["is_admin"], true);
+    assert!(r.headers().get("set-cookie").is_none());
+
+    let r = h
+        .post_json("/api/auth/logout", Some(&format!("session={id}")), Some(DASH), "{}")
+        .await;
+    assert_eq!(r.status(), 200);
+    assert!(h.db.get_session(id).unwrap().is_none());
+    let c = r.headers().get("set-cookie").unwrap().to_str().unwrap();
+    assert!(c.starts_with("session=;") && c.contains("Max-Age=0"), "{c}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn require_coalition_gates() {
     let h = harness();
     let r = h.get("/api/intel/captures", None).await;

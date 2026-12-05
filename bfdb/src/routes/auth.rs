@@ -1,5 +1,6 @@
 //! Discord OAuth and local admin login, sessions.
 
+use crate::shared_login;
 use crate::*;
 
 #[derive(Debug, Clone)]
@@ -189,35 +190,34 @@ pub(crate) async fn api_auth_callback(
     };
     task::block_in_place(|| db.create_session(session_id, session))?;
 
-    let cookie = format!(
-        "session={}; Path=/; HttpOnly; {}; Max-Age={lifetime}",
-        session_id,
-        session_cookie_attrs(cross_origin)
-    );
-    Ok(warp::http::Response::builder()
-        .status(302)
-        .header("location", redirect_location)
-        .header("set-cookie", cookie)
-        .body("")
-        .unwrap())
+    let mut res =
+        warp::http::Response::builder().status(302).header("location", redirect_location);
+    for c in shared_login::issue(session_id, lifetime, cross_origin) {
+        res = res.header("set-cookie", c);
+    }
+    Ok(res.body("").unwrap())
 }
 
 /// GET /api/auth/me  — return current user (reads session cookie)
 pub(crate) async fn api_auth_me(
     session_id: Option<Uuid>,
+    cookie: Option<std::string::String>,
     db: StatsDb,
     bot_cfg: Arc<Option<BotLinkConfig>>,
     inst: Inst,
+    cross_origin: bool,
 ) -> std::result::Result<impl warp::Reply, Error> {
     // Return 200 with null user when not logged in — avoids browser console errors
     // since this endpoint is polled on every page load to check auth state
     let Some(id) = session_id else {
-        return Ok(json_response(r#"{"user":null}"#.to_string()));
+        return Ok(json_response(r#"{"user":null}"#.to_string()).into_response());
     };
     let session = task::block_in_place(|| db.get_session(id))?;
     let Some(s) = session else {
-        return Ok(json_response(r#"{"user":null}"#.to_string()));
+        return Ok(json_response(r#"{"user":null}"#.to_string()).into_response());
     };
+    // Every page load asks here, so this is where a player session slides.
+    let renewed = shared_login::renew(&db, cookie.as_deref(), id, &s, cross_origin);
     let ucid = resolve_ucid_via_bot(&bot_cfg, &s.discord_id).await;
     // Coalition in the active round -- gates access to the recon intel page.
     let side = match &ucid {
@@ -225,7 +225,7 @@ pub(crate) async fn api_auth_me(
             .map(|s| format!("{s:?}")),
         None => None,
     };
-    Ok(json_response(serde_json::to_string(&serde_json::json!({
+    let mut res = json_response(serde_json::to_string(&serde_json::json!({
         "user": {
             "discord_id": s.discord_id,
             "username":   s.username,
@@ -237,27 +237,34 @@ pub(crate) async fn api_auth_me(
             "ucid":       ucid.map(|u| u.to_string()),
             "side":       side,
         }
-    })).map_err(anyhow::Error::from)?))
+    })).map_err(anyhow::Error::from)?)
+    .into_response();
+    for c in renewed {
+        if let Ok(v) = warp::http::HeaderValue::from_str(&c) {
+            res.headers_mut().append(warp::http::header::SET_COOKIE, v);
+        }
+    }
+    Ok(res)
 }
 
 /// POST /api/auth/logout  — end the session and clear its cookie
 pub(crate) async fn api_auth_logout(
-    session_id: Option<Uuid>,
+    cookie: Option<std::string::String>,
     db: StatsDb,
     cross_origin: bool,
 ) -> std::result::Result<impl warp::Reply, Error> {
-    if let Some(id) = session_id {
+    // Both cookies, whichever one the request was resolved by: signing out
+    // on any site signs the browser out of every one (on a peer, the shared
+    // id names a mirror; the auth home's own copy ends when it expires).
+    let (own, shared) = shared_login::parse(cookie.as_deref().unwrap_or(""));
+    for id in own.into_iter().chain(shared) {
         task::block_in_place(|| db.delete_session(id))?;
     }
-    let cookie = format!(
-        "session=; Path=/; HttpOnly; {}; Max-Age=0",
-        session_cookie_attrs(cross_origin)
-    );
-    Ok(warp::http::Response::builder()
-        .status(200)
-        .header("set-cookie", cookie)
-        .body("")
-        .unwrap())
+    let mut res = warp::http::Response::builder().status(200);
+    for c in shared_login::clear(cross_origin) {
+        res = res.header("set-cookie", c);
+    }
+    Ok(res.body("").unwrap())
 }
 
 #[derive(Deserialize)]
@@ -280,10 +287,11 @@ pub(crate) static LOCAL_LOGIN_FAILS: std::sync::LazyLock<
 
 /// Admin sessions (Discord or local) last this long. A Discord admin's role
 /// is only checked at login, so this is also how long a removed admin keeps
-/// access at most -- 12 hours rather than the 7 days a player session gets.
+/// access at most -- 12 hours, and unlike a player session it does not slide.
 /// `POST /api/admin/sessions/revoke` ends one sooner.
 pub(crate) const ADMIN_SESSION_SECS: i64 = 12 * 3600;
-pub(crate) const PLAYER_SESSION_SECS: i64 = 7 * 24 * 3600;
+/// Players: 30 days from the last visit (see shared_login).
+pub(crate) const PLAYER_SESSION_SECS: i64 = crate::shared_login::PLAYER_SESSION_SECS;
 
 /// POST /api/auth/local-login  — username/password admin login (no Discord required)
 pub(crate) async fn api_auth_local_login(
@@ -337,11 +345,7 @@ pub(crate) async fn api_auth_local_login(
         roles: admin::Role::ALL,
     };
     task::block_in_place(|| db.create_session(session_id, session))?;
-    let cookie = format!(
-        "session={}; Path=/; HttpOnly; {}; Max-Age={ADMIN_SESSION_SECS}",
-        session_id,
-        session_cookie_attrs(cross_origin)
-    );
+    let cookie = shared_login::issue_own(session_id, ADMIN_SESSION_SECS, cross_origin);
     Ok(warp::http::Response::builder()
         .status(200)
         .header("set-cookie", cookie)

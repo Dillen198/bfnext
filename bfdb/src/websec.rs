@@ -671,7 +671,7 @@ impl OriginPolicy {
 }
 
 fn has_session_cookie(cookie: Option<&str>) -> bool {
-    cookie.is_some_and(|c| c.split(';').any(|p| p.trim().starts_with("session=")))
+    cookie.is_some_and(crate::shared_login::has_cookie)
 }
 
 /// Why a request was refused by [`csrf_verdict`], or `None` to let it through.

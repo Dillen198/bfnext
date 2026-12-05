@@ -1342,6 +1342,12 @@ class Procman:
             args += ["--gci-config", self.gci_json_path]
         for origin in c.get("cors_origins", []) or []:
             args += ["--cors-origin", origin]
+        # One sign-in across the sites (bfdb/src/shared_login.rs): the
+        # campaign bfdb sets cookie_domain; the range's also sets auth_peer.
+        if c.get("cookie_domain"):
+            args += ["--cookie-domain", c["cookie_domain"]]
+        if c.get("auth_peer"):
+            args += ["--auth-peer", c["auth_peer"]]
         dbot_url = c.get("dcsserverbot_url")
         dbot_key = c.get("dcsserverbot_api_key")
         if dbot_url and dbot_key:

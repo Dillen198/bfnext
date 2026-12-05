@@ -410,14 +410,16 @@ pub(crate) fn side_name(side: dcso3::coalition::Side) -> &'static str {
 
 pub(crate) fn extract_session_cookie(
 ) -> impl Filter<Extract = (Option<Uuid>,), Error = warp::Rejection> + Clone {
-    warp::header::optional::<String>("cookie").map(|cookie: Option<String>| {
-        cookie.and_then(|c| {
-            c.split(';').find_map(|part| {
-                let part = part.trim();
-                part.strip_prefix("session=").and_then(|v| v.parse::<Uuid>().ok())
+    // Either this bfdb's own `session` cookie or the shared one; on a peer
+    // the shared one may be checked with the auth home (see shared_login).
+    warp::header::optional::<String>("cookie").and_then(
+        |cookie: Option<String>| async move {
+            Ok::<_, std::convert::Infallible>(match cookie {
+                Some(c) => crate::shared_login::resolve(&c).await,
+                None => None,
             })
-        })
-    })
+        },
+    )
 }
 
 pub(crate) fn with_auth_cfg(

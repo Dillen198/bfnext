@@ -320,13 +320,26 @@ fn avatar_url(discord_id: &str, avatar: Option<&str>) -> String {
     }
 }
 
-async fn h_me(ctx: Arc<RangeCtx>, sid: Option<Uuid>, q: Q) -> Response {
+async fn h_me(
+    ctx: Arc<RangeCtx>,
+    sid: Option<Uuid>,
+    cookie: Option<String>,
+    q: Q,
+) -> Response {
     let anon = json!({ "logged_in": false, "ucid": null, "name": null, "admin": false });
     let Some(sid) = sid else { return ok(&anon) };
     let s = match block_in_place(|| ctx.db.get_session(sid)) {
         Ok(Some(s)) => s,
         _ => return ok(&anon),
     };
+    // The range site's page-load check: where a range player session slides.
+    let renewed = crate::shared_login::renew(
+        &ctx.db,
+        cookie.as_deref(),
+        sid,
+        &s,
+        crate::shared_login::cross_origin(),
+    );
     let ucid = ctx.session_ucid(sid, &s.discord_id).await;
     let ids = ctx.scope(&q).map(|sc| sc.ids()).unwrap_or_default();
     let name = ucid
@@ -334,14 +347,20 @@ async fn h_me(ctx: Arc<RangeCtx>, sid: Option<Uuid>, q: Q) -> Response {
         .and_then(|u| ctx.store.pilot_name(u, &ids))
         .or_else(|| ucid.as_deref().and_then(|u| ctx.db.pilot_name(&u.parse().ok()?)))
         .unwrap_or_else(|| s.username.clone());
-    ok(&json!({
+    let mut res = ok(&json!({
         "logged_in": true,
         "ucid": ucid,
         "name": name,
         "discord_name": s.username,
         "avatar_url": avatar_url(&s.discord_id, s.avatar.as_deref()),
         "admin": s.is_admin,
-    }))
+    }));
+    for c in renewed {
+        if let Ok(v) = HeaderValue::from_str(&c) {
+            res.headers_mut().append(header::SET_COOKIE, v);
+        }
+    }
+    res
 }
 
 async fn h_pilot(ctx: Arc<RangeCtx>, ucid: String, q: Q) -> Response {
@@ -1233,6 +1252,7 @@ pub(crate) fn routes(ctx: Arc<RangeCtx>) -> BoxedFilter<(Response,)> {
     let me = warp::path!("api" / "range" / "me")
         .and(c.clone())
         .and(sid.clone())
+        .and(warp::header::optional::<String>("cookie"))
         .and(q)
         .then(h_me);
     let pilot = warp::path!("api" / "range" / "pilot" / String)

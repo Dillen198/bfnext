@@ -84,6 +84,7 @@ mod replay;
 mod route_tests;
 mod routes;
 mod serve;
+mod shared_login;
 mod squadrons;
 mod storage;
 mod tasks;
@@ -311,6 +312,19 @@ struct Args {
     /// (--cert/--key), since browsers refuse SameSite=None without Secure.
     #[arg(long = "cors-origin")]
     cors_origins: Vec<String>,
+    /// One sign-in for every site under this domain (e.g. vectorstrike.org).
+    /// On the bfdb that owns the logins (the campaign's), Discord logins set
+    /// a `shared_session` cookie on the domain, so every subdomain gets it.
+    /// On a bfdb with --auth-peer, only used to clear that cookie at logout.
+    /// Must contain the --public-api-url host. See shared_login.rs.
+    #[arg(long = "cookie-domain")]
+    cookie_domain: Option<String>,
+    /// Accept the `shared_session` cookie of another bfdb's logins (e.g.
+    /// https://api.vectorstrike.org on the range box): an unknown one is
+    /// checked against that bfdb's /api/auth/me and kept as a player session
+    /// for an hour. This bfdb's own logins stay in its own `session` cookie.
+    #[arg(long = "auth-peer")]
+    auth_peer: Option<String>,
     /// Write logs to this file instead of the console (in addition to the
     /// in-process log history/WebSocket stream used by the dashboard's Engine
     /// Log viewer). Lets the launcher's status console stay quiet and just
@@ -1265,6 +1279,17 @@ async fn main() -> Result<()> {
         },
     );
 
+    // ── Shared login across the sites (see shared_login.rs) ──────────────
+    {
+        let domain = args
+            .cookie_domain
+            .as_deref()
+            .map(|d| shared_login::parse_domain(d, &args.public_api_url))
+            .transpose()?;
+        let peer = args.auth_peer.as_deref().map(shared_login::parse_peer).transpose()?;
+        shared_login::configure(domain, peer, db.clone(), !args.cors_origins.is_empty());
+    }
+
     // ── Training range (kind: "range" instances) ─────────────────────────
     // Ingests each range instance's range.jsonl and serves /api/range/*. The
     // routes exist either way (they answer 400 when no range is configured).
@@ -2147,15 +2172,17 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
 
     let auth_me = warp::path!("api" / "auth" / "me")
         .and(extract_session_cookie())
+        .and(warp::header::optional::<std::string::String>("cookie"))
         .and(with_db(db.clone()))
         .and(with_bot_link_cfg(bot_link_cfg.clone()))
         .and(with_instance(db.clone()))
+        .and(warp::any().map(move || cross_origin))
         .then(api_auth_me);
 
     // POST only: a GET logout can be fired by any <img> on any page.
     let auth_logout = warp::path!("api" / "auth" / "logout")
         .and(warp::post())
-        .and(extract_session_cookie())
+        .and(warp::header::optional::<std::string::String>("cookie"))
         .and(with_db(db.clone()))
         .and(warp::any().map(move || cross_origin))
         .then(api_auth_logout);

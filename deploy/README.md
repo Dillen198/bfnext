@@ -49,6 +49,24 @@ This setup instead splits things in two:
    `SameSite=Lax` to `SameSite=None; Secure` (required for a cross-site
    fetch to carry the cookie at all). `Secure` means the cookie is only ever
    sent over HTTPS — which is exactly what Caddy provides in front of bfdb.
+   **One sign-in for every site.** Sites that share one bfdb already share
+   its login. To carry it to another bfdb too (the range box), give the
+   campaign bfdb the parent domain, and the range bfdb both that and the
+   campaign's API:
+   ```yaml
+   bfdb:                                      # campaign box
+     cookie_domain: vectorstrike.org
+   bfdb:                                      # range box
+     cookie_domain: vectorstrike.org
+     auth_peer: https://api.vectorstrike.org
+   ```
+   The campaign's Discord logins then go in a `shared_session` cookie on
+   `.vectorstrike.org`. The range asks the campaign's `/api/auth/me` about a
+   shared cookie it has not seen before, and keeps the answer for an hour as
+   a player session, never an admin one. Its own Discord login still works
+   and wins when present. Signing out on any site clears both cookies.
+   Player sessions last 30 days from the last visit; admin sessions stay at
+   a fixed 12 hours. Details are in `bfdb/src/shared_login.rs`.
 3. Point DNS for `api.example.com` at this machine's public IP, and forward
    ports 80 + 443 to it if you're behind a router/firewall.
 4. Install [Caddy](https://caddyserver.com/docs/install#windows) and run it

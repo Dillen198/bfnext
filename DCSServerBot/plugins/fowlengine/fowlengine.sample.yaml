@@ -253,6 +253,8 @@ DEFAULT:
     cors_origins:
       - "https://vectorstrike.org"
       - "https://dashboard.vectorstrike.org"
+    # cookie_domain: "vectorstrike.org"          # -> --cookie-domain: one sign-in for every *.vectorstrike.org site
+    # auth_peer: "https://api.vectorstrike.org"  # -> --auth-peer, on the RANGE box only: accept the campaign's sign-in
     discord_redirect_uri: "https://api.vectorstrike.org/api/auth/callback"
     discord_guild_id: ""
     discord_admin_role_id: ""
