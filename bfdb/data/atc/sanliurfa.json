@@ -1,0 +1,148 @@
+{
+ "icao": "LTCS",
+ "dcsName": "Sanliurfa",
+ "callsign": "Sanliurfa",
+ "source": "OpenStreetMap contributors (ODbL), aeroway=taxiway/runway/apron",
+ "runways": [
+  {
+   "name": "04",
+   "pair": "04/22",
+   "thrLat": 37.4346981,
+   "thrLon": 38.8832937,
+   "hdgTrue": 41.8,
+   "lengthM": 3999,
+   "widthM": 45
+  },
+  {
+   "name": "22",
+   "pair": "04/22",
+   "thrLat": 37.4615096,
+   "thrLon": 38.9134757,
+   "hdgTrue": 221.8,
+   "lengthM": 3999,
+   "widthM": 45
+  }
+ ],
+ "nodes": [
+  [
+   37.4466191,
+   38.8967199
+  ],
+  [
+   37.4442384,
+   38.9000149
+  ],
+  [
+   37.447151,
+   38.9033733
+  ],
+  [
+   37.4495236,
+   38.8999514
+  ],
+  [
+   37.4604091,
+   38.9122219
+  ],
+  [
+   37.4593845,
+   38.9136127
+  ],
+  [
+   37.4575513,
+   38.9161684
+  ],
+  [
+   37.4490619,
+   38.9006174
+  ],
+  [
+   37.4599383,
+   38.912861
+  ],
+  [
+   37.4461618,
+   38.8973528
+  ]
+ ],
+ "edges": [
+  {
+   "a": 2,
+   "b": 7,
+   "name": "B"
+  },
+  {
+   "a": 7,
+   "b": 3,
+   "name": "B",
+   "runway": "04/22"
+  },
+  {
+   "a": 4,
+   "b": 8,
+   "name": "C",
+   "runway": "04/22"
+  },
+  {
+   "a": 8,
+   "b": 5,
+   "name": "C"
+  },
+  {
+   "a": 5,
+   "b": 6,
+   "name": "C"
+  },
+  {
+   "a": 0,
+   "b": 9,
+   "name": "A",
+   "runway": "04/22"
+  },
+  {
+   "a": 9,
+   "b": 1,
+   "name": "A"
+  }
+ ],
+ "holds": [
+  {
+   "node": 7,
+   "runway": "04/22",
+   "taxiway": "B",
+   "nearEnd": "22",
+   "fromThrM": 1789
+  },
+  {
+   "node": 8,
+   "runway": "04/22",
+   "taxiway": "C",
+   "nearEnd": "22",
+   "fromThrM": 166
+  },
+  {
+   "node": 9,
+   "runway": "04/22",
+   "taxiway": "A",
+   "nearEnd": "04",
+   "fromThrM": 1778
+  }
+ ],
+ "ramps": [
+  {
+   "name": "south ramp",
+   "lat": 37.4450825,
+   "lon": 38.9016562,
+   "areaM2": 81820
+  }
+ ],
+ "elevFt": 2703,
+ "departure": {
+  "clearanceLimit": "the operating area",
+  "initialAltFt": 6000
+ },
+ "arrival": {
+  "patternAltFt": 4300,
+  "approachAltFt": 5500
+ }
+}
