@@ -1063,10 +1063,15 @@ fn manager_loop(c: Arc<Inner>) {
     // that reconnects under the same GUID indefinitely cannot get out of that.
     const MIN_BACKOFF: Duration = Duration::from_secs(5);
     const MAX_BACKOFF: Duration = Duration::from_secs(120);
+    // An SRS server that stays down for days (an instance that isn't run
+    // any more) still reminded every 5 minutes: 877 WARNs per channel over
+    // four days, four channels. After the first hour, once an hour is enough.
     const REMIND_EVERY: Duration = Duration::from_secs(300);
+    const REMIND_LONG_DOWN: Duration = Duration::from_secs(3600);
     let mut backoff = MIN_BACKOFF;
     let mut failures: u32 = 0;
     let mut last_warn: Option<Instant> = None;
+    let mut down_since: Option<Instant> = None;
     loop {
         let started = Instant::now();
         let res = serve_once(&c, failures);
@@ -1082,9 +1087,11 @@ fn manager_loop(c: Arc<Inner>) {
             failures = 0;
             backoff = MIN_BACKOFF;
             last_warn = None;
+            down_since = None;
         } else {
             failures = failures.saturating_add(1);
-            let due = last_warn.is_none_or(|t| t.elapsed() >= REMIND_EVERY);
+            let down = down_since.get_or_insert(started).elapsed();
+            let due = last_warn.is_none_or(|t| t.elapsed() >= remind_every(down));
             if failures == 1 {
                 log::warn!("voice srs[{}]: {msg}", c.name);
                 last_warn = Some(Instant::now());
@@ -1111,6 +1118,14 @@ fn manager_loop(c: Arc<Inner>) {
             }
         }
         std::thread::sleep(backoff);
+    }
+
+    fn remind_every(down: Duration) -> Duration {
+        if down >= REMIND_LONG_DOWN {
+            REMIND_LONG_DOWN
+        } else {
+            REMIND_EVERY
+        }
     }
 }
 

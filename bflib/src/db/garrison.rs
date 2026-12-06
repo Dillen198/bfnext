@@ -355,10 +355,22 @@ impl Db {
     /// weapons free, no scattering when hit -- and learns where each of
     /// `targets` is, so it hunts them instead of waiting to be found. SAM
     /// sites are left to the IADN's emission control.
-    fn alert_base(&self, lua: MizLua, oid: ObjectiveId, targets: &[Object], why: &str) {
+    ///
+    /// A group DCS no longer has, though its units are still on the books
+    /// (DCS skips some death events), goes on the position sweep, which
+    /// handles each of its units as dead. It used to warn on every alert:
+    /// one such group at a busy base was 26 lines in nine minutes.
+    fn alert_base(
+        &mut self,
+        lua: MizLua,
+        oid: ObjectiveId,
+        targets: &[Object],
+        why: &str,
+    ) {
         let Some(o) = self.persisted.objectives.get(&oid) else { return };
         let Some(gids) = o.groups.get(&o.owner) else { return };
         let mut told = 0;
+        let mut gone: SmallVec<[UnitId; 16]> = SmallVec::new();
         for gid in gids {
             let Some(g) = self.persisted.groups.get(gid) else { continue };
             if g.kind != Some(GroupCategory::Ground)
@@ -389,6 +401,13 @@ impl Db {
             });
             match res {
                 Ok(()) => told += 1,
+                Err(e) if dcso3::is_gone(&e) => {
+                    info!(
+                        "garrison: {} is gone from DCS, checking its units on the next position sweep",
+                        g.name
+                    );
+                    gone.extend(g.units.into_iter().copied());
+                }
                 Err(e) => warn!("garrison: alerting {}: {e:?}", g.name),
             }
         }
@@ -398,6 +417,9 @@ impl Db {
                 o.name,
                 targets.len()
             );
+        }
+        for uid in gone {
+            self.ephemeral.units_able_to_move.insert(uid);
         }
     }
 

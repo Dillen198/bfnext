@@ -850,10 +850,16 @@ fn deploy(
         return Err(format_compact!("that is inside {b}"));
     }
     let (from, from_pos) = deploy_base(ctx, side, pos)?;
+    // A deploy order takes about a second on the DCS thread ("admin command
+    // took 944 ms", even for a 2 km drive). Time the two suspects so the log
+    // says which one it is.
+    let t_route = std::time::Instant::now();
     let plan = ctx
         .db
         .plan_drive(lua, from_pos, pos, true)
         .ok_or_else(|| CompactString::from("no way to drive there"))?;
+    let route_ms = t_route.elapsed().as_millis();
+    let t_queue = std::time::Instant::now();
     let spctx = SpawnCtx::new(lua).map_err(err)?;
     // Owned by the commander who ordered it, so they can -delete it and are
     // credited for what it does. The treasury paid, not them, so
@@ -880,10 +886,12 @@ fn deploy(
             BitFlags::empty(),
         )
         .map_err(err)?;
+    let queue_ms = t_queue.elapsed().as_millis();
     pay(ctx, side, cost);
     let from_name = objective_name(ctx, &from);
     info!(
-        "command: {side:?} deploying {name} from {from_name}, {:.1} km by {}",
+        "command: {side:?} deploying {name} from {from_name}, {:.1} km by {} \
+         (route {route_ms} ms, queue {queue_ms} ms)",
         plan.route_m / 1000.,
         if plan.by_road { "road" } else { "cross country" }
     );

@@ -64,7 +64,13 @@ impl Group {
     pub fn get_by_name(lua: MizLua, name: &str) -> Result<Group> {
         let globals = lua.inner().globals();
         let class = as_tbl("Group", None, globals.raw_get("Group")?)?;
-        let g: Group = class.call_function("getByName", name)?;
+        // DCS answers nil for a group it doesn't have (every unit dead or
+        // removed): that is the group gone, not a failed lookup.
+        let g: Value = class.call_function("getByName", name)?;
+        if g.is_nil() {
+            return Err(crate::Gone(format!("{} does not exist", name)).into());
+        }
+        let g = Group::from_lua(g, lua.inner())?;
         // work around for dcs bug that can cause getByName to return
         // a group even though the group is dead
         if g.get_size()? == 0 {
@@ -183,5 +189,38 @@ impl DcsObject for Group {
             return Err(crate::Gone(format!("{} is dead", id.id)).into());
         }
         Ok(self)
+    }
+}
+
+#[cfg(test)]
+mod gone_tests {
+    use super::*;
+    use crate::is_gone;
+
+    /// A `Group` class the way DCS defines one, whose `getByName` runs `body`.
+    fn lookup(body: &str) -> Result<Group> {
+        let lua = Lua::new();
+        lua.load(format!(
+            "Group = {{ className_ = 'Group' }}
+             Group.__index = Group
+             function Group.getSize(self) return self.size end
+             function Group.getByName(name) {body} end"
+        ))
+        .exec()
+        .unwrap();
+        Group::get_by_name(MizLua(&lua), "@synthetic:872")
+    }
+
+    #[test]
+    fn nil_from_get_by_name_is_gone() {
+        assert!(lookup("return setmetatable({ size = 2 }, Group)").is_ok());
+        // DCS says so: no such group, or one with nothing left in it
+        assert!(is_gone(&lookup("return nil").unwrap_err()));
+        assert!(is_gone(
+            &lookup("return setmetatable({ size = 0 }, Group)").unwrap_err()
+        ));
+        // DCS fails to answer: nothing is known about the group
+        let e = lookup("error('broken')").unwrap_err();
+        assert!(!is_gone(&e), "{e:?}");
     }
 }
