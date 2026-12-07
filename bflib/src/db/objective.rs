@@ -1344,6 +1344,9 @@ impl Db {
         // setup_supply_lines leaves it without a hub.
         self.stock_fat_cow_warehouse(&oid).context("stocking fat cow warehouse")?;
         self.setup_supply_lines().context("setup supply lines")?;
+        // Players build a FARP to fly from it: give it its first helicopters
+        // now, from its hub, rather than whenever a delivery gets through.
+        self.stock_new_farp_helicopters(&oid).context("stocking farp helicopters")?;
         let now = self.ephemeral.now();
         let trs = self
             .deliver_supplies_from_logistics_hubs(lua, now)

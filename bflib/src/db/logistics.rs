@@ -25,7 +25,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use bfprotocols::{
     cfg::{
         ItemKind, MATERIEL_ITEM, ProductionScalingConfig, SupplyClass,
-        UNLIMITED_CAPACITY, Vehicle, classify_item, is_model_only_item,
+        UNLIMITED_CAPACITY, UnitTag, Vehicle, classify_item, is_model_only_item,
     },
     db::group::GroupId,
     db::objective::{ObjectiveId, ObjectiveKind},
@@ -2476,6 +2476,85 @@ impl Db {
             obj.warehouse.liquids.insert_cow(*name, inv);
         }
         Ok(())
+    }
+
+    /// Move the first helicopters into a FARP players just built: up to
+    /// `FARP_OPENING_HELOS` of each helicopter type its warehouse takes, out
+    /// of what the hub supplying it holds. A new FARP used to open empty and
+    /// wait on deliveries for its airframes, and those never came in
+    /// practice: supply helicopters don't carry airframes, convoys get stuck,
+    /// and a hub keeps its reserve. So the FARP sat in the dynamic-spawn
+    /// list with nothing to fly from it. Returns how many moved.
+    pub(super) fn stock_new_farp_helicopters(
+        &mut self,
+        oid: &ObjectiveId,
+    ) -> Result<u32> {
+        const FARP_OPENING_HELOS: u32 = 2;
+        let obj = objective!(self, oid)?;
+        if obj.fat_cow().is_some() {
+            return Ok(0);
+        }
+        let Some(hub) = obj.warehouse.supplier else { return Ok(0) };
+        let helos: SmallVec<[(String, u32); 16]> = obj
+            .warehouse
+            .equipment
+            .into_iter()
+            .filter(|(name, _)| {
+                is_airframe_item(name.as_str())
+                    && self
+                        .ephemeral
+                        .cfg
+                        .unit_classification
+                        .get(name.as_str())
+                        .is_some_and(|t| t.contains(UnitTag::Helicopter))
+            })
+            .map(|(name, inv)| {
+                let room = inv.capacity.saturating_sub(inv.stored);
+                (name.clone(), room.min(FARP_OPENING_HELOS))
+            })
+            .filter(|(_, n)| *n > 0)
+            .collect();
+        let mut moved = 0;
+        let mut what: SmallVec<[CompactString; 16]> = smallvec![];
+        for (name, want) in helos {
+            let taken = match objective_mut!(self, &hub)?
+                .warehouse
+                .equipment
+                .get_mut_cow(&name)
+            {
+                Some(inv) => inv.debit(want),
+                None => 0,
+            };
+            if taken == 0 {
+                continue;
+            }
+            let got =
+                match objective_mut!(self, oid)?.warehouse.equipment.get_mut_cow(&name) {
+                    Some(inv) => inv.credit(taken),
+                    None => 0,
+                };
+            // Anything the FARP couldn't take goes back where it came from.
+            if got < taken
+                && let Some(inv) =
+                    objective_mut!(self, &hub)?.warehouse.equipment.get_mut_cow(&name)
+            {
+                inv.credit(taken - got);
+            }
+            if got > 0 {
+                moved += got;
+                what.push(format_compact!("{name} x{got}"));
+            }
+        }
+        let (fname, hname) =
+            (objective!(self, oid)?.name.clone(), objective!(self, &hub)?.name.clone());
+        if moved > 0 {
+            info!("[FARP] {fname} opens with {} from {hname}", what.join(", "));
+        } else {
+            info!(
+                "[FARP] {fname}: {hname} had no helicopters to send, it waits on deliveries"
+            );
+        }
+        Ok(moved)
     }
 
     /// Load a freshly built Fat Cow's warehouse with the stock it flew in
