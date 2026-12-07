@@ -48,6 +48,11 @@ use std::cmp::{max, min};
 enum Via {
     /// Their own aircraft.
     Flying,
+    /// An aircraft of theirs that is gone: they died, or left the slot,
+    /// before the target was reported dead. That sortie's provisional points
+    /// went with it, so a late kill from it must not bank on a later
+    /// sortie's landing.
+    LostFlight,
     /// A ground unit they were driving from a Combined Arms slot
     /// (`shots::shooter`). Theirs in full like a pilot's, but there is no
     /// sortie: nowhere to land and bank provisional points, nothing to end a
@@ -2303,12 +2308,25 @@ impl Db {
         // killing blow counts extra. It used to be `ceil(total / shooters)`
         // each, which minted points on every shared kill and paid a single
         // gun hit the same as the missile that killed.
+        // The aircraft the player is in now. A target can die minutes after
+        // it was hit (a vehicle burns before DCS reports it dead), and by
+        // then the shooter may have died and respawned.
+        let current_unit = |ucid: &Ucid| {
+            self.persisted
+                .players
+                .get(ucid)
+                .and_then(|p| p.current_slot.as_ref())
+                .and_then(|(slot, _)| self.ephemeral.get_object_id_by_slot(slot))
+        };
         let credit_key = |shooter: &Who| match shooter {
             // A commander slot has no unit of its own: they were driving.
             Who::Player { ucid, slot, .. } if slot.as_unit_id().is_none() => {
                 Some((*ucid, Via::Driving))
             }
-            Who::Player { ucid, .. } => Some((*ucid, Via::Flying)),
+            Who::Player { ucid, unit, .. } if current_unit(ucid) == Some(unit) => {
+                Some((*ucid, Via::Flying))
+            }
+            Who::Player { ucid, .. } => Some((*ucid, Via::LostFlight)),
             Who::AI { ucid: Some(ucid), .. } => Some((*ucid, Via::OwnedAi)),
             Who::AI { ucid: None, .. } => None,
         };
@@ -2439,6 +2457,21 @@ impl Db {
                 };
                 let msg = if side == *dead.victim.side() {
                     self.apply_teamkill_penalty(ucid, total_points, &victim_info)
+                } else if via == Via::LostFlight && cfg.provisional {
+                    // Provisional points are only banked by landing the
+                    // aircraft that earned them. That one is gone, and so
+                    // are they; paying them into the pilot's next sortie
+                    // was the bug (a kill from before they died banked when
+                    // they landed after respawning).
+                    if let Some(player) = self.persisted.players.get_mut_cow(&ucid) {
+                        player.total_kills = player.total_kills.saturating_add(1);
+                    }
+                    info!(
+                        "{ucid} kill credited to a lost aircraft: no provisional points"
+                    );
+                    format_compact!(
+                        "Kill confirmed from your previous aircraft: no points, they went down with it"
+                    )
                 } else {
                     // A kill by the player's deployed SAMs/troops pays a
                     // share, less while they aren't flying -- it used to pay
@@ -2759,6 +2792,63 @@ mod tests {
             Some((SlotId::Unit(43), None));
         db.player_deslot(&ucid);
         assert_eq!(sent(&mut rx), ["Deslot"]);
+    }
+
+    fn unit_oid(id: u64) -> DcsOid<ClassUnit> {
+        DcsOid { id, class: "Unit".into(), t: std::marker::PhantomData }
+    }
+
+    /// A Red vehicle hit by the pilot's aircraft `shooter`.
+    fn kill_by(ucid: Ucid, shooter: u64) -> Dead {
+        let victim = Who::AI {
+            unit: unit_oid(900),
+            side: Side::Red,
+            gid: GroupId::from(1),
+            uid: bfprotocols::db::group::UnitId::from(1),
+            ucid: None,
+        };
+        let shot = bfprotocols::shots::Shot {
+            weapon_name: None,
+            weapon: None,
+            shooter: Who::Player {
+                unit: unit_oid(shooter),
+                side: Side::Blue,
+                ucid,
+                slot: SlotId::Unit(42),
+            },
+            shooter_typ: None,
+            target: victim.clone(),
+            target_typ: String::from("T-72B"),
+            time: Utc::now(),
+            hit: true,
+        };
+        Dead { victim, time: Utc::now(), shots: vec![shot] }
+    }
+
+    fn provisional_points_cfg() -> PointsCfg {
+        serde_json::from_value(serde_json::json!({
+            "new_player_join": 0, "air_kill": 10, "ground_kill": 5,
+            "lr_sam_bonus": 0, "logistics_repair": 0, "logistics_transfer": 0,
+            "capture": 0, "provisional": true,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_kill_from_a_lost_aircraft_does_not_bank_on_the_next_sortie() {
+        let (mut db, ucid, _rx) = slotted_pilot();
+        let cfg = provisional_points_cfg();
+        // Died in aircraft 1 and respawned in the same slot: aircraft 2.
+        db.ephemeral.object_id_by_slot.insert(SlotId::Unit(42), unit_oid(2));
+        // The target aircraft 1 hit is only now reported dead.
+        db.award_kill_points(&cfg, &kill_by(ucid, 1));
+        let p = db.persisted.players.get(&ucid).unwrap();
+        assert_eq!((p.provisional_points, p.points, p.total_kills), (0, 50, 1));
+        // What aircraft 2 kills is still provisional, to bank on landing.
+        db.award_kill_points(&cfg, &kill_by(ucid, 2));
+        let p = db.persisted.players.get(&ucid).unwrap();
+        assert!(p.provisional_points > 0);
+        assert_eq!((p.points, p.total_kills), (50, 2));
     }
 
     #[test]
