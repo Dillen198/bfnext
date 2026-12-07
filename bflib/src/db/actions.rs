@@ -5186,12 +5186,76 @@ impl Db {
 
         Ok(None)
     }
+
+    /// Where to aim a fire mission on objective `oid`: the spot with the most
+    /// of its owner's surviving ground units and buildings within `radius_m`.
+    /// The HQ used to fire at the objective's centre, which on most bases is
+    /// open ground, so the shells landed among nothing. `None` when nothing
+    /// of the owner's is left standing there.
+    pub(crate) fn artillery_aim(
+        &self,
+        oid: &ObjectiveId,
+        radius_m: f64,
+    ) -> Option<Vector2> {
+        let o = self.persisted.objectives.get(oid)?;
+        let gids = o.groups.get(&o.owner)?;
+        let points: SmallVec<[Vector2; 64]> = gids
+            .into_iter()
+            .filter_map(|gid| self.persisted.groups.get(gid))
+            .filter(|g| {
+                !matches!(
+                    g.kind,
+                    Some(
+                        dcso3::group::GroupCategory::Airplane
+                            | dcso3::group::GroupCategory::Helicopter
+                    )
+                )
+            })
+            .flat_map(|g| g.units.into_iter())
+            .filter_map(|uid| self.persisted.units.get(uid))
+            .filter(|u| !u.dead)
+            .map(|u| u.pos)
+            .collect();
+        densest_point(&points, radius_m)
+    }
+}
+
+/// The centre of the most `points` any one circle of `radius` (at least
+/// 100 m) can hold, centred on one of them; ties go to the earlier point.
+fn densest_point(points: &[Vector2], radius: f64) -> Option<Vector2> {
+    let r2 = radius.max(100.).powi(2);
+    let near =
+        |c: Vector2| points.iter().copied().filter(move |p| (p - c).norm_squared() <= r2);
+    let best = points.iter().fold(None::<(usize, Vector2)>, |best, c| {
+        let n = near(*c).count();
+        match best {
+            Some((m, _)) if m >= n => best,
+            _ => Some((n, *c)),
+        }
+    })?;
+    Some(centroid2d(near(best.1)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use bfprotocols::cfg::Cfg;
+
+    #[test]
+    fn artillery_aims_where_the_units_are() {
+        // Three vehicles bunched 2 km east of the centre, one alone north.
+        let pts = [
+            Vector2::new(2000., 0.),
+            Vector2::new(2050., 30.),
+            Vector2::new(1980., -40.),
+            Vector2::new(0., 1500.),
+        ];
+        let aim = densest_point(&pts, 200.).unwrap();
+        assert!((aim - Vector2::new(2010., -3.333)).norm() < 1., "{aim:?}");
+        assert!(densest_point(&[], 200.).is_none());
+        // One unit: aim straight at it.
+        assert_eq!(densest_point(&pts[3..], 200.), Some(Vector2::new(0., 1500.)));
+    }
     use std::sync::Arc;
 
     /// A Db whose config has these Blue actions, all copies of one action

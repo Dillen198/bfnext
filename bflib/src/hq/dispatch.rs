@@ -178,16 +178,23 @@ fn launch_inner(
             Ok((Handle::Fired, "missiles away".into()))
         }
         OpKind::Artillery => {
+            let cfg = ctx.db.ephemeral.cfg.artillery.clone();
+            // An objective is planned at its centre; the guns go for where its
+            // defenders actually stand. An intel contact is already a spot.
+            let radius = match c.action.as_ref().map(|(_, a)| &a.kind) {
+                Some(ActionKind::Artillery(a)) => a.radius_m,
+                _ => cfg.as_ref().map_or(150., |a| a.radius_m),
+            };
+            let mut c = c.clone();
+            if let Some(aim) = c.target.and_then(|oid| ctx.db.artillery_aim(&oid, radius))
+            {
+                c.pos = aim;
+            }
             if c.action.is_some() {
-                run_action(lua, ctx, perf, side, owner, c)?;
+                run_action(lua, ctx, perf, side, owner, &c)?;
             } else {
-                let cfg = ctx
-                    .db
-                    .ephemeral
-                    .cfg
-                    .artillery
-                    .clone()
-                    .ok_or_else(|| CompactString::from("no artillery config"))?;
+                let cfg =
+                    cfg.ok_or_else(|| CompactString::from("no artillery config"))?;
                 ctx.db
                     .artillery_strike(lua, side, None, WithPos { cfg, pos: c.pos })
                     .map_err(err)?;
