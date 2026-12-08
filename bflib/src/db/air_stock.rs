@@ -906,6 +906,7 @@ mod tests {
             origin: DeployKind::Objective { origin: ObjectiveId::from(1) },
             units,
             tags: UnitTags(UnitTag::Aircraft.into()),
+            kills: 0,
         };
         db.persisted.groups.insert_cow(gid, g);
         db.persisted.groups_by_name.insert_cow(name, gid);

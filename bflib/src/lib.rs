@@ -5865,6 +5865,9 @@ fn slow_phase_0(
             if let Some(points) = cfg.points.as_ref() {
                 ctx.db.award_kill_points(points, &dead)
             }
+            // The ground war's kill counts: the group that killed it, and
+            // its formation (the dashboard's LOSSES / KILLS).
+            ctx.db.credit_ai_kill(&dead);
             // Detect convoy interdiction
             if let bfprotocols::shots::Who::AI { gid, side, .. } = &dead.victim
                 && let Some(convoy_info) = ctx.db.convoy_info_for_group(gid)

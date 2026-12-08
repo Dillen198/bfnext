@@ -300,6 +300,10 @@ pub struct SpawnedGroup {
     pub origin: DeployKind,
     pub units: SetS<UnitId>,
     pub tags: UnitTags,
+    /// Enemy units it has destroyed in DCS: the killing hit was one of its
+    /// units' (`Db::credit_ai_kill`).
+    #[serde(default)]
+    pub kills: u32,
 }
 
 /// Most units whose positions are read in one 1 s tick.
@@ -329,6 +333,41 @@ pub(crate) fn failed_in_water(e: &anyhow::Error) -> bool {
 impl Db {
     pub fn group(&self, id: &GroupId) -> Result<&SpawnedGroup> {
         group!(self, id)
+    }
+
+    /// Credit the AI group that dealt the killing hit -- the last hit on
+    /// record -- with an enemy it destroyed in DCS, and the formation that
+    /// group serves in. Formations only counted kills from the off-map fight
+    /// (`fight`), so one spawned in DCS showed 0 whatever it killed.
+    /// Returns the group credited.
+    pub fn credit_ai_kill(&mut self, dead: &bfprotocols::shots::Dead) -> Option<GroupId> {
+        use bfprotocols::shots::Who;
+        let killer = dead
+            .shots
+            .iter()
+            .filter(|s| s.hit)
+            .max_by_key(|s| s.time)
+            .map(|s| &s.shooter)?;
+        let Who::AI { gid, side, .. } = killer else { return None };
+        if side == dead.victim.side() {
+            return None;
+        }
+        let gid = *gid;
+        let g = self.persisted.groups.get_mut_cow(&gid)?;
+        g.kills = g.kills.saturating_add(1);
+        let fid = self
+            .persisted
+            .formations
+            .into_iter()
+            .find(|(_, f)| f.groups.contains(&gid))
+            .map(|(id, _)| *id);
+        if let Some(fid) = fid
+            && let Some(f) = self.persisted.formations.get_mut_cow(&fid)
+        {
+            f.kills = f.kills.saturating_add(1);
+        }
+        self.ephemeral.dirty();
+        Some(gid)
     }
 
     pub fn group_center(&self, id: &GroupId) -> Result<Vector2> {
@@ -1143,6 +1182,7 @@ impl Db {
             },
             units: SetS::new(),
             tags: UnitTags(BitFlags::empty()),
+            kills: 0,
         };
         for unit in template.group.units()?.into_iter() {
             let unit = unit?;
@@ -1335,6 +1375,7 @@ impl Db {
             class,
             units: SetS::new(),
             tags: UnitTags(BitFlags::empty()),
+            kills: 0,
         };
 
         let land = Land::singleton(spctx.lua())?;
@@ -2555,6 +2596,91 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn bare_group(db: &mut Db, gid: GroupId, side: Side) {
+        let name: String = format!("g-{gid}").into();
+        db.persisted.groups.insert_cow(
+            gid,
+            SpawnedGroup {
+                id: gid,
+                name: name.clone(),
+                template_name: name,
+                side,
+                kind: Some(dcso3::group::GroupCategory::Ground),
+                class: ObjGroupClass::Other,
+                origin: DeployKind::Objective { origin: ObjectiveId::from(1) },
+                units: SetS::new(),
+                tags: UnitTags(BitFlags::empty()),
+                kills: 0,
+            },
+        );
+    }
+
+    fn ai(gid: GroupId, side: Side, oid: u64) -> bfprotocols::shots::Who {
+        bfprotocols::shots::Who::AI {
+            unit: DcsOid { id: oid, class: "Unit".into(), t: std::marker::PhantomData },
+            side,
+            gid,
+            uid: UnitId::from(oid as i64),
+            ucid: None,
+        }
+    }
+
+    /// `victim` destroyed, hit by each of `hits` (shooter, seconds ago).
+    fn dead(
+        victim: bfprotocols::shots::Who,
+        hits: &[(bfprotocols::shots::Who, i64)],
+    ) -> bfprotocols::shots::Dead {
+        let now = Utc::now();
+        let shots = hits
+            .iter()
+            .map(|(shooter, ago)| bfprotocols::shots::Shot {
+                weapon_name: None,
+                weapon: None,
+                shooter: shooter.clone(),
+                shooter_typ: None,
+                target: victim.clone(),
+                target_typ: String::from("T-72B"),
+                time: now - chrono::Duration::seconds(*ago),
+                hit: true,
+            })
+            .collect();
+        bfprotocols::shots::Dead { victim, time: now, shots }
+    }
+
+    #[test]
+    fn the_killing_hit_credits_its_group_and_formation() {
+        let mut db = Db::default();
+        let (ours, other, theirs) =
+            (GroupId::from(1), GroupId::from(2), GroupId::from(3));
+        bare_group(&mut db, ours, Side::Blue);
+        bare_group(&mut db, other, Side::Blue);
+        bare_group(&mut db, theirs, Side::Red);
+        let f: super::super::formation::Formation =
+            serde_json::from_value(serde_json::json!({
+                "id": 7, "name": "1st Bn", "side": "Blue", "home": 1, "groups": [1],
+                "strength0": 4, "order": "Hold", "posture": "Holding", "pos": [0.0, 0.0],
+                "heading": 0.0, "order_ts": "2026-12-08T00:00:00Z",
+                "created": "2026-12-08T00:00:00Z",
+            }))
+            .unwrap();
+        db.persisted.formations.insert_cow(7, f);
+        let tank = ai(theirs, Side::Red, 30);
+        // `other` hit it first; `ours` dealt the last, killing hit.
+        let kill =
+            dead(tank, &[(ai(other, Side::Blue, 20), 30), (ai(ours, Side::Blue, 10), 5)]);
+        assert_eq!(db.credit_ai_kill(&kill), Some(ours));
+        assert_eq!(db.persisted.groups[&ours].kills, 1);
+        assert_eq!(db.persisted.groups[&other].kills, 0);
+        assert_eq!(db.persisted.formations[&7].kills, 1);
+        // A friendly kill counts for nobody.
+        let friend = ai(other, Side::Blue, 21);
+        assert_eq!(
+            db.credit_ai_kill(&dead(friend, &[(ai(ours, Side::Blue, 10), 1)])),
+            None
+        );
+        assert_eq!(db.persisted.formations[&7].kills, 1);
+    }
 
     #[test]
     fn position_sweep_takes_about_16_ticks_up_to_the_cap() {

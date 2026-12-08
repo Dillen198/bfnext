@@ -658,6 +658,8 @@ export interface Asset {
   speed_kts: number
   alive: number
   total: number
+  /** Enemy units it has destroyed in DCS (absent from an older engine). */
+  kills?: number
   /** Positions are live from DCS. */
   live: boolean
   task: string | null

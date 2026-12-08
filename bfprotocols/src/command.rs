@@ -137,6 +137,9 @@ pub struct Asset {
     /// Units alive, of how many.
     pub alive: u32,
     pub total: u32,
+    /// Enemy units it has destroyed in DCS.
+    #[serde(default)]
+    pub kills: u32,
     /// Its units are real in DCS right now (positions are live).
     pub live: bool,
     /// What it is doing, for the panel.

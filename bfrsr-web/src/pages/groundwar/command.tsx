@@ -190,6 +190,7 @@ export function AssetCard({ a, onClose, children }: { a: Asset; onClose: () => v
       <dl className="gw-dl">
         <dt>WHAT</dt><dd title={a.typ || undefined}>{a.role.toUpperCase()}{a.typ ? ` · ${unitName(a.typ)}` : ''}</dd>
         <dt>STRENGTH</dt><dd className={a.alive < a.total ? 'bad' : 'ok'}>{a.alive} / {a.total}</dd>
+        <dt>LOSSES / KILLS</dt><dd><span className="bad">{a.total - a.alive}</span> / <span className="ok">{a.kills ?? 0}</span></dd>
         {a.kind === 'air' && (<><dt>ALT / SPEED</dt><dd>{fl(a.alt_m)} · {Math.round(a.speed_kts)} KT</dd></>)}
         {(a.kind === 'convoy' || a.kind === 'naval' || a.kind === 'troops' || a.kind === 'deployed') && a.speed_kts > 0.5 && (
           <><dt>SPEED</dt><dd>{Math.round(a.speed_kts)} KT · HDG {String(Math.round(a.heading)).padStart(3, '0')}</dd></>

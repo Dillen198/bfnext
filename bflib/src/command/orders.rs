@@ -1285,6 +1285,7 @@ pub(super) fn hunter_assets(
                 speed_kts: kts,
                 alive: n,
                 total: n,
+                kills: 0,
                 live: true,
                 task: Some(if h.going_home {
                     "returning to port".into()

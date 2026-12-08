@@ -5235,6 +5235,7 @@ mod tests {
                 origin: DeployKind::Objective { origin: ObjectiveId::from(1) },
                 units,
                 tags: bfprotocols::cfg::UnitTags(tag.into()),
+                kills: 0,
             },
         );
         out

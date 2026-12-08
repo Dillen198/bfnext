@@ -68,7 +68,7 @@ export function createCommandMock(ground?: FormationSink): CommandMock {
   add({ id: 506, name: 'Infantry squad (Viper)', kind: 'troops', role: 'Standard Squad', typ: 'Soldier M4', pos: troops, heading: 120, alt_m: 500, speed_kts: 0, task: null, dest: null, base: null, range_m: null, orders: ['move'] },
     [0, 1, 2, 3, 4].map((i) => unit('Soldier M4', offset(troops, 0.03 * i, 0.02 * (i % 2)), 120, 500)))
   const sam: LatLon = [42.16, 42.9]
-  add({ id: 507, name: 'Hawk site (Rook)', kind: 'deployed', role: 'Hawk', typ: 'Hawk ln', pos: sam, heading: 80, alt_m: 200, speed_kts: 0, task: null, dest: null, base: null, range_m: null, orders: ['move'] },
+  add({ id: 507, name: 'Hawk site (Rook)', kind: 'deployed', role: 'Hawk', typ: 'Hawk ln', pos: sam, heading: 80, alt_m: 200, speed_kts: 0, task: null, dest: null, base: null, range_m: null, orders: ['move'], kills: 3 },
     [unit('Hawk ln', sam, 80), unit('Hawk sr', offset(sam, 0.2, 0.1), 80), unit('Hawk tr', offset(sam, -0.15, 0.12), 80)])
   const dismounts: LatLon = [42.27, 43.46]
   add({ id: 509, name: 'Dismounts (M-2 Bradley)', kind: 'troops', role: 'Dismounts', typ: 'Soldier M4', pos: dismounts, heading: 60, alt_m: 520, speed_kts: 0, task: null, dest: null, base: null, range_m: null, orders: ['disband'] },
