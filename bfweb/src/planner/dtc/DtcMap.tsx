@@ -10,9 +10,17 @@ import { toDcsXY, type DcsTerrain } from '../nav'
 import { drawings, moveHandle } from './drawings'
 import type { Plan, PlanWaypoint } from '../types'
 import type { Ctx } from './core'
+import { useAuth } from '../../context/AuthContext'
+import { useInstance } from '../../context/InstanceContext'
+import { useGroundFeed } from '../../pages/groundwar/useGroundFeed'
+import { useCommandFeed } from '../../pages/groundwar/commandFeed'
+import { createGroundwarMock } from '../../pages/groundwarMock'
+import { createCommandMock } from '../../pages/commandMock'
 import IntelLayers from './IntelLayers'
+import TacmapLayers from './TacmapLayers'
+import CursorReadout from './CursorReadout'
 import PickCard from './PickCard'
-import { allPicks, LAYERS, sendTargets, sendTo, type Intel, type LayerKey, type Pick, type SendTarget } from './picks'
+import { allPicks, DEFAULT_LAYERS, LAYERS, sendTargets, sendTo, type Intel, type LayerKey, type Pick, type SendTarget } from './picks'
 
 interface Props {
   /** Points derived from the route (offset aimpoints, VIP/VRP), drawn from their steerpoint. */
@@ -34,9 +42,11 @@ interface Props {
 /**
  * The cartridge on the map: your route for reference, the points of the page
  * you are on (drag to move, click the map to add), and every other cartridge
- * point faintly.
+ * point faintly. Under it, the side's picture: the briefing's intel and the
+ * TACMAP's bases, territory, units and cover, so points go down where the
+ * war is without a second screen.
  */
-export default function DtcMap({ ctx, plan, map, pageSegs, extras = [], route = null, intel = null, side = 'Blue', onWaypoints }: Props) {
+export default function DtcMap({ ctx, plan, map, pageSegs, extras = [], route = null, intel: brief = null, side = 'Blue', onWaypoints }: Props) {
   const { theme } = useTheme()
   const [look, setLook] = useState<MapLook>(() => saved('dtc-map-look', 'sat') as MapLook)
   const mapStyle = useMemo(() => styleFor(look, theme), [look, theme])
@@ -46,6 +56,29 @@ export default function DtcMap({ ctx, plan, map, pageSegs, extras = [], route = 
   const [layersOpen, setLayersOpen] = useState(false)
   const toggle = (k: LayerKey) => setOn(o => { const n = { ...o, [k]: !o[k] }; keep('dtc-map-layers', JSON.stringify(n)); return n })
   const pickLook = (l: MapLook) => { setLook(l); keep('dtc-map-look', l) }
+
+  // The TACMAP's feeds, open only while a layer shows them. An admin with
+  // no side of their own looks at the plan's side, as on the tacmap.
+  const { user } = useAuth()
+  const { selected: instance } = useInstance()
+  const sideParam = user?.is_admin && !user?.side && (side === 'Blue' || side === 'Red') ? side : undefined
+  // Dev builds only: `?mock` (the briefing page's) also runs the tacmap's
+  // simulated ground war and assets. Kept literal so production drops them.
+  const mocking = import.meta.env.DEV && new URLSearchParams(location.search).has('mock')
+  const [gwMock] = useState(() => (import.meta.env.DEV && mocking ? createGroundwarMock('') : null))
+  const [cmdMock] = useState(() => (import.meta.env.DEV && mocking ? createCommandMock() : null))
+  const groundOn = !!brief && on.ground
+  const cmdOn = !!brief && (on.assets || on.supply || on.cover)
+  const groundFeed = useGroundFeed(sideParam, instance, gwMock, groundOn)
+  const cmdFeed = useCommandFeed(sideParam, instance, cmdMock, cmdOn)
+  const intel: Intel | null = useMemo(() => (brief
+    ? { ...brief, ground: groundOn ? groundFeed.pic : null, command: cmdOn ? cmdFeed.data ?? null : null }
+    : null), [brief, groundOn, groundFeed.pic, cmdOn, cmdFeed.data])
+  const groundNote = !groundOn ? null
+    : groundFeed.reason === 'disabled' ? 'No ground war on this server.'
+      : groundFeed.reason === 'login' || groundFeed.reason === 'nocoalition' ? 'Ground forces need a side: log in and take a slot this campaign.'
+        : !groundFeed.pic && groundFeed.link === 'offline' ? 'Ground forces: the server is not answering.' : null
+  const cmdNote = cmdOn && cmdFeed.isError ? 'Our assets, cover and supply: not available from this server.' : null
 
   // What is picked: one thing clicked, or everything in a box.
   const [picked, setPicked] = useState<Pick[]>([])
@@ -64,6 +97,14 @@ export default function DtcMap({ ctx, plan, map, pageSegs, extras = [], route = 
       ? `Sent ${r.added} to ${t.label.toLowerCase()}.${r.skipped ? ` ${r.skipped} did not fit.` : ''}`
       : 'Nothing sent: it is full.'
   }
+  // What the cursor readout measures from.
+  const bull = useMemo(() => {
+    const b = (intel?.tac?.bullseye ?? []).find(x => x.side === side)
+    return b ? { lat: b.lat, lon: b.lon } : null
+  }, [intel, side])
+  const lastWp = plan.waypoints.length
+    ? { lat: plan.waypoints[plan.waypoints.length - 1].lat, lon: plan.waypoints[plan.waypoints.length - 1].lon, n: plan.waypoints.length }
+    : null
   const pts = useMemo(() => positions(ctx, map, pageSegs), [ctx, map, pageSegs])
   const lists = useMemo(() => shapeLists(ctx, pageSegs), [ctx, pageSegs])
   const shapes = useMemo(() => lists.flatMap(l => shapesOf(ctx, map, l)), [lists, ctx, map])
@@ -150,6 +191,9 @@ export default function DtcMap({ ctx, plan, map, pageSegs, extras = [], route = 
   }
 
   const click = (e: MapLayerMouseEvent) => {
+    // A click on one of the tacmap's markers picks it (TacmapLayers); only
+    // bare map places points.
+    if ((e.originalEvent?.target as HTMLElement | null)?.closest?.('.gw-mk')) return
     const ll = { lat: e.lngLat.lat, lon: e.lngLat.lng }
     if (selecting && intel) {
       // Two clicks, opposite corners: everything shown inside is picked.
@@ -200,10 +244,12 @@ export default function DtcMap({ ctx, plan, map, pageSegs, extras = [], route = 
   }
 
   return (
-    <div style={{ position: 'relative', height: '100%', minHeight: 220, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)' }}>
+    <div className="gw-marks dtc-map" style={{ position: 'relative', height: '100%', minHeight: 220, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)' }}>
       <Map key={theme} mapStyle={mapStyle as never} style={{ width: '100%', height: '100%' }} initialViewState={view}
         dragRotate={false} attributionControl={false} cursor={selecting || tool || slot || route ? 'crosshair' : 'grab'} onClick={click}>
+        {intel && <TacmapLayers intel={intel} side={side} on={on} picked={pickedKeys} onPick={onPick} />}
         {intel && <IntelLayers intel={intel} side={side} on={on} picked={pickedKeys} onPick={onPick} />}
+        <CursorReadout bullseye={bull} lastWp={lastWp} />
         {boxCorner && (
           <Marker latitude={boxCorner.lat} longitude={boxCorner.lon}>
             <div title="First corner of the area" style={{ width: 12, height: 12, border: '2px dashed #fff', pointerEvents: 'none' }} />
@@ -327,14 +373,23 @@ export default function DtcMap({ ctx, plan, map, pageSegs, extras = [], route = 
           )}
         </span>
         {layersOpen && intel && (
-          <div style={{ ...panel, flexDirection: 'column', alignItems: 'stretch', gap: 3 }}>
-            {LAYERS.map(l => (
-              <label key={l.key} style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
-                <input type="checkbox" checked={on[l.key]} onChange={() => toggle(l.key)} /> {l.label}
-                {l.key === 'contact' && <span style={{ color: 'var(--text-dim)' }}>({(intel.tac?.ground ?? []).filter(c => c.side !== side).length})</span>}
-              </label>
+          <div style={{ ...panel, flexDirection: 'column', alignItems: 'stretch', gap: 3, maxHeight: 'calc(100% - 60px)', overflowY: 'auto', maxWidth: 280 }}>
+            {(['intel', 'tacmap'] as const).map(g => (
+              <fieldset key={g} style={{ border: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <legend style={{ padding: 0, marginTop: g === 'tacmap' ? 4 : 0, color: 'var(--text-dim)', fontSize: '0.58rem', fontWeight: 800, letterSpacing: '0.06em' }}>
+                  {g === 'intel' ? 'INTEL' : 'TACMAP'}
+                </legend>
+                {LAYERS.filter(l => l.group === g).map(l => (
+                  <label key={l.key} style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={on[l.key]} onChange={() => toggle(l.key)} /> {l.label}
+                    {l.key === 'contact' && <span style={{ color: 'var(--text-dim)' }}>({(intel.tac?.ground ?? []).filter(c => c.side !== side).length})</span>}
+                  </label>
+                ))}
+              </fieldset>
             ))}
             {!intel.tac && <span style={{ color: 'var(--text-dim)', fontSize: '0.6rem' }}>No live contacts: log in with a coalition to see them.</span>}
+            {groundNote && <span style={{ color: 'var(--text-dim)', fontSize: '0.6rem' }}>{groundNote}</span>}
+            {cmdNote && <span style={{ color: 'var(--text-dim)', fontSize: '0.6rem' }}>{cmdNote}</span>}
           </div>
         )}
       </div>
@@ -412,8 +467,6 @@ function hint(list: ShapeList, sel: number | null, flag: number, cornerSet: bool
     ? <>Click to add to {b(cur.name)}.{few} Right-click a point to delete it.</>
     : <>Click to start a new line in {b(list.label)}; keep clicking to add its points.</>
 }
-
-const DEFAULT_LAYERS: Record<LayerKey, boolean> = { front: true, objective: true, threat: true, task: true, contact: true, air: false, bullseye: true }
 
 /** Per-viewer map choices; the map works the same without storage. */
 function saved(key: string, fallback: string): string {

@@ -37,12 +37,14 @@ const POLL_BACKOFF_MS = 60_000
 /** How long to give the socket before polling starts. */
 const WS_GRACE_MS = 3_500
 
-export function useGroundFeed(side: 'Blue' | 'Red' | undefined, instance: string | undefined, mock: GroundMock | null): Feed {
-  const key = `${side ?? ''}|${instance ?? ''}|${mock ? 'mock' : ''}`
+export function useGroundFeed(side: 'Blue' | 'Red' | undefined, instance: string | undefined, mock: GroundMock | null, enabled = true): Feed {
+  const key = `${side ?? ''}|${instance ?? ''}|${mock ? 'mock' : ''}|${enabled ? 'on' : 'off'}`
   const [st, setSt] = useState<State>({ key, pic: null, reason: null, error: null, link: 'connecting', at: 0, gap: 2000 })
   const pollNow = useRef<() => void>(() => {})
 
   useEffect(() => {
+    // Switched off (the planner map with its ground layer hidden): no socket, no poll.
+    if (!enabled) return
     let stopped = false
     const put = (patch: Partial<State> & { pic?: GroundPicture | null }) => {
       if (stopped) return
@@ -125,7 +127,7 @@ export function useGroundFeed(side: 'Blue' | 'Red' | undefined, instance: string
       close()
       if (pollTimer !== null) window.clearTimeout(pollTimer)
     }
-  }, [key, side, mock])
+  }, [key, side, mock, enabled])
 
   const refresh = useCallback(() => pollNow.current(), [])
   const cur = st.key === key ? st : { pic: null, reason: null, error: null, link: 'connecting' as Link, at: 0, gap: 2000 }

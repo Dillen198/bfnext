@@ -1,16 +1,16 @@
-// The briefing map's picture on the cartridge map: frontline, objectives,
-// intel threat rings, tasking, and what JTACs, AWACS and recon see now.
-// Everything is a pick: click it to see its coordinates and send it into
-// the cartridge.
+// The briefing's intel on the cartridge map: frontline, intel threat rings,
+// tasking, and what JTACs, AWACS and recon see now. Everything is a pick:
+// click it to see its coordinates and send it into the cartridge. The bases
+// and the rest of the tacmap's picture are TacmapLayers.tsx.
 
 import { useMemo } from 'react'
 import { Layer, Marker, Source } from 'react-map-gl/maplibre'
 import { useQuery } from '@tanstack/react-query'
 import { api, type Frontlines, type GroundContact } from '../../api'
-import { airPick, contactPick, objectivePick, taskPick, threatPick, type Intel, type LayerKey, type Pick, type PickKind } from './picks'
+import { FrontLine } from '../../pages/groundwar/layers'
+import { airPick, contactPick, taskPick, threatPick, type Intel, type LayerKey, type Pick, type PickKind } from './picks'
 
-
-const OWNER = (o: string) => (o === 'Blue' ? '#40a6ff' : o === 'Red' ? '#b84dff' : '#d8d8d8')
+const NO_FRONTS: Frontlines = { mid: [], blue: [], red: [] }
 const URGENCY = (u: string) => (u === 'critical' ? '#f04747' : u === 'high' ? '#f0a030' : '#8ec83f')
 /** One letter per ground class, on a red square: hostile ground. */
 const CLASS_LETTER: Record<GroundContact['class'], string> = {
@@ -43,14 +43,6 @@ export default function IntelLayers({ intel, side, on, picked, onPick }: {
   const tac = intel.tac
   const { data: fronts } = useQuery<Frontlines>({ queryKey: ['frontline'], queryFn: () => api.frontline(), refetchInterval: 60_000, enabled: on.front })
 
-  const frontGeo = useMemo(() => ({
-    type: 'FeatureCollection' as const,
-    features: !fronts ? [] : (['mid', 'blue', 'red'] as const).flatMap(k => (fronts[k] ?? []).map(line => ({
-      type: 'Feature' as const, properties: { kind: k },
-      geometry: { type: 'LineString' as const, coordinates: line.map(([lat, lon]) => [lon, lat]) },
-    }))),
-  }), [fronts])
-
   const contacts = useMemo(() => (tac?.ground ?? []).filter(c => c.side !== side), [tac, side])
   const ringGeo = useMemo(() => {
     const feats: { type: 'Feature'; properties: { kind: string; confidence: number }; geometry: { type: 'Polygon'; coordinates: number[][][] } }[] = []
@@ -71,14 +63,7 @@ export default function IntelLayers({ intel, side, on, picked, onPick }: {
 
   return (
     <>
-      {on.front && (
-        <Source id="dtc-front" type="geojson" data={frontGeo}>
-          <Layer id="dtc-front-line" type="line" paint={{
-            'line-color': ['match', ['get', 'kind'], 'blue', '#4a8fd4', 'red', '#cc4444', '#cccccc'] as never,
-            'line-width': ['match', ['get', 'kind'], 'mid', 2, 1.5] as never, 'line-opacity': 0.75, 'line-dasharray': [2, 2],
-          }} />
-        </Source>
-      )}
+      <FrontLine fronts={fronts ?? NO_FRONTS} visible={on.front} />
       <Source id="dtc-rings" type="geojson" data={ringGeo}>
         <Layer id="dtc-rings-fill" type="fill" filter={['==', ['get', 'kind'], 'ring']} paint={{ 'fill-color': '#f04747', 'fill-opacity': 0.07 }} />
         <Layer id="dtc-rings-line" type="line" filter={['==', ['get', 'kind'], 'ring']}
@@ -86,18 +71,6 @@ export default function IntelLayers({ intel, side, on, picked, onPick }: {
         <Layer id="dtc-error-line" type="line" filter={['==', ['get', 'kind'], 'error']}
           paint={{ 'line-color': '#ffb3b3', 'line-width': 1, 'line-dasharray': [1, 2], 'line-opacity': 0.6 }} />
       </Source>
-
-      {on.objective && (r?.map ?? []).filter(o => o.lat || o.lon).map(o => {
-        const p = objectivePick(o, side)
-        const s = o.primary ? 14 : 10
-        return (
-          <Marker key={p.key} latitude={o.lat} longitude={o.lon} onClick={click(p)}>
-            <div title={`${o.name}: ${p.detail}`} style={{ position: 'relative', width: s, height: s, borderRadius: '50%', background: OWNER(o.owner), opacity: 0.4 + (o.health / 100) * 0.6, border: '1px solid #000a', cursor: 'pointer', ...sel(p) }}>
-              <span style={{ ...label, color: OWNER(o.owner) }}>{o.name}</span>
-            </div>
-          </Marker>
-        )
-      })}
 
       {on.threat && (r?.threats ?? []).filter(t => t.lat || t.lon).map((t, i) => {
         const p = threatPick(t, i)

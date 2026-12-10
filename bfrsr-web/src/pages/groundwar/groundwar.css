@@ -5,7 +5,10 @@
    reserved for fighting. Fixed dark palette whatever the dashboard theme,
    because the ground under it is always imagery. */
 
-.gw-root {
+/* The palette, also carried by `.gw-marks`: a map elsewhere (the planner's
+   cartridge map) that draws these markers without the game screen. */
+.gw-root,
+.gw-marks {
   --gw-glass: rgba(9, 12, 9, 0.86);
   --gw-glass-solid: #0c0f0b;
   --gw-line: rgba(230, 225, 207, 0.13);
@@ -19,7 +22,8 @@
   --gw-warn: #e8c547;
   --gw-good: #8ec83f;
   --gw-bar-h: 196px;
-
+}
+.gw-root {
   position: relative;
   height: 100%;
   min-height: 420px;

@@ -53,3 +53,7 @@
   .dtc-main { padding: 12px; }
   .dtc-mapcol { height: 320px; }
 }
+/* The map: the tacmap's markers (bases, units, assets) stay under the
+   cartridge's own points, whichever was drawn last. */
+.dtc-map .maplibregl-marker { z-index: 2; }
+.dtc-map .maplibregl-marker:has(> .gw-mk) { z-index: 1; }

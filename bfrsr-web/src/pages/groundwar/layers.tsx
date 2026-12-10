@@ -15,6 +15,49 @@ function orderColor(f: GroundFormation, side: Side): string {
   return f.order === 'attack' ? ATTACK : f.order === 'withdraw' ? WITHDRAW : SIDE_BRIGHT[side]
 }
 
+/** The frontline: the white centre (no man's land) and the edge each side
+ *  dominates, as the engine draws them on the F10 map. Shared with the
+ *  planner's cartridge map. */
+function FrontLineImpl({ fronts, visible = true }: { fronts: Frontlines; visible?: boolean }): ReactElement {
+  const frontGeo: FeatureCollection = useMemo(() => ({
+    type: 'FeatureCollection',
+    features: (['blue', 'red', 'mid'] as const).flatMap((k) =>
+      (fronts[k] ?? []).filter((l) => l.length > 1).map((l): Feature => ({
+        type: 'Feature',
+        properties: { k },
+        geometry: { type: 'LineString', coordinates: line(l) },
+      })),
+    ),
+  }), [fronts])
+  return (
+    <Source id="gw-front" type="geojson" data={frontGeo}>
+      <Layer
+        id="gw-front-glow"
+        type="line"
+        layout={{ visibility: visible ? 'visible' : 'none' }}
+        paint={{
+          'line-width': ['match', ['get', 'k'], 'mid', 7, 4],
+          'line-color': ['match', ['get', 'k'], 'blue', SIDE_COLOR.Blue, 'red', SIDE_COLOR.Red, '#e6e1cf'],
+          'line-opacity': 0.12,
+          'line-blur': 3,
+        }}
+      />
+      <Layer
+        id="gw-front"
+        type="line"
+        layout={{ visibility: visible ? 'visible' : 'none' }}
+        paint={{
+          'line-width': ['match', ['get', 'k'], 'mid', 1.8, 1.1],
+          'line-color': ['match', ['get', 'k'], 'blue', SIDE_COLOR.Blue, 'red', SIDE_COLOR.Red, '#e6e1cf'],
+          'line-opacity': 0.6,
+          'line-dasharray': [3, 2],
+        }}
+      />
+    </Source>
+  )
+}
+export const FrontLine = memo(FrontLineImpl)
+
 interface Props {
   formations: GroundFormation[]
   fronts: Frontlines
@@ -24,17 +67,6 @@ interface Props {
 }
 
 function BattlefieldLayersImpl({ formations, fronts, selected, side, territory }: Props): ReactElement {
-  const frontGeo: FeatureCollection = useMemo(() => ({
-    type: 'FeatureCollection',
-    features: (['blue', 'red', 'mid'] as const).flatMap((k) =>
-      fronts[k].filter((l) => l.length > 1).map((l): Feature => ({
-        type: 'Feature',
-        properties: { k },
-        geometry: { type: 'LineString', coordinates: line(l) },
-      })),
-    ),
-  }), [fronts])
-
   const trailGeo: FeatureCollection = useMemo(() => ({
     type: 'FeatureCollection',
     features: formations
@@ -66,30 +98,7 @@ function BattlefieldLayersImpl({ formations, fronts, selected, side, territory }
 
   return (
     <>
-      <Source id="gw-front" type="geojson" data={frontGeo}>
-        <Layer
-          id="gw-front-glow"
-          type="line"
-          layout={{ visibility: territory ? 'visible' : 'none' }}
-          paint={{
-            'line-width': ['match', ['get', 'k'], 'mid', 7, 4],
-            'line-color': ['match', ['get', 'k'], 'blue', SIDE_COLOR.Blue, 'red', SIDE_COLOR.Red, '#e6e1cf'],
-            'line-opacity': 0.12,
-            'line-blur': 3,
-          }}
-        />
-        <Layer
-          id="gw-front"
-          type="line"
-          layout={{ visibility: territory ? 'visible' : 'none' }}
-          paint={{
-            'line-width': ['match', ['get', 'k'], 'mid', 1.8, 1.1],
-            'line-color': ['match', ['get', 'k'], 'blue', SIDE_COLOR.Blue, 'red', SIDE_COLOR.Red, '#e6e1cf'],
-            'line-opacity': 0.6,
-            'line-dasharray': [3, 2],
-          }}
-        />
-      </Source>
+      <FrontLine fronts={fronts} visible={territory} />
 
       <Source id="gw-trails" type="geojson" data={trailGeo} lineMetrics>
         {[-1, 1].map((s) => (
