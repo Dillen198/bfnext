@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Download, Plus, Save, Trash2 as Trash, X } from '@icons'
 import { api, type Briefing, type SituationReport } from '../api'
@@ -6,6 +6,7 @@ import Panel from '../components/Panel'
 import PlannerMap from './PlannerMap'
 import { fmtClock, fmtDuration, legs, parseClock, terrainAt } from './nav'
 import { combatFliteXml, download, safeName } from './exports'
+import { groundsM, M_TO_FT } from './elevation'
 import { routeCardPng } from './card'
 import DtcCard from './dtc/DtcCard'
 import { commsFromCard, type MissionData } from './dtc/mission'
@@ -111,6 +112,25 @@ export default function PlannerTab({ side, adminSide, report, briefing }: Props)
   const edit = (f: (p: Plan) => Plan) => setEd(e => ({ ...e, plan: f(e.plan), dirty: true }))
   const editWpt = (i: number, patch: Partial<PlanWaypoint>) =>
     edit(p => ({ ...p, waypoints: p.waypoints.map((w, j) => (j === i ? { ...w, ...patch } : w)) }))
+
+  // A waypoint put on the map (here, in the cartridge window or from the
+  // picture) starts at 0 ft; the ground there is looked up and written in.
+  // Each spot is asked for once, so a 0 the pilot types back in stays. Only
+  // while editing: opening a plan doesn't change it.
+  const groundTried = useRef(new Set<string>())
+  useEffect(() => {
+    if (readOnly || !ed.dirty) return
+    const spot = (w: PlanWaypoint) => `${w.lat.toFixed(6)},${w.lon.toFixed(6)}`
+    const todo = plan.waypoints.filter(w => w.elev_ft === 0 && !groundTried.current.has(spot(w)))
+    if (!todo.length) return
+    todo.forEach(w => groundTried.current.add(spot(w)))
+    void groundsM(todo).then(hs => {
+      const got = new Map<string, number>()
+      todo.forEach((w, i) => { const h = hs[i]; if (h != null && h > 0) got.set(spot(w), Math.round(h * M_TO_FT)) })
+      if (!got.size) return
+      edit(p => ({ ...p, waypoints: p.waypoints.map(w => (w.elev_ft === 0 && got.has(spot(w)) ? { ...w, elev_ft: got.get(spot(w))! } : w)) }))
+    })
+  }, [plan.waypoints, readOnly, ed.dirty])
 
   const addWpt = (lat: number, lon: number, name?: string) => {
     if (plan.waypoints.length >= MAX_WAYPOINTS) return
@@ -294,7 +314,7 @@ export default function PlannerTab({ side, adminSide, report, briefing }: Props)
           report={report}
           readOnly={readOnly}
           onAdd={addWpt}
-          onMove={(i, lat, lon) => editWpt(i, { lat, lon })}
+          onMove={(i, lat, lon) => editWpt(i, { lat, lon, elev_ft: 0 })}
           onSelect={setSel}
         />
         <div style={{
@@ -387,7 +407,7 @@ export default function PlannerTab({ side, adminSide, report, briefing }: Props)
               <thead>
                 <tr>
                   <th style={th}>#</th><th style={th}>NAME</th><th style={th} title="Planned altitude, feet MSL">ALT</th>
-                  <th style={th} title="Steerpoint elevation for the jet, feet MSL. Use the ground elevation for a target.">ELEV</th>
+                  <th style={th} title="Steerpoint elevation for the jet, feet MSL: the ground there, looked up when the point is placed or moved. Check it for a target.">ELEV</th>
                   <th style={th} title="Target point">TGT</th><th style={th}>CRS°M</th><th style={th}>NM</th>
                   <th style={th}>{start != null ? 'ETA' : 'ETE'}</th><th style={th} />
                 </tr>

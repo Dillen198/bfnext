@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, Pencil, Search, X } from '@icons'
-import { AnnotationIndex, applyOverrides, toPointer, withOverride, type Json, type Overrides, type Seg } from '../model'
-import { DCS_MAPS, offsetOnGrid, terrainAt, terrainNamed, toDcsXY, type DcsTerrain } from '../nav'
+import { AnnotationIndex, applyOverrides, getAt, toPointer, withOverride, type Json, type JsonObject, type Overrides, type Seg } from '../model'
+import { DCS_MAPS, fromDcsXY, offsetOnGrid, terrainAt, terrainNamed, toDcsXY, type DcsTerrain } from '../nav'
+import { groundsM } from '../elevation'
 import { shareString } from '../dcsdtc'
 import { download, ExportError, safeName } from '../exports'
 import { dcsdtcTarget, loadModel, type Target } from '../targets'
@@ -17,6 +18,7 @@ import DtcMap from './DtcMap'
 import OffsetsEditor from './OffsetsEditor'
 import MissionPanel from './MissionPanel'
 import { missionFills, type MissionData, type MissionFill } from './mission'
+import { groundSlots, groundValue } from './ground'
 import { useTacPicture } from '../../pages/groundwar/commandFeed'
 import './dtc.css'
 
@@ -85,7 +87,8 @@ export default function DtcWorkspace({ plan, targets, target, onTarget, readOnly
       const prev = plan.waypoints[plan.waypoints.length - 1]
       onWaypoints([...plan.waypoints, { name: '', lat, lon, alt_ft: prev?.alt_ft ?? 20000, elev_ft: 0, target: false, note: '' }])
     },
-    move: (i: number, lat: number, lon: number) => onWaypoints(plan.waypoints.map((w, j) => (j === i ? { ...w, lat, lon } : w))),
+    // Moved: the ground there is looked up again.
+    move: (i: number, lat: number, lon: number) => onWaypoints(plan.waypoints.map((w, j) => (j === i ? { ...w, lat, lon, elev_ft: 0 } : w))),
     remove: (i: number) => onWaypoints(plan.waypoints.filter((_, j) => j !== i)),
   } : null
   const points: PointOption[] = useMemo(() => !map ? [] : plan.waypoints.map((w, i) => {
@@ -101,6 +104,39 @@ export default function DtcWorkspace({ plan, targets, target, onTarget, readOnly
     const value = applyOverrides(model.defaults, ov)
     return { idx, switches, hidden, value }
   }, [model, target, ov])
+
+  // Points put on the cartridge's pages (from the map, the picture or the
+  // mission) get the ground's height in their elevation field. Each spot is
+  // asked for once, so a 0 the pilot types back in stays.
+  const latest = useRef({ key: target.key, ov, defaults: model?.defaults, value: derived?.value, map, onSystems })
+  useEffect(() => { latest.current = { key: target.key, ov, defaults: model?.defaults, value: derived?.value, map, onSystems } })
+  const groundTried = useRef(new Set<string>())
+  useEffect(() => {
+    const grid = latest.current.map
+    if (readOnly || !derived || !grid) return
+    const key = target.key
+    const todo = groundSlots(derived.value, derived.idx).filter(s => {
+      const k = `${key}${toPointer(s.segs)}@${s.x},${s.y}`
+      if (groundTried.current.has(k)) return false
+      groundTried.current.add(k)
+      return true
+    })
+    if (!todo.length) return
+    void groundsM(todo.map(s => (s.lat != null && s.lon != null ? { lat: s.lat, lon: s.lon } : fromDcsXY(s.x, s.y, grid.terrain)))).then(hs => {
+      const now = latest.current
+      if (now.key !== key || !now.defaults || !now.value) return
+      let next = now.ov
+      todo.forEach((s, i) => {
+        const h = hs[i]
+        if (h == null || h <= 0) return
+        // Only where the point is still there and still at 0.
+        const pt = getAt(now.value!, s.segs.slice(0, -1)) as JsonObject | undefined
+        if (!pt || pt.x !== s.x || pt.y !== s.y || getAt(now.value!, s.segs) !== 0) return
+        next = withOverride(now.defaults!, next, s.segs, groundValue(s, h))
+      })
+      if (next !== now.ov) now.onSystems(key, next)
+    })
+  }, [derived, readOnly, target.key, map?.terrain.name])
 
   // What the exported file would say: the source of truth for "will load".
   const preview = useMemo(() => {
