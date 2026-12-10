@@ -966,6 +966,21 @@ Formations and platoons stopped less than a mile into a Move (Discord, 3 Dec). R
 | 33.7 | Combined Arms takeover | Move a platoon, then drive it 3+ km off its route in CA | `[MOVE] ... off its route: someone else is driving it`; the engine stops re-routing it | |
 | 33.8 | Convoys and long roads | Watch dcs.log over a session | Fewer `CREATING PATH MAKES TOO LONG` (supply convoys are unchanged and may still log it) | |
 
+## 34. ATO Flight Callsigns
+
+Briefing → ATO tab. A sortie puts up to four pilots in a flight ("Viper 1") for a time window; while it is open (from 30 min before to 60 min after) the voice GCI calls each member by their position ("Viper 1-2") instead of their pilot name. bfdb stamps the callsign on the engine's `query-gci` picture, so it works the same with GCI in a `bfdb --worker`. See `bfdb/src/ato.rs`. The API and the matching are unit-tested; everything on the radio needs DCS + SRS + whisper.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 34.1 | Make a flight | As a blue pilot, ATO → New: callsign "viper", flight 1, window now to +2 h, add a friend by name | Saves as "Viper 1"; you are 1-1, the friend 1-2; the friend sees it on their ATO tab with "YOU: Viper 1-2" and "The AWACS calls you Viper 1-2" | |
+| 34.2 | Red can't see it | Open the ATO tab as a red pilot | Viper 1 isn't listed | |
+| 34.3 | Owner only | As the friend, change the task and save; then Delete | Refused ("only the pilot who made this sortie..."); Leave works and takes them out | |
+| 34.4 | One flight at a time | Put the same pilot in a second sortie whose window overlaps | Refused: "<name> is already in Viper 1 at that time" | |
+| 34.5 | GCI addresses the flight | Both fly in the window with GCI auto calls on; let a contact show up | Calls open "Viper 1 2, Magic, ..." (not the pilot name); a pilot not in a sortie is still called by name | |
+| 34.6 | GCI knows who's calling | From an external SRS client (no unit id) with an SRS name that doesn't match: "Magic, Viper one two, bogey dope" | Answer is for 1-2's position, addressed "Viper 1 2"; "Magic, Viper one, picture" is answered for the lead | |
+| 34.7 | Recogniser | Check bfdb's log for `gci[Blue] heard` lines while calling "Viper one two" | Whisper writes "Viper" (the ATO callsigns are in its vocabulary prompt), not a near-miss word | |
+| 34.8 | Window closes | Stay airborne past the window's end + 60 min | Calls go back to the pilot name | |
+
 ---
 
 ## Sign-off Table
@@ -1020,3 +1035,4 @@ Formations and platoons stopped less than a mile into a Move (Discord, 3 Dec). R
 | 31. Troops in Vehicles | | | | |
 | 32. Campaign ATC | | | | |
 | 33. Ground Moves in Legs | | | | |
+| 34. ATO Flight Callsigns | | | | |

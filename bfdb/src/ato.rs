@@ -1,0 +1,669 @@
+//! The ATO: sorties that put pilots into a flight with a flight callsign.
+//!
+//! A pilot builds a sortie on the dashboard's ATO tab -- "Viper 1", a task, a
+//! time window and up to four pilots in positions 1-1 to 1-4 -- and while the
+//! window is open the voice GCI addresses each member by that callsign
+//! ("Viper 1-2, Magic, ...") instead of their pilot name, and knows who is
+//! calling when they say it.
+//!
+//! The link to the GCI is [`annotate_gci`]: bfdb stamps each flight in the
+//! engine's `query-gci` picture with its `ato_callsign` ([`stamp`]) where the
+//! GCI's engine calls come through -- `EngineHost::rpc_str` for the
+//! in-process GCI and the worker hub for a `bfdb --worker` -- so the worker
+//! needs no database and the engine no change.
+//!
+//! Stored like flight plans (`crate::flightplans`): JSON in a plain sled
+//! tree keyed `<instance>\0<id>`, so the sortie can gain fields without
+//! making older rows unreadable. Sorties are short-lived: a row is dropped a
+//! day after its window closes.
+
+use anyhow::{bail, Result};
+use chrono::{DateTime, Duration, Utc};
+use dcso3::net::Ucid;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use uuid::Uuid;
+use yats::{Db, RawTree as Tree};
+
+/// A DCS flight is at most four aircraft.
+pub(crate) const MAX_MEMBERS: usize = 4;
+/// Longest window one sortie may hold a callsign for.
+pub(crate) const MAX_WINDOW_HOURS: i64 = 12;
+/// How far ahead a sortie may be planned.
+pub(crate) const MAX_LEAD_DAYS: i64 = 7;
+/// The callsign is live from this long before the window opens (start-up and
+/// taxi) ...
+pub(crate) const GRACE_BEFORE_MIN: i64 = 30;
+/// ... until this long after it closes (a late recovery).
+pub(crate) const GRACE_AFTER_MIN: i64 = 60;
+/// A row outlives its window by this much, then goes.
+pub(crate) const KEEP_AFTER_HOURS: i64 = 24;
+pub(crate) const MAX_PER_AUTHOR: usize = 10;
+pub(crate) const MAX_PER_SIDE: usize = 100;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub(crate) struct Member {
+    pub(crate) ucid: String,
+    /// The pilot's name when added, for the dashboard. bfdb fills it in from
+    /// its own records; what the browser sends is ignored.
+    #[serde(default)]
+    pub(crate) name: String,
+    /// 1 to 4: "Viper 1-2" is position 2.
+    pub(crate) position: u8,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub(crate) struct Sortie {
+    /// The flight's callsign word, "Viper".
+    pub(crate) callsign: String,
+    /// The flight number: "Viper 1".
+    pub(crate) number: u8,
+    /// "CAP north", "SEAD Kutaisi" -- free text.
+    #[serde(default)]
+    pub(crate) task: String,
+    pub(crate) start: DateTime<Utc>,
+    pub(crate) end: DateTime<Utc>,
+    /// One of the side's flight plans (`crate::flightplans`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) plan_id: Option<Uuid>,
+    #[serde(default)]
+    pub(crate) notes: String,
+    pub(crate) members: Vec<Member>,
+}
+
+impl Sortie {
+    /// "Viper 1".
+    pub(crate) fn flight(&self) -> String {
+        format!("{} {}", self.callsign, self.number)
+    }
+
+    /// "Viper 1-2" for position 2.
+    pub(crate) fn member_callsign(&self, position: u8) -> String {
+        format!("{} {}-{}", self.callsign, self.number, position)
+    }
+
+    fn overlaps(&self, o: &Sortie) -> bool {
+        self.start < o.end && o.start < self.end
+    }
+
+    /// Is the callsign live at `now`, grace included?
+    fn live_at(&self, now: DateTime<Utc>) -> bool {
+        now >= self.start - Duration::minutes(GRACE_BEFORE_MIN)
+            && now <= self.end + Duration::minutes(GRACE_AFTER_MIN)
+    }
+
+    /// How far `now` is outside the window proper; 0 inside it.
+    fn distance(&self, now: DateTime<Utc>) -> Duration {
+        if now < self.start {
+            self.start - now
+        } else if now > self.end {
+            now - self.end
+        } else {
+            Duration::zero()
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct Stored {
+    pub(crate) id: Uuid,
+    /// "Blue" or "Red", fixed when the sortie is made.
+    pub(crate) side: String,
+    /// The creator's session discord id: who may edit or delete it.
+    pub(crate) by: String,
+    pub(crate) by_name: String,
+    pub(crate) created: DateTime<Utc>,
+    pub(crate) updated: DateTime<Utc>,
+    pub(crate) sortie: Sortie,
+}
+
+fn clean(s: &str, max: usize, what: &str) -> Result<String> {
+    let s = s.trim();
+    if s.chars().count() > max {
+        bail!("{what} is limited to {max} characters")
+    }
+    if s.chars().any(|c| c.is_control() && c != '\n') {
+        bail!("{what} has control characters in it")
+    }
+    Ok(s.to_string())
+}
+
+/// "viper" -> "Viper". Letters only: the controller reads it aloud and the
+/// recogniser has to find it in what a pilot says.
+pub(crate) fn callsign_word(s: &str) -> Result<String> {
+    let s = s.trim();
+    let n = s.chars().count();
+    if !(3..=16).contains(&n) || !s.chars().all(|c| c.is_ascii_alphabetic()) {
+        bail!("a flight callsign is one word of 3 to 16 letters, like Viper")
+    }
+    if crate::squadrons::offensive(s) {
+        bail!("that callsign isn't allowed, pick another")
+    }
+    let lower = s.to_ascii_lowercase();
+    let mut c = lower.chars();
+    Ok(c.next()
+        .map(|f| f.to_ascii_uppercase().to_string() + c.as_str())
+        .unwrap_or_default())
+}
+
+/// Check and normalise a sortie from the browser. `now` bounds the window.
+/// Member names are left for the caller to fill from bfdb's own records.
+pub(crate) fn validate(s: Sortie, now: DateTime<Utc>) -> Result<Sortie> {
+    let callsign = callsign_word(&s.callsign)?;
+    if !(1..=9).contains(&s.number) {
+        bail!("the flight number is 1 to 9")
+    }
+    if s.end <= s.start {
+        bail!("the window has to end after it starts")
+    }
+    if s.end - s.start > Duration::hours(MAX_WINDOW_HOURS) {
+        bail!("a sortie holds its callsign for at most {MAX_WINDOW_HOURS} hours")
+    }
+    if s.end <= now {
+        bail!("that window is already over")
+    }
+    if s.start > now + Duration::days(MAX_LEAD_DAYS) {
+        bail!("a sortie can be planned at most {MAX_LEAD_DAYS} days ahead")
+    }
+    if s.members.is_empty() || s.members.len() > MAX_MEMBERS {
+        bail!("a flight has 1 to {MAX_MEMBERS} pilots")
+    }
+    let mut members = Vec::with_capacity(s.members.len());
+    for m in s.members {
+        if !(1..=MAX_MEMBERS as u8).contains(&m.position) {
+            bail!("positions are 1 to {MAX_MEMBERS}")
+        }
+        let ucid: Ucid =
+            m.ucid.trim().parse().map_err(|_| anyhow::anyhow!("unknown pilot"))?;
+        let ucid = ucid.to_string();
+        if members.iter().any(|o: &Member| o.position == m.position) {
+            bail!("two pilots are in position {}", m.position)
+        }
+        if members.iter().any(|o: &Member| o.ucid == ucid) {
+            bail!("a pilot is in the flight twice")
+        }
+        members.push(Member {
+            ucid,
+            name: clean(&m.name, 40, "a pilot name")?,
+            position: m.position,
+        });
+    }
+    members.sort_by_key(|m| m.position);
+    Ok(Sortie {
+        callsign,
+        number: s.number,
+        task: clean(&s.task, 40, "the task")?,
+        start: s.start,
+        end: s.end,
+        plan_id: s.plan_id,
+        notes: clean(&s.notes, 500, "the notes")?,
+        members,
+    })
+}
+
+/// Why `s` can't sit beside the sorties already in `others` (the same
+/// instance, any side): a pilot already flying in one at that time, or the
+/// same callsign twice on one side at once.
+pub(crate) fn conflict(s: &Stored, others: &[Stored]) -> Option<String> {
+    for o in others.iter().filter(|o| o.id != s.id && o.sortie.overlaps(&s.sortie)) {
+        if o.side == s.side
+            && o.sortie.number == s.sortie.number
+            && o.sortie.callsign.eq_ignore_ascii_case(&s.sortie.callsign)
+        {
+            return Some(format!("{} is already flying at that time", o.sortie.flight()));
+        }
+        if let Some(m) = s
+            .sortie
+            .members
+            .iter()
+            .find(|m| o.sortie.members.iter().any(|x| x.ucid == m.ucid))
+        {
+            let who = if m.name.is_empty() { "a pilot" } else { m.name.as_str() };
+            return Some(format!(
+                "{who} is already in {} at that time",
+                o.sortie.flight()
+            ));
+        }
+    }
+    None
+}
+
+/// Each pilot's live callsign on `side` at `now`, by ucid. A pilot is in one
+/// sortie at a time, but the grace either side of two back-to-back windows
+/// can overlap; the sortie whose window is nearer `now` wins.
+pub(crate) fn live_callsigns(
+    all: &[Stored],
+    side: &str,
+    now: DateTime<Utc>,
+) -> HashMap<Ucid, String> {
+    let mut best: HashMap<Ucid, (Duration, String)> = HashMap::new();
+    for s in all.iter().filter(|s| s.side == side && s.sortie.live_at(now)) {
+        let d = s.sortie.distance(now);
+        for m in &s.sortie.members {
+            let Ok(u) = m.ucid.parse::<Ucid>() else { continue };
+            let cs = s.sortie.member_callsign(m.position);
+            match best.get(&u) {
+                Some((bd, _)) if *bd <= d => {}
+                _ => {
+                    best.insert(u, (d, cs));
+                }
+            }
+        }
+    }
+    best.into_iter().map(|(u, (_, cs))| (u, cs)).collect()
+}
+
+/// Stamp `ato_callsign` on each flight in a `query-gci` picture whose pilot
+/// is in a live sortie on `side` ("blue"/"red"). Anything that doesn't parse
+/// goes back untouched: the GCI must never lose its picture over the ATO.
+pub(crate) fn annotate_picture(json: String, live: &HashMap<Ucid, String>) -> String {
+    if live.is_empty() {
+        return json;
+    }
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&json) else { return json };
+    let Some(flights) = v.get_mut("flights").and_then(|f| f.as_array_mut()) else {
+        return json;
+    };
+    let mut any = false;
+    for f in flights {
+        let Some(u) =
+            f.get("ucid").and_then(|u| u.as_str()).and_then(|u| u.parse::<Ucid>().ok())
+        else {
+            continue;
+        };
+        if let (Some(cs), Some(o)) = (live.get(&u), f.as_object_mut()) {
+            o.insert("ato_callsign".into(), serde_json::Value::String(cs.clone()));
+            any = true;
+        }
+    }
+    if !any {
+        return json;
+    }
+    serde_json::to_string(&v).unwrap_or(json)
+}
+
+/// [`annotate_picture`] with this instance's sorties, read now.
+pub(crate) fn annotate_gci(
+    store: &Ato,
+    instance: &str,
+    side: &str,
+    json: String,
+) -> String {
+    let side = match side {
+        "red" | "Red" => "Red",
+        _ => "Blue",
+    };
+    match store.list(instance, Some(side)) {
+        Ok(all) => annotate_picture(json, &live_callsigns(&all, side, Utc::now())),
+        Err(e) => {
+            log::warn!("ato: reading sorties for the GCI picture: {e:#}");
+            json
+        }
+    }
+}
+
+/// The side a `query-gci` call asks for, when this is one: what [`stamp`]
+/// needs. Taken before the call, since the call consumes its arguments.
+pub(crate) fn gci_side(
+    proc_name: &str,
+    args: &[(&str, netidx::publisher::Value)],
+) -> Option<String> {
+    if proc_name != "query-gci" {
+        return None;
+    }
+    args.iter().find(|(k, _)| *k == "side").and_then(|(_, v)| match v {
+        netidx::publisher::Value::String(s) => Some(s.to_string()),
+        _ => None,
+    })
+}
+
+/// Stamp a `query-gci` reply with the ATO's callsigns (`side` from
+/// [`gci_side`]); any other reply goes back as it came. Called where the GCI
+/// reaches the engine -- `EngineHost::rpc_str` in bfdb and the worker hub --
+/// and not inside `call_engine_rpc_str`, whose future every dashboard
+/// handler carries.
+pub(crate) fn stamp(
+    db: &crate::db::StatsDb,
+    instance: &str,
+    side: Option<String>,
+    reply: String,
+) -> String {
+    match side {
+        Some(side) => annotate_gci(db.ato(), instance, &side, reply),
+        None => reply,
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct Ato {
+    sorties: Tree,
+}
+
+fn key(instance: &str, id: &Uuid) -> Vec<u8> {
+    let mut k = instance.as_bytes().to_vec();
+    k.push(0);
+    k.extend_from_slice(id.as_bytes());
+    k
+}
+
+impl Ato {
+    pub(crate) fn new(db: &Db) -> Result<Self> {
+        Ok(Self { sorties: db.open_tree("ato_sorties")? })
+    }
+
+    /// Every sortie on `instance`, or only `side`'s, by window start. A row
+    /// this build cannot read is skipped rather than failing the list.
+    pub(crate) fn list(&self, instance: &str, side: Option<&str>) -> Result<Vec<Stored>> {
+        let mut prefix = instance.as_bytes().to_vec();
+        prefix.push(0);
+        let mut out = Vec::new();
+        for r in self.sorties.scan_prefix(&prefix) {
+            let (_, v) = r?;
+            let Ok(s) = serde_json::from_slice::<Stored>(&v) else { continue };
+            if side.is_none_or(|x| s.side == x) {
+                out.push(s);
+            }
+        }
+        out.sort_by_key(|s| (s.sortie.start, s.sortie.number));
+        Ok(out)
+    }
+
+    pub(crate) fn get(&self, instance: &str, id: &Uuid) -> Result<Option<Stored>> {
+        match self.sorties.get(key(instance, id))? {
+            Some(v) => Ok(Some(serde_json::from_slice(&v)?)),
+            None => Ok(None),
+        }
+    }
+
+    pub(crate) fn put(&self, instance: &str, s: &Stored) -> Result<()> {
+        self.sorties.insert(key(instance, &s.id), serde_json::to_vec(s)?)?;
+        Ok(())
+    }
+
+    pub(crate) fn delete(&self, instance: &str, id: &Uuid) -> Result<()> {
+        self.sorties.remove(key(instance, id))?;
+        Ok(())
+    }
+
+    /// Drop sorties whose window closed more than a day before `now`.
+    pub(crate) fn prune(&self, instance: &str, now: DateTime<Utc>) -> Result<usize> {
+        let old: Vec<_> = self
+            .list(instance, None)?
+            .into_iter()
+            .filter(|s| s.sortie.end + Duration::hours(KEEP_AFTER_HOURS) < now)
+            .collect();
+        for s in &old {
+            self.delete(instance, &s.id)?;
+        }
+        Ok(old.len())
+    }
+
+    /// Refuse a new sortie past the per-author or per-side cap (open ones).
+    pub(crate) fn check_quota(
+        &self,
+        instance: &str,
+        side: &str,
+        by: &str,
+        now: DateTime<Utc>,
+    ) -> Result<()> {
+        let open: Vec<_> = self
+            .list(instance, Some(side))?
+            .into_iter()
+            .filter(|s| s.sortie.end > now)
+            .collect();
+        if open.len() >= MAX_PER_SIDE {
+            bail!("your coalition has {MAX_PER_SIDE} sorties planned; let some finish first")
+        }
+        if open.iter().filter(|s| s.by == by).count() >= MAX_PER_AUTHOR {
+            bail!("you have {MAX_PER_AUTHOR} sorties planned; delete some first")
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const A: &str = "0123456789abcdef0123456789abcdef";
+    const B: &str = "fedcba9876543210fedcba9876543210";
+    const C: &str = "00112233445566778899aabbccddeeff";
+
+    fn t(h: i64) -> DateTime<Utc> {
+        DateTime::from_timestamp(1_800_000_000, 0).unwrap() + Duration::hours(h)
+    }
+
+    fn member(ucid: &str, position: u8) -> Member {
+        Member { ucid: ucid.into(), name: format!("pilot{position}"), position }
+    }
+
+    fn sortie() -> Sortie {
+        Sortie {
+            callsign: " viper ".into(),
+            number: 1,
+            task: " CAP north ".into(),
+            start: t(1),
+            end: t(3),
+            plan_id: None,
+            notes: String::new(),
+            members: vec![member(B, 2), member(A, 1)],
+        }
+    }
+
+    fn stored(side: &str, s: Sortie) -> Stored {
+        Stored {
+            id: Uuid::new_v4(),
+            side: side.into(),
+            by: "1".into(),
+            by_name: "lead".into(),
+            created: t(0),
+            updated: t(0),
+            sortie: validate(s, t(0)).unwrap(),
+        }
+    }
+
+    #[test]
+    fn validate_normalises() {
+        let s = validate(sortie(), t(0)).unwrap();
+        assert_eq!(s.callsign, "Viper");
+        assert_eq!(s.task, "CAP north");
+        assert_eq!(s.members[0].position, 1);
+        assert_eq!(s.members[0].ucid, A);
+        assert_eq!(s.flight(), "Viper 1");
+        assert_eq!(s.member_callsign(2), "Viper 1-2");
+        // a ucid in capitals is the same pilot
+        let mut up = sortie();
+        up.members[0].ucid = B.to_uppercase();
+        assert_eq!(validate(up, t(0)).unwrap().members[1].ucid, B);
+    }
+
+    #[test]
+    fn validate_rejects_bad_input() {
+        let bad = |f: fn(&mut Sortie)| {
+            let mut s = sortie();
+            f(&mut s);
+            validate(s, t(0)).is_err()
+        };
+        assert!(bad(|s| s.callsign = "Vi".into()));
+        assert!(bad(|s| s.callsign = "Viper1".into()));
+        assert!(bad(|s| s.callsign = "Big Dog".into()));
+        assert!(bad(|s| s.callsign = "a".repeat(17)));
+        assert!(bad(|s| s.number = 0));
+        assert!(bad(|s| s.number = 10));
+        assert!(bad(|s| s.end = s.start));
+        assert!(bad(|s| s.end = s.start + Duration::hours(MAX_WINDOW_HOURS + 1)));
+        assert!(bad(|s| {
+            s.start = t(-5);
+            s.end = t(-1);
+        }));
+        assert!(bad(|s| {
+            s.start = t(24 * 8);
+            s.end = t(24 * 8 + 1);
+        }));
+        assert!(bad(|s| s.members.clear()));
+        assert!(bad(|s| s.members[1].position = 2));
+        assert!(bad(|s| s.members[1].ucid = B.into()));
+        assert!(bad(|s| s.members[0].position = 5));
+        assert!(bad(|s| s.members[0].ucid = "not a ucid".into()));
+        assert!(bad(|s| {
+            s.members = (1..=5).map(|p| member(&format!("{p:032x}"), p)).collect()
+        }));
+        assert!(bad(|s| s.task = "x".repeat(41)));
+        assert!(bad(|s| s.notes = "\u{7}".into()));
+    }
+
+    #[test]
+    fn conflicts() {
+        let viper = stored("Blue", sortie());
+        // the same pilot in another flight at an overlapping time
+        let mut s = sortie();
+        s.callsign = "Colt".into();
+        s.members = vec![member(A, 1)];
+        let colt = stored("Blue", s.clone());
+        assert!(conflict(&colt, std::slice::from_ref(&viper))
+            .unwrap()
+            .contains("Viper 1"));
+        // ... but not once the first window has closed
+        s.start = t(3);
+        s.end = t(5);
+        let later = stored("Blue", s);
+        assert!(conflict(&later, std::slice::from_ref(&viper)).is_none());
+        // the same callsign twice on one side
+        let mut s = sortie();
+        s.members = vec![member(C, 1)];
+        let twin = stored("Blue", s.clone());
+        assert!(conflict(&twin, std::slice::from_ref(&viper))
+            .unwrap()
+            .contains("already flying"));
+        // the other side may use it
+        assert!(conflict(&stored("Red", s), std::slice::from_ref(&viper)).is_none());
+        // a sortie never conflicts with itself (an edit)
+        assert!(conflict(&viper, std::slice::from_ref(&viper)).is_none());
+    }
+
+    #[test]
+    fn live_callsigns_follow_the_window() {
+        let viper = stored("Blue", sortie());
+        let all = vec![viper];
+        let a: Ucid = A.parse().unwrap();
+        let b: Ucid = B.parse().unwrap();
+        // before the grace: nothing
+        assert!(live_callsigns(&all, "Blue", t(0)).is_empty());
+        // in the start-up grace
+        let at = t(1) - Duration::minutes(GRACE_BEFORE_MIN - 1);
+        assert_eq!(live_callsigns(&all, "Blue", at)[&b], "Viper 1-2");
+        let live = live_callsigns(&all, "Blue", t(2));
+        assert_eq!(live[&a], "Viper 1-1");
+        assert_eq!(live[&b], "Viper 1-2");
+        // the other side's picture never gets it
+        assert!(live_callsigns(&all, "Red", t(2)).is_empty());
+        // a late recovery keeps it; after that it's gone
+        assert_eq!(live_callsigns(&all, "Blue", t(3) + Duration::minutes(59)).len(), 2);
+        assert!(live_callsigns(&all, "Blue", t(3) + Duration::minutes(61)).is_empty());
+    }
+
+    #[test]
+    fn back_to_back_sorties_pick_the_nearer_window() {
+        let first = stored("Blue", sortie());
+        let mut s = sortie();
+        s.callsign = "Colt".into();
+        s.start = t(3);
+        s.end = t(5);
+        let second = stored("Blue", s);
+        let all = vec![first, second];
+        let a: Ucid = A.parse().unwrap();
+        // 20 minutes before the switch: still Viper; 20 after: Colt
+        assert_eq!(
+            live_callsigns(&all, "Blue", t(3) - Duration::minutes(20))[&a],
+            "Viper 1-1"
+        );
+        assert_eq!(
+            live_callsigns(&all, "Blue", t(3) + Duration::minutes(20))[&a],
+            "Colt 1-1"
+        );
+    }
+
+    #[test]
+    fn annotate_stamps_only_known_pilots() {
+        let picture = serde_json::json!({
+            "side": "blue",
+            "flights": [
+                { "ucid": A, "callsign": "Enfield11", "contacts": [] },
+                { "ucid": C, "callsign": "Colt11", "contacts": [] },
+            ],
+            "anything_else": 7,
+        })
+        .to_string();
+        let mut live = HashMap::new();
+        live.insert(A.parse::<Ucid>().unwrap(), "Viper 1-1".to_string());
+        let out: serde_json::Value =
+            serde_json::from_str(&annotate_picture(picture.clone(), &live)).unwrap();
+        assert_eq!(out["flights"][0]["ato_callsign"], "Viper 1-1");
+        assert!(out["flights"][1].get("ato_callsign").is_none());
+        assert_eq!(out["anything_else"], 7);
+        // what can't be read goes back as it came
+        assert_eq!(annotate_picture("not json".into(), &live), "not json");
+        // and with no sorties nothing is touched
+        assert_eq!(annotate_picture(picture.clone(), &HashMap::new()), picture);
+        // the stamped flight is still a GCI flight
+        let stamped = annotate_picture(
+            serde_json::json!({ "flights": [{
+                "ucid": A, "callsign": "Enfield11", "lat": 0.0, "lon": 0.0,
+                "alt_m": 0, "heading": 0, "speed_ms": 0, "contacts": []
+            }] })
+            .to_string(),
+            &live,
+        );
+        let v: serde_json::Value = serde_json::from_str(&stamped).unwrap();
+        let f: bfprotocols::gci::GciFlight =
+            serde_json::from_value(v["flights"][0].clone()).unwrap();
+        assert_eq!(f.ato_callsign.as_deref(), Some("Viper 1-1"));
+    }
+
+    #[test]
+    fn only_gci_pictures_are_stamped() {
+        use netidx::publisher::Value;
+        let side = vec![("side", Value::from("red"))];
+        assert_eq!(gci_side("query-gci", &side).as_deref(), Some("red"));
+        assert_eq!(gci_side("query-atc", &side), None);
+        assert_eq!(gci_side("query-gci", &[]), None);
+    }
+
+    #[test]
+    fn store_is_per_instance_and_prunes() {
+        let db = yats::Db::temporary_sled().unwrap();
+        let ato = Ato::new(&db).unwrap();
+        let a = stored("Blue", sortie());
+        let b = stored("Red", sortie());
+        ato.put("main", &a).unwrap();
+        ato.put("main", &b).unwrap();
+        ato.put("other", &stored("Blue", sortie())).unwrap();
+        assert_eq!(ato.list("main", None).unwrap().len(), 2);
+        assert_eq!(ato.list("main", Some("Blue")).unwrap()[0].id, a.id);
+        assert!(ato.get("other", &b.id).unwrap().is_none());
+        assert!(ato.check_quota("main", "Blue", "1", t(0)).is_ok());
+        assert_eq!(ato.prune("main", t(3 + KEEP_AFTER_HOURS - 1)).unwrap(), 0);
+        assert_eq!(ato.prune("main", t(3 + KEEP_AFTER_HOURS + 1)).unwrap(), 2);
+        assert!(ato.list("main", None).unwrap().is_empty());
+        assert_eq!(ato.list("other", None).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn annotate_gci_reads_the_store() {
+        let db = yats::Db::temporary_sled().unwrap();
+        let ato = Ato::new(&db).unwrap();
+        let now = Utc::now();
+        let mut s = sortie();
+        s.start = now - Duration::hours(1);
+        s.end = now + Duration::hours(1);
+        let st = Stored { sortie: validate(s, now).unwrap(), ..stored("Blue", sortie()) };
+        ato.put("main", &st).unwrap();
+        let pic = serde_json::json!({ "flights": [{ "ucid": B }] }).to_string();
+        let out: serde_json::Value =
+            serde_json::from_str(&annotate_gci(&ato, "main", "blue", pic.clone()))
+                .unwrap();
+        assert_eq!(out["flights"][0]["ato_callsign"], "Viper 1-2");
+        assert_eq!(annotate_gci(&ato, "main", "red", pic.clone()), pic);
+        assert_eq!(annotate_gci(&ato, "other", "blue", pic.clone()), pic);
+    }
+}

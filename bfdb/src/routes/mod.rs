@@ -2,6 +2,7 @@
 //! them together in the order they are matched.
 
 pub(crate) mod admin;
+pub(crate) mod ato;
 pub(crate) mod auth;
 pub(crate) mod campaign;
 pub(crate) mod campaign_atc;

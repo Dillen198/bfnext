@@ -80,7 +80,9 @@ impl EngineHost {
     ) -> Result<String, Error> {
         match &self.via {
             Via::Local { db, inst } => {
-                crate::call_engine_rpc_str(db, inst, proc_name, args).await
+                let ato = crate::ato::gci_side(proc_name, &args);
+                let s = crate::call_engine_rpc_str(db, inst, proc_name, args).await?;
+                Ok(crate::ato::stamp(db, &inst.id, ato, s))
             }
             Via::Remote(link) => {
                 let args = string_args(args)?;

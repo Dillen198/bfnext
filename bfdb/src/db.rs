@@ -1121,6 +1121,8 @@ pub(crate) struct StatsDbInner {
     squadrons: crate::squadrons::Squadrons,
     /// The Planner's coalition-shared routes (`crate::flightplans`).
     flight_plans: crate::flightplans::FlightPlans,
+    /// Sorties with flight callsigns for the voice GCI (`crate::ato`).
+    ato: crate::ato::Ato,
     seq: Tree<(Scenario, RoundId), DateTime<Utc>>,
     round: Tree<(Scenario, RoundId), Round>,
     /// Pre-`session_v2` records (bincode `Cfg`). Moved over at startup where
@@ -1975,6 +1977,7 @@ impl StatsDb {
             progress: crate::progression::Progression::new(&db)?,
             squadrons: crate::squadrons::Squadrons::new(&db)?,
             flight_plans: crate::flightplans::FlightPlans::new(&db)?,
+            ato: crate::ato::Ato::new(&db)?,
             seq: Tree::open(&db, "seq")?,
             round: Tree::open(&db, "round")?,
             session: Tree::open(&db, "session")?,
@@ -3356,6 +3359,10 @@ impl StatsDb {
 
     pub(crate) fn flight_plans(&self) -> &crate::flightplans::FlightPlans {
         &self.flight_plans
+    }
+
+    pub(crate) fn ato(&self) -> &crate::ato::Ato {
+        &self.ato
     }
 
     /// The pilot card PNG (`crate::pilot_card`).

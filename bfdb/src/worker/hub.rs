@@ -342,9 +342,12 @@ impl Hub {
                 Err(_) => Err(RemoteErr::new(0, format!("{proc_name} timed out"))),
             }
         } else {
+            let ato = crate::ato::gci_side(proc_name, &args);
             crate::call_engine_rpc_str(&self.db, &st, proc_name, args)
                 .await
-                .map(serde_json::Value::String)
+                .map(|s| {
+                    serde_json::Value::String(crate::ato::stamp(&self.db, inst, ato, s))
+                })
                 .map_err(|e| RemoteErr::from_anyhow(&e.0))
         }
     }

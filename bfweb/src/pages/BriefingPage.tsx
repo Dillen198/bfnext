@@ -8,6 +8,7 @@ import KneeboardTab, { buildPdf } from './KneeboardTab'
 import { mockBriefing, mockSituation } from './briefingMocks'
 import SituationTab from './SituationTab'
 import PlannerTab from '../planner/PlannerTab'
+import AtoTab from '../ato/AtoTab'
 import {
   Briefing as BriefingIcon,
   Download,
@@ -15,7 +16,7 @@ import {
 } from '@icons'
 
 type Side = 'Blue' | 'Red'
-type Tab = 'situation' | 'kneeboard' | 'planner'
+type Tab = 'situation' | 'kneeboard' | 'planner' | 'ato'
 
 const MOCK = import.meta.env.DEV && new URLSearchParams(location.search).has('mock')
 
@@ -101,6 +102,8 @@ export default function BriefingPage() {
               : 'live situation'
             : tab === 'planner'
               ? 'plan a route, share it with your side, load it with DCS-DTC or a DCS cartridge'
+              : tab === 'ato'
+                ? 'put your flight together under one callsign; the AWACS calls you by it'
               : briefing
                 ? `${briefing.navaids.length} navaids · ${briefing.radios.length} stations · ${briefing.threats.length} threat types`
                 : 'kneeboard data'
@@ -111,6 +114,7 @@ export default function BriefingPage() {
               {tabBtn('situation', 'Situation', critical > 0 ? `${critical}!` : undefined)}
               {tabBtn('kneeboard', 'Kneeboard')}
               {tabBtn('planner', 'Planner')}
+              {tabBtn('ato', 'ATO')}
             </div>
             {canSwitch ? (
               <div style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 4, overflow: 'hidden' }}>
@@ -185,6 +189,8 @@ export default function BriefingPage() {
         )}
 
         {tab === 'planner' && <PlannerTab side={side} adminSide={canSwitch} report={situation} briefing={briefing} />}
+
+        {tab === 'ato' && <AtoTab side={side} adminSide={canSwitch} />}
       </div>
     </div>
   )

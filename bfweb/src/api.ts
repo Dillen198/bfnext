@@ -4,6 +4,7 @@ import {
   wsUrl as sharedWsUrl, type AuthUser,
 } from '@shared/web/api'
 import type { Plan, StoredPlan } from './planner/types'
+import type { AtoList, Sortie, StoredSortie } from './ato/model'
 import { createSnapshotSource, fetchWithSnapshot } from '@shared/web/snapshot'
 
 // ── API/WS base URLs ────────────────────────────────────────────────
@@ -2659,6 +2660,19 @@ export const api = {
       post<StoredPlan>(side ? `/plans?side=${side}` : '/plans', body),
     del: (id: string, side?: 'Blue' | 'Red') =>
       post<{ ok: boolean }>(side ? `/plans/delete?side=${side}` : '/plans/delete', { id }),
+  },
+  // The ATO: sorties with flight callsigns the voice GCI uses. Same coalition
+  // lock as `plans`.
+  ato: {
+    list: (side?: 'Blue' | 'Red') => get<AtoList>(side ? `/ato?side=${side}` : '/ato'),
+    /** Create (no `id`) or change a sortie the caller made. */
+    save: (body: { id?: string; sortie: Sortie }, side?: 'Blue' | 'Red') =>
+      post<StoredSortie>(side ? `/ato?side=${side}` : '/ato', body),
+    del: (id: string, side?: 'Blue' | 'Red') =>
+      post<{ ok: boolean }>(side ? `/ato/delete?side=${side}` : '/ato/delete', { id }),
+    /** Take yourself out of a sortie. */
+    leave: (id: string, side?: 'Blue' | 'Red') =>
+      post<{ ok: boolean }>(side ? `/ato/leave?side=${side}` : '/ato/leave', { id }),
   },
   // Coalition-locked like `situation`; orders are checked again by the engine
   // against the side the caller's own pilot is on.

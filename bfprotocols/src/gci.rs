@@ -234,6 +234,11 @@ pub struct GciFlight {
     /// engines and when the flight's lock is clean.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub buddy_spike: Option<GciBuddySpike>,
+    /// The flight callsign this pilot holds in a live ATO sortie ("Viper 1-2").
+    /// The engine never sets it: bfdb stamps it on the picture on the way to
+    /// the GCI (`bfdb::ato`). When set, the controller calls the pilot by it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ato_callsign: Option<String>,
 }
 
 /// A friendly aircraft this flight has locked up (or shot at). Position is

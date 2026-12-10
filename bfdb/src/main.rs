@@ -54,6 +54,7 @@ struct SiteAssets;
 
 mod admin;
 mod atc;
+mod ato;
 mod botlink;
 mod cockpit_dash;
 mod cockpit_wiki;
@@ -3260,6 +3261,10 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
 
     let campaign_atc_routes =
         routes::campaign_atc::routes(db.clone(), bot_link_cfg.clone());
+    // Built in its own function: every filter built here is a local of this
+    // one big function, and in a debug build its frame is already most of a
+    // test thread's stack.
+    let ato_routes = routes::ato::routes(db.clone(), bot_link_cfg.clone());
 
     let origin_policy = websec::OriginPolicy::new(
         cors_origins
@@ -3317,6 +3322,8 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         // The campaign's military ATC (/api/atc...), each coalition its own:
         // boxed, and ahead of the SPA catch-all.
         .or(campaign_atc_routes)
+        // The ATO tab (/api/ato...): GETs and POSTs, boxed, ahead of the SPA.
+        .or(ato_routes)
         // Squadrons and GCI transmit: POSTs as well as GETs, so outside the
         // `warp::get()` group below. Inside it every POST was refused with a
         // 405 -- founding, joining, leaving or kicking from a squadron, and

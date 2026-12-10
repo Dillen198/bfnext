@@ -219,6 +219,7 @@ async fn api_gets_are_answered_by_their_route_not_the_spa() {
         "/api/cockpit/context",
         "/api/cockpit/aar",
         "/api/replay/status",
+        "/api/ato",
     ] {
         let r = h.get(path, None).await;
         assert!(!is_html(&r), "{path} was answered by the SPA ({})", r.status());
@@ -1524,4 +1525,196 @@ async fn campaign_atc_is_locked_to_the_callers_coalition() {
     }
     let heard = heard.expect("the blue feed");
     assert!(heard.contains("\"on\":\"blue:tower\""), "{heard}");
+}
+
+/// The ATO (`routes::ato`): sorties are locked to the caller's coalition,
+/// only their maker changes them, a pilot is in one flight at a time, and a
+/// member can always take themselves out.
+#[tokio::test(flavor = "multi_thread")]
+async fn ato_sorties_are_per_coalition_and_owned() {
+    use bfprotocols::stats::Stat;
+    let snowflake = || (Uuid::new_v4().as_u128() % 1_000_000_000_000_000_000).to_string();
+    let (lead_id, wing_id, red_id) = (snowflake(), snowflake(), snowflake());
+    let lead: dcso3::net::Ucid = "0123456789abcdef0123456789abca01".parse().unwrap();
+    let wing: dcso3::net::Ucid = "0123456789abcdef0123456789abca02".parse().unwrap();
+    let red: dcso3::net::Ucid = "0123456789abcdef0123456789abca03".parse().unwrap();
+    let bot = link_bot(
+        [
+            (lead_id.clone(), lead.to_string()),
+            (wing_id.clone(), wing.to_string()),
+            (red_id.clone(), red.to_string()),
+        ]
+        .into_iter()
+        .collect(),
+    )
+    .await;
+    let h = harness_with(serde_json::json!({ "instances": [{ "id": "ato" }] }), |rc| {
+        rc.bot_link_cfg = Arc::new(Some(BotLinkConfig {
+            base_url: bot,
+            api_key: "rest".into(),
+            ops_key: "opskey".into(),
+        }));
+    });
+    let reg = |name: &str, id, side| Stat::Register {
+        name: name.into(),
+        id,
+        side,
+        initial_points: 0,
+    };
+    h.db.ingest_test_stats(
+        "ato",
+        vec![
+            Stat::NewRound { sortie: "campaign".into() },
+            reg("Lead", lead, dcso3::coalition::Side::Blue),
+            reg("Wing", wing, dcso3::coalition::Side::Blue),
+            reg("Red Pilot", red, dcso3::coalition::Side::Red),
+        ],
+    );
+    let pilot = |discord_id: &str| {
+        let id = Uuid::new_v4();
+        h.db.create_session(
+            id,
+            SessionData {
+                discord_id: discord_id.to_string(),
+                username: "pilot".into(),
+                avatar: None,
+                is_admin: false,
+                expires: chrono::Utc::now() + chrono::Duration::hours(1),
+                roles: 0,
+            },
+        )
+        .unwrap();
+        format!("session={id}")
+    };
+    let (lead_s, wing_s, red_s) = (pilot(&lead_id), pilot(&wing_id), pilot(&red_id));
+    let now = chrono::Utc::now();
+    let body = |id: Option<&str>, callsign: &str, members: serde_json::Value| {
+        serde_json::json!({
+            "id": id,
+            "sortie": {
+                "callsign": callsign, "number": 1, "task": "CAP",
+                "start": now - chrono::Duration::minutes(10),
+                "end": now + chrono::Duration::hours(2),
+                "notes": "", "members": members,
+            }
+        })
+        .to_string()
+    };
+    let flight = serde_json::json!([
+        { "ucid": lead.to_string(), "name": "ignored", "position": 1 },
+        { "ucid": wing.to_string(), "name": "", "position": 2 },
+    ]);
+
+    // nobody, and a pilot with no side, get nothing
+    assert_eq!(h.get("/api/ato", None).await.status(), 401);
+    assert_eq!(h.get("/api/ato", Some(&h.session(false))).await.status(), 403);
+
+    // the lead makes Viper 1; bfdb names the pilots from its own records
+    let r = h
+        .post_json(
+            "/api/ato",
+            Some(&lead_s),
+            Some(DASH),
+            &body(None, "viper", flight.clone()),
+        )
+        .await;
+    assert_eq!(r.status(), 200, "{:?}", r.body());
+    let v = body_json(r);
+    let id = v["id"].as_str().unwrap().to_string();
+    assert_eq!(v["side"], "Blue");
+    assert_eq!(v["sortie"]["callsign"], "Viper");
+    assert_eq!(v["sortie"]["members"][0]["name"], "Lead");
+    assert_eq!(v["position"], 1);
+
+    // the wingman sees it and what the AWACS calls them
+    let v = body_json(h.get("/api/ato", Some(&wing_s)).await);
+    assert_eq!(v["callsign"], "Viper 1-2");
+    assert_eq!(v["sorties"][0]["mine"], false);
+    assert_eq!(v["sorties"][0]["position"], 2);
+    // red doesn't
+    let v = body_json(h.get("/api/ato", Some(&red_s)).await);
+    assert_eq!(v["sorties"], serde_json::json!([]));
+    assert!(v["callsign"].is_null());
+
+    // only the maker changes it
+    let r = h
+        .post_json(
+            "/api/ato",
+            Some(&wing_s),
+            Some(DASH),
+            &body(Some(&id), "Colt", flight.clone()),
+        )
+        .await;
+    assert_eq!(r.status(), 403);
+    let r = h
+        .post_json(
+            "/api/ato/delete",
+            Some(&wing_s),
+            Some(DASH),
+            &format!(r#"{{"id":"{id}"}}"#),
+        )
+        .await;
+    assert_eq!(r.status(), 403);
+    // and the other side can't even find it
+    let r = h
+        .post_json(
+            "/api/ato/delete",
+            Some(&red_s),
+            Some(DASH),
+            &format!(r#"{{"id":"{id}"}}"#),
+        )
+        .await;
+    assert_eq!(r.status(), 404);
+
+    // a pilot already flying can't be put in a second flight at the same time
+    let r = h
+        .post_json(
+            "/api/ato",
+            Some(&wing_s),
+            Some(DASH),
+            &body(
+                None,
+                "Colt",
+                serde_json::json!([{ "ucid": lead.to_string(), "position": 1 }]),
+            ),
+        )
+        .await;
+    assert_eq!(r.status(), 400);
+    // nor can a pilot who has never flown here be added
+    let r = h.post_json(
+        "/api/ato",
+        Some(&wing_s),
+        Some(DASH),
+        &body(None, "Colt", serde_json::json!([{ "ucid": "ffffffffffffffffffffffffffffffff", "position": 1 }])),
+    )
+    .await;
+    assert_eq!(r.status(), 400);
+
+    // the wingman leaves; the lead flies on alone
+    let r = h
+        .post_json(
+            "/api/ato/leave",
+            Some(&wing_s),
+            Some(DASH),
+            &format!(r#"{{"id":"{id}"}}"#),
+        )
+        .await;
+    assert_eq!(r.status(), 200);
+    let v = body_json(h.get("/api/ato", Some(&wing_s)).await);
+    assert!(v["callsign"].is_null());
+    assert_eq!(v["sorties"][0]["sortie"]["members"].as_array().unwrap().len(), 1);
+    // and the maker deletes it
+    let r = h
+        .post_json(
+            "/api/ato/delete",
+            Some(&lead_s),
+            Some(DASH),
+            &format!(r#"{{"id":"{id}"}}"#),
+        )
+        .await;
+    assert_eq!(r.status(), 200);
+    assert_eq!(
+        body_json(h.get("/api/ato", Some(&lead_s)).await)["sorties"],
+        serde_json::json!([])
+    );
 }

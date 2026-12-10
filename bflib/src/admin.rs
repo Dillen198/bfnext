@@ -2653,6 +2653,7 @@ pub(crate) fn query_gci(
                 dcso3::Vector2::new(inst.position.p.x, inst.position.p.z),
             ),
             buddy_spike,
+            ato_callsign: None,
         });
     }
 

@@ -417,12 +417,7 @@ pub(crate) async fn run(
     // Prime the recogniser with the names it will actually hear. The controller
     // callsigns are the wake words — getting those decoded is most of the job.
     if let Some(s) = stt.as_ref() {
-        s.set_vocabulary(&[
-            cfg.blue_controller_callsign.clone(),
-            cfg.red_controller_callsign.clone(),
-            cfg.bullseye_name(Side::Blue).to_string(),
-            cfg.bullseye_name(Side::Red).to_string(),
-        ]);
+        s.set_vocabulary(&base_vocabulary(&cfg));
     }
     let (rx_for_srs, rx_recv) = if stt.is_some() {
         let (t, r) = tokio::sync::mpsc::unbounded_channel::<srs::Transmission>();
@@ -995,13 +990,7 @@ fn decide(
     // does not dump a backlog of stale contacts; just say nothing.
     let quiet = !flight.auto;
     let controller = cfg.controller(side);
-    // Address the flight by pilot name (falling back to flight callsign) — most
-    // players don't set a DCS flight callsign.
-    let who: &str = if !flight.player_name.is_empty() {
-        &flight.player_name
-    } else {
-        &flight.callsign
-    };
+    let who = address(flight);
     let rc = RCtx {
         units: flight.units.unwrap_or_else(|| cfg.default_units()),
         refm: flight.reference.unwrap_or_else(|| cfg.default_reference()),
@@ -1833,6 +1822,17 @@ fn picture_call(callsign: &str, rc: &RCtx) -> String {
     s
 }
 
+/// What the controller calls a flight: its ATO flight callsign ("Viper 1-2")
+/// while the pilot holds one, else the pilot's name -- most players don't set
+/// a DCS flight callsign -- and failing that the DCS callsign.
+fn address(f: &GciFlight) -> &str {
+    match f.ato_callsign.as_deref().map(str::trim) {
+        Some(cs) if !cs.is_empty() => cs,
+        _ if !f.player_name.is_empty() => &f.player_name,
+        _ => &f.callsign,
+    }
+}
+
 /// "Enfield11" → "Enfield 1 1"; "Springfield21" → "Springfield 2 1".
 /// Also cleans up a raw player name used as the fallback callsign: strips
 /// bracketed clan tags and punctuation so TTS doesn't read "open bracket dot
@@ -1877,7 +1877,8 @@ fn spoken_callsign(cs: &str) -> String {
             prev_digit = false;
         }
     }
-    out
+    // "Viper 1-2" came in with a space after a digit: keep one.
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Bearing/heading as spoken digits: 340 → "three four zero".
@@ -2302,7 +2303,16 @@ async fn stt_worker(
     commit_tx: tokio::sync::mpsc::UnboundedSender<(Side, String)>,
     mut rx: tokio::sync::mpsc::UnboundedReceiver<srs::Transmission>,
 ) {
+    let mut vocab = base_vocabulary(&cfg);
     while let Some(mut tr) = rx.recv().await {
+        // The ATO's flight callsigns come and go with their windows: keep the
+        // recogniser primed with the ones flying now.
+        let mut now = base_vocabulary(&cfg);
+        now.extend(ato_vocabulary(&cache));
+        if now != vocab {
+            stt.set_vocabulary(&now);
+            vocab = now;
+        }
         let (side, side_str) =
             if tr.coalition == 1 { (Side::Red, "red") } else { (Side::Blue, "blue") };
         let wake = cfg.controller(side).to_lowercase();
@@ -2343,14 +2353,7 @@ async fn stt_worker(
                 // — silence leaves the player wondering whether the whole
                 // system is broken.
                 let ctrl = cfg.controller(side);
-                let who = flight.map(|f| {
-                    if f.player_name.is_empty() {
-                        f.callsign.as_str()
-                    } else {
-                        f.player_name.as_str()
-                    }
-                });
-                let answer = match who {
+                let answer = match flight.map(address) {
                     Some(w) => format!("{}, {ctrl}, say again", spoken_callsign(w)),
                     None => format!("station calling {ctrl}, say again"),
                 };
@@ -2388,14 +2391,7 @@ async fn stt_worker(
             .unwrap_or_else(|| {
                 let ctrl = cfg.controller(side);
                 match flight {
-                    Some(f) => {
-                        let w = if f.player_name.is_empty() {
-                            &f.callsign
-                        } else {
-                            &f.player_name
-                        };
-                        format!("{}, {ctrl}, unable", spoken_callsign(w))
-                    }
+                    Some(f) => format!("{}, {ctrl}, unable", spoken_callsign(address(f))),
                     None => format!(
                         "station calling {ctrl}, no radar contact, say your position"
                     ),
@@ -2409,6 +2405,33 @@ async fn stt_worker(
             text: answer,
         });
     }
+}
+
+/// The names the recogniser should expect whatever is flying: the controller
+/// callsigns are the wake words -- getting those decoded is most of the job.
+fn base_vocabulary(cfg: &GciConfig) -> Vec<String> {
+    vec![
+        cfg.blue_controller_callsign.clone(),
+        cfg.red_controller_callsign.clone(),
+        cfg.bullseye_name(Side::Blue).to_string(),
+        cfg.bullseye_name(Side::Red).to_string(),
+    ]
+}
+
+/// The callsign words of the ATO flights in the latest pictures ("Viper"),
+/// once each, in order.
+fn ato_vocabulary(cache: &PictureCache) -> Vec<String> {
+    let Ok(c) = cache.read() else { return vec![] };
+    let mut words: Vec<String> = c
+        .values()
+        .flat_map(|p| p.flights.iter())
+        .filter_map(|f| f.ato_callsign.as_deref())
+        .filter_map(|cs| cs.split_whitespace().next())
+        .map(str::to_string)
+        .collect();
+    words.sort();
+    words.dedup();
+    words
 }
 
 /// Tie an inbound transmission to a flight.
@@ -2431,61 +2454,86 @@ fn match_flight<'a>(
         return Some(f);
     }
     // "Magic, Colt one one, bogey dope" — the caller said who they are.
-    p.flights.iter().find(|f| spoken_callsign_in(heard, f))
+    // "Viper one two" names one pilot of an ATO flight ...
+    let tokens = heard_tokens(heard);
+    if let Some(f) = p
+        .flights
+        .iter()
+        .find(|f| f.ato_callsign.as_deref().is_some_and(|cs| callsign_heard(&tokens, cs)))
+    {
+        return Some(f);
+    }
+    if let Some(f) = p.flights.iter().find(|f| spoken_callsign_in(heard, f)) {
+        return Some(f);
+    }
+    // ... and "Viper one" alone is the flight, so its lead speaking -- but
+    // not "Viper one two" when 1-2 isn't up: that is somebody else.
+    p.flights.iter().find(|f| {
+        f.ato_callsign.as_deref().and_then(|cs| cs.strip_suffix("-1")).is_some_and(
+            |flight| {
+                callsign_heard(&tokens, flight)
+                    && !(2..=4).any(|n| callsign_heard(&tokens, &format!("{flight}-{n}")))
+            },
+        )
+    })
+}
+
+fn heard_tokens(heard: &str) -> Vec<String> {
+    heard
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_lowercase())
+        .collect()
 }
 
 /// Did the transmission contain this flight's callsign, spoken the way a pilot
 /// says it? "Colt11" is read "Colt one one", so compare against the digits
 /// written out as words as well as as digits.
 fn spoken_callsign_in(heard: &str, f: &GciFlight) -> bool {
-    let tokens: Vec<String> = heard
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_lowercase())
-        .collect();
+    let tokens = heard_tokens(heard);
+    [&f.callsign, &f.player_name].into_iter().any(|src| callsign_heard(&tokens, src))
+}
+
+/// Is `src` ("Colt11", "Viper 1-2") in the words heard?
+fn callsign_heard(tokens: &[String], src: &str) -> bool {
     if tokens.is_empty() {
         return false;
     }
-    for src in [&f.callsign, &f.player_name] {
-        // Split "Colt11" / "Enfield 1-1" into a name and its digits.
-        let name: String = src
-            .chars()
-            .take_while(|c| !c.is_ascii_digit())
-            .filter(|c| c.is_alphanumeric())
-            .collect::<String>()
-            .to_lowercase();
-        if name.chars().count() < 3 {
-            continue;
-        }
-        let digits: Vec<char> = src.chars().filter(|c| c.is_ascii_digit()).collect();
-        let Some(at) = tokens.iter().position(|t| t == &name) else {
-            continue;
-        };
-        if digits.is_empty() {
-            return true;
-        }
-        // Digits may follow as words ("one one"), as a run ("eleven" is not
-        // used on the radio), or glued to the name token.
-        let rest: String = tokens[at + 1..].join(" ");
-        // We *speak* ICAO ("tree", "fife", "niner") but players say the
-        // ordinary words, and whisper writes down what they said — so accept
-        // either spelling when matching a callsign we heard.
-        let say = |f: fn(u32) -> &'static str| -> String {
-            digits
-                .iter()
-                .filter_map(|d| d.to_digit(10))
-                .map(f)
-                .collect::<Vec<_>>()
-                .join(" ")
-        };
-        let plain: String = digits.iter().collect();
-        if rest.starts_with(&say(digit_word))
-            || rest.starts_with(&say(digit_word_plain))
-            || rest.starts_with(&plain)
-            || tokens[at].ends_with(&plain)
-        {
-            return true;
-        }
+    // Split "Colt11" / "Enfield 1-1" into a name and its digits.
+    let name: String = src
+        .chars()
+        .take_while(|c| !c.is_ascii_digit())
+        .filter(|c| c.is_alphanumeric())
+        .collect::<String>()
+        .to_lowercase();
+    if name.chars().count() < 3 {
+        return false;
+    }
+    let digits: Vec<char> = src.chars().filter(|c| c.is_ascii_digit()).collect();
+    let Some(at) = tokens.iter().position(|t| t == &name) else {
+        return false;
+    };
+    if digits.is_empty() {
+        return true;
+    }
+    // Digits may follow as words ("one one"), as a run ("eleven" is not
+    // used on the radio), or glued to the name token.
+    let rest: String = tokens[at + 1..].join(" ");
+    // We *speak* ICAO ("tree", "fife", "niner") but players say the
+    // ordinary words, and whisper writes down what they said — so accept
+    // either spelling when matching a callsign we heard.
+    let say = |f: fn(u32) -> &'static str| -> String {
+        digits.iter().filter_map(|d| d.to_digit(10)).map(f).collect::<Vec<_>>().join(" ")
+    };
+    let plain: String = digits.iter().collect();
+    if rest.starts_with(&say(digit_word))
+        || rest.starts_with(&say(digit_word_plain))
+        || rest.starts_with(&plain)
+        // "viper 1 2": whisper wrote the digits apart
+        || rest.replace(' ', "").starts_with(&plain)
+        || tokens[at].ends_with(&plain)
+    {
+        return true;
     }
     false
 }
@@ -2534,13 +2582,7 @@ fn build_answer(
     picture: Option<&GciControlPicture>,
 ) -> Option<String> {
     let ctrl = cfg.controller(side);
-    let who = flight.map(|f| {
-        if f.player_name.is_empty() {
-            f.callsign.as_str()
-        } else {
-            f.player_name.as_str()
-        }
-    });
+    let who = flight.map(address);
     let addr = |w: Option<&str>| match w {
         Some(w) => format!("{}, {ctrl}", spoken_callsign(w)),
         None => format!("station calling {ctrl}, {ctrl}"),
@@ -2703,5 +2745,93 @@ mod tests {
         assert!(a.contains("contact Sentry Control 299.0 for your recovery"), "{a}");
         let a = super::build_answer(&cfg, Side::Red, &Request::Rtb, None, None).unwrap();
         assert!(a.contains("contact Bastion Control 298.0"), "{a}");
+    }
+
+    fn flight(
+        ucid: &str,
+        name: &str,
+        callsign: &str,
+        ato: Option<&str>,
+    ) -> super::GciFlight {
+        let mut f: super::GciFlight = serde_json::from_value(serde_json::json!({
+            "ucid": ucid, "callsign": callsign, "player_name": name,
+            "lat": 0.0, "lon": 0.0, "alt_m": 0, "heading": 0, "speed_ms": 0,
+            "contacts": [],
+        }))
+        .unwrap();
+        f.ato_callsign = ato.map(str::to_string);
+        f
+    }
+
+    fn heard(name: &str) -> crate::voice::srs::Transmission {
+        crate::voice::srs::Transmission {
+            coalition: 2,
+            name: name.into(),
+            unit_id: None,
+            freq_hz: 251e6,
+            label: String::new(),
+            pcm: vec![],
+        }
+    }
+
+    #[test]
+    fn an_ato_callsign_is_what_the_controller_says() {
+        use super::{address, spoken_callsign};
+        // no sortie: as before, the pilot's name, then the DCS callsign
+        assert_eq!(address(&flight("a", "KillerDog", "Enfield11", None)), "KillerDog");
+        assert_eq!(address(&flight("a", "", "Enfield11", None)), "Enfield11");
+        assert_eq!(
+            address(&flight("a", "KillerDog", "Enfield11", Some(" "))),
+            "KillerDog"
+        );
+        // in a sortie: the flight callsign, read digit by digit
+        let f = flight("a", "KillerDog", "Enfield11", Some("Viper 1-2"));
+        assert_eq!(address(&f), "Viper 1-2");
+        assert_eq!(spoken_callsign(address(&f)), "Viper 1 2");
+        // and the reply to a request uses it
+        let cfg: GciConfig =
+            serde_json::from_str(include_str!("../../gci.sample.json")).unwrap();
+        let a = super::build_answer(
+            &cfg,
+            dcso3::coalition::Side::Blue,
+            &crate::voice::stt::Request::RadioCheck,
+            Some(&f),
+            None,
+        )
+        .unwrap();
+        assert!(a.starts_with("Viper 1 2, "), "{a}");
+    }
+
+    #[test]
+    fn the_caller_is_found_by_their_ato_callsign() {
+        let mut p: bfprotocols::gci::GciControlPicture = serde_json::from_value(
+            serde_json::json!({ "side": dcso3::coalition::Side::Blue, "time": chrono::Utc::now() }),
+        )
+        .unwrap();
+        p.flights = vec![
+            flight("lead", "Alpha", "Enfield11", Some("Viper 1-1")),
+            flight("two", "Bravo", "Enfield12", Some("Viper 1-2")),
+            flight("solo", "Charlie", "Colt11", None),
+        ];
+        let who = |p: &bfprotocols::gci::GciControlPicture, said: &str| {
+            super::match_flight(&heard("SRS Client"), said, Some(p))
+                .map(|f| f.ucid.clone())
+        };
+        assert_eq!(who(&p, "magic viper one two bogey dope").as_deref(), Some("two"));
+        assert_eq!(who(&p, "magic, viper 1-2, picture").as_deref(), Some("two"));
+        assert_eq!(who(&p, "magic viper one one picture").as_deref(), Some("lead"));
+        // the flight's own callsign is its lead speaking for it
+        assert_eq!(who(&p, "magic viper one picture").as_deref(), Some("lead"));
+        // the DCS callsign still works for a pilot with no sortie
+        assert_eq!(who(&p, "magic colt one one picture").as_deref(), Some("solo"));
+        // a member who isn't up is not taken for the lead
+        p.flights.retain(|f| f.ucid != "two");
+        assert_eq!(who(&p, "magic viper one two bogey dope"), None);
+        // the SRS name still comes first
+        assert_eq!(
+            super::match_flight(&heard("Charlie"), "magic viper one one", Some(&p))
+                .map(|f| f.ucid.as_str()),
+            Some("solo")
+        );
     }
 }
