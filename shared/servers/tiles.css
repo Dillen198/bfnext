@@ -1,0 +1,94 @@
+/* Server tiles (the site's and the wiki's): each one a small piece of its
+   server's page, in that page's colours and type whatever the app's theme. */
+
+.tiles { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .tiles { grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); } }
+
+.tile {
+  position: relative; display: flex; flex-direction: column; min-width: 0;
+  text-decoration: none; color: var(--t-ink); background: var(--t-bg);
+  border: 1px solid var(--t-line); overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.tile:hover { transform: translateY(-3px); border-color: var(--t-accent); box-shadow: 0 14px 34px -18px var(--t-accent); }
+.tile:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .tile, .tile:hover { transition: none; transform: none; } }
+
+.tile-art { display: block; width: 100%; height: 132px; flex-shrink: 0; position: relative; }
+.tile-body { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 18px; flex: 1; }
+.tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tile-label { font-family: var(--t-mono); font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--t-muted); }
+.tile-title { margin: 6px 0 0; font-family: var(--t-display); font-size: 2rem; line-height: 0.95; color: var(--t-ink); text-wrap: balance; }
+.tile-era { font-family: var(--t-mono); font-size: 0.7rem; letter-spacing: 0.06em; color: var(--t-accent); }
+.tile-summary { margin: 6px 0 0; font-family: var(--t-body); font-size: 0.9rem; line-height: 1.55; color: var(--t-muted); flex: 1; }
+.tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--t-line); }
+.tile-meta { font-family: var(--t-mono); font-size: 0.68rem; letter-spacing: 0.06em; color: var(--t-muted); min-width: 0; }
+.tile-cta { display: inline-flex; align-items: center; gap: 6px; font-family: var(--t-display); font-size: 1rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--t-accent); white-space: nowrap; }
+.tile .status { --accent: var(--t-accent); --accent-border: color-mix(in srgb, var(--t-accent) 40%, transparent); --accent-glow: color-mix(in srgb, var(--t-accent) 12%, transparent); --text-dim: var(--t-muted); --border-light: var(--t-line); }
+
+/* ── desert: the modern war's battlefield ── */
+.tile-desert {
+  --t-bg: #17130d; --t-ink: #e3d2ad; --t-muted: #b09d7b; --t-line: #3a2f22; --t-accent: #e07a3f;
+  --t-display: 'Oswald', 'Bebas Neue', sans-serif; --t-body: 'Barlow', system-ui, sans-serif; --t-mono: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --red: #d9493b; --yellow: #e0b04a;
+}
+.tile-desert .tile-title { font-weight: 700; text-transform: uppercase; letter-spacing: 0.01em; font-size: 2.2rem; }
+.tile-desert .tile-label, .tile-desert .tile-era, .tile-desert .tile-meta { font-weight: 600; letter-spacing: 0.12em; }
+.tile-desert .tile-art {
+  background:
+    linear-gradient(180deg, transparent 40%, #17130d 100%),
+    radial-gradient(ellipse at 75% 30%, rgba(224,122,63,0.35), transparent 60%),
+    url(/media/hero.jpg) center 40% / cover no-repeat;
+}
+.ta-tape {
+  position: absolute; left: 16px; bottom: 14px; padding: 2px 10px; transform: rotate(-2deg);
+  font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase;
+  color: #1a0d05; background: #c8642f; clip-path: polygon(2% 0, 98% 4%, 100% 50%, 97% 100%, 1% 96%, 0 52%);
+}
+
+/* ── staff: 1985 staff paper ── */
+.tile-staff {
+  --t-bg: #ece2c6; --t-ink: #2a251c; --t-muted: #625844; --t-line: #cbb98e; --t-accent: #a3271f;
+  --t-display: 'Stardos Stencil', 'Bebas Neue', sans-serif; --t-body: 'Courier Prime', 'Courier New', monospace; --t-mono: 'Courier Prime', 'Courier New', monospace;
+  --red: #a3271f; --yellow: #8a6a10;
+  background-image: radial-gradient(rgba(90,70,30,0.10) 1px, transparent 1px); background-size: 5px 5px;
+}
+.tile-staff .tile-title { font-weight: 700; text-transform: uppercase; }
+/* The page's situation map in miniature: the front across Georgia, with
+   the file's SECRET stamp on it. */
+.tile-staff .tile-art {
+  overflow: hidden; border-bottom: 1px dashed #b9a573;
+  --cm-land: #e8dcb8; --cm-sea: #c9d4cc; --cm-ink: #4a4234; --cm-blue: #1f4f9a; --cm-red: #a3271f; --cm-paper: #efe6cd;
+  --cm-hold-opacity: 0.28; --cm-hold-blue: #2a6bd6; --cm-hold-red: #c8392e;
+}
+.ta-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ta-map-land { fill: var(--cm-land); }
+.ta-map-lbl { font-family: 'Courier Prime', 'Courier New', monospace; font-size: 9.5px; font-weight: 700; fill: #2a251c; paint-order: stroke; stroke: #e8dcb8; stroke-width: 3px; stroke-linejoin: round; }
+.ta-map-sea { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-style: italic; font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; fill: #5b6f66; }
+.ta-stamp {
+  position: absolute; right: 14px; top: 12px;
+  font-family: 'Stardos Stencil', sans-serif; font-weight: 700; font-size: 1.35rem; letter-spacing: 0.18em; text-transform: uppercase;
+  color: #a3271f; border: 2.5px solid #a3271f; padding: 0 10px; transform: rotate(-7deg); opacity: 0.85; mix-blend-mode: multiply;
+}
+.ta-file {
+  position: absolute; left: 0; top: 0; padding: 2px 12px 3px; background: #d2bf8c; border: 1px solid #b9a573; border-top: none; border-left: none;
+  font-family: 'Courier Prime', monospace; font-size: 0.64rem; color: #4a4234; letter-spacing: 0.08em; text-transform: uppercase;
+}
+
+/* ── chart: the range's aeronautical chart ── */
+.tile-chart {
+  --t-bg: #f4f2ea; --t-ink: #13212c; --t-muted: #566673; --t-line: #cfd6d8; --t-accent: #0f6f91;
+  --t-display: 'Big Shoulders Stencil', 'Bebas Neue', sans-serif; --t-body: 'Archivo', system-ui, sans-serif; --t-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --red: #c8322a; --yellow: #a07400;
+}
+.tile-chart .tile-title { font-weight: 800; text-transform: uppercase; }
+.tile-chart .tile-art { background: #cfe3ea; border-bottom: 1px solid #9fc0cc; }
+.ta-ring { fill: none; stroke: #1aa3b8; stroke-width: 1.2; stroke-dasharray: 3 2; }
+/* The Marianas: land in chart buff, a shallow-water tint round the coast. */
+.ta-grid line { stroke: #9fc0cc; stroke-width: 0.5; }
+.ta-reef { fill: #e6f1f4; stroke: #e6f1f4; stroke-width: 6; stroke-linejoin: round; }
+.ta-land { fill: #efe6c8; stroke: #8a7a4e; stroke-width: 0.7; stroke-linejoin: round; }
+.ta-lbl { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 7px; font-weight: 600; fill: #13212c; letter-spacing: 0.14em; text-transform: uppercase; }
+.ta-air circle, .ta-air line { fill: none; stroke: #a0307a; stroke-width: 0.9; }
+.ta-sua { fill: rgba(160,48,122,0.08); stroke: #a0307a; stroke-width: 0.9; stroke-dasharray: 5 2 1 2; }
+.ta-sua-lbl { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 5.5px; font-weight: 600; fill: #a0307a; letter-spacing: 0.08em; }
