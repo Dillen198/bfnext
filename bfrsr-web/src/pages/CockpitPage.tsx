@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { MapContainer, TileLayer, Marker, Polyline, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
+import { Link } from 'react-router-dom'
 import { api, type CarpSolution, type CockpitMenuItem } from '../api'
 import { useAuth } from '../context/AuthContext'
 import { campaign } from '../config/campaign'
@@ -373,6 +374,25 @@ function FnKey({ active, onClick, children }: { active: boolean; onClick: () => 
   )
 }
 
+// Back to the dashboard, styled as a bezel key so it sits with the tabs.
+function DashboardKey() {
+  return (
+    <Link
+      to="/"
+      title="Back to the dashboard"
+      style={{
+        display: 'flex', alignItems: 'center', gap: '0.3rem',
+        padding: '0.3rem 0.6rem', background: 'var(--bg-card)', color: 'var(--text-dim)',
+        border: '1px solid var(--border)', borderRadius: '2px', textDecoration: 'none',
+        fontFamily: 'var(--font-mono)', fontSize: '0.68rem', letterSpacing: '0.1em',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      ◄ DASHBOARD
+    </Link>
+  )
+}
+
 function Shell({ children, tabs, playerId }: { children: React.ReactNode; tabs?: React.ReactNode; playerId?: string }) {
   return (
     <div
@@ -388,11 +408,17 @@ function Shell({ children, tabs, playerId }: { children: React.ReactNode; tabs?:
         padding: '0.55rem 0.9rem', background: 'var(--bg-card)', borderBottom: '1px solid var(--border)',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem',
       }}>
-        <span style={{
-          fontFamily: 'var(--font-display)', fontSize: '1.05rem', letterSpacing: '0.14em',
-          color: 'var(--accent-bright)', textShadow: '0 0 8px var(--accent-glow)',
-        }}>
-          {campaign.name} <span style={{ color: 'var(--text-dim)' }}>CNI-MU</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          {/* In a browser (no ?playerid) the panel is often a pinned desktop
+              web app with no browser back button, so it needs its own way
+              home. Inside DCS there is no dashboard to go back to. */}
+          {!playerId && <DashboardKey />}
+          <span style={{
+            fontFamily: 'var(--font-display)', fontSize: '1.05rem', letterSpacing: '0.14em',
+            color: 'var(--accent-bright)', textShadow: '0 0 8px var(--accent-glow)',
+          }}>
+            {campaign.name} <span style={{ color: 'var(--text-dim)' }}>CNI-MU</span>
+          </span>
         </span>
         {tabs}
       </div>
