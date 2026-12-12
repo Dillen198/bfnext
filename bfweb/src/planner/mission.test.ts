@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { AnnotationIndex, getAt, normaliseAnnotations, withOverride, type Json, type JsonObject, type Overrides } from './model'
 import { terrainNamed } from './nav'
 import { buildNative } from './native'
-import { commsFromCard, missionFills, type MissionData } from './dtc/mission'
+import { commsFromCard, missionFills, planRadios, type MissionData } from './dtc/mission'
+import { isMatrix } from './dtc/core'
 import type { Ctx } from './dtc/core'
 import { newPlan, type Plan } from './types'
 import f16 from './data/native/F-16C_50.defaults.json'
@@ -122,5 +123,35 @@ describe('typed threats in the export', () => {
     const h = JSON.parse(buildNative(hp, 'FA-18C_hornet', hornet as Json, hv, () => null).text)
     expect(h.data.SA.MEZ_THRTS[0].threat_ring_radius).toBeCloseTo(50000 / 1852, 6)
     expect(h.data.SA.MEZ_THRTS[0].text).toBe('11')
+  })
+})
+
+describe('the radio pages in the editor', () => {
+  it("shows a Hornet's comms-card presets where the file will have them, and locks them", () => {
+    const hp: Plan = { ...newPlan('FA-18C_hornet'), waypoints: plan.waypoints, ...commsFromCard(mission.comms), include_comms: true }
+    const file = JSON.parse(buildNative(hp, 'FA-18C_hornet', hornet as Json, {}, () => null).text).data as Json
+    const { value, fromPlan } = planRadios(hornet as Json, file, new Set())
+    expect(getAt(value, ['COMM', 'COMM1', 'Channel_1'])).toMatchObject({ frequency: 251, name: 'TOWER' })
+    expect(getAt(value, ['COMM', 'COMM1', 'Channel_2', 'frequency'])).toBe(264.5)
+    expect(fromPlan.has('/COMM/COMM1/Channel_1/frequency')).toBe(true)
+    // A channel the card has no preset for keeps the template's, unlocked.
+    expect(getAt(value, ['COMM', 'COMM1', 'Channel_20'])).toEqual(getAt(hornet as Json, ['COMM', 'COMM1', 'Channel_20']))
+    expect([...fromPlan].some(p => p.startsWith('/COMM/COMM1/Channel_20/'))).toBe(false)
+    // The template itself is untouched.
+    expect(getAt(hornet as Json, ['COMM', 'COMM1', 'Channel_1', 'frequency'])).toBe(305)
+  })
+
+  it('changes nothing without a file or plan presets', () => {
+    expect(planRadios(hornet as Json, null, new Set()).fromPlan.size).toBe(0)
+    const file = JSON.parse(buildNative({ ...newPlan('FA-18C_hornet'), waypoints: plan.waypoints }, 'FA-18C_hornet', hornet as Json, {}, () => null).text).data as Json
+    const r = planRadios(hornet as Json, file, new Set())
+    expect(r.fromPlan.size).toBe(0)
+    expect(r.value).toBe(hornet)
+  })
+
+  it('treats a Hornet radio (Guard + two dozen channels) as a matrix, drawn a row per channel', () => {
+    const comm1 = getAt(hornet as Json, ['COMM', 'COMM1']) as JsonObject
+    expect(isMatrix(comm1)).toBe(true)
+    expect(Object.values(comm1).filter(x => typeof x === 'object').length).toBeGreaterThan(6)
   })
 })

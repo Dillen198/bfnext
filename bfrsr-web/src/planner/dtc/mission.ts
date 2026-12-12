@@ -7,7 +7,7 @@
 // deleted on load), which the dashboard does not have.
 
 import type { CommsChannel, MapObjective, NavaidEntry, SituationReport, TacPicture, ThreatArea } from '../../api'
-import { getAt, type Json, type JsonObject, type Seg } from '../model'
+import { clone, getAt, setAt, toPointer, type Json, type JsonObject, type Seg } from '../model'
 import { distanceNm, toDcsXY, type DcsTerrain } from '../nav'
 import type { Target } from '../targets'
 import { MAX_CHANNELS, type Plan, type PlanChannel } from '../types'
@@ -69,6 +69,37 @@ const sameComms = (a: PlanChannel[], b: PlanChannel[]) =>
 
 /** Where a cartridge keeps its radio presets, if it has any. */
 const RADIO_PAGES: Seg[][] = [['COMM'], ['Presets', 'COMM'], ['Program_1', 'Radio'], ['Radios']]
+
+/**
+ * The radio pages as the file will carry them. The plan's presets (the comms
+ * card's, "From the mission") are written over the template's channels on
+ * export, so the editor shows them in place of "CH 1 / 305.000" and locks
+ * them: an edit there would be overwritten. Returns the value to show and the
+ * pointers that come from the plan.
+ */
+export function planRadios(value: Json, file: Json | null, hidden: Set<string>): { value: Json; fromPlan: Set<string> } {
+  const fromPlan = new Set<string>()
+  if (!file) return { value, fromPlan }
+  let out = value
+  const walk = (segs: Seg[]) => {
+    const mine = getAt(value, segs)
+    const theirs = getAt(file, segs)
+    if (mine === undefined || theirs === undefined) return
+    const leaf = (x: Json) => x === null || typeof x !== 'object'
+    if (leaf(mine) || leaf(theirs)) {
+      const p = toPointer(segs)
+      if (!leaf(mine) || !leaf(theirs) || mine === theirs || hidden.has(p)) return
+      if (out === value) out = clone(value)
+      setAt(out, segs, theirs)
+      fromPlan.add(p)
+      return
+    }
+    if (Array.isArray(mine)) mine.forEach((_, i) => walk([...segs, i]))
+    else for (const k of Object.keys(mine as JsonObject)) walk([...segs, k])
+  }
+  for (const s of RADIO_PAGES) walk(s)
+  return { value: out, fromPlan }
+}
 
 /** Three letters for a place on a display: "Kutaisi" -> "KUT". */
 export function shortName(name: string, n = 3): string {

@@ -31,12 +31,19 @@ const inputStyle: CSSProperties = {
 export function Control({ ctx, segs, compact }: { ctx: Ctx; segs: Seg[]; compact?: boolean }) {
   const v = getAt(ctx.value, segs) as Json
   const a = ctx.idx.get(segs)
-  const ro = ctx.readOnly || !!a?.readonly
+  const planned = !!ctx.fromPlan?.has(toPointer(segs))
+  const ro = ctx.readOnly || !!a?.readonly || planned
   const set = (nv: Json) => ctx.set(segs, nv)
   const err = checkValue(a, v)
   const name = labelOf(ctx, segs)
-  const style: CSSProperties = { ...inputStyle, borderColor: err ? '#f0a030' : undefined, width: compact ? '100%' : undefined }
-  const title = [playerHelp(a?.help), err ? `Check: ${err}` : ''].filter(Boolean).join('\n') || undefined
+  const style: CSSProperties = {
+    ...inputStyle, borderColor: err ? '#f0a030' : undefined, width: compact ? '100%' : undefined,
+    ...(planned ? { color: 'var(--accent-bright, var(--accent))', opacity: 1 } : {}),
+  }
+  const title = [
+    planned ? "From the plan's radio presets (the comms card). Change them in the planner." : '',
+    playerHelp(a?.help), err ? `Check: ${err}` : '',
+  ].filter(Boolean).join('\n') || undefined
 
   if (a?.options?.length) {
     const i = a.options.findIndex(o => deepEqual(o.value, v))
@@ -254,6 +261,17 @@ function RecordTable({ ctx, segs }: { ctx: Ctx; segs: Seg[] }) {
 
 const isScalarBool = (row: Json, c: string) => isObj(row) && typeof row[c] === 'boolean'
 
+/** More columns than this and a matrix is drawn a row per column instead. */
+const WIDE_MATRIX = 6
+
+/** "COMM 1 Channel 1 frequency" under "Channel 1" -> "Frequency": what the
+ *  label says after the row's own name, wherever that sits in it. */
+function afterGroup(label: string, group: string): string {
+  const at = group ? label.toLowerCase().indexOf(group.toLowerCase() + ' ') : -1
+  const s = at >= 0 ? label.slice(at + group.length + 1) : label
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
 /** A small matrix card: the object children are columns (Chaff, Flare...),
  *  their shared keys rows (burst quantity, burst interval...), the way the
  *  cockpit lays out a CMDS program. */
@@ -264,6 +282,55 @@ function MatrixCard({ ctx, segs, title }: { ctx: Ctx; segs: Seg[]; title?: strin
   const keys = Object.keys(v[groups[0]] as JsonObject).filter(c => !ctx.idx.get([...segs, groups[0], c])?.hidden)
   const changed = changesUnder(ctx, segs) > 0
   const first = labelOf(ctx, [...segs, groups[0]])
+  // A handful of columns (Chaff, Flare) reads across like the cockpit page.
+  // Radio presets (Guard + Channel_1..24) are the same shape, but two dozen
+  // columns crush every input to nothing: turn those on their side, one row
+  // per channel, the way the comms card lists them.
+  if (groups.length > WIDE_MATRIX) {
+    // In the page's own order (Channel_2 before Channel_10), not the file's.
+    const rows = entriesOf(v, ctx.idx.get(segs)).map(([k]) => String(k)).filter(k => groups.includes(k))
+    return (
+      <div style={{ minWidth: 0 }}>
+        {title && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+            <span style={{ fontWeight: 700, fontSize: '0.76rem' }}>{title}</span>
+            <ResetButton ctx={ctx} segs={segs} />
+          </div>
+        )}
+        {scalars.map(k => <FieldRow key={k} ctx={ctx} segs={[...segs, k]} />)}
+        <div style={{ overflowX: 'auto', maxHeight: 460, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 4, marginTop: 4 }}>
+          <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.7rem' }}>
+            <thead>
+              <tr>
+                <th style={th} />
+                {keys.map(k => {
+                  const ka = ctx.idx.get([...segs, groups[0], k])
+                  const unit = ka?.display?.unit ?? ka?.unit
+                  return (
+                    <th key={k} style={th} title={playerHelp(ka?.help)}>
+                      {afterGroup(ka?.label ?? humanise(k), first)}{unit ? ` (${unit})` : ''}
+                    </th>
+                  )
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(g => (
+                <tr key={g} style={{ background: changesUnder(ctx, [...segs, g]) ? 'rgba(106,171,31,0.07)' : undefined }}>
+                  <td style={{ ...td, fontWeight: 600, whiteSpace: 'nowrap', color: 'var(--text)', paddingLeft: 8 }}>{labelOf(ctx, [...segs, g])}</td>
+                  {keys.map(k => (
+                    <td key={k} style={{ ...td, minWidth: 70 }}>
+                      {(v[g] as JsonObject)[k] !== undefined && <Control ctx={ctx} segs={[...segs, g, k]} compact />}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )
+  }
   return (
     <div style={{ border: `1px solid ${changed ? 'var(--accent)' : 'var(--border)'}`, borderRadius: 6, padding: 8, background: 'var(--bg-elevated)', minWidth: 0 }}>
       {title && (

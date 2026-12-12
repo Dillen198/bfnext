@@ -17,7 +17,7 @@ import { DcsDtcGuide, NativeGuide } from './guides'
 import DtcMap from './DtcMap'
 import OffsetsEditor from './OffsetsEditor'
 import MissionPanel from './MissionPanel'
-import { missionFills, type MissionData, type MissionFill } from './mission'
+import { missionFills, planRadios, type MissionData, type MissionFill } from './mission'
 import { groundSlots, groundValue } from './ground'
 import { useTacPicture } from '../../pages/groundwar/commandFeed'
 import './dtc.css'
@@ -152,11 +152,14 @@ export default function DtcWorkspace({ plan, targets, target, onTarget, readOnly
   if (error) return <Shell onClose={onClose} title={def.label}><div style={{ padding: 20, color: '#f04747' }}>{(error as Error).message}</div></Shell>
   if (!model || !derived) return <Shell onClose={onClose} title={def.label}><div style={{ padding: 20, color: 'var(--text-dim)' }}>Loading the {def.label} cartridge…</div></Shell>
 
-  const { idx, switches, hidden, value } = derived
+  const { idx, switches, hidden } = derived
+  // The radio pages show the plan's presets where the file will have them.
+  const { value, fromPlan } = planRadios(derived.value, file, hidden)
   const pages = buildPages(value, idx, switches, hidden)
   const page = pages.find(p => p.key === pageKey) ?? pages[0]
+  const planOnPage = page ? [...fromPlan].some(p => p.startsWith(toPointer(page.segs) + '/')) : false
   const ctx: Ctx = {
-    idx, defaults: model.defaults, overrides: ov, value, readOnly, hidden, points,
+    idx, defaults: model.defaults, overrides: ov, value, readOnly, hidden, points, fromPlan,
     set: (segs, v) => onSystems(target.key, withOverride(model.defaults, ov, segs, v)),
     setMany: pairs => onSystems(target.key, pairs.reduce((o, [segs, v]) => withOverride(model.defaults, o, segs, v), ov)),
   }
@@ -341,7 +344,14 @@ export default function DtcWorkspace({ plan, targets, target, onTarget, readOnly
                       <OffsetsEditor waypoints={plan.waypoints} support={offsetSupport(target.code)!} readOnly={readOnly} onChange={onWaypoints} />
                     )}
                   </>
-                : <Body key={page.key} ctx={ctx} segs={page.segs} scalarsOnly={page.scalarsOnly} />}
+                : <>
+                    {planOnPage && (
+                      <div style={{ ...dim, padding: '6px 0' }}>
+                        Highlighted channels are your plan&apos;s radio presets (from the comms card) and load as shown. Change them in the planner&apos;s radio presets.
+                      </div>
+                    )}
+                    <Body key={page.key} ctx={ctx} segs={page.segs} scalarsOnly={page.scalarsOnly} />
+                  </>}
             </>
           ) : null}
         </main>

@@ -28,6 +28,8 @@ export interface Ctx {
   setMany?: (pairs: [Seg[], Json][]) => void
   /** Pointers never shown as fields (the load switches). */
   hidden: Set<string>
+  /** Pointers the plan fills on export (its radio presets): shown, locked. */
+  fromPlan?: Set<string>
   points: PointOption[]
 }
 
