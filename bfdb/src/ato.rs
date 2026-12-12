@@ -40,6 +40,8 @@ pub(crate) const GRACE_AFTER_MIN: i64 = 60;
 pub(crate) const KEEP_AFTER_HOURS: i64 = 24;
 pub(crate) const MAX_PER_AUTHOR: usize = 10;
 pub(crate) const MAX_PER_SIDE: usize = 100;
+/// A full F-16 cartridge, pretty-printed, is well under 200 KB.
+pub(crate) const MAX_DTC_BYTES: usize = 512 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub(crate) struct Member {
@@ -115,6 +117,64 @@ pub(crate) struct Stored {
     pub(crate) created: DateTime<Utc>,
     pub(crate) updated: DateTime<Utc>,
     pub(crate) sortie: Sortie,
+    /// The flight's shared cartridge, when someone has attached one. Kept
+    /// apart from `sortie`, which is what the edit form sends back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) dtc: Option<DtcMeta>,
+}
+
+/// What the ATO tab shows about an attached cartridge. The file itself is in
+/// its own tree (`Ato::get_dtc`): the sortie list never carries it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub(crate) struct DtcMeta {
+    pub(crate) filename: String,
+    /// The cartridge's `type`, a DCS unit type ("F-16C_50"); empty if it
+    /// doesn't say.
+    pub(crate) aircraft: String,
+    /// `data.terrain`, the map it loads on ("Caucasus"); empty if it doesn't say.
+    pub(crate) terrain: String,
+    pub(crate) bytes: usize,
+    pub(crate) by_name: String,
+    pub(crate) at: DateTime<Utc>,
+}
+
+/// Check a cartridge file a pilot uploads: a DCS `.dtc` is JSON,
+/// `{name, type, data}`. Only its size and shape are checked; what is in
+/// `data` is DCS's business. Returns the name to save it as, its type and
+/// its map.
+pub(crate) fn check_dtc(filename: &str, text: &str) -> Result<(String, String, String)> {
+    if text.len() > MAX_DTC_BYTES {
+        bail!("a cartridge file is at most {} KB", MAX_DTC_BYTES / 1024)
+    }
+    let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+        .map_err(|_| anyhow::anyhow!("that isn't a DCS cartridge (.dtc) file"))?;
+    let Some(o) = v.as_object() else { bail!("that isn't a DCS cartridge (.dtc) file") };
+    let word = |s: Option<&str>| -> String {
+        s.unwrap_or("")
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || "-_. ".contains(*c))
+            .take(32)
+            .collect::<String>()
+            .trim()
+            .to_string()
+    };
+    let aircraft = word(o.get("type").and_then(|t| t.as_str()));
+    let terrain =
+        word(o.get("data").and_then(|d| d.get("terrain")).and_then(|t| t.as_str()));
+    if !o.get("data").is_some_and(|d| d.is_object()) {
+        bail!("that cartridge file has no data in it")
+    }
+    let stem: String = filename
+        .trim()
+        .trim_end_matches(".dtc")
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || "-_. ".contains(*c))
+        .take(60)
+        .collect::<String>()
+        .trim()
+        .to_string();
+    let stem = if stem.is_empty() { "cartridge".to_string() } else { stem };
+    Ok((format!("{stem}.dtc"), aircraft, terrain))
 }
 
 fn clean(s: &str, max: usize, what: &str) -> Result<String> {
@@ -337,6 +397,8 @@ pub(crate) fn stamp(
 #[derive(Clone)]
 pub(crate) struct Ato {
     sorties: Tree,
+    /// Attached cartridge files, by the sortie's key.
+    dtc: Tree,
 }
 
 fn key(instance: &str, id: &Uuid) -> Vec<u8> {
@@ -348,7 +410,7 @@ fn key(instance: &str, id: &Uuid) -> Vec<u8> {
 
 impl Ato {
     pub(crate) fn new(db: &Db) -> Result<Self> {
-        Ok(Self { sorties: db.open_tree("ato_sorties")? })
+        Ok(Self { sorties: db.open_tree("ato_sorties")?, dtc: db.open_tree("ato_dtc")? })
     }
 
     /// Every sortie on `instance`, or only `side`'s, by window start. A row
@@ -380,8 +442,27 @@ impl Ato {
         Ok(())
     }
 
+    /// The sortie and its cartridge.
     pub(crate) fn delete(&self, instance: &str, id: &Uuid) -> Result<()> {
         self.sorties.remove(key(instance, id))?;
+        self.dtc.remove(key(instance, id))?;
+        Ok(())
+    }
+
+    pub(crate) fn put_dtc(&self, instance: &str, id: &Uuid, text: &str) -> Result<()> {
+        self.dtc.insert(key(instance, id), text.as_bytes().to_vec())?;
+        Ok(())
+    }
+
+    pub(crate) fn get_dtc(&self, instance: &str, id: &Uuid) -> Result<Option<String>> {
+        match self.dtc.get(key(instance, id))? {
+            Some(v) => Ok(Some(String::from_utf8(v.to_vec())?)),
+            None => Ok(None),
+        }
+    }
+
+    pub(crate) fn delete_dtc(&self, instance: &str, id: &Uuid) -> Result<()> {
+        self.dtc.remove(key(instance, id))?;
         Ok(())
     }
 
@@ -459,7 +540,40 @@ mod tests {
             created: t(0),
             updated: t(0),
             sortie: validate(s, t(0)).unwrap(),
+            dtc: None,
         }
+    }
+
+    #[test]
+    fn cartridge_files_are_checked() {
+        let dtc =
+            r#"{"name":"CAP","type":"F-16C_50","data":{"terrain":"Caucasus","MPD":{}}}"#;
+        let (name, aircraft, terrain) = check_dtc("Viper 1 <CAP>.dtc", dtc).unwrap();
+        assert_eq!(
+            (name.as_str(), aircraft.as_str(), terrain.as_str()),
+            ("Viper 1 CAP.dtc", "F-16C_50", "Caucasus")
+        );
+        // a BOM in front, as some editors save it, is fine
+        assert!(check_dtc("a.dtc", &format!("\u{feff}{dtc}")).is_ok());
+        assert_eq!(check_dtc("", dtc).unwrap().0, "cartridge.dtc");
+        assert!(check_dtc("a.dtc", "not json").is_err());
+        assert!(check_dtc("a.dtc", "[1, 2]").is_err());
+        assert!(check_dtc("a.dtc", r#"{"type":"F-16C_50"}"#).is_err());
+        let big = format!(r#"{{"data":{{"x":"{}"}}}}"#, "a".repeat(MAX_DTC_BYTES));
+        assert!(check_dtc("a.dtc", &big).is_err());
+    }
+
+    #[test]
+    fn a_cartridge_goes_with_its_sortie() {
+        let db = yats::Db::temporary_sled().unwrap();
+        let ato = Ato::new(&db).unwrap();
+        let a = stored("Blue", sortie());
+        ato.put("main", &a).unwrap();
+        ato.put_dtc("main", &a.id, "{}").unwrap();
+        assert_eq!(ato.get_dtc("main", &a.id).unwrap().as_deref(), Some("{}"));
+        assert!(ato.get_dtc("other", &a.id).unwrap().is_none());
+        ato.delete("main", &a.id).unwrap();
+        assert!(ato.get_dtc("main", &a.id).unwrap().is_none());
     }
 
     #[test]

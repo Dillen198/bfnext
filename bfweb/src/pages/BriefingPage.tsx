@@ -43,6 +43,12 @@ export default function BriefingPage() {
   const [adminSide, setAdminSide] = useState<Side>('Blue')
   const side: Side = canSwitch ? adminSide : (ownSide ?? 'Blue')
   const [tab, setTab] = useState<Tab>('situation')
+  // The ATO tab's "open the flight plan" link: switch to the Planner with it.
+  const [openPlan, setOpenPlan] = useState<{ id: string; n: number } | null>(null)
+  const showPlan = (id: string) => {
+    setOpenPlan(o => ({ id, n: (o?.n ?? 0) + 1 }))
+    setTab('planner')
+  }
 
   const {
     data: fetchedSituation,
@@ -71,7 +77,8 @@ export default function BriefingPage() {
   const tabBtn = (id: Tab, label: string, badge?: string) => (
     <button
       key={id}
-      onClick={() => setTab(id)}
+      // A tab picked by hand opens as it was, not on a plan the ATO asked for.
+      onClick={() => { setTab(id); setOpenPlan(null) }}
       style={{
         padding: '5px 14px', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.08em',
         border: 'none', cursor: 'pointer', textTransform: 'uppercase',
@@ -188,9 +195,9 @@ export default function BriefingPage() {
           </>
         )}
 
-        {tab === 'planner' && <PlannerTab side={side} adminSide={canSwitch} report={situation} briefing={briefing} />}
+        {tab === 'planner' && <PlannerTab side={side} adminSide={canSwitch} report={situation} briefing={briefing} open={openPlan} />}
 
-        {tab === 'ato' && <AtoTab side={side} adminSide={canSwitch} />}
+        {tab === 'ato' && <AtoTab side={side} adminSide={canSwitch} onOpenPlan={showPlan} />}
       </div>
     </div>
   )

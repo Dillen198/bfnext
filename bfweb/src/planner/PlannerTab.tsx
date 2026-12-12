@@ -44,6 +44,9 @@ interface Props {
   report?: SituationReport
   /** Navaids for the cartridges' "from the mission" fills. */
   briefing?: Briefing
+  /** Open this plan: the ATO tab's link to a flight's plan. `n` counts the
+   *  requests, so asking for the same plan again opens it again. */
+  open?: { id: string; n: number } | null
 }
 
 interface Editing {
@@ -82,18 +85,34 @@ function Field({ name, children, grow = 1 }: { name: string; children: ReactNode
  * its aircraft), a native DCS cartridge for the F-16C and F/A-18C, and a
  * kneeboard route card.
  */
-export default function PlannerTab({ side, adminSide, report, briefing }: Props) {
+export default function PlannerTab({ side, adminSide, report, briefing, open }: Props) {
   const qc = useQueryClient()
   const apiSide = adminSide ? side : undefined
   const [ed, setEd] = useState<Editing>(fresh)
   const [sel, setSel] = useState<number | null>(null)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'warn' | 'err'; text: string } | null>(null)
 
-  const { data: plans = [], error: listError } = useQuery<StoredPlan[]>({
+  const { data: plans = [], error: listError, isSuccess: plansLoaded } = useQuery<StoredPlan[]>({
     queryKey: ['plans', side],
     queryFn: () => api.plans.list(apiSide),
     refetchInterval: 60_000,
   })
+
+  // A plan asked for from outside (the ATO tab) opens once the list has it.
+  // Set while rendering, React's pattern for state that follows a prop.
+  const [openedN, setOpenedN] = useState(0)
+  if (open && open.n !== openedN) {
+    const s = plans.find(p => p.id === open.id)
+    if (s) {
+      setOpenedN(open.n)
+      setEd({ id: s.id, plan: s.plan, mine: s.mine, by: s.by_name, dirty: false })
+      setSel(null)
+      setMsg(null)
+    } else if (plansLoaded) {
+      setOpenedN(open.n)
+      setMsg({ kind: 'warn', text: 'That flight plan has been deleted.' })
+    }
+  }
 
   const plan = ed.plan
   const readOnly = !ed.mine

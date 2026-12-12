@@ -37,7 +37,118 @@ pub(crate) fn sortie_json(s: &ato::Stored, c: &Caller) -> serde_json::Value {
         "mine":     c.session.is_admin || s.by == c.session.discord_id,
         "position": position,
         "sortie":   s.sortie,
+        "dtc":      s.dtc,
     })
+}
+
+/// May the caller share the flight's cartridge: its maker, a pilot in it,
+/// or an admin.
+fn may_share(s: &ato::Stored, c: &Caller) -> bool {
+    c.session.is_admin
+        || s.by == c.session.discord_id
+        || caller_ucid(c).is_some_and(|u| s.sortie.members.iter().any(|m| m.ucid == u))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct DtcPutBody {
+    pub(crate) id: std::string::String,
+    #[serde(default)]
+    pub(crate) filename: std::string::String,
+    pub(crate) text: std::string::String,
+}
+
+/// POST /api/ato/dtc {id, filename, text} -- attach the flight's cartridge,
+/// or replace it with a newer one (customised in DCS and uploaded again).
+pub(crate) async fn api_ato_dtc_put(
+    session_id: Option<Uuid>,
+    query: std::collections::HashMap<std::string::String, std::string::String>,
+    body: DtcPutBody,
+    db: StatsDb,
+    bot_cfg: Arc<Option<BotLinkConfig>>,
+    inst: Inst,
+) -> std::result::Result<impl warp::Reply, Error> {
+    let c = require_coalition(&query, session_id, &db, &bot_cfg, &inst).await?;
+    if !c.session.is_admin && !ATO_WRITES.hit(&c.session.discord_id) {
+        return Err(websec::too_many("too many uploads; wait a few minutes").into());
+    }
+    let (filename, aircraft, terrain) = ato::check_dtc(&body.filename, &body.text)
+        .map_err(|e| websec::bad_request(e.to_string()))?;
+    let s = task::block_in_place(|| -> std::result::Result<ato::Stored, Error> {
+        let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = sortie_for_caller(&db, &inst, &c, &body.id)?;
+        if !may_share(&s, &c) {
+            return Err(websec::forbidden(
+                "only the flight's pilots and the pilot who made it can share its cartridge",
+            )
+            .into());
+        }
+        let by_name = c
+            .ucid()
+            .and_then(|u| db.pilot_name(u))
+            .unwrap_or_else(|| c.session.username.clone());
+        let now = chrono::Utc::now();
+        s.dtc = Some(ato::DtcMeta {
+            filename,
+            aircraft,
+            terrain,
+            bytes: body.text.len(),
+            by_name,
+            at: now,
+        });
+        s.updated = now;
+        db.ato().put_dtc(&inst.id, &s.id, &body.text)?;
+        db.ato().put(&inst.id, &s)?;
+        Ok(s)
+    })?;
+    Ok(warp::reply::json(&sortie_json(&s, &c)))
+}
+
+/// GET /api/ato/dtc/{id} -- the flight's cartridge, {filename, text}, for
+/// anyone on its side.
+pub(crate) async fn api_ato_dtc_get(
+    id: std::string::String,
+    session_id: Option<Uuid>,
+    query: std::collections::HashMap<std::string::String, std::string::String>,
+    db: StatsDb,
+    bot_cfg: Arc<Option<BotLinkConfig>>,
+    inst: Inst,
+) -> std::result::Result<impl warp::Reply, Error> {
+    let c = require_coalition(&query, session_id, &db, &bot_cfg, &inst).await?;
+    let s = sortie_for_caller(&db, &inst, &c, &id)?;
+    let (Some(meta), Some(text)) =
+        (s.dtc, task::block_in_place(|| db.ato().get_dtc(&inst.id, &s.id))?)
+    else {
+        return Err(websec::not_found("this flight has no cartridge").into());
+    };
+    Ok(warp::reply::json(&serde_json::json!({ "filename": meta.filename, "text": text })))
+}
+
+/// POST /api/ato/dtc/delete {id} -- take the cartridge off the flight.
+pub(crate) async fn api_ato_dtc_delete(
+    session_id: Option<Uuid>,
+    query: std::collections::HashMap<std::string::String, std::string::String>,
+    body: IntelDeleteBody,
+    db: StatsDb,
+    bot_cfg: Arc<Option<BotLinkConfig>>,
+    inst: Inst,
+) -> std::result::Result<impl warp::Reply, Error> {
+    let c = require_coalition(&query, session_id, &db, &bot_cfg, &inst).await?;
+    let s = task::block_in_place(|| -> std::result::Result<ato::Stored, Error> {
+        let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = sortie_for_caller(&db, &inst, &c, &body.id)?;
+        if !may_share(&s, &c) {
+            return Err(websec::forbidden(
+                "only the flight's pilots and the pilot who made it can remove its cartridge",
+            )
+            .into());
+        }
+        s.dtc = None;
+        s.updated = chrono::Utc::now();
+        db.ato().delete_dtc(&inst.id, &s.id)?;
+        db.ato().put(&inst.id, &s)?;
+        Ok(s)
+    })?;
+    Ok(warp::reply::json(&sortie_json(&s, &c)))
 }
 
 fn sortie_for_caller(
@@ -155,6 +266,7 @@ pub(crate) async fn api_ato_save(
                     created: now,
                     updated: now,
                     sortie,
+                    dtc: None,
                 }
             }
         };
@@ -228,6 +340,8 @@ pub(crate) fn routes(
     bot_cfg: Arc<Option<BotLinkConfig>>,
 ) -> warp::filters::BoxedFilter<(Response,)> {
     type Q = std::collections::HashMap<std::string::String, std::string::String>;
+    // warp::path! takes a type as one name, not a path.
+    type Id = std::string::String;
     let list = warp::path!("api" / "ato")
         .and(warp::get())
         .and(extract_session_cookie())
@@ -266,9 +380,49 @@ pub(crate) fn routes(
         .and(warp::body::content_length_limit(JSON_BODY_LIMIT))
         .and(warp::body::json::<IntelDeleteBody>())
         .and(with_db(db.clone()))
-        .and(with_bot_link_cfg(bot_cfg))
-        .and(with_instance(db))
+        .and(with_bot_link_cfg(bot_cfg.clone()))
+        .and(with_instance(db.clone()))
         .then(api_ato_leave)
         .map(warp::Reply::into_response);
-    list.or(save).unify().or(delete).unify().or(leave).unify().boxed()
+    let dtc_put = warp::path!("api" / "ato" / "dtc")
+        .and(warp::post())
+        .and(extract_session_cookie())
+        .and(warp::query::<Q>())
+        .and(warp::body::content_length_limit(ato::MAX_DTC_BYTES as u64 + 64 * 1024))
+        .and(warp::body::json::<DtcPutBody>())
+        .and(with_db(db.clone()))
+        .and(with_bot_link_cfg(bot_cfg.clone()))
+        .and(with_instance(db.clone()))
+        .then(api_ato_dtc_put)
+        .map(warp::Reply::into_response);
+    let dtc_get = warp::path!("api" / "ato" / "dtc" / Id)
+        .and(warp::get())
+        .and(extract_session_cookie())
+        .and(warp::query::<Q>())
+        .and(with_db(db.clone()))
+        .and(with_bot_link_cfg(bot_cfg.clone()))
+        .and(with_instance(db.clone()))
+        .then(api_ato_dtc_get)
+        .map(warp::Reply::into_response);
+    let dtc_delete = warp::path!("api" / "ato" / "dtc" / "delete")
+        .and(warp::post())
+        .and(extract_session_cookie())
+        .and(warp::query::<Q>())
+        .and(warp::body::content_length_limit(JSON_BODY_LIMIT))
+        .and(warp::body::json::<IntelDeleteBody>())
+        .and(with_db(db.clone()))
+        .and(with_bot_link_cfg(bot_cfg))
+        .and(with_instance(db))
+        .then(api_ato_dtc_delete)
+        .map(warp::Reply::into_response);
+    let cartridge = dtc_delete.or(dtc_put).unify().or(dtc_get).unify().boxed();
+    list.or(save)
+        .unify()
+        .or(delete)
+        .unify()
+        .or(leave)
+        .unify()
+        .or(cartridge)
+        .unify()
+        .boxed()
 }

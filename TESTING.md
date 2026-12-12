@@ -980,6 +980,8 @@ Briefing → ATO tab. A sortie puts up to four pilots in a flight ("Viper 1") fo
 | 34.6 | GCI knows who's calling | From an external SRS client (no unit id) with an SRS name that doesn't match: "Magic, Viper one two, bogey dope" | Answer is for 1-2's position, addressed "Viper 1 2"; "Magic, Viper one, picture" is answered for the lead | |
 | 34.7 | Recogniser | Check bfdb's log for `gci[Blue] heard` lines while calling "Viper one two" | Whisper writes "Viper" (the ATO callsigns are in its vocabulary prompt), not a near-miss word | |
 | 34.8 | Window closes | Stay airborne past the window's end + 60 min | Calls go back to the pilot name | |
+| 34.9 | Open the flight plan | Link a flight plan to a sortie, save, click "Open … in the Planner" | The Planner tab opens on that plan; picking the Planner tab by hand later opens it as it was | |
+| 34.10 | Shared cartridge round trip | Lead attaches a .dtc built in the Planner; wingman downloads it into `Saved Games\DCS\DTC`, loads it in the jet, changes a steerpoint in DCS, saves and attaches it again | The ATO shows the new file from the wingman; the lead downloads it and the change loads in their jet | |
 
 ---
 

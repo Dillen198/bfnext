@@ -2673,6 +2673,15 @@ export const api = {
     /** Take yourself out of a sortie. */
     leave: (id: string, side?: 'Blue' | 'Red') =>
       post<{ ok: boolean }>(side ? `/ato/leave?side=${side}` : '/ato/leave', { id }),
+    /** The flight's shared cartridge: attach or replace, fetch, remove. */
+    dtc: {
+      put: (body: { id: string; filename: string; text: string }, side?: 'Blue' | 'Red') =>
+        post<StoredSortie>(side ? `/ato/dtc?side=${side}` : '/ato/dtc', body),
+      get: (id: string, side?: 'Blue' | 'Red') =>
+        get<{ filename: string; text: string }>(`/ato/dtc/${encodeURIComponent(id)}${side ? `?side=${side}` : ''}`),
+      del: (id: string, side?: 'Blue' | 'Red') =>
+        post<StoredSortie>(side ? `/ato/dtc/delete?side=${side}` : '/ato/dtc/delete', { id }),
+    },
   },
   // Coalition-locked like `situation`; orders are checked again by the engine
   // against the side the caller's own pilot is on.

@@ -1690,6 +1690,40 @@ async fn ato_sorties_are_per_coalition_and_owned() {
     .await;
     assert_eq!(r.status(), 400);
 
+    // the flight's cartridge: the lead shares it, the wingman downloads it
+    let dtc = r#"{"name":"CAP","type":"F-16C_50","data":{"terrain":"Caucasus"}}"#;
+    let put = serde_json::json!({ "id": id, "filename": "Viper 1.dtc", "text": dtc })
+        .to_string();
+    let r = h.post_json("/api/ato/dtc", Some(&lead_s), Some(DASH), &put).await;
+    assert_eq!(r.status(), 200);
+    let v = body_json(r);
+    assert_eq!(v["dtc"]["filename"], "Viper 1.dtc");
+    assert_eq!(v["dtc"]["aircraft"], "F-16C_50");
+    assert_eq!(v["dtc"]["terrain"], "Caucasus");
+    let r = h.get(&format!("/api/ato/dtc/{id}"), Some(&wing_s)).await;
+    assert_eq!(r.status(), 200);
+    assert_eq!(body_json(r)["text"], dtc);
+    // the listing carries what it is, not the file
+    let v = body_json(h.get("/api/ato", Some(&wing_s)).await);
+    assert_eq!(v["sorties"][0]["dtc"]["by_name"], "Lead");
+    assert!(v["sorties"][0]["dtc"].get("text").is_none());
+    // the other side neither sees nor replaces it
+    assert_eq!(h.get(&format!("/api/ato/dtc/{id}"), Some(&red_s)).await.status(), 404);
+    let r = h.post_json("/api/ato/dtc", Some(&red_s), Some(DASH), &put).await;
+    assert_eq!(r.status(), 404);
+    // a file that isn't a cartridge is refused
+    let bad =
+        serde_json::json!({ "id": id, "filename": "x.dtc", "text": "hello" }).to_string();
+    let r = h.post_json("/api/ato/dtc", Some(&wing_s), Some(DASH), &bad).await;
+    assert_eq!(r.status(), 400);
+    // the wingman, re-customised in DCS, uploads it again; then takes it off
+    let r = h.post_json("/api/ato/dtc", Some(&wing_s), Some(DASH), &put).await;
+    assert_eq!(body_json(r)["dtc"]["by_name"], "Wing");
+    let del = format!(r#"{{"id":"{id}"}}"#);
+    let r = h.post_json("/api/ato/dtc/delete", Some(&wing_s), Some(DASH), &del).await;
+    assert_eq!(r.status(), 200);
+    assert_eq!(h.get(&format!("/api/ato/dtc/{id}"), Some(&wing_s)).await.status(), 404);
+
     // the wingman leaves; the lead flies on alone
     let r = h
         .post_json(

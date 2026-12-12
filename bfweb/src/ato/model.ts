@@ -43,6 +43,45 @@ export interface StoredSortie {
   /** The caller's own position in it, when they are in it. */
   position: number | null
   sortie: Sortie
+  /** The flight's shared cartridge, when one is attached. */
+  dtc?: DtcMeta | null
+}
+
+/** What the list says about a flight's cartridge; the file is fetched apart. */
+export interface DtcMeta {
+  filename: string
+  /** DCS unit type from the file ("F-16C_50"), or "". */
+  aircraft: string
+  /** The map it loads on ("Caucasus"), or "". */
+  terrain: string
+  bytes: number
+  by_name: string
+  at: string
+}
+
+/** The largest cartridge the server takes, as it checks it. */
+export const MAX_DTC_BYTES = 512 * 1024
+
+/** A quick check of a file before it is uploaded, so a wrong pick is caught
+ *  here; the server checks again. null when it looks like a cartridge. */
+export function dtcProblem(text: string): string | null {
+  if (new TextEncoder().encode(text).length > MAX_DTC_BYTES) return `A cartridge file is at most ${MAX_DTC_BYTES / 1024} KB.`
+  let v: unknown
+  try {
+    v = JSON.parse(text.replace(/^\uFEFF/, ''))
+  } catch {
+    return "That isn't a DCS cartridge (.dtc) file."
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return "That isn't a DCS cartridge (.dtc) file."
+  const data = (v as Record<string, unknown>).data
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return 'That cartridge file has no data in it.'
+  return null
+}
+
+/** "F-16C_50 · Caucasus · 42 KB". */
+export function dtcLabel(d: DtcMeta): string {
+  const kb = Math.max(1, Math.round(d.bytes / 1024))
+  return [d.aircraft, d.terrain, `${kb} KB`].filter(Boolean).join(' · ')
 }
 
 /** GET /api/ato. */

@@ -1,11 +1,12 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Comms, Plus, Save, Search, Trash2 as Trash, X } from '@icons'
+import { Comms, Download, ExternalLink, Plus, Save, Search, Trash2 as Trash, Upload, X } from '@icons'
 import { api, type PilotName } from '../api'
 import Panel from '../components/Panel'
+import { download } from '../planner/exports'
 import type { StoredPlan } from '../planner/types'
 import {
-  addMember, flightCallsign, fromLocalInput, MAX_MEMBERS, memberCallsign, moveMember, newSortie,
+  addMember, dtcLabel, dtcProblem, flightCallsign, fromLocalInput, MAX_MEMBERS, memberCallsign, moveMember, newSortie,
   normaliseCallsign, removeMember, searchPilots, sortieProblem, spokenCallsign, toLocalInput,
   windowLabel, windowState, type AtoList, type Sortie, type StoredSortie,
 } from './model'
@@ -16,6 +17,8 @@ interface Props {
   side: Side
   /** Pass `side` to the API: an admin with no in-game side picking one. */
   adminSide: boolean
+  /** Show a flight plan in the Planner tab. */
+  onOpenPlan?: (id: string) => void
 }
 
 interface Editing {
@@ -46,7 +49,7 @@ const STATE_COLOR = { active: 'var(--accent)', upcoming: 'var(--text-dim)', done
  * is open the AI AWACS calls each of you by it ("Viper 1-2, Magic, ...")
  * instead of your pilot name, and knows who is calling when you say it.
  */
-export default function AtoTab({ side, adminSide }: Props) {
+export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
   const qc = useQueryClient()
   const apiSide = adminSide ? side : undefined
   const [ed, setEd] = useState<Editing>(fresh)
@@ -108,12 +111,47 @@ export default function AtoTab({ side, adminSide }: Props) {
     onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
   })
 
+  // The flight's cartridge. Anyone in the flight (or who made it) attaches
+  // it, and attaches it again after changing it in DCS; the whole side can
+  // download it.
+  const fileInput = useRef<HTMLInputElement>(null)
+  const dtcPut = useMutation({
+    mutationFn: async (f: File) => {
+      const text = await f.text()
+      const bad = dtcProblem(text)
+      if (bad) throw new Error(bad)
+      return api.ato.dtc.put({ id: ed.id!, filename: f.name, text }, apiSide)
+    },
+    onSuccess: s => {
+      setMsg({ kind: 'ok', text: `${s.dtc?.filename ?? 'Cartridge'} attached to ${flightCallsign(s.sortie)}.` })
+      refresh()
+    },
+    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+  })
+  const dtcGet = useMutation({
+    mutationFn: (id: string) => api.ato.dtc.get(id, apiSide),
+    // UTF-8 without a BOM, as DCS's JSON reader expects.
+    onSuccess: f => download(f.filename, f.text, 'application/json'),
+    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+  })
+  const dtcDel = useMutation({
+    mutationFn: (id: string) => api.ato.dtc.del(id, apiSide),
+    onSuccess: () => {
+      setMsg({ kind: 'ok', text: 'Cartridge removed.' })
+      refresh()
+    },
+    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+  })
+
   const open = (s: StoredSortie) => {
     setEd({ id: s.id, sortie: s.sortie, mine: s.mine, dirty: false })
     setMsg(null)
   }
   const sorties = data?.sorties ?? []
   const planName = (id?: string | null) => plans.find(p => p.id === id)?.plan.name
+  const current = ed.id ? sorties.find(s => s.id === ed.id) : undefined
+  const mayShare = !!current && (current.mine || current.position != null)
+  const linkedPlan = sortie.plan_id && planName(sortie.plan_id) ? sortie.plan_id : null
 
   return (
     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -152,6 +190,12 @@ export default function AtoTab({ side, adminSide }: Props) {
                       {s.position != null && <span style={{ fontSize: '0.58rem', fontWeight: 700 }}>YOU: {memberCallsign(s.sortie, s.position)}</span>}
                     </div>
                     {s.sortie.task && <div style={{ fontSize: '0.68rem' }}>{s.sortie.task}</div>}
+                    {(planName(s.sortie.plan_id) || s.dtc) && (
+                      <div style={dim}>
+                        {[planName(s.sortie.plan_id) && `Plan: ${planName(s.sortie.plan_id)}`, s.dtc && `DTC: ${s.dtc.filename}`]
+                          .filter(Boolean).join(' · ')}
+                      </div>
+                    )}
                     <div style={dim}>
                       {s.sortie.members.map(m => `${s.sortie.number}-${m.position} ${m.name}`).join(' · ')}
                     </div>
@@ -231,9 +275,22 @@ export default function AtoTab({ side, adminSide }: Props) {
                 </select>
               </Field>
             </div>
+            {linkedPlan && onOpenPlan && (
+              <button type="button" className="vs-btn-ghost"
+                style={{ ...input, alignSelf: 'flex-start', display: 'flex', gap: 5, alignItems: 'center' }}
+                title="Show this flight plan in the Planner"
+                onClick={() => {
+                  if (ed.dirty && !readOnly && !window.confirm('Leave without saving the changes to this sortie?')) return
+                  onOpenPlan(linkedPlan)
+                }}>
+                <ExternalLink size={11} /> Open “{planName(linkedPlan)}” in the Planner
+              </button>
+            )}
+            {sortie.plan_id && !planName(sortie.plan_id) && (
+              <div style={{ ...dim, color: '#e0a030' }}>The linked flight plan has been deleted.</div>
+            )}
             <div style={dim}>
               The AWACS uses the callsign from 30 minutes before the window until an hour after it.
-              {sortie.plan_id && planName(sortie.plan_id) && <> Route: open “{planName(sortie.plan_id)}” in the Planner.</>}
             </div>
           </div>
         </Panel>
@@ -281,6 +338,56 @@ export default function AtoTab({ side, adminSide }: Props) {
             )}
           </div>
         </Panel>
+
+        {ed.id && current && (
+          <Panel title="Flight cartridge (DTC)" size="sm">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, fontSize: '0.72rem' }}>
+              {current.dtc ? (
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+                    <div style={mono}>{current.dtc.filename}</div>
+                    <div style={dim}>
+                      {dtcLabel(current.dtc)} · from {current.dtc.by_name}, {new Date(current.dtc.at).toLocaleString()}
+                    </div>
+                  </div>
+                  <button type="button" className="vs-btn" disabled={dtcGet.isPending}
+                    style={{ ...input, display: 'flex', gap: 4, alignItems: 'center' }}
+                    onClick={() => dtcGet.mutate(current.id)}>
+                    <Download size={11} /> Download
+                  </button>
+                  {mayShare && (
+                    <button type="button" className="vs-btn-ghost" disabled={dtcDel.isPending}
+                      style={{ ...input, display: 'flex', gap: 4, alignItems: 'center' }}
+                      onClick={() => window.confirm(`Remove ${current.dtc!.filename} from ${flightCallsign(current.sortie)}?`) && dtcDel.mutate(current.id)}>
+                      <Trash size={11} />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div style={dim}>No cartridge attached yet.</div>
+              )}
+              {mayShare && (
+                <>
+                  <input ref={fileInput} type="file" accept=".dtc,application/json" style={{ display: 'none' }}
+                    onChange={e => {
+                      const f = e.target.files?.[0]
+                      e.target.value = ''
+                      if (f) dtcPut.mutate(f)
+                    }} />
+                  <button type="button" className="vs-btn-ghost" disabled={dtcPut.isPending}
+                    style={{ ...input, alignSelf: 'flex-start', display: 'flex', gap: 5, alignItems: 'center' }}
+                    onClick={() => fileInput.current?.click()}>
+                    <Upload size={11} /> {dtcPut.isPending ? 'Uploading…' : current.dtc ? 'Replace with a newer .dtc' : 'Attach a .dtc'}
+                  </button>
+                  <div style={dim}>
+                    Build it in the Planner or in DCS, change it in DCS if you like, then attach the
+                    file from Saved Games\DCS\DTC. Attaching again replaces it; your flight downloads the latest.
+                  </div>
+                </>
+              )}
+            </div>
+          </Panel>
+        )}
 
         <Panel title="Notes" size="sm">
           <div style={{ padding: 10 }}>

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addMember, flightCallsign, freePosition, fromLocalInput, memberCallsign, moveMember, newSortie,
+  addMember, dtcLabel, dtcProblem, flightCallsign, freePosition, fromLocalInput, memberCallsign, moveMember, newSortie,
   normaliseCallsign, removeMember, searchPilots, sortieProblem, spokenCallsign, toLocalInput,
-  windowLabel, windowState, MAX_MEMBERS, type Sortie,
+  windowLabel, windowState, MAX_DTC_BYTES, MAX_MEMBERS, type Sortie,
 } from './model'
 
 const NOW = new Date('2026-12-10T19:07:00Z')
@@ -110,5 +110,24 @@ describe('ATO windows', () => {
     expect(fromLocalInput(toLocalInput(iso))).toBe(iso)
     expect(fromLocalInput('')).toBeNull()
     expect(toLocalInput('nonsense')).toBe('')
+  })
+})
+
+describe('flight cartridge', () => {
+  it('takes a DCS .dtc and refuses anything else', () => {
+    const dtc = JSON.stringify({ name: 'CAP', type: 'F-16C_50', data: { terrain: 'Caucasus' } })
+    expect(dtcProblem(dtc)).toBeNull()
+    expect(dtcProblem('\uFEFF' + dtc)).toBeNull()
+    expect(dtcProblem('hello')).toMatch(/isn't a DCS cartridge/)
+    expect(dtcProblem('[1,2]')).toMatch(/isn't a DCS cartridge/)
+    expect(dtcProblem('{"type":"F-16C_50"}')).toMatch(/no data/)
+    expect(dtcProblem(JSON.stringify({ data: { x: 'a'.repeat(MAX_DTC_BYTES) } }))).toMatch(/at most 512 KB/)
+  })
+
+  it('says what the file is', () => {
+    const at = NOW.toISOString()
+    expect(dtcLabel({ filename: 'a.dtc', aircraft: 'F-16C_50', terrain: 'Caucasus', bytes: 43_000, by_name: 'x', at }))
+      .toBe('F-16C_50 · Caucasus · 42 KB')
+    expect(dtcLabel({ filename: 'a.dtc', aircraft: '', terrain: '', bytes: 10, by_name: 'x', at })).toBe('1 KB')
   })
 })
