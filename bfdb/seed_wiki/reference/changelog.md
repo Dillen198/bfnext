@@ -1,10 +1,25 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.14**. Each update
+What changed for players, newest first. Current version: **v3.15**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
+
+## v3.15 — December 13, 2026
+
+**One THREAT call for the whole flight**
+- When a group threatens several of you, GCI makes one call naming you all
+  ("Viper flight, Magic, threat...") instead of one each. Bunched up you get
+  BRAA from the middle of the flight; spread out, the bandit's bullseye and
+  track.
+- On your own you hear exactly what you heard before.
+
+**Tune in to be called**
+- GCI only makes unprompted calls to pilots whose SRS is on its frequency. Tune
+  it in and any threat it was holding for you is called straight away. Asking
+  for PICTURE or BOGEY DOPE still works as before. See
+  [GCI](../gameplay/gci.md).
 
 ## v3.14 — December 13, 2026
 
