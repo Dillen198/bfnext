@@ -522,13 +522,29 @@ impl Controller {
     }
 
     fn quiet(&self, pos: Pos, now: f64, secs: f64) -> bool {
+        let pos = self.serving(pos);
         self.last_said.borrow().get(&pos).is_none_or(|t| now - t >= secs)
     }
 
     // ─── names and numbers ────────────────────────────────────────────────
 
     pub(crate) fn facility(&self, pos: Pos) -> String {
-        format!("{} {}", self.ap.callsign, pos.title())
+        format!("{} {}", self.ap.callsign, self.serving(pos).title())
+    }
+
+    /// The position that does a position's work: itself when staffed, else
+    /// Tower for Ground, and Ground, else Tower, for Clearance. A field with
+    /// only a tower gives clearances and taxi on the tower frequency.
+    pub(crate) fn serving(&self, pos: Pos) -> Pos {
+        if self.has(pos) {
+            return pos;
+        }
+        let fallback: &[Pos] = match pos {
+            Pos::Clearance => &[Pos::Ground, Pos::Tower],
+            Pos::Ground => &[Pos::Tower],
+            _ => &[],
+        };
+        fallback.iter().copied().find(|p| self.has(*p)).unwrap_or(pos)
     }
 
     /// The written frequency of a position: "340.2".
@@ -930,6 +946,7 @@ impl Controller {
     /// calling straight after being spoken to has heard it out (or stepped
     /// on it): that does not count as busy for them.
     fn busy_for(&self, pos: Pos, now: f64, caller: Option<u64>) -> f64 {
+        let pos = self.serving(pos);
         match self.air_until.borrow().get(&pos) {
             Some((t, to)) if caller.is_none() || *to != caller => (t - now).max(0.),
             _ => 0.,
@@ -940,6 +957,7 @@ impl Controller {
         if !self.talks_to(f) {
             return;
         }
+        let pos = self.serving(pos);
         f.last.insert(pos, text.clone());
         self.last_said.borrow_mut().insert(pos, now);
         let mut tx = Tx::new(pos, text, Some(f.key), now + STALE_S + 6.);
@@ -961,6 +979,7 @@ impl Controller {
         now: f64,
         out: &mut Vec<Tx>,
     ) {
+        let pos = self.serving(pos);
         self.last_said.borrow_mut().insert(pos, now);
         let mut tx = Tx::new(pos, text, Some(f.key), now + 30.);
         tx.pilot = Some(f.call.clone());
@@ -974,6 +993,7 @@ impl Controller {
 
     /// To everyone on a frequency ("All aircraft, Andersen Tower, ...").
     fn broadcast(&self, pos: Pos, text: String, now: f64, out: &mut Vec<Tx>) {
+        let pos = self.serving(pos);
         if !self.has(pos) {
             return;
         }
@@ -995,6 +1015,11 @@ impl Controller {
 
     /// Hand a flight to another position.
     fn handoff(&self, f: &mut Flight, from: Pos, to: Pos, now: f64, out: &mut Vec<Tx>) {
+        // one controller doing both: nothing to say
+        if self.serving(from) == self.serving(to) {
+            f.freq = Some(to);
+            return;
+        }
         let text = format!("{}, {}.", f.call, self.contact(to));
         self.say(f, from, text, now, out);
         f.freq = Some(to);
@@ -3914,6 +3939,57 @@ mod tests {
 
     fn texts(v: &[Tx]) -> Vec<String> {
         v.iter().map(|t| t.text.clone()).collect()
+    }
+
+    #[test]
+    fn a_tower_only_field_gives_clearance_and_taxi_itself() {
+        let mut w = World::new();
+        w.c.ap.positions.retain(|p, _| !matches!(p, Pos::Clearance | Pos::Ground));
+        assert_eq!(w.c.facility(Pos::Ground), "Andersen Tower");
+        let ramp = w.c.ap.ramps.iter().find(|r| r.name == "south ramp").unwrap().p;
+        w.put(1, ramp, 612, 0., 0., true);
+        w.tick();
+
+        let r = w.say(
+            1,
+            Pos::Tower,
+            "Andersen Tower, Viper 11, request clearance to the range",
+        );
+        assert!(!r.is_empty() && r.iter().all(|t| t.pos == Pos::Tower), "{r:?}");
+        assert!(!texts(&r)[0].contains("contact"), "{r:?}");
+        let mut ready = vec![];
+        for _ in 0..30 {
+            ready.extend(w.tick());
+        }
+        let call =
+            ready.iter().find(|t| t.text.contains("ready to copy")).expect("ready");
+        assert_eq!(call.pos, Pos::Tower);
+        assert!(call.text.contains("Andersen Tower"), "{call:?}");
+        let r = w.say(1, Pos::Tower, "Viper 11, ready to copy");
+        assert!(texts(&r)[0].contains("cleared to"), "{r:?}");
+
+        let r = w.say(1, Pos::Tower, "Andersen Tower, Viper 11, request taxi");
+        let t = &texts(&r)[0];
+        assert!(t.starts_with("Viper 1-1, Andersen Tower, runway 06R, taxi via"), "{t}");
+        assert!(r.iter().all(|t| t.pos == Pos::Tower));
+
+        // at the hold Tower already has it: no "contact Tower"
+        let hold = w.c.flights[&1].route.as_ref().unwrap().hold.unwrap();
+        let hp = w.c.ap.node(w.c.ap.holds[hold].node);
+        w.put(1, hp, 612, 66., 0., true);
+        let r = w.tick();
+        assert!(!texts(&r).iter().any(|t| t.contains("contact")), "{r:?}");
+        let r = w.say(
+            1,
+            Pos::Tower,
+            "Andersen Tower, Viper 11, holding short 06R, ready for departure",
+        );
+        assert!(
+            texts(&r)
+                .iter()
+                .any(|t| t.contains("cleared for takeoff") || t.contains("hold short")),
+            "{r:?}"
+        );
     }
 
     #[test]

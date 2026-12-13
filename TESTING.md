@@ -1056,6 +1056,22 @@ Campaign ATC now puts a field's real-world VHF frequencies first on each positio
 | 38.6 | Recovery | RTB through Control to a field with a real Approach | "Contact <field> Approach <real VHF>" at 40 nm | |
 | 38.7 | Off | `real_world: false` under `campaign_atc.freq_plan`, restart | Every field back on its block's UHF alone; no real-world line in the log | |
 
+## 39. ATC: DCS Tower Frequencies, Tower-Only Fields and FOBs
+
+Section 38 changed. A field's Tower is now on DCS's own tower radio, VHF and UHF: the numbers the in-game ATIS panel gives ("Tower Frequencies: ..."). It no longer pairs a researched VHF with the block's UHF. A DCS frequency that two fields on one map share is left off both (Syria repeats several: 118.1, 118.5, 120.5, 225.0 ...). Any that are GCI, Control or comms-plan channels are left off at startup (Krymsk's 124.0 is red GCI). A Tower with none left goes back to its block. Ground and Clearance are staffed only where the research lists them (Ben Gurion, Beirut, Akrotiri, Gaziantep ...); everywhere else Tower gives the clearance and the taxi. The other positions are unchanged: real-world VHF first, then the block's UHF. Every FOB a side holds now gets one Tower, for helicopters, on one generated frequency: the Tower slot of the next free block after the airfields. Needs the new bflib (it reports FOBs) and bfdb. The plan, the fold and the FOB Tower are unit-tested; the rest needs DCS and SRS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 39.1 | Log | Start bfdb with campaign ATC on | `ATC: DCS tower and real-world frequencies for N field(s)`, any left out listed (Krymsk Tower 124.000); one `FOB <name> (FOB <name> Tower 3xx.300)` line per FOB held | |
+| 39.2 | ATC RADIO page | Open the dashboard's ATC RADIO | A field like Gaziantep shows Tower `120.1 / 250.1` (DCS's, as on the ATIS panel), no 3xx block on Tower; Batumi has no Clearance or Ground row; Ben Gurion still has both; each FOB shows Tower alone | |
+| 39.3 | ATIS panel | Spawn at a held field, read the in-game ATIS panel | Its "Tower Frequencies" are the ones the ATC page shows for Tower (less any left out as shared) | |
+| 39.4 | Tower-only field | At a field with no Ground or Clearance row, call Tower: "request clearance", then "request taxi" | Tower answers both ("<field> Tower, ... cleared to ...", "taxi via ..."); nobody says "contact Ground" or "contact Clearance"; at the hold no "contact Tower" | |
+| 39.5 | Shared DCS VHF | Call Tabqa Tower on 118.5 | No answer (118.5 is shared with H4); its 251.65 answers | |
+| 39.6 | FOB: depart | In a helicopter at a FOB your side holds: "<FOB> Tower, Hog 1-1, request start-up", then "request departure" | Start-up approved with altimeter; then wind, altimeter, "cleared for departure"; past 2 nm "frequency change approved" | |
+| 39.7 | FOB: land | Inbound: "<FOB> Tower, Hog 1-1, 5 miles north, inbound for landing" | Wind, altimeter, "cleared to land", another helicopter in the circuit called as traffic; on the pad "welcome to <FOB>" | |
+| 39.8 | FOB lost | Lose the FOB | Its Tower goes off the air and off the page; retaken, it comes back on the same frequency | |
+| 39.9 | Off switches | `fobs: false` under `campaign_atc`, restart | No FOB Towers; `freq_plan.real_world: false` puts every field back on its block with all seven positions | |
+
 ## Sign-off Table
 
 | Section | Tested By | Date | Pass/Fail | Notes |
@@ -1113,3 +1129,4 @@ Campaign ATC now puts a field's real-world VHF frequencies first on each positio
 | 36. Threat Radius | | | | |
 | 37. One THREAT Call per Group | | | | |
 | 38. Real-World ATC Frequencies | | | | |
+| 39. ATC: DCS Tower Frequencies and FOBs | | | | |

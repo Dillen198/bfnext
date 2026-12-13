@@ -1569,7 +1569,9 @@ pub(crate) fn query_atc(
             continue;
         }
         let is_carrier = obj.kind().is_carrier_group();
-        if !obj.kind().is_airbase() && !is_carrier {
+        // A FOB gets a Tower of its own for its helicopters: no runways.
+        let is_fob = matches!(obj.kind(), ObjectiveKind::Fob);
+        if !obj.kind().is_airbase() && !is_carrier && !is_fob {
             continue;
         }
         let mut pos = obj.pos();
@@ -1581,7 +1583,7 @@ pub(crate) fn query_atc(
                 c
             });
         // Same sample point as the text ATIS: the airdrome reference point.
-        let (px, pz) = if is_carrier {
+        let (px, pz) = if is_carrier || is_fob {
             (pos.x, pos.y)
         } else {
             nearest_airdrome(pos.x, pos.y).map(|a| (a.x, a.z)).unwrap_or((pos.x, pos.y))
@@ -1594,7 +1596,7 @@ pub(crate) fn query_atc(
         let (qfe_hpa, qfe_inhg) = (wx.qfe_hpa, wx.qfe_hpa * HPA_TO_INHG);
 
         // Runways, straight from DCS — no per-map table needed.
-        let ab = db.ephemeral.get_airbase_by_oid(oid);
+        let ab = if is_fob { None } else { db.ephemeral.get_airbase_by_oid(oid) };
         let mut runways: Vec<AtcRunway> = vec![];
         if let Some(ab_id) = ab
             && let Ok(abase) = Airbase::get_instance(lua, ab_id)
@@ -1620,7 +1622,7 @@ pub(crate) fn query_atc(
             .map(|r| r.to_string());
         // The same ends with their thresholds, true, for the full ATC. The
         // terrain's main-runway heading settles which way the runways lie.
-        let main_hdg = (!is_carrier)
+        let main_hdg = (!is_carrier && !is_fob)
             .then(|| nearest_airdrome(pos.x, pos.y))
             .flatten()
             .and_then(|a| a.rwy_heading_deg);
@@ -1652,7 +1654,13 @@ pub(crate) fn query_atc(
             lat,
             lon,
             elev_ft: (wx.ground_elev_m * M_TO_FT) as i32,
-            kind: StdString::from(if is_carrier { "carrier" } else { "airbase" }),
+            kind: StdString::from(if is_carrier {
+                "carrier"
+            } else if is_fob {
+                "fob"
+            } else {
+                "airbase"
+            }),
             runways,
             active_runway,
             brc: is_carrier.then(|| {

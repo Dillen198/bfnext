@@ -18,7 +18,12 @@ Sources:
     confidence}], _notes: {field: why}}, in data/atc_frequencies/sources/.
 
 The database itself is not read at runtime. `--engine-out` distils from it the
-table campaign ATC embeds (bfdb/data/atc_realfreqs.json). It lives outside
+table campaign ATC embeds (bfdb/data/atc_realfreqs.json): each field's Tower on
+DCS's own tower radio (VHF and UHF, what the in-game ATIS panel shows), its
+other positions' real-world VHF frequencies, and which positions the research
+lists (a field without a researched Ground or Clearance has its Tower do
+them). `--db frequencies.json` rebuilds that table, and the README, from the
+database as it is, without the sources. It lives outside
 bfdb/data/atc on purpose: the ATC loads every .json in that folder as an
 airfield file.
 
@@ -31,6 +36,9 @@ from github.com/pydcs/dcs and davidmegginson/ourairports-data):
       --oa-airports airports.csv --oa-freqs airport-frequencies.csv \
       --atlas sources/atlas.json --research sources/research_israel.json ... \
       --out frequencies.json --md README.md
+
+  python scripts/atc_freqdb.py --db data/atc_frequencies/frequencies.json \
+      --engine-out bfdb/data/atc_realfreqs.json --md data/atc_frequencies/README.md
 """
 from __future__ import annotations
 
@@ -134,19 +142,28 @@ def match_atlas(field: str, icao: str | None, atlas: list[dict]) -> dict | None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--fields", required=True, help="one campaign field name per line")
+    ap.add_argument("--db", help="rebuild --engine-out and --md from this frequencies.json "
+                    "instead of building it from the sources")
+    ap.add_argument("--fields", help="one campaign field name per line")
     ap.add_argument("--pydcs", action="append", default=[], help="terrain=path/to/airports.py")
-    ap.add_argument("--oa-airports", required=True)
-    ap.add_argument("--oa-freqs", required=True)
+    ap.add_argument("--oa-airports")
+    ap.add_argument("--oa-freqs")
     ap.add_argument("--research", action="append", default=[],
                     help="JSON {field: [{type, mhz, desc, source, as_of, confidence}], _notes: {field: str}}")
     ap.add_argument("--atlas", help="ATLAS channel plan JSON {map: [{name, code, ch}]}")
     ap.add_argument("--md", help="also write a readable table here")
     ap.add_argument("--atc-dir", default=os.path.join(os.path.dirname(__file__), "..", "bfdb", "data", "atc"))
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out")
     ap.add_argument("--engine-out", help="also write the table campaign ATC embeds "
                     "(bfdb/data/atc_realfreqs.json)")
     a = ap.parse_args()
+
+    if a.db:
+        fields = json.load(open(a.db, encoding="utf-8"))["fields"]
+        write_outputs(a, fields)
+        return
+    if not (a.fields and a.oa_airports and a.oa_freqs and a.out):
+        ap.error("--fields, --oa-airports, --oa-freqs and --out are needed without --db")
 
     tables: dict[str, dict] = {}
     for spec in a.pydcs:
@@ -221,15 +238,24 @@ def main() -> None:
     have_atlas = sum(1 for r in fields if r.get("atlas"))
     print(f"{len(fields)} fields: {have_dcs} with DCS radios, {have_pub} with OurAirports "
           f"frequencies, {have_res} with researched ones, {have_atlas} in the ATLAS plan")
+    write_outputs(a, fields)
+
+
+def write_outputs(a, fields: list) -> None:
     table, dropped = engine_table(fields)
     if a.engine_out:
         with open(a.engine_out, "w", encoding="utf-8", newline="\n") as fh:
             json.dump({
-                "_about": "Real-world VHF frequencies campaign ATC puts first on each "
-                          "position. Generated from data/atc_frequencies by "
+                "_about": "Campaign ATC's frequencies by field and position: Tower on "
+                          "DCS's own tower radio (VHF, UHF), the other positions' "
+                          "real-world VHF ones, put ahead of the field's UHF block "
+                          "frequency. 'researched' is which positions the research "
+                          "lists for a field: Ground and Clearance are staffed only "
+                          "there. Generated from data/atc_frequencies by "
                           "scripts/atc_freqdb.py --engine-out; do not edit by hand.",
                 "_built": date.today().isoformat(),
                 "fields": table,
+                "researched": researched(fields),
             }, fh, indent=1, ensure_ascii=False, sort_keys=True)
             fh.write("\n")
         print(f"engine table: {len(table)} fields, "
@@ -248,14 +274,38 @@ ENGINE_POS = {
 # A frequency a field lists for two positions goes to the first of these.
 POS_ORDER = ["tower", "ground", "clearance", "approach", "departure", "final", "atis"]
 CONF_RANK = {"high": 2, "medium": 1}
+# DCS's own tower radio outranks any researched frequency: it is what the
+# game's ATIS panel and kneeboards give for the field.
+DCS_RANK = (3, 3)
+
+
+def dcs_tower(r: dict) -> list[float]:
+    """The field's DCS tower radio, VHF then UHF; never guard."""
+    d = r.get("dcs") or {}
+    return [round(float(m), 3) for m in (d.get("vhf_hi"), d.get("uhf"))
+            if m and round(float(m), 3) not in (121.5, 243.0)]
+
+
+def researched(fields: list) -> dict[str, list[str]]:
+    """{field: [position]}: the positions research lists for a field, medium
+    confidence or better, any band. Campaign ATC staffs Ground and Clearance
+    only where they are listed; elsewhere Tower does their work."""
+    out: dict[str, list[str]] = {}
+    for r in fields:
+        ps = {ENGINE_POS[e["type"]] for e in r["research"]
+              if e["type"] in ENGINE_POS and e.get("confidence") in CONF_RANK}
+        if ps:
+            out[r["name"]] = sorted(ps, key=POS_ORDER.index)
+    return out
 
 
 def engine_table(fields: list) -> tuple[dict, list[str]]:
     """{field: {position: [mhz]}} for the engine, and why anything was left out.
 
-    UHF is left out: the campaign's own UHF plan (comms card, flight channels,
-    the ATC's 300-399 blocks) owns that band, and every position keeps its
-    plan frequency anyway. A frequency two fields on the same map both list
+    Tower is DCS's own tower radio, VHF and UHF, not the research's. For the
+    other positions UHF is left out: the campaign's own UHF plan (comms card,
+    flight channels, the ATC's 300-399 blocks) owns that band, and every such
+    position keeps its plan frequency anyway. A frequency two fields on the same map both list
     stays with the one whose claim is clearly better (being its position's
     first frequency, then confidence) and is dropped from both on a tie: on SRS
     a frequency is heard map-wide. Clashes with GCI, Control and the comms
@@ -265,11 +315,17 @@ def engine_table(fields: list) -> tuple[dict, list[str]]:
     for r in fields:
         seen: dict[float, str] = {}
         firsts: set[str] = set()
+        for mhz in dcs_tower(r):
+            if mhz in seen:
+                continue
+            seen[mhz] = "tower"
+            claims.append({"field": r["name"], "terrain": r.get("terrain"), "pos": "tower",
+                           "mhz": mhz, "rank": DCS_RANK})
         for e in sorted(r["research"],
                         key=lambda e: POS_ORDER.index(ENGINE_POS.get(e["type"], "atis"))):
             pos = ENGINE_POS.get(e["type"])
             mhz = round(float(e["mhz"]), 3)
-            if pos is None or e.get("confidence") not in CONF_RANK:
+            if pos is None or pos == "tower" or e.get("confidence") not in CONF_RANK:
                 continue
             if not 118.0 <= mhz <= 136.975 or mhz == 121.5:
                 continue
@@ -296,11 +352,12 @@ def engine_table(fields: list) -> tuple[dict, list[str]]:
             dropped.append(f"{mhz:g} ({terrain}): kept for {keep['field']} ({keep['pos']}), dropped from "
                            + ", ".join(f'{c["field"]} ({c["pos"]})' for c in cs[1:]))
         table.setdefault(keep["field"], {}).setdefault(keep["pos"], []).append(mhz)
-    # keep each position's research order (primary first), not numeric order
+    # keep each position's order (DCS's VHF before its UHF, research's
+    # primary first), not numeric order
     for r in fields:
         if r["name"] not in table:
             continue
-        order = [round(float(e["mhz"]), 3) for e in r["research"]]
+        order = dcs_tower(r) + [round(float(e["mhz"]), 3) for e in r["research"]]
         for v in table[r["name"]].values():
             v.sort(key=order.index)
     return table, dropped
@@ -358,11 +415,15 @@ def write_md(path: str, fields: list, table: dict, dropped: list[str]) -> None:
         "",
         "## What campaign ATC uses",
         "",
-        f"Campaign ATC puts a real-world VHF frequency first on {len(table)} fields "
-        "(`bfdb/data/atc_realfreqs.json`, built with `--engine-out`): medium or high "
-        "confidence, 118-137 MHz, not guard. Every position keeps its UHF plan frequency "
-        "too. At startup the engine also drops any that are a GCI, Control or comms-plan "
-        "channel. Frequencies two fields on one map both list:",
+        f"Campaign ATC takes frequencies for {len(table)} fields from here "
+        "(`bfdb/data/atc_realfreqs.json`, built with `--engine-out`). Tower is on DCS's "
+        "own tower radio, VHF and UHF, the same the in-game ATIS panel gives. The other "
+        "positions get their real-world VHF frequencies (medium or high confidence, "
+        "118-137 MHz, not guard) ahead of their UHF plan frequency. Ground and Clearance "
+        "are staffed only where the research lists them; elsewhere Tower gives clearances "
+        "and taxi. At startup the engine also drops any frequency that is a GCI, Control "
+        "or comms-plan channel; a Tower left with none goes back to its plan frequency. "
+        "Frequencies two fields on one map both claim (none kept on a tie):",
         "",
     ]
     lines += [f"- {d}" for d in dropped] or ["- none"]

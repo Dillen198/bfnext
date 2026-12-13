@@ -1,8 +1,9 @@
 # Military ATC (Airfield Controllers)
 
 On servers that run it, every airfield your coalition holds has its own
-**military air traffic controllers** on SRS: the same set of positions as a
-real military field, from ATIS to the PAR talk-down. They hear you over SRS,
+**military air traffic controllers** on SRS: the positions a real military
+field would have, from ATIS to the PAR talk-down. Every FOB has a Tower for
+helicopters (below). They hear you over SRS,
 answer by voice, and work your flight from the ramp to the fight and back.
 
 It is **optional**. Nobody has to talk to ATC, and the controllers never call
@@ -31,7 +32,10 @@ the full experience.
 | **Approach** | Radar for arrivals: vectors to the field and the approach you ask for. |
 | **Final** | The PAR controller: a precision talk-down to the runway ("on glide path, on course"). |
 
-A server may staff fewer positions, or switch a field off.
+A field only has a **Clearance** or **Ground** controller where the real
+airport has one (Ben Gurion, Beirut, Akrotiri and others). Everywhere else
+**Tower does their work**: call Tower for your clearance and taxi. A server
+may staff fewer positions, or switch a field off.
 
 ATIS ends with what the field can do for you right now:
 
@@ -46,22 +50,29 @@ ATIS ends with what the field can do for you right now:
 
 ## Finding the frequencies
 
-Each field has a **block of 1 MHz**, starting at **300.0 MHz**. The fields are
-numbered in name order, so the first field alphabetically is on 300, the
-next on 301, and so on. Within a block:
+**Tower** is on the field's own DCS tower frequencies, VHF and UHF: the same
+"Tower Frequencies" the in-game ATIS panel shows you (Gaziantep: 120.1 and
+250.1). Some fields on the Syria map share a DCS frequency with another field
+(Tabqa and H4 are both 118.5). There the shared one is left out and Tower is on
+the other alone. A field with no DCS frequency left uses its block, below.
+
+Every other position has a **block of 1 MHz**, starting at **300.0 MHz**. The
+fields are numbered in name order, so the first field alphabetically is on
+300, the next on 301, and so on. Within a block:
 
 | Position | Offset | Example (field on 301) |
 |---|---|---|
 | Clearance | +0.1 | 301.1 |
 | Ground | +0.2 | 301.2 |
-| Tower | +0.3 | 301.3 |
+| Tower | +0.3 | 301.3 (only when DCS gives none) |
 | Departure | +0.4 | 301.4 |
 | Approach | +0.5 | 301.5 |
 | Final | +0.6 | 301.6 |
 | ATIS | +0.7 | 301.7 |
 
-All AM, UHF. A field keeps its block for the whole mission, whichever side
-holds it.
+All AM, UHF. Where the real airport publishes a frequency for a position, its
+VHF number answers as well, listed first. A field keeps its block for the
+whole mission, whichever side holds it.
 
 **Servers may change this plan**, and a field taken over later in the round
 may get the next free block. The sure way to get a field's numbers is the
@@ -135,6 +146,32 @@ given priority).
 Not sure where to land? Call **Control** with "RTB" (below), or tell GCI:
 *"Magic, Viper 1-1, RTB"* (or *"request recovery"*) and GCI sends you to
 Control for your recovery.
+
+---
+
+## FOBs
+
+Every FOB your side holds has **one controller, Tower**, on **one
+frequency**. FOBs have no real-world frequency, so the number is generated:
+the Tower slot (+0.3) of the next free block after the airfields, on 3xx.3.
+It is on the ATC RADIO page with the fields, and a FOB keeps it for the whole
+mission. FOBs are for helicopters, so Tower does everything there: start-up,
+lift-off and landing.
+
+```
+You:    FOB Alpha Tower, Hog 1-1, request start-up.
+Tower:  Hog 1-1, FOB Alpha Tower, start-up approved, altimeter 2992,
+        report ready for departure.
+You:    FOB Alpha Tower, Hog 1-1, request departure.
+Tower:  Hog 1-1, FOB Alpha Tower, wind 270 at 8, altimeter 2992, cleared
+        for departure, report clear of the circuit.
+        ... (2 miles out)
+Tower:  Hog 1-1, FOB Alpha Tower, frequency change approved.
+
+You:    FOB Alpha Tower, Hog 1-1, 5 miles north, inbound for landing.
+Tower:  Hog 1-1, FOB Alpha Tower, wind 270 at 8, altimeter 2992, cleared
+        to land.
+```
 
 ---
 

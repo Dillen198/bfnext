@@ -44,6 +44,9 @@ for comparison. `README.md` there is the readable table, with coverage and
 clashes against our GCI and Control channels; `frequencies.json` is the data;
 `sources/` holds the research and ATLAS inputs. Built by
 `scripts/atc_freqdb.py`, whose `--engine-out` distils from it
-`bfdb/data/atc_realfreqs.json`: the real-world VHF frequencies campaign ATC puts
-first on each field's positions, ahead of its UHF block (`freqPlan.realWorld`).
-Rebuild both after changing the research.
+`bfdb/data/atc_realfreqs.json`: each field's Tower on DCS's own tower radio
+(VHF and UHF), the real-world VHF frequencies campaign ATC puts ahead of the UHF
+block on its other positions, and which positions the research lists (Ground and
+Clearance are staffed only there; `freqPlan.realWorld`). Rebuild both after
+changing the research; `--db frequencies.json` rebuilds the engine table and the
+README from the database alone.
