@@ -50,3 +50,10 @@ block on its other positions, and which positions the research lists (Ground and
 Clearance are staffed only there; `freqPlan.realWorld`). Rebuild both after
 changing the research; `--db frequencies.json` rebuilds the engine table and the
 README from the database alone.
+
+`scripts/atc_navaids.py` builds `bfdb/data/atc_navaids.json` from the same
+field list: each field's TACAN, VOR and ILS (by runway end) from DCS's terrain
+data, which Approach checks requests against and holds arrivals at. It also
+writes the wiki's Airfield Navaids page. Its inputs (pydcs's airport tables and
+DCS Retribution's beacon dumps) are not kept; the script says where to get
+them.

@@ -27,6 +27,7 @@
 
 use super::{
     airport::{angdiff, seg_dist, Airport, TaxiRoute, FT, NM, P2},
+    facility::Clock,
     intent::{Approach, Intent, LandingOption, Parsed},
     llm,
     speech::{self, alt, freq, hdg, wind},
@@ -237,6 +238,11 @@ pub(crate) struct Flight {
     /// A helicopter's landing spot off the runway ("the east ramp"), once
     /// Tower has sent it there.
     helo_spot: Option<(String, P2)>,
+    /// Flying the instrument approach on its own navigation: no vectors.
+    own_nav: bool,
+    /// Holding at the field's navaid: altitude, and the expect further
+    /// clearance time.
+    hold: Option<(i32, f64)>,
     /// When it last asked for something (not a readback): the member of a
     /// formation that does the talking leads it.
     t_request: f64,
@@ -280,6 +286,8 @@ impl Flight {
         self.landing_waiting = false;
         self.clr = lead.clr;
         self.helo_spot = lead.helo_spot.clone();
+        self.own_nav = lead.own_nav;
+        self.hold = lead.hold;
         self.ready_at = None;
         self.held_for = None;
         self.give_way = None;
@@ -342,6 +350,8 @@ impl Flight {
             wingmen: vec![],
             answering: false,
             helo_spot: None,
+            own_nav: false,
+            hold: None,
             t_request: f64::NEG_INFINITY,
         }
     }
@@ -509,6 +519,8 @@ pub(crate) struct Controller {
     closed: HashMap<String, Closure>,
     /// The last heavy to take off: runway, when, its type.
     heavy_off: std::cell::RefCell<Option<(String, f64, String)>>,
+    /// The mission clock, for "expect further clearance at 3-2".
+    pub clock: Clock,
     /// Radar traffic calls made: (to, about) → when.
     advised: HashMap<(u64, u64), f64>,
 }
@@ -542,6 +554,7 @@ impl Controller {
             standby_odds: 0.12,
             closed: HashMap::new(),
             heavy_off: Default::default(),
+            clock: Clock::default(),
             advised: HashMap::new(),
         }
     }
@@ -1665,6 +1678,9 @@ impl Controller {
         if f.is_ai() && self.ai_sequencing(f, field_nm, now, out) {
             return;
         }
+        if !f.is_ai() && self.holding(f, now, out) {
+            return;
+        }
         match f.approach {
             Approach::Unspecified => {}
             Approach::Par | Approach::Asr => {
@@ -1686,6 +1702,24 @@ impl Controller {
                     }
                     f.approach = Approach::StraightIn;
                 }
+            }
+            Approach::Ils | Approach::Tacan if f.own_nav => {
+                // cleared already: Tower's once established inbound
+                if aligned && out_nm > 3. && out_nm < 15. && cross.abs() < 1.5 * NM {
+                    let follow = self.to_follow(f);
+                    let speed = resume_speed(f);
+                    let t = format!(
+                        "{}, {} miles from the airport{follow}{speed}, {}.",
+                        f.call,
+                        out_nm.round() as i32,
+                        self.contact(Pos::Tower)
+                    );
+                    self.say(f, Pos::Approach, t, now, out);
+                    f.freq = Some(Pos::Tower);
+                    f.t_handoff = now;
+                    f.set_phase(Phase::Pattern, now);
+                }
+                return;
             }
             Approach::Ils | Approach::Tacan => {
                 if aligned && out_nm > 4. && out_nm < 15. && cross.abs() < 1.5 * NM {
@@ -1742,6 +1776,7 @@ impl Controller {
         // In trail behind the arrival ahead.
         if !f.is_ai()
             && f.approach != Approach::Unspecified
+            && !f.own_nav
             && self.sequencing(f, out_nm, now, out)
         {
             return;
@@ -1749,6 +1784,7 @@ impl Controller {
         // Keep the vectors coming.
         if !f.is_ai()
             && f.approach != Approach::Unspecified
+            && !f.own_nav
             && f.seq_hdg.is_none()
             && now - f.t_vector > 25.
         {
@@ -1786,7 +1822,10 @@ impl Controller {
             .flights
             .values()
             .filter(|o| {
-                !self.same_flight(o.key, f.key) && o.lead.is_none() && !o.ac.on_ground
+                !self.same_flight(o.key, f.key)
+                    && o.lead.is_none()
+                    && o.hold.is_none()
+                    && !o.ac.on_ground
             })
             .filter(|o| match o.phase {
                 Phase::Pattern | Phase::RadarFinal => true,
@@ -1905,6 +1944,176 @@ impl Controller {
             f.t_vector = f64::NEG_INFINITY;
             self.say(&mut f, Pos::Approach, t, now, out);
             self.flights.insert(k, f);
+        }
+    }
+
+    /// Why the field cannot give `kind` to `rwy`, if it cannot: DCS has no
+    /// localizer there, or no TACAN at the field. Unknown navaids allow all.
+    fn unavailable(&self, kind: Approach, rwy: &str) -> Option<&'static str> {
+        let nav = self.ap.navaids.as_ref()?;
+        match kind {
+            Approach::Ils if nav.ils_for(rwy).is_none() => Some("no ILS that runway"),
+            Approach::Tacan if nav.tacan.is_none() => Some("no TACAN"),
+            _ => None,
+        }
+    }
+
+    /// The instrument approaches the field gives `rwy`: "PAR, ASR, ILS and
+    /// TACAN".
+    fn offered(&self, rwy: &str) -> String {
+        let mut v = vec![];
+        if self.has(Pos::Final) {
+            v.push("PAR");
+        }
+        v.push("ASR");
+        for k in [Approach::Ils, Approach::Tacan] {
+            if self.unavailable(k, rwy).is_none() {
+                v.push(approach_name(k));
+            }
+        }
+        match v.split_last() {
+            Some((last, rest)) if !rest.is_empty() => {
+                format!("{} and {last}", rest.join(", "))
+            }
+            _ => v.join(""),
+        }
+    }
+
+    /// ", localizer 109.3" / ", TACAN channel 21X" when the field's navaid is
+    /// known.
+    fn nav_freq(&self, kind: Approach, rwy: &str) -> String {
+        let Some(nav) = self.ap.navaids.as_ref() else { return String::new() };
+        match kind {
+            Approach::Ils => nav
+                .ils_for(rwy)
+                .map(|i| format!(", localizer {}", mhz(i.mhz)))
+                .unwrap_or_default(),
+            Approach::Tacan => nav
+                .tacan_channel()
+                .map(|c| format!(", TACAN channel {c}"))
+                .unwrap_or_default(),
+            _ => String::new(),
+        }
+    }
+
+    /// The fix approaches start from and arrivals hold at: the field's
+    /// TACAN, else its VOR ("the Incirlik TACAN").
+    fn fix(&self) -> Option<String> {
+        let nav = self.ap.navaids.as_ref()?;
+        if nav.tacan.is_some() {
+            Some(format!("the {} TACAN", self.ap.callsign))
+        } else if nav.vor.is_some() {
+            Some(format!("the {} VOR", self.ap.callsign))
+        } else {
+            None
+        }
+    }
+
+    /// Approach holds an arrival at the field's fix while the runway is
+    /// closed or three are already ahead of it on the approach (7110.65
+    /// 4-6-4), and lets it go, lowest first, when there is room. Says one
+    /// thing at most; returns whether the flight is holding.
+    fn holding(&self, f: &mut Flight, now: f64, out: &mut Vec<Tx>) -> bool {
+        if f.approach == Approach::Unspecified || f.phase != Phase::Arrival {
+            f.hold = None;
+            return false;
+        }
+        let rwy = self.arr_runway();
+        let Some(r) = self.ap.runway(&rwy).cloned() else { return false };
+        let Some(fix) = self.fix() else { return false };
+        let closed = self.is_closed(&r.pair).is_some();
+        let ahead = self
+            .flights
+            .values()
+            .filter(|o| {
+                !self.same_flight(o.key, f.key)
+                    && o.lead.is_none()
+                    && o.hold.is_none()
+                    && !o.vanished
+                    && !o.ac.on_ground
+            })
+            .filter(|o| match o.phase {
+                Phase::Pattern | Phase::RadarFinal => true,
+                Phase::Arrival => o.approach != Approach::Unspecified,
+                _ => false,
+            })
+            .count();
+        match f.hold {
+            Some((level, efc)) => {
+                let lowest = self
+                    .flights
+                    .values()
+                    .filter(|o| o.key != f.key && o.lead.is_none())
+                    .filter_map(|o| o.hold.map(|h| h.0))
+                    .all(|l| l > level);
+                if !closed && ahead < HOLD_AHEAD && lowest {
+                    f.hold = None;
+                    f.cleared_alt = self.ap.arrival.approach_alt_ft;
+                    let kind = approach_name(f.approach);
+                    let t = if f.own_nav {
+                        format!(
+                            "{}, cleared {kind} runway {rwy} approach, descend and maintain {}.",
+                            f.call,
+                            alt(self.ap.arrival.approach_alt_ft)
+                        )
+                    } else {
+                        let v = self.vector(f).unwrap_or(f.ac.hdg);
+                        f.vector_hdg = Some(v);
+                        f.t_vector = now;
+                        format!(
+                            "{}, depart {fix} heading {}, descend and maintain {}, vectors {kind} runway {rwy}.",
+                            f.call,
+                            self.mhdg(v),
+                            alt(self.ap.arrival.approach_alt_ft)
+                        )
+                    };
+                    self.say(f, Pos::Approach, t, now, out);
+                    return true;
+                }
+                if now > efc {
+                    // still no room: a new time
+                    let efc = now + HOLD_EFC_S;
+                    f.hold = Some((level, efc));
+                    let t = format!(
+                        "{}, expect further clearance at {}.",
+                        f.call,
+                        self.clock.say_minute(efc)
+                    );
+                    self.say(f, Pos::Approach, t, now, out);
+                }
+                true
+            }
+            None => {
+                let far = f.ac.p.dist(r.thr) > HOLD_MIN_NM * NM;
+                if !far || !(closed || ahead >= HOLD_AHEAD) {
+                    return false;
+                }
+                // stacked up from one above the approach altitude
+                let above =
+                    self.flights.values().filter(|o| o.hold.is_some()).count() as i32;
+                let level = self.ap.arrival.approach_alt_ft + 1000 * (above + 1);
+                let efc = now + HOLD_EFC_S;
+                let side = (r.hdg + 180.).rem_euclid(360.);
+                let why = if closed {
+                    format!("runway {rwy} closed")
+                } else {
+                    format!("number {} for the approach", ahead + 1)
+                };
+                let t = format!(
+                    "{}, hold {} of {fix} on the {} radial, right turns, 5 mile legs, maintain {}, expect further clearance at {}, {why}.",
+                    f.call,
+                    speech::compass(side),
+                    self.mhdg(side),
+                    alt(level),
+                    self.clock.say_minute(efc)
+                );
+                f.hold = Some((level, efc));
+                f.cleared_alt = level;
+                f.seq_hdg = None;
+                f.vector_hdg = None;
+                self.say(f, Pos::Approach, t, now, out);
+                true
+            }
         }
     }
 
@@ -3208,6 +3417,54 @@ impl Controller {
         if p.option != LandingOption::Unspecified {
             f.option = p.option;
         }
+        // an approach the field does not have
+        let unable = self.unavailable(f.approach, &rwy).map(|why| {
+            let kind = approach_name(f.approach);
+            f.approach = Approach::Unspecified;
+            format!("unable {kind} runway {rwy}, {why}, {} available", self.offered(&rwy))
+        });
+        if let Some(u) = &unable {
+            if pos != Pos::Approach {
+                let t =
+                    format!("{}, {fac}, {u}, {}.", f.call, self.contact(Pos::Approach));
+                return self.say(f, pos, t, now, out);
+            }
+        }
+        // on its own navigation, from the field's navaid
+        f.own_nav = false;
+        if p.full_procedure
+            && matches!(f.approach, Approach::Ils | Approach::Tacan)
+            && pos == Pos::Approach
+            && !f.is_ai()
+        {
+            f.set_phase(Phase::Arrival, now);
+            let a = &self.ap.arrival;
+            let t = match self.fix() {
+                Some(fix) => {
+                    f.own_nav = true;
+                    f.cleared_alt = a.approach_alt_ft;
+                    format!(
+                        "{}, {fac}, radar contact {where_}, cleared direct {fix}, cross {fix} at or above {}, cleared {} runway {rwy} approach{}, {}.",
+                        f.call,
+                        alt(a.approach_alt_ft),
+                        approach_name(f.approach),
+                        self.nav_freq(f.approach, &rwy),
+                        self.altimeter()
+                    )
+                }
+                None => format!(
+                    "{}, {fac}, radar contact {where_}, unable full procedure, no approach fix, expect vectors {} runway {rwy}, {}.",
+                    f.call,
+                    approach_name(f.approach),
+                    self.altimeter()
+                ),
+            };
+            if !f.own_nav {
+                f.vector_hdg = self.vector(f);
+                f.t_vector = now;
+            }
+            return self.say(f, pos, t, now, out);
+        }
         match pos {
             Pos::Departure => {
                 f.cleared_alt = self.ap.departure.expect_alt_ft;
@@ -3275,9 +3532,10 @@ impl Controller {
                 f.cleared_alt = a.approach_alt_ft;
                 let t = match f.approach {
                     Approach::Unspecified => format!(
-                        "{}, {fac}, radar contact {where_}{descend}, {}, say approach request.",
+                        "{}, {fac}, radar contact {where_}{descend}, {}, {}say approach request.",
                         f.call,
-                        self.altimeter()
+                        self.altimeter(),
+                        unable.map(|u| format!("{u}, ")).unwrap_or_default()
                     ),
                     kind => {
                         let what = match kind {
@@ -3286,8 +3544,11 @@ impl Controller {
                             Approach::Visual => format!("expect a visual approach runway {rwy}"),
                             Approach::Par => format!("this will be a PAR approach to runway {rwy}"),
                             Approach::Asr => format!("this will be a surveillance approach to runway {rwy}"),
-                            Approach::Ils => format!("expect the ILS runway {rwy}"),
-                            Approach::Tacan => format!("expect the TACAN runway {rwy}"),
+                            Approach::Ils | Approach::Tacan => format!(
+                                "expect the {} runway {rwy}{}",
+                                approach_name(kind),
+                                self.nav_freq(kind, &rwy)
+                            ),
                             Approach::Unspecified => unreachable!(),
                         };
                         let v = if f.is_ai() {
@@ -4217,6 +4478,38 @@ pub(crate) fn readback(text: &str, call: &str, field: &str, r: f64) -> Option<St
 /// 7110.65 3-9-6: a departure waits this long behind a heavy off the same
 /// runway, seconds.
 const WAKE_DEP_S: f64 = 120.;
+/// Approach holds an arrival with this many already on the approach, ...
+const HOLD_AHEAD: usize = 3;
+/// ...when it is still this far out, nm...
+const HOLD_MIN_NM: f64 = 12.;
+/// ...and expects to clear it on this long, seconds.
+const HOLD_EFC_S: f64 = 600.;
+
+/// "ILS", "TACAN", "PAR" for an approach.
+fn approach_name(a: Approach) -> &'static str {
+    match a {
+        Approach::Ils => "ILS",
+        Approach::Tacan => "TACAN",
+        Approach::Par => "PAR",
+        Approach::Asr => "ASR",
+        Approach::Visual => "visual",
+        Approach::StraightIn => "straight-in",
+        Approach::Overhead => "overhead",
+        Approach::Unspecified => "approach",
+    }
+}
+
+/// "109.3", "109.75".
+fn mhz(f: f64) -> String {
+    let s = format!("{f:.3}");
+    let s = s.trim_end_matches('0');
+    if s.ends_with('.') {
+        format!("{s}0")
+    } else {
+        s.to_string()
+    }
+}
+
 /// A helicopter cleared off the field low is let go this far out, nm.
 const HELO_RELEASE_NM: f64 = 4.;
 /// Approach aims for this much more than the minimum in trail, nm.
@@ -4942,6 +5235,150 @@ mod tests {
                 && t.contains("cleared for takeoff")),
             "{said:?}"
         );
+    }
+
+    /// Andersen with a TACAN (54X) and an ILS on 06L only.
+    fn with_navaids(w: &mut World) {
+        use crate::milatc::airport::{Ils, Navaids, Tacan};
+        let mut ils = HashMap::new();
+        ils.insert("06L".to_string(), Ils { mhz: 110.3, ident: "IUAM".into() });
+        w.c.ap.navaids = Some(Navaids {
+            tacan: Some(Tacan { channel: 54, band: "X".into(), ident: "UAM".into() }),
+            vor: None,
+            ils,
+        });
+    }
+
+    #[test]
+    fn approach_offers_only_what_the_field_has() {
+        let mut w = World::new();
+        with_navaids(&mut w);
+        let r = w.c.ap.runway("06R").unwrap().clone();
+        let back = (r.hdg + 180.).rem_euclid(360.);
+        w.put(1, r.thr.offset(back, 25. * NM), 8000, r.hdg, 300., false);
+        w.tick();
+        let rw = w.c.arr_runway();
+        let x = w.say(
+            1,
+            Pos::Approach,
+            &format!("Andersen Approach, Viper 11, request ILS runway {rw}"),
+        );
+        let t = &texts(&x)[0];
+        if w.c.ap.navaids.as_ref().unwrap().ils_for(&rw).is_none() {
+            assert!(
+                t.contains(&format!("unable ILS runway {rw}, no ILS that runway")),
+                "{t}"
+            );
+            assert!(t.contains("TACAN available, say approach request"), "{t}");
+            assert_eq!(w.c.flights[&1].approach, Approach::Unspecified);
+        }
+        let x = w.say(1, Pos::Approach, "Andersen Approach, Viper 11, request TACAN");
+        let t = &texts(&x)[0];
+        assert!(
+            t.contains(&format!("expect the TACAN runway {rw}, TACAN channel 54X")),
+            "{t}"
+        );
+        // a field without the data offers everything, as before
+        w.c.ap.navaids = None;
+        let x = w.say(1, Pos::Approach, "Andersen Approach, Viper 11, request ILS");
+        assert!(texts(&x)[0].contains("expect the ILS runway"), "{x:?}");
+    }
+
+    #[test]
+    fn a_full_procedure_approach_gets_no_vectors() {
+        let mut w = World::new();
+        with_navaids(&mut w);
+        let r = w.c.ap.runway("06R").unwrap().clone();
+        let back = (r.hdg + 180.).rem_euclid(360.);
+        let side = (r.hdg + 90.).rem_euclid(360.);
+        w.put(
+            1,
+            r.thr.offset(back, 25. * NM).offset(side, 6. * NM),
+            8000,
+            0.,
+            300.,
+            false,
+        );
+        w.tick();
+        let x = w.say(
+            1,
+            Pos::Approach,
+            "Andersen Approach, Viper 11, request TACAN, full procedure",
+        );
+        let t = &texts(&x)[0];
+        assert!(
+            t.contains(
+                "cleared direct the Andersen TACAN, cross the Andersen TACAN at or above"
+            ),
+            "{t}"
+        );
+        assert!(
+            t.contains("cleared TACAN runway") && t.contains("TACAN channel 54X"),
+            "{t}"
+        );
+        let said: Vec<String> = (0..60).flat_map(|_| texts(&w.tick())).collect();
+        assert!(!said.iter().any(|t| t.contains("heading")), "{said:?}");
+        // established inbound: to Tower
+        let rw = w.c.ap.runway(&w.c.arr_runway()).unwrap().clone();
+        let back = (rw.hdg + 180.).rem_euclid(360.);
+        w.put(1, rw.thr.offset(back, 8. * NM), 3000, rw.hdg, 200., false);
+        let said: Vec<String> = (0..3).flat_map(|_| texts(&w.tick())).collect();
+        assert!(
+            said.iter()
+                .any(|t| t.contains("8 miles from the airport") && t.contains("Tower")),
+            "{said:?}"
+        );
+    }
+
+    #[test]
+    fn approach_holds_the_fourth_arrival_and_lets_it_go() {
+        let mut w = World::new();
+        with_navaids(&mut w);
+        let r = w.c.ap.runway("06R").unwrap().clone();
+        let back = (r.hdg + 180.).rem_euclid(360.);
+        let side = (r.hdg + 90.).rem_euclid(360.);
+        for (id, d) in [(1, 3.), (2, 7.), (3, 11.)] {
+            w.put(id, r.thr.offset(back, d * NM), 2500, r.hdg, 160., false);
+        }
+        w.put(
+            4,
+            r.thr.offset(back, 25. * NM).offset(side, 5. * NM),
+            8000,
+            r.hdg,
+            300.,
+            false,
+        );
+        w.tick();
+        for k in [1, 2, 3] {
+            let f = w.c.flights.get_mut(&k).unwrap();
+            f.phase = Phase::Pattern;
+            f.freq = Some(Pos::Tower);
+            f.called = true;
+        }
+        let f = w.c.flights.get_mut(&4).unwrap();
+        f.phase = Phase::Arrival;
+        f.freq = Some(Pos::Approach);
+        f.called = true;
+        f.approach = Approach::Tacan;
+        let said: Vec<String> = (0..3).flat_map(|_| texts(&w.tick())).collect();
+        let h = said.iter().find(|t| t.contains("hold ")).expect("hold");
+        assert!(
+            h.contains("of the Andersen TACAN on the") && h.contains("radial"),
+            "{h}"
+        );
+        assert!(
+            h.contains("expect further clearance at") && h.contains("number 4"),
+            "{h}"
+        );
+        assert!(w.c.flights[&4].hold.is_some());
+        // two have landed: it is let go
+        w.traffic.retain(|t| !matches!(t.unit_id, Some(1) | Some(2)));
+        let said: Vec<String> = (0..6).flat_map(|_| texts(&w.tick())).collect();
+        assert!(
+            said.iter().any(|t| t.contains("depart the Andersen TACAN heading")),
+            "{said:?}"
+        );
+        assert!(w.c.flights[&4].hold.is_none());
     }
 
     /// Unit `id` is a UH-60.

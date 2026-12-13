@@ -1115,6 +1115,20 @@ bflib now sends the controllers whether a player is in a helicopter and its type
 | 42.8 | FOB pad held | Second helicopter calls ready while the first is on short final | "hold on the pad, traffic, <type> on short final", then cleared for takeoff once the first is down | |
 | 42.9 | FOB continue | Call short final while another lifts off | "continue, traffic, <type> lifting from the pads", then cleared to land | |
 
+## 43. ATC Instrument Approaches and Holding
+
+Each campaign field now has its TACAN, VOR and ILS from DCS's terrain data (`bfdb/data/atc_navaids.json`, built by `scripts/atc_navaids.py`; the wiki's Airfield Navaids page lists them). Approach refuses an ILS on a runway with no localizer and a TACAN approach at a field without one, and says what is available. "Expect" lines name the localizer frequency or TACAN channel. "Full procedure" / "own navigation" gives "cleared direct the <field> TACAN, cross ... at or above ..., cleared <kind> runway ... approach" with no vectors, then Tower once established. With three on the approach or the runway closed, Approach holds an arrival 12 nm or more out at the field's TACAN/VOR, stacked 1,000 ft apart, with an expect further clearance time, and lets the lowest go when there is room. Unit-tested; needs DCS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 43.1 | Data | Check Batumi on the Airfield Navaids page against the F10 map / kneeboard | TACAN 16X BTM, ILS 13 110.3 ILU | |
+| 43.2 | Unable | At a field with no ILS on the runway in use, ask Approach for the ILS | "unable ILS runway ..., no ILS that runway, ... available, say approach request" | |
+| 43.3 | Expect | Ask for the ILS where there is one | "... expect the ILS runway ..., localizer ..."; the frequency works in the jet | |
+| 43.4 | Full procedure | Ask "request TACAN, full procedure" | Cleared direct the field TACAN, no headings afterwards; "contact Tower" once established inbound | |
+| 43.5 | Hold | Four players (or three AI and one player) arrive together | The fourth: "hold <direction> of the <field> TACAN on the ... radial, right turns, 5 mile legs, maintain ..., expect further clearance at ..." | |
+| 43.6 | Release | Let two land | "depart the <field> TACAN heading ..., descend and maintain ..., vectors ..." | |
+| 43.7 | No navaid | Same at a field with no TACAN or VOR | No hold (sequencing vectors instead); "full procedure" gets vectors | |
+
 ## Sign-off Table
 
 | Section | Tested By | Date | Pass/Fail | Notes |
@@ -1176,3 +1190,4 @@ bflib now sends the controllers whether a player is in a helicopter and its type
 | 40. ATC Sequencing and Spacing | | | | |
 | 41. ATC Formations | | | | |
 | 42. ATC Helicopter and FOB Procedures | | | | |
+| 43. ATC Instrument Approaches and Holding | | | | |

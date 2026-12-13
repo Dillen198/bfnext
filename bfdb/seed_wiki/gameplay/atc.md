@@ -159,6 +159,33 @@ but are answered if they call. Split up by more than 3 miles or 3,000 ft
 (1,500 m on the ground) and each of you is your own flight again: check in
 on your own.
 
+### Instrument approaches and holding
+
+Approach only offers what the field really has, from DCS's own navaids (the
+list is on [Airfield Navaids](../reference/airfield-navaids.md)):
+
+- An **ILS** only on a runway with a localizer, and a **TACAN** approach only
+  at a field with a TACAN. Ask for one it has not got and you hear what it
+  has: *"unable ILS runway 23, no ILS that runway, PAR, ASR and TACAN
+  available, say approach request."* **PAR**, **ASR** and visual approaches
+  are available everywhere.
+- The approach you are told to expect names the navaid: *"expect the ILS
+  runway 05, localizer 109.3"*, *"expect the TACAN runway 13, TACAN channel
+  16X"*.
+- **Full procedure.** Add *"full procedure"* (or *"own navigation"*) to fly
+  the approach yourself instead of on vectors: *"cleared direct the Batumi
+  TACAN, cross the Batumi TACAN at or above 3,000, cleared TACAN runway 13
+  approach"*. Approach leaves you to it and sends you to Tower once you are
+  established inbound. A field with no TACAN or VOR has no fix to start from,
+  so you get vectors.
+- **Holding** (FAA 7110.65 4-6). With three already on the approach, or the
+  runway closed, Approach holds you at the field's TACAN or VOR: *"hold
+  northwest of the Batumi TACAN on the 300 radial, right turns, 5 mile legs,
+  maintain 4,000, expect further clearance at 3-2"*. Each aircraft holding is
+  stacked 1,000 ft above the last. The lowest is let go first: *"depart the
+  Batumi TACAN heading 130, descend and maintain 3,000, vectors ILS runway
+  13"*. Still holding at your time, you get a new one.
+
 **Runway change.** When the wind turns the runway round, Tower and Approach
 tell everyone ("Attention all aircraft, runway 23 now in use") and arrivals
 are told to expect the new runway.

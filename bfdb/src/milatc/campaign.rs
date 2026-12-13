@@ -281,6 +281,24 @@ impl CampaignAtcConfig {
 /// medium or high confidence only, airband only; none two fields on one map
 /// share. With it, which positions the research lists for each field.
 const REAL_FREQS: &str = include_str!("../../data/atc_realfreqs.json");
+const NAVAIDS: &str = include_str!("../../data/atc_navaids.json");
+
+#[derive(Deserialize, Default)]
+struct NavaidFile {
+    #[serde(default)]
+    fields: HashMap<String, super::airport::Navaids>,
+}
+
+/// Each field's TACAN, VOR and ILS, from DCS's terrain data.
+fn navaids() -> HashMap<String, super::airport::Navaids> {
+    match serde_json::from_str::<NavaidFile>(NAVAIDS) {
+        Ok(f) => f.fields,
+        Err(e) => {
+            log::error!("ATC: data/atc_navaids.json: {e}");
+            HashMap::new()
+        }
+    }
+}
 
 type RealFreqs = HashMap<String, HashMap<Pos, Vec<f64>>>;
 
@@ -595,6 +613,7 @@ fn airport_for(
         )?,
     };
     ap.positions = positions;
+    ap.navaids = by_name(&navaids(), &field.name).cloned();
     Ok(ap)
 }
 
@@ -1182,6 +1201,18 @@ mod tests {
 
     fn mhz(f: &[FreqSpec]) -> Vec<f64> {
         f.iter().map(|f| f.mhz).collect()
+    }
+
+    #[test]
+    fn the_navaid_table_is_dcs_data() {
+        let n = navaids();
+        assert!(n.len() > 80, "{}", n.len());
+        let b = &n["Batumi"];
+        assert_eq!(b.tacan_channel().as_deref(), Some("16X"));
+        assert_eq!(b.ils_for("13").map(|i| i.mhz), Some(110.3));
+        // a field DCS gives nothing is known to have nothing
+        let t = &n["Tabqa"];
+        assert!(t.tacan.is_none() && t.vor.is_none() && t.ils.is_empty());
     }
 
     #[test]

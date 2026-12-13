@@ -4941,10 +4941,17 @@ impl StatsDb {
                 include_str!("../seed_wiki/reference/tips.md"),
             ),
             (
+                "reference/airfield-navaids",
+                "Airfield Navaids",
+                "Reference",
+                6,
+                include_str!("../seed_wiki/reference/airfield-navaids.md"),
+            ),
+            (
                 "reference/changelog",
                 "Changelog",
                 "Reference",
-                6,
+                7,
                 include_str!("../seed_wiki/reference/changelog.md"),
             ),
             (

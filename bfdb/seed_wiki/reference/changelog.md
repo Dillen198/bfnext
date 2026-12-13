@@ -31,6 +31,12 @@ a linked page says otherwise, the later one is right.
 - **Formations.** Players of one flight close together are worked as one
   ("Viper 1-1 flight"): what the lead is cleared for, the flight is. Section
   takeoffs and formation landings are fine.
+- **Approaches from DCS's navaids.** Approach offers an ILS only where DCS has
+  a localizer and a TACAN approach only where there is a TACAN, and names the
+  frequency or channel. Say "full procedure" to fly it yourself. With three on
+  the approach or the runway closed, you are held at the field's TACAN or VOR
+  with an expect further clearance time. Every field's navaids are on the new
+  [Airfield Navaids](airfield-navaids.md) page.
 - **Helicopters** at an airfield air-taxi, take off from their ramp clear of
   the runway and land on a ramp. At a FOB, Tower keeps the pads to one at a
   time: hold on the pad, continue, or number 2.

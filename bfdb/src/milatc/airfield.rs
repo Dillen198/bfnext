@@ -107,6 +107,7 @@ impl Facility for Airfield {
                 }
             }
         }
+        self.ctl.clock.sync(pic);
         self.ctl.update(&field, &pic.atc.traffic, pic.now)
     }
 
