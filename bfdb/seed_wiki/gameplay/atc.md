@@ -145,6 +145,16 @@ who you follow: *"Viper 1-1, 11 miles from the airport, turn left heading
 05 approach, number 2, follow the KC-135 on a 3 mile final, resume normal
 speed, contact Incirlik Tower."*
 
+**Flying as a formation.** Pilots of one flight (Viper 1-1, Viper 1-2, ...)
+close together are worked as one flight: inside a mile in the air, or 400 m
+on the ground. Whoever does the talking leads, usually #1. The controllers
+answer "Viper 1-1 flight, ..." and what the lead is cleared for (taxi,
+takeoff, the approach, landing) the whole flight is cleared for, so a section
+takeoff or a formation landing is fine. Wingmen are not called separately,
+but are answered if they call. Split up by more than 3 miles or 3,000 ft
+(1,500 m on the ground) and each of you is your own flight again: check in
+on your own.
+
 **Runway change.** When the wind turns the runway round, Tower and Approach
 tell everyone ("Attention all aircraft, runway 23 now in use") and arrivals
 are told to expect the new runway.

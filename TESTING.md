@@ -1085,6 +1085,20 @@ Approach keeps arrivals in trail on the final: 3 nm, 5 nm behind a heavy, 4 nm h
 | 40.5 | Runway change | Change the wind (admin weather) so the runway turns round while someone is with Approach | Broadcast on Tower and Approach; the arrival hears "expect runway ..." and is vectored to the new runway | |
 | 40.6 | Wake departure | Call ready right after an AI heavy departs the same runway | "hold short ..., wake turbulence, departing <type>, expect 2 minutes"; cleared unprompted about 2 minutes after its lift-off, with "caution wake turbulence" | |
 
+## 41. ATC Formations (7110.65 2-1-13)
+
+Players of one flight ("Viper 1-1", "Viper 1-2") within 1 nm and 1,000 ft of each other in the air, or 400 m on the ground, are one formation. Its lead is whoever last asked for something (not a readback or radio check), else the lowest number. The controllers say "Viper 1-1 flight, ...". A wingman's strip takes the lead's clearances (taxi route, takeoff, approach, landing) and gets nothing unprompted; it is answered when it calls. A wingman never counts as traffic against its own flight, so a section takeoff or a formation landing is cleared. Past 3 nm or 3,000 ft (1,500 m on the ground) a wingman is its own flight again. Unit-tested; needs two players in one flight in DCS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 41.1 | Taxi | Two players in one flight (same callsign, 1-1 and 1-2) on the ramp; #1 asks Ground for taxi; both taxi | "Viper 1-1 flight, ... taxi via ..."; #2 is not told it taxies without a clearance or to give way to #1 | |
+| 41.2 | Section takeoff | Both line up together; #1 calls ready | "Viper 1-1 flight, ... cleared for takeoff", not "traffic on the runway" | |
+| 41.3 | Departure | Climb out together, #1 checks in | Departure works the flight; #2 hears nothing addressed to it | |
+| 41.4 | Approach | Recover together, #1 asks for the ILS | Vectors and the approach clearance to "Viper 1-1 flight"; the flight counts as one in the sequence | |
+| 41.5 | Formation landing | Land together | One landing clearance for the flight; no go-around for "traffic on the runway" because of #2 | |
+| 41.6 | Split | #2 breaks away more than 3 nm and calls Approach on its own | Worked as its own flight ("Viper 1-2, ...") | |
+| 41.7 | Wingman talks | #2 does the talking, #1 stays silent | #2 leads: "Viper 1-2 flight, ..." | |
+
 ## Sign-off Table
 
 | Section | Tested By | Date | Pass/Fail | Notes |
@@ -1144,3 +1158,4 @@ Approach keeps arrivals in trail on the final: 3 nm, 5 nm behind a heavy, 4 nm h
 | 38. Real-World ATC Frequencies | | | | |
 | 39. ATC: DCS Tower Frequencies and FOBs | | | | |
 | 40. ATC Sequencing and Spacing | | | | |
+| 41. ATC Formations | | | | |

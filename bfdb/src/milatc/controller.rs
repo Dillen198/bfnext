@@ -228,6 +228,15 @@ pub(crate) struct Flight {
     ready_at: Option<f64>,
     /// Missed from the picture, and already looked at.
     vanished: bool,
+    /// In formation behind this lead: worked as one flight with it.
+    pub lead: Option<u64>,
+    /// Leading these wingmen: spoken to as "Viper 1-1 flight".
+    pub wingmen: Vec<u64>,
+    /// A wingman is being answered on its own call.
+    answering: bool,
+    /// When it last asked for something (not a readback): the member of a
+    /// formation that does the talking leads it.
+    t_request: f64,
 }
 
 /// Clearance Delivery's work on a clearance.
@@ -250,6 +259,30 @@ struct Closure {
 }
 
 impl Flight {
+    /// A wingman takes its lead's clearances.
+    fn follow(&mut self, lead: &Flight) {
+        self.phase = lead.phase;
+        self.t_phase = lead.t_phase;
+        self.freq = lead.freq;
+        self.called = lead.called;
+        self.runway = lead.runway.clone();
+        self.route = lead.route.clone();
+        self.crossing_cleared = lead.crossing_cleared.clone();
+        self.squawk = lead.squawk;
+        self.cleared_alt = lead.cleared_alt;
+        self.approach = lead.approach;
+        self.option = lead.option;
+        self.landing_cleared = lead.landing_cleared;
+        self.takeoff_waiting = false;
+        self.landing_waiting = false;
+        self.clr = lead.clr;
+        self.ready_at = None;
+        self.held_for = None;
+        self.give_way = None;
+        self.rwy_stop = None;
+        self.ground_from = None;
+    }
+
     fn new(ac: Ac, now: f64) -> Self {
         let call = guess_callsign(&ac.group).unwrap_or_else(|| ac.name.clone());
         let call_confirmed = ac.ai.is_some();
@@ -301,6 +334,10 @@ impl Flight {
             followed: HashSet::new(),
             ready_at: None,
             vanished: false,
+            lead: None,
+            wingmen: vec![],
+            answering: false,
+            t_request: f64::NEG_INFINITY,
         }
     }
 
@@ -707,6 +744,7 @@ impl Controller {
                 }
             }
         }
+        self.form_flights();
         let mut out = vec![];
         if changed {
             self.runway_change(now, &mut out);
@@ -737,6 +775,13 @@ impl Controller {
     /// Whether the controllers speak to this flight unprompted (see
     /// [`CtlCfg::engaged_only`]).
     fn talks_to(&self, f: &Flight) -> bool {
+        if f.answering {
+            return true;
+        }
+        // a wingman hears what its lead is told
+        if f.lead.is_some() {
+            return false;
+        }
         !self.cfg.engaged_only || f.called || f.is_ai()
     }
 
@@ -770,7 +815,7 @@ impl Controller {
     /// lined up, or in the flare.
     fn runway_occupant(&self, pair: &str, except: u64) -> Option<&Ac> {
         self.traffic.iter().find(|a| {
-            a.unit_id != except
+            !self.same_flight(a.unit_id, except)
                 && (a.on_ground || a.agl_ft < 100)
                 && (self.ap.strip_at(a.p, 0.) == Some(pair))
         })
@@ -782,7 +827,9 @@ impl Controller {
         let r = self.ap.runway(runway)?;
         self.traffic
             .iter()
-            .filter(|a| a.unit_id != except && !a.on_ground && a.agl_ft < 2500)
+            .filter(|a| {
+                !self.same_flight(a.unit_id, except) && !a.on_ground && a.agl_ft < 2500
+            })
             .filter_map(|a| {
                 let (along, cross) = r.frame(a.p);
                 let d = -along / NM;
@@ -799,7 +846,7 @@ impl Controller {
     fn departure_ahead(&self, runway: &str, except: u64) -> Option<&Ac> {
         let r = self.ap.runway(runway)?;
         self.traffic.iter().find(|a| {
-            if a.unit_id == except || angdiff(a.hdg, r.hdg).abs() > 45. {
+            if self.same_flight(a.unit_id, except) || angdiff(a.hdg, r.hdg).abs() > 45. {
                 return false;
             }
             let (along, cross) = r.frame(a.p);
@@ -820,7 +867,8 @@ impl Controller {
         self.flights
             .values()
             .filter(|o| {
-                o.key != f.key
+                !self.same_flight(o.key, f.key)
+                    && o.lead.is_none()
                     && !o.ac.on_ground
                     && matches!(o.phase, Phase::Pattern | Phase::RadarFinal)
             })
@@ -843,7 +891,9 @@ impl Controller {
         1 + self
             .flights
             .values()
-            .filter(|o| o.key != f.key && !o.ac.on_ground)
+            .filter(|o| {
+                !self.same_flight(o.key, f.key) && o.lead.is_none() && !o.ac.on_ground
+            })
             .filter(|o| matches!(o.phase, Phase::Pattern | Phase::RadarFinal))
             .filter(|o| o.ac.p.dist(r.thr) < mine)
             .count()
@@ -971,6 +1021,7 @@ impl Controller {
             return;
         }
         let pos = self.serving(pos);
+        let text = flight_call(f, text);
         f.last.insert(pos, text.clone());
         self.last_said.borrow_mut().insert(pos, now);
         let mut tx = Tx::new(pos, text, Some(f.key), now + STALE_S + 6.);
@@ -1058,6 +1109,10 @@ impl Controller {
             f.stop_since.get_or_insert(now);
         } else {
             f.stop_since = None;
+        }
+        // a wingman goes where its lead is cleared to
+        if f.lead.is_some() {
+            return;
         }
 
         // Clearance Delivery has the clearance ready.
@@ -1402,7 +1457,7 @@ impl Controller {
         }
         // cleared ahead of us, not rolling yet
         if self.flights.values().any(|o| {
-            o.key != f.key
+            !self.same_flight(o.key, f.key)
                 && o.ac.on_ground
                 && matches!(o.phase, Phase::TakeoffCleared | Phase::LinedUp)
                 && o.runway
@@ -1468,7 +1523,10 @@ impl Controller {
             .flights
             .values()
             .filter(|o| {
-                o.key != f.key && o.takeoff_waiting && o.runway.as_deref() == Some(runway)
+                !self.same_flight(o.key, f.key)
+                    && o.lead.is_none()
+                    && o.takeoff_waiting
+                    && o.runway.as_deref() == Some(runway)
             })
             .filter(|o| o.ready_at.is_some_and(|t| t < mine))
             .collect();
@@ -1700,7 +1758,9 @@ impl Controller {
         let ahead: Vec<(&Flight, f64)> = self
             .flights
             .values()
-            .filter(|o| o.key != f.key && !o.ac.on_ground)
+            .filter(|o| {
+                !self.same_flight(o.key, f.key) && o.lead.is_none() && !o.ac.on_ground
+            })
             .filter(|o| match o.phase {
                 Phase::Pattern | Phase::RadarFinal => true,
                 Phase::Arrival => o.approach != Approach::Unspecified,
@@ -1818,6 +1878,86 @@ impl Controller {
             f.t_vector = f64::NEG_INFINITY;
             self.say(&mut f, Pos::Approach, t, now, out);
             self.flights.insert(k, f);
+        }
+    }
+
+    /// The lead of a unit's formation: its lead, or itself.
+    fn lead_of(&self, key: u64) -> u64 {
+        self.flights.get(&key).and_then(|f| f.lead).unwrap_or(key)
+    }
+
+    /// Two units are one flight: the same, or in one formation.
+    fn same_flight(&self, a: u64, b: u64) -> bool {
+        a == b || self.lead_of(a) == self.lead_of(b)
+    }
+
+    /// Put players' flights together: units of one flight ("Viper 1-1",
+    /// "Viper 1-2") close together are a formation, worked as one through
+    /// its lead (7110.65 2-1-13). A wingman joins inside 1 nm (400 m on the
+    /// ground) and splits off past 3 nm or 3,000 ft (1,500 m on the ground);
+    /// split, it is its own flight and checks in on its own. Its strip
+    /// follows its lead's: the clearances the lead gets are the flight's.
+    fn form_flights(&mut self) {
+        let mut groups: HashMap<String, Vec<(u32, u64)>> = HashMap::new();
+        for f in self.flights.values().filter(|f| !f.is_ai()) {
+            if let Some((g, e)) = element_of(&f.call) {
+                groups.entry(g).or_default().push((e, f.key));
+            }
+        }
+        let mut lead_of: HashMap<u64, Option<u64>> = HashMap::new();
+        for (_, mut members) in groups {
+            members.sort();
+            if members.len() < 2 {
+                for (_, k) in members {
+                    lead_of.insert(k, None);
+                }
+                continue;
+            }
+            // the lead: the one that last asked for something, else the
+            // lowest number
+            let leading = members
+                .iter()
+                .filter(|(_, k)| self.flights[k].t_request.is_finite())
+                .max_by(|a, b| {
+                    self.flights[&a.1].t_request.total_cmp(&self.flights[&b.1].t_request)
+                })
+                .unwrap_or(&members[0])
+                .1;
+            let l = self.flights[&leading].ac.clone();
+            lead_of.insert(leading, None);
+            for (_, k) in members.iter().filter(|(_, k)| *k != leading) {
+                let w = &self.flights[k];
+                let d = w.ac.p.dist(l.p);
+                let dz = (w.ac.alt_ft - l.alt_ft).abs();
+                let ground = w.ac.on_ground && l.on_ground;
+                let was = w.lead == Some(leading);
+                let close = if ground {
+                    d < if was { 1500. } else { 400. }
+                } else if was {
+                    d < 3. * NM && dz < 3000
+                } else {
+                    d < NM && dz < 1000 && w.ac.on_ground == l.on_ground
+                };
+                lead_of.insert(*k, close.then_some(leading));
+            }
+        }
+        for f in self.flights.values_mut() {
+            f.lead = lead_of.get(&f.key).copied().flatten();
+            f.wingmen.clear();
+        }
+        let pairs: Vec<(u64, u64)> =
+            self.flights.values().filter_map(|f| Some((f.lead?, f.key))).collect();
+        for (l, w) in pairs {
+            let Some(lead) = self.flights.get(&l).cloned() else { continue };
+            if let Some(lf) = self.flights.get_mut(&l) {
+                lf.wingmen.push(w);
+            }
+            if let Some(f) = self.flights.get_mut(&w) {
+                f.follow(&lead);
+            }
+        }
+        for f in self.flights.values_mut() {
+            f.wingmen.sort();
         }
     }
 
@@ -2024,7 +2164,9 @@ impl Controller {
         let wake = self
             .flights
             .values()
-            .filter(|o| o.key != f.key && heavy(&o.ac.typ) && !heavy(&f.ac.typ))
+            .filter(|o| {
+                !self.same_flight(o.key, f.key) && heavy(&o.ac.typ) && !heavy(&f.ac.typ)
+            })
             .filter(|o| {
                 matches!(o.phase, Phase::Pattern | Phase::RadarFinal | Phase::Landing)
             })
@@ -2248,7 +2390,18 @@ impl Controller {
         let Some(mut f) = self.flights.remove(&key) else { return out };
         f.freq = Some(pos);
         f.called = true;
+        if parsed.as_ref().is_some_and(|p| {
+            !matches!(
+                p.intent,
+                Intent::Readback | Intent::RadioCheck | Intent::SayAgain | Intent::None
+            )
+        }) {
+            // the one asking leads the formation from the next picture
+            f.t_request = now;
+        }
+        f.answering = f.lead.is_some();
         self.answer(&mut f, pos, heard, parsed, now, &mut out);
+        f.answering = false;
         self.flights.insert(key, f);
         out
     }
@@ -3271,7 +3424,7 @@ impl Controller {
                     }
                 } else if let Some(route) = f.route.clone() {
                     let near = blockers.iter().find(|b| {
-                        b.0 != f.key
+                        !self.same_flight(b.0, f.key)
                             && b.1.dist(f.ac.p) < 900.
                             && self.ap.route_ahead_passes(&route, f.ac.p, b.1, 35.)
                     });
@@ -3408,7 +3561,7 @@ impl Controller {
         let my_speed = (f.ac.gs * KT).max(4.);
         movers
             .iter()
-            .filter(|o| o.unit_id != f.key && o.p.dist(f.ac.p) < 600.)
+            .filter(|o| !self.same_flight(o.unit_id, f.key) && o.p.dist(f.ac.p) < 600.)
             .filter_map(|o| {
                 let diff = angdiff(o.hdg, f.ac.hdg).abs();
                 // where it will be over the next 20 s, and the first time it is on my path
@@ -3478,7 +3631,10 @@ impl Controller {
                 let Some(route) = f.route.as_ref() else { return };
                 let lead = movers
                     .iter()
-                    .filter(|o| o.unit_id != f.key && !f.followed.contains(&o.unit_id))
+                    .filter(|o| {
+                        !self.same_flight(o.unit_id, f.key)
+                            && !f.followed.contains(&o.unit_id)
+                    })
                     .filter(|o| {
                         angdiff(o.hdg, f.ac.hdg).abs() < 40.
                             && o.p.dist(f.ac.p) < 350.
@@ -3521,7 +3677,7 @@ impl Controller {
                 let call = air
                     .iter()
                     .filter(|o| {
-                        o.unit_id != f.key
+                        !self.same_flight(o.unit_id, f.key)
                             && !self.advised.contains_key(&(f.key, o.unit_id))
                     })
                     .filter(|o| {
@@ -3607,7 +3763,7 @@ impl Controller {
         self.flights
             .values()
             .filter(|o| {
-                o.key != f.key
+                !self.same_flight(o.key, f.key)
                     && !o.is_ai()
                     && o.ac.on_ground
                     && matches!(o.phase, Phase::TaxiOut | Phase::TaxiIn)
@@ -3928,6 +4084,28 @@ fn in_trail_nm(leader: &str, follower: &str) -> f64 {
     }
 }
 
+/// A callsign's flight and element: "Viper 1-2" → ("viper 1", 2).
+fn element_of(call: &str) -> Option<(String, u32)> {
+    let call = call.trim();
+    let (word, num) = call.rsplit_once(' ')?;
+    let (flight, element) = num.split_once('-')?;
+    let element: u32 = element.parse().ok()?;
+    flight.parse::<u32>().ok()?;
+    Some((format!("{} {flight}", word.to_lowercase()), element))
+}
+
+/// A formation's lead is spoken to for the flight: "Viper 1-1 flight, ...".
+fn flight_call(f: &Flight, text: String) -> String {
+    if f.wingmen.is_empty() || !text.starts_with(&f.call) {
+        return text;
+    }
+    let rest = &text[f.call.len()..];
+    if rest.starts_with(" flight") {
+        return text;
+    }
+    format!("{} flight{rest}", f.call)
+}
+
 /// ", resume normal speed" once, for a flight Approach slowed.
 fn resume_speed(f: &mut Flight) -> &'static str {
     if f.speed_assigned.take().is_some() {
@@ -4129,7 +4307,7 @@ mod tests {
             self.traffic.push(AtcTraffic {
                 ucid: format!("u{id}"),
                 unit_id: Some(id),
-                callsign: "Viper 1-1".into(),
+                callsign: format!("Viper {id}-1"),
                 player_name: format!("pilot{id}"),
                 lat,
                 lon,
@@ -4551,7 +4729,7 @@ mod tests {
         let r = w.say(
             2,
             Pos::Tower,
-            "Andersen Tower, Viper 12, holding short 06R, ready for departure",
+            "Andersen Tower, Enfield 21, holding short 06R, ready for departure",
         );
         assert!(texts(&r)[0].contains("number 2 for departure"), "{r:?}");
         // the arrival lands: the first goes, the second lines up behind it
@@ -4565,7 +4743,7 @@ mod tests {
         );
         assert!(
             !t.iter()
-                .any(|t| t.contains("Viper 1-2") && t.contains("cleared for takeoff")),
+                .any(|t| t.contains("Enfield 2-1") && t.contains("cleared for takeoff")),
             "{t:?}"
         );
     }
@@ -4611,6 +4789,81 @@ mod tests {
         );
     }
 
+    /// Unit `id` as element `n` of Viper 1.
+    fn as_viper1(w: &mut World, id: u64, n: u32) {
+        let t = w.traffic.iter_mut().find(|t| t.unit_id == Some(id)).unwrap();
+        t.callsign = format!("Viper 1-{n}");
+    }
+
+    #[test]
+    fn a_formation_takes_off_as_one_flight() {
+        let mut w = World::new();
+        let r = w.c.ap.runway("06R").unwrap().clone();
+        let side = (r.hdg + 90.).rem_euclid(360.);
+        // a section lined up on the runway, the wingman off the lead's right
+        w.put(1, r.thr.offset(r.hdg, 150.), 612, r.hdg, 0., true);
+        w.put(2, r.thr.offset(r.hdg, 150.).offset(side, 15.), 612, r.hdg, 0., true);
+        as_viper1(&mut w, 2, 2);
+        w.tick();
+        assert_eq!(w.c.flights[&2].lead, Some(1));
+        assert_eq!(w.c.flights[&1].wingmen, vec![2]);
+        let r = w.say(
+            1,
+            Pos::Tower,
+            "Andersen Tower, Viper 11, runway 06R, ready for departure",
+        );
+        let t = &texts(&r)[0];
+        // the wingman on the runway is not traffic: a section takeoff
+        assert!(t.starts_with("Viper 1-1 flight, Andersen Tower"), "{t}");
+        assert!(t.contains("cleared for takeoff"), "{t}");
+        // and the wingman's strip has the clearance too
+        w.tick();
+        assert_eq!(w.c.flights[&2].phase, Phase::TakeoffCleared);
+    }
+
+    #[test]
+    fn a_wingman_has_no_strip_of_its_own_until_it_splits() {
+        let mut w = World::new();
+        let r = w.c.ap.runway("06R").unwrap().clone();
+        let back = (r.hdg + 180.).rem_euclid(360.);
+        let side = (r.hdg + 90.).rem_euclid(360.);
+        let lead = r.thr.offset(back, 20. * NM);
+        w.put(1, lead, 6000, r.hdg, 300., false);
+        w.put(2, lead.offset(side, 0.3 * NM), 6000, r.hdg, 300., false);
+        as_viper1(&mut w, 2, 2);
+        w.tick();
+        let r1 = w.say(
+            1,
+            Pos::Approach,
+            "Andersen Approach, Viper 11, 20 miles south west, 6,000, request ILS runway 06R",
+        );
+        assert!(
+            texts(&r1)[0]
+                .starts_with("Viper 1-1 flight, Andersen Approach, radar contact"),
+            "{r1:?}"
+        );
+        // nothing unprompted to the wingman
+        let said: Vec<Tx> = (0..30).flat_map(|_| w.tick()).collect();
+        assert!(said.iter().all(|t| t.to != Some(2)), "{said:?}");
+        assert_eq!(w.c.flights[&2].phase, Phase::Arrival);
+        // the wingman is answered when it calls
+        let r2 = w.say(2, Pos::Approach, "Andersen Approach, Viper 12, radio check");
+        assert!(texts(&r2)[0].starts_with("Viper 1-2, Andersen Approach"), "{r2:?}");
+        // it splits off past 3 miles: its own flight now
+        w.put(2, lead.offset(side, 4. * NM), 6000, r.hdg, 300., false);
+        as_viper1(&mut w, 2, 2);
+        w.tick();
+        assert_eq!(w.c.flights[&2].lead, None);
+        assert!(w.c.flights[&1].wingmen.is_empty());
+    }
+
+    #[test]
+    fn callsigns_make_flights() {
+        assert_eq!(element_of("Viper 1-2"), Some(("viper 1".into(), 2)));
+        assert_eq!(element_of("Enfield 21"), None);
+        assert_eq!(element_of("pilot7"), None);
+    }
+
     /// Flight 1 with Tower on a final, flight 2 with Approach for the ILS.
     fn two_arrivals(w: &mut World) {
         for (k, ph, pos) in
@@ -4649,7 +4902,7 @@ mod tests {
         }
         // slowed first, then turned out for the 5 miles behind a heavy
         assert!(
-            said.iter().any(|t| t == "Viper 1-1, number 2, reduce speed to 210."),
+            said.iter().any(|t| t == "Viper 2-1, number 2, reduce speed to 210."),
             "{said:?}"
         );
         assert!(said.iter().any(|t| t.contains("vectors for sequencing")), "{said:?}");
@@ -4726,7 +4979,7 @@ mod tests {
             "{said:?}"
         );
         assert!(
-            said.iter().any(|t| t.starts_with("Viper 1-1, expect runway 24")),
+            said.iter().any(|t| t.starts_with("Viper 2-1, expect runway 24")),
             "{said:?}"
         );
     }
