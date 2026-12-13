@@ -160,6 +160,14 @@ pub(crate) struct FreqPlanCfg {
     /// "AM" (default above 108 MHz) or "FM".
     #[serde(default)]
     pub modulation: Option<String>,
+    /// Put each field's real-world VHF frequencies (`data/atc_realfreqs.json`)
+    /// first on its positions, ahead of its block's UHF one (on by default).
+    #[serde(default = "d_true")]
+    pub real_world: bool,
+    /// More frequencies no real-world one may take, MHz, on top of the comms
+    /// plan's, GCI's, Control's and guard.
+    #[serde(default)]
+    pub reserved: Vec<f64>,
 }
 
 impl Default for FreqPlanCfg {
@@ -258,14 +266,118 @@ impl CampaignAtcConfig {
 
 // ─── frequencies ───────────────────────────────────────────────────────────
 
+/// Fields' real-world VHF frequencies by position, primary first, built from
+/// `data/atc_frequencies` by `scripts/atc_freqdb.py --engine-out`: medium or
+/// high confidence only, airband only, and none two fields on one map share.
+const REAL_FREQS: &str = include_str!("../../data/atc_realfreqs.json");
+
+type RealFreqs = HashMap<String, HashMap<Pos, Vec<f64>>>;
+
+fn real_freqs() -> RealFreqs {
+    #[derive(Deserialize)]
+    struct File {
+        fields: RealFreqs,
+    }
+    match serde_json::from_str::<File>(REAL_FREQS) {
+        Ok(f) => f.fields,
+        Err(e) => {
+            log::error!("ATC: data/atc_realfreqs.json: {e}");
+            HashMap::new()
+        }
+    }
+}
+
+/// The same channel: within a kHz.
+fn same_channel(a: f64, b: f64) -> bool {
+    (a - b).abs() < 0.001
+}
+
+/// Channels no field's real-world frequency may take: guard, the default
+/// comms plan's (every card channel and the flight channels, both sides),
+/// GCI's, Control's and any the config reserves. A campaign's own comms plan
+/// lives in the engine's config, out of sight here: reserve its changes.
+fn taken_channels(gci: &crate::gci::GciConfig, cfg: &CampaignAtcConfig) -> Vec<f64> {
+    let comms = bfprotocols::cfg::CommsPlanCfg::default();
+    let mut t = vec![121.5, 243.];
+    t.extend(comms.blue.iter().chain(&comms.red).map(|c| c.freq_mhz));
+    for base in [comms.blue_flight_base_mhz, comms.red_flight_base_mhz] {
+        t.extend(
+            (0..comms.flight_count).map(|i| base + comms.flight_step_mhz * i as f64),
+        );
+    }
+    t.extend(gci.blue_freqs.iter().chain(&gci.red_freqs).map(|f| f.mhz));
+    t.extend([gci.blue_freq_mhz, gci.red_freq_mhz]);
+    if cfg.control.enabled {
+        for red in [false, true] {
+            t.extend(cfg.control.side(red).1.iter().map(|f| f.mhz));
+        }
+    }
+    t.extend(cfg.freq_plan.reserved.iter().copied());
+    t.retain(|m| *m > 0.);
+    t
+}
+
 /// Which block each field has. Shared by both sides' runtimes so a captured
 /// field comes back on the air on the numbers it had.
 #[derive(Debug, Default)]
 pub(crate) struct FreqPlan {
     slots: HashMap<String, usize>,
+    /// Real-world frequencies in use, by field name.
+    real: RealFreqs,
 }
 
 impl FreqPlan {
+    /// Put fields' real-world frequencies on the air ahead of their blocks',
+    /// less any on a channel in `taken`. Returns what was left out ("Tbilisi-
+    /// Lochini Tower 119.000"), for the log.
+    pub(crate) fn use_real(
+        &mut self,
+        cfg: &CampaignAtcConfig,
+        taken: &[f64],
+    ) -> Vec<String> {
+        self.real.clear();
+        if !cfg.freq_plan.real_world {
+            return vec![];
+        }
+        let mut left_out = vec![];
+        let mut real = real_freqs();
+        for (name, positions) in &mut real {
+            for (pos, mhz) in positions.iter_mut() {
+                mhz.retain(|m| {
+                    let free = !taken.iter().any(|t| same_channel(*t, *m));
+                    if !free {
+                        left_out.push(format!("{name} {} {m:.3}", pos.title()));
+                    }
+                    free
+                });
+            }
+            positions.retain(|_, v| !v.is_empty());
+        }
+        real.retain(|_, p| !p.is_empty());
+        left_out.sort();
+        self.real = real;
+        left_out
+    }
+
+    /// Fields with a real-world frequency on the air.
+    pub(crate) fn real_fields(&self) -> usize {
+        self.real.len()
+    }
+
+    fn real_for(&self, name: &str, pos: Pos) -> &[f64] {
+        self.real
+            .get(name)
+            .or_else(|| {
+                self.real
+                    .iter()
+                    .find(|(k, _)| k.eq_ignore_ascii_case(name))
+                    .map(|(_, v)| v)
+            })
+            .and_then(|p| p.get(&pos))
+            .map(|v| v.as_slice())
+            .unwrap_or(&[])
+    }
+
     /// Number the fields not yet numbered, in name order after the ones that
     /// are.
     pub(crate) fn seed<'a>(&mut self, names: impl IntoIterator<Item = &'a str>) {
@@ -277,7 +389,8 @@ impl FreqPlan {
         }
     }
 
-    /// The frequencies of a field's staffed positions; overrides win.
+    /// The frequencies of a field's staffed positions: its real-world ones
+    /// first, then its block's; overrides win.
     pub(crate) fn positions(
         &mut self,
         cfg: &CampaignAtcConfig,
@@ -295,6 +408,11 @@ impl FreqPlan {
                 }
                 continue;
             }
+            let mut freqs: Vec<FreqSpec> = self
+                .real_for(name, pos)
+                .iter()
+                .map(|&mhz| FreqSpec { mhz, modulation: None, label: None })
+                .collect();
             let off =
                 plan.offsets.get(&pos).copied().unwrap_or_else(|| default_offset(pos));
             let mhz = plan.base_mhz + plan.field_step_mhz * slot as f64 + off;
@@ -302,15 +420,20 @@ impl FreqPlan {
             let mhz = (mhz * 1000.).round() / 1000.;
             if mhz > 399.975 {
                 log::warn!(
-                    "ATC: {name} {} would be on {mhz:.3} MHz, past the top of UHF; off the air (set freqPlan or a field override)",
-                    pos.title()
+                    "ATC: {name} {} would be on {mhz:.3} MHz, past the top of UHF; {} (set freqPlan or a field override)",
+                    pos.title(),
+                    if freqs.is_empty() { "off the air" } else { "on its real-world frequency only" }
                 );
-                continue;
+            } else {
+                freqs.push(FreqSpec {
+                    mhz,
+                    modulation: plan.modulation.clone(),
+                    label: None,
+                });
             }
-            out.insert(
-                pos,
-                vec![FreqSpec { mhz, modulation: plan.modulation.clone(), label: None }],
-            );
+            if !freqs.is_empty() {
+                out.insert(pos, freqs);
+            }
         }
         // positions named only in an override are staffed too
         if let Some(o) = over {
@@ -541,6 +664,23 @@ pub(crate) async fn run(
     // Number the fields from both sides' first pictures, so the plan does
     // not depend on which side answered first.
     let plan = Arc::new(Mutex::new(FreqPlan::default()));
+    if cfg.freq_plan.real_world {
+        let mut p = plan.lock().unwrap();
+        let left_out = p.use_real(&cfg, &taken_channels(&gci, &cfg));
+        log::info!(
+            "[{}] ATC: real-world VHF frequencies for {} field(s){}",
+            inst.id,
+            p.real_fields(),
+            if left_out.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "; left out, on a GCI, Control or comms-plan channel: {}",
+                    left_out.join(", ")
+                )
+            }
+        );
+    }
     let mut seeded: HashSet<&str> = HashSet::new();
     let mut tries = 0u32;
     while seeded.len() < sides.len() && tries < 30 {
@@ -893,6 +1033,86 @@ mod tests {
         let late = plan.positions(&c, "Abu al-Duhur");
         assert_eq!(late[&Pos::Ground][0].mhz, 303.2);
         assert_eq!(plan.positions(&c, "Incirlik")[&Pos::Tower][0].mhz, 301.3);
+    }
+
+    #[test]
+    fn the_real_world_table_is_sound() {
+        let real = real_freqs();
+        assert!(real.len() > 20, "the table has {} fields", real.len());
+        for (name, positions) in &real {
+            assert!(!positions.is_empty(), "{name}");
+            let mut seen = vec![];
+            for (pos, mhz) in positions {
+                assert!(!mhz.is_empty(), "{name} {pos:?}");
+                for m in mhz {
+                    assert!(
+                        (118. ..=136.975).contains(m),
+                        "{name} {pos:?} {m}: not airband"
+                    );
+                    assert!(!same_channel(*m, 121.5), "{name} {pos:?} is on guard");
+                    assert!(
+                        !seen.iter().any(|s| same_channel(*s, *m)),
+                        "{name} has {m} on two positions"
+                    );
+                    seen.push(*m);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn real_world_frequencies_come_first() {
+        let c = cfg("{}");
+        let mut plan = FreqPlan::default();
+        assert!(plan.use_real(&c, &[]).is_empty());
+        plan.seed(["Batumi", "Krymsk"]);
+        let b = plan.positions(&c, "Batumi");
+        let tower: Vec<f64> = b[&Pos::Tower].iter().map(|f| f.mhz).collect();
+        assert_eq!(tower, vec![118.6, 300.3], "real first, the block's UHF kept");
+        assert_eq!(b[&Pos::Approach][0].mhz, 124.425);
+        // no real Ground: the block's alone
+        assert_eq!(b[&Pos::Ground].len(), 1);
+        // a field nothing public is known for keeps its block
+        assert_eq!(plan.positions(&c, "Krymsk")[&Pos::Tower].len(), 1);
+        // names match whatever their case
+        assert_eq!(plan.positions(&c, "BATUMI")[&Pos::Tower][0].mhz, 118.6);
+    }
+
+    #[test]
+    fn a_taken_channel_stays_off_a_field() {
+        let c = cfg("{}");
+        let mut plan = FreqPlan::default();
+        let out = plan.use_real(&c, &[118.6]);
+        assert!(out.contains(&"Batumi Tower 118.600".to_string()), "{out:?}");
+        assert_eq!(plan.positions(&c, "Batumi")[&Pos::Tower].len(), 1);
+        assert_eq!(plan.positions(&c, "Batumi")[&Pos::Approach][0].mhz, 124.425);
+
+        // the comms plan, GCI, Control and guard are taken
+        let gci: crate::gci::GciConfig =
+            serde_json::from_str(include_str!("../../../gci.sample.json")).unwrap();
+        let taken = taken_channels(&gci, &cfg(r#"{"freqPlan":{"reserved":[133.5]}}"#));
+        for m in [119., 121.5, 124., 299., 298., 133., 133.5, 305.] {
+            assert!(taken.iter().any(|t| same_channel(*t, m)), "{m} is not taken");
+        }
+        let mut plan = FreqPlan::default();
+        let out = plan.use_real(&c, &taken);
+        // Tbilisi's Tower is the comms plan's GCI VHF relay
+        assert!(out.contains(&"Tbilisi-Lochini Tower 119.000".to_string()), "{out:?}");
+    }
+
+    #[test]
+    fn real_world_can_be_switched_off_and_overridden() {
+        let c = cfg(r#"{"freqPlan":{"realWorld":false}}"#);
+        let mut plan = FreqPlan::default();
+        plan.use_real(&c, &[]);
+        assert_eq!(plan.real_fields(), 0);
+        assert_eq!(plan.positions(&c, "Batumi")[&Pos::Tower].len(), 1);
+        // an override wins over the real-world frequency
+        let c = cfg(r#"{"fields":{"Batumi":{"positions":{"tower":[{"mhz":251.1}]}}}}"#);
+        let mut plan = FreqPlan::default();
+        plan.use_real(&c, &[]);
+        assert_eq!(plan.positions(&c, "Batumi")[&Pos::Tower][0].mhz, 251.1);
+        assert_eq!(plan.positions(&c, "Batumi")[&Pos::Tower].len(), 1);
     }
 
     #[test]

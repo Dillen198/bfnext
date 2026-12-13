@@ -34,3 +34,16 @@ China asset packs but not every mod we run. 881 unit types.
 `max_target_detection_range_m` is `null` throughout: it lives nested under each
 unit's `WS` table and isn't recoverable from that text dump. The live harvest
 fills it in.
+
+## atc_frequencies/
+
+Every campaign airfield's radio frequencies, side by side from four sources: the
+DCS terrain's own tower radios, OurAirports, hand-researched real-world AIP and
+chart values (each with source and confidence) and the ATLAS AI-ATC channel plan
+for comparison. `README.md` there is the readable table, with coverage and
+clashes against our GCI and Control channels; `frequencies.json` is the data;
+`sources/` holds the research and ATLAS inputs. Built by
+`scripts/atc_freqdb.py`, whose `--engine-out` distils from it
+`bfdb/data/atc_realfreqs.json`: the real-world VHF frequencies campaign ATC puts
+first on each field's positions, ahead of its UHF block (`freqPlan.realWorld`).
+Rebuild both after changing the research.

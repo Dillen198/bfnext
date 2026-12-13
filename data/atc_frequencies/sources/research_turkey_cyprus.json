@@ -1,0 +1,771 @@
+{
+ "Adana Sakirpasa": [
+  {
+   "type": "TWR",
+   "mhz": 121.1,
+   "desc": "Adana Tower",
+   "source": "DHMI AIP LT AD 2 LTAF (dhmi.gov.tr/AIPDocuments/LT_AD_2_LTAF_en.pdf), via search excerpt; LA/SV comment agree",
+   "as_of": "",
+   "confidence": "high"
+  },
+  {
+   "type": "TWR",
+   "mhz": 131.1,
+   "desc": "Adana Tower (second channel)",
+   "source": "DHMI AIP LT AD 2 LTAF via search excerpt; SkyVector user comment",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 119.225,
+   "desc": "Adana Information, H24",
+   "source": "DHMI AIP LT AD 2 LTAF via search excerpt; https://skyvector.com/airport/LTAF",
+   "as_of": "",
+   "confidence": "high"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.9,
+   "desc": "Adana Ground",
+   "source": "https://www.learn-atc.com/tools/aerodrome/ltaf",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 120.2,
+   "desc": "Incirlik Approach",
+   "source": "https://skyvector.com/airport/LTAF; DHMI AIP LTAF",
+   "as_of": "",
+   "confidence": "high"
+  },
+  {
+   "type": "APP",
+   "mhz": 357.5,
+   "desc": "Incirlik Approach UHF",
+   "source": "https://skyvector.com/airport/LTAF; DHMI AIP LTAF",
+   "as_of": "",
+   "confidence": "high"
+  },
+  {
+   "type": "APP",
+   "mhz": 362.3,
+   "desc": "Incirlik Approach UHF",
+   "source": "https://skyvector.com/airport/LTAF; DHMI AIP LTAF",
+   "as_of": "",
+   "confidence": "high"
+  }
+ ],
+ "Chukurova": [
+  {
+   "type": "TWR",
+   "mhz": 120.8,
+   "desc": "Cukurova Tower",
+   "source": "https://www.learn-atc.com/tools/aerodrome/LTDB",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 123.225,
+   "desc": "Cukurova Information",
+   "source": "https://www.learn-atc.com/tools/aerodrome/LTDB",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.75,
+   "desc": "Cukurova Ground",
+   "source": "https://www.learn-atc.com/tools/aerodrome/LTDB",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.8,
+   "desc": "Cukurova Ground",
+   "source": "https://www.learn-atc.com/tools/aerodrome/LTDB",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 120.2,
+   "desc": "Incirlik Approach",
+   "source": "https://www.learn-atc.com/tools/aerodrome/LTDB",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Diyarbakir": [
+  {
+   "type": "TWR",
+   "mhz": 118.1,
+   "desc": "Diyarbakir Tower",
+   "source": "https://skyvector.com/airport/LTCC; https://www.learn-atc.com/tools/aerodrome/LTCC",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 122.1,
+   "desc": "Diyarbakir Tower (alt)",
+   "source": "https://skyvector.com/airport/LTCC",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "TWR",
+   "mhz": 257.8,
+   "desc": "Diyarbakir Tower UHF",
+   "source": "https://skyvector.com/airport/LTCC",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.625,
+   "desc": "Diyarbakir Ground",
+   "source": "https://skyvector.com/airport/LTCC; https://www.learn-atc.com/tools/aerodrome/LTCC",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 118.675,
+   "desc": "Diyarbakir ATIS",
+   "source": "https://skyvector.com/airport/LTCC; https://www.learn-atc.com/tools/aerodrome/LTCC",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 293.85,
+   "desc": "ATIS UHF",
+   "source": "https://skyvector.com/airport/LTCC",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 119.45,
+   "desc": "Diyarbakir Approach",
+   "source": "https://skyvector.com/airport/LTCC; https://www.learn-atc.com/tools/aerodrome/LTCC",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 362.3,
+   "desc": "Approach UHF",
+   "source": "https://skyvector.com/airport/LTCC",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Gaziantep": [
+  {
+   "type": "TWR",
+   "mhz": 118.5,
+   "desc": "Gaziantep Tower",
+   "source": "https://skyvector.com/airport/LTAJ; https://www.learn-atc.com/tools/aerodrome/LTAJ",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 128.2,
+   "desc": "Gaziantep Tower (alt)",
+   "source": "https://skyvector.com/airport/LTAJ",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "TWR",
+   "mhz": 362.3,
+   "desc": "Gaziantep Tower UHF",
+   "source": "https://skyvector.com/airport/LTAJ",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.9,
+   "desc": "Gaziantep Ground",
+   "source": "https://skyvector.com/airport/LTAJ; https://www.learn-atc.com/tools/aerodrome/LTAJ",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 119.275,
+   "desc": "Gaziantep Information",
+   "source": "https://skyvector.com/airport/LTAJ; https://www.learn-atc.com/tools/aerodrome/LTAJ; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 119.825,
+   "desc": "Gaziantep Approach",
+   "source": "https://skyvector.com/airport/LTAJ (119.82); https://www.learn-atc.com/tools/aerodrome/LTAJ (119.825)",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Gazipasa": [
+  {
+   "type": "TWR",
+   "mhz": 119.25,
+   "desc": "Gazipasa Tower",
+   "source": "https://skyvector.com/airport/LTFG; https://www.learn-atc.com/tools/aerodrome/LTFG; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 122.8,
+   "desc": "Gazipasa Tower (alt)",
+   "source": "https://skyvector.com/airport/LTFG",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "TWR",
+   "mhz": 370.75,
+   "desc": "Gazipasa Tower UHF",
+   "source": "https://skyvector.com/airport/LTFG",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.8,
+   "desc": "Gazipasa Ground",
+   "source": "https://skyvector.com/airport/LTFG; https://www.learn-atc.com/tools/aerodrome/LTFG",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 120.95,
+   "desc": "Gazipasa ATIS",
+   "source": "https://skyvector.com/airport/LTFG; https://www.learn-atc.com/tools/aerodrome/LTFG",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Hatay": [
+  {
+   "type": "TWR",
+   "mhz": 128.525,
+   "desc": "Hatay Tower",
+   "source": "https://skyvector.com/airport/LTDA (128.52); https://www.learn-atc.com/tools/aerodrome/LTDA",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 338.95,
+   "desc": "Hatay Tower UHF",
+   "source": "https://skyvector.com/airport/LTDA",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.7,
+   "desc": "Hatay Ground",
+   "source": "https://skyvector.com/airport/LTDA; https://www.learn-atc.com/tools/aerodrome/LTDA",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 121.25,
+   "desc": "Hatay ATIS",
+   "source": "https://skyvector.com/airport/LTDA; https://www.learn-atc.com/tools/aerodrome/LTDA",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 118.725,
+   "desc": "Hatay Approach",
+   "source": "https://skyvector.com/airport/LTDA; https://www.learn-atc.com/tools/aerodrome/LTDA",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Kahramanmaras": [
+  {
+   "type": "TWR",
+   "mhz": 118.75,
+   "desc": "Kahramanmaras Tower",
+   "source": "https://skyvector.com/airport/LTCN; https://www.learn-atc.com/tools/aerodrome/LTCN; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 120.6,
+   "desc": "Kahramanmaras Tower (alt)",
+   "source": "https://skyvector.com/airport/LTCN",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.55,
+   "desc": "Kahramanmaras Ground",
+   "source": "https://skyvector.com/airport/LTCN; https://www.learn-atc.com/tools/aerodrome/LTCN",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 118.75,
+   "desc": "Kahramanmaras Approach (same as tower)",
+   "source": "https://skyvector.com/airport/LTCN",
+   "as_of": "",
+   "confidence": "low"
+  }
+ ],
+ "Konya": [
+  {
+   "type": "TWR",
+   "mhz": 118.625,
+   "desc": "Konya Tower",
+   "source": "https://skyvector.com/airport/LTAN (118.62); https://www.learn-atc.com/tools/aerodrome/LTAN",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 257.8,
+   "desc": "Konya Tower UHF",
+   "source": "https://skyvector.com/airport/LTAN; OurAirports (Sub-Tower)",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.65,
+   "desc": "Konya Ground",
+   "source": "https://skyvector.com/airport/LTAN",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 124.325,
+   "desc": "Konya ATIS",
+   "source": "https://skyvector.com/airport/LTAN; https://www.learn-atc.com/tools/aerodrome/LTAN",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 233.4,
+   "desc": "Konya ATIS UHF",
+   "source": "https://skyvector.com/airport/LTAN; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 122.1,
+   "desc": "Konya Approach",
+   "source": "https://skyvector.com/airport/LTAN; https://www.learn-atc.com/tools/aerodrome/LTAN; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 362.3,
+   "desc": "Konya Approach UHF",
+   "source": "https://skyvector.com/airport/LTAN",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Sanliurfa": [
+  {
+   "type": "TWR",
+   "mhz": 118.4,
+   "desc": "Sanliurfa/GAP Tower",
+   "source": "https://skyvector.com/airport/LTCS; https://www.learn-atc.com/tools/aerodrome/LTCS",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 225.0,
+   "desc": "Sanliurfa/GAP Tower UHF",
+   "source": "https://skyvector.com/airport/LTCS",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.9,
+   "desc": "Sanliurfa/GAP Ground",
+   "source": "https://skyvector.com/airport/LTCS; https://www.learn-atc.com/tools/aerodrome/LTCS",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 128.25,
+   "desc": "Sanliurfa Information",
+   "source": "https://skyvector.com/airport/LTCS; https://www.learn-atc.com/tools/aerodrome/LTCS",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 118.85,
+   "desc": "Sanliurfa/GAP Approach",
+   "source": "https://skyvector.com/airport/LTCS; https://www.learn-atc.com/tools/aerodrome/LTCS; SkyVector comment 2018 says matches Turkish AIP",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Akrotiri": [
+  {
+   "type": "TWR",
+   "mhz": 130.075,
+   "desc": "Akrotiri Tower VHF",
+   "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+   "as_of": "AIRAC 03/26, 19 MAR 26",
+   "confidence": "high"
+  },
+  {
+   "type": "TWR",
+   "mhz": 339.85,
+   "desc": "Akrotiri Tower UHF",
+   "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+   "as_of": "AIRAC 03/26",
+   "confidence": "high"
+  },
+  {
+   "type": "GND",
+   "mhz": 122.1,
+   "desc": "Akrotiri Ground VHF",
+   "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+   "as_of": "AIRAC 03/26",
+   "confidence": "high"
+  },
+  {
+   "type": "GND",
+   "mhz": 240.1,
+   "desc": "Akrotiri Ground UHF",
+   "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+   "as_of": "AIRAC 03/26",
+   "confidence": "high"
+  },
+  {
+   "type": "APP",
+   "mhz": 123.6,
+   "desc": "Akrotiri Approach/Director VHF (also ICF)",
+   "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+   "as_of": "AIRAC 03/26",
+   "confidence": "high"
+  },
+  {
+   "type": "APP",
+   "mhz": 235.05,
+   "desc": "Akrotiri Approach/Director UHF",
+   "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+   "as_of": "AIRAC 03/26",
+   "confidence": "high"
+  },
+  {
+   "type": "PAR",
+   "mhz": 125.7,
+   "desc": "Akrotiri Talkdown VHF",
+   "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+   "as_of": "AIRAC 03/26",
+   "confidence": "high"
+  },
+  {
+   "type": "PAR",
+   "mhz": 355.0,
+   "desc": "Akrotiri Talkdown UHF",
+   "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+   "as_of": "AIRAC 03/26",
+   "confidence": "high"
+  },
+  {
+   "type": "OPS",
+   "mhz": 234.05,
+   "desc": "Flamingo Ops (visitors call 100-200nm out)",
+   "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+   "as_of": "AIRAC 03/26",
+   "confidence": "high"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 125.0,
+   "desc": "Akrotiri ATIS (published as 125.0)",
+   "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+   "as_of": "AIRAC 03/26",
+   "confidence": "high"
+  },
+  {
+   "type": "OTHER",
+   "mhz": 125.5,
+   "desc": "Nicosia Radar (relay if TWR/APP interference); 126.3 alternate",
+   "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+   "as_of": "AIRAC 03/26",
+   "confidence": "high"
+  }
+ ],
+ "Ercan": [
+  {
+   "type": "ATIS",
+   "mhz": 118.35,
+   "desc": "Ercan ATIS",
+   "source": "DHMI Ercan IAC chart (dhmi.gov.tr .../ercan%20IAC10.pdf); https://www.learn-atc.com/tools/aerodrome/LCEN; OurAirports",
+   "as_of": "",
+   "confidence": "high"
+  },
+  {
+   "type": "TWR",
+   "mhz": 120.45,
+   "desc": "Ercan Tower main",
+   "source": "DHMI Ercan IAC chart; https://www.learn-atc.com/tools/aerodrome/LCEN",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 120.25,
+   "desc": "Ercan Tower alt",
+   "source": "DHMI Ercan IAC chart (range 120.450/120.250/120.375) via search excerpt",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "TWR",
+   "mhz": 120.375,
+   "desc": "Ercan Tower alt",
+   "source": "DHMI Ercan IAC chart via search excerpt",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "TWR",
+   "mhz": 120.2,
+   "desc": "Ercan Tower",
+   "source": "airportguide/metarcentral/OurAirports (older data, conflicts with DHMI chart)",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "APP",
+   "mhz": 127.75,
+   "desc": "Ercan Approach",
+   "source": "DHMI Ercan IAC chart; https://www.learn-atc.com/tools/aerodrome/LCEN",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 126.9,
+   "desc": "Ercan Approach R",
+   "source": "OurAirports/airportguide (older, conflicts with DHMI)",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "RADAR",
+   "mhz": 126.7,
+   "desc": "Ercan Radar",
+   "source": "OurAirports/airportguide (older)",
+   "as_of": "",
+   "confidence": "low"
+  }
+ ],
+ "Gecitkale": [
+  {
+   "type": "TWR",
+   "mhz": 120.375,
+   "desc": "Gecitkale Tower",
+   "source": "https://www.learn-atc.com/tools/aerodrome/LCGK",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "APP",
+   "mhz": 127.75,
+   "desc": "Gecitkale Approach (same as Ercan APP)",
+   "source": "https://www.learn-atc.com/tools/aerodrome/LCGK",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 118.35,
+   "desc": "Gecitkale ATIS (identical to Ercan ATIS, probably copied)",
+   "source": "https://www.learn-atc.com/tools/aerodrome/LCGK",
+   "as_of": "",
+   "confidence": "low"
+  }
+ ],
+ "KingsField": [
+  {
+   "type": "OTHER",
+   "mhz": 130.1,
+   "desc": "Kingsfield DZ para drop frequency",
+   "source": "UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+   "as_of": "AIRAC 10/23, 05 OCT 23",
+   "confidence": "high"
+  },
+  {
+   "type": "OTHER",
+   "mhz": 121.2,
+   "desc": "Larnaca APP (KingsField works under Larnaca): Larnaca Approach (contact for Kingsfield, in LCLK CTR)",
+   "source": "UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+   "as_of": "AIRAC 10/23",
+   "confidence": "medium"
+  },
+  {
+   "type": "OTHER",
+   "mhz": 119.4,
+   "desc": "Larnaca GND (KingsField works under Larnaca): Larnaca Ground",
+   "source": "UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+   "as_of": "AIRAC 10/23",
+   "confidence": "medium"
+  },
+  {
+   "type": "OTHER",
+   "mhz": 126.55,
+   "desc": "Larnaca ATIS (KingsField works under Larnaca): Larnaca ATIS",
+   "source": "UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+   "as_of": "AIRAC 10/23",
+   "confidence": "medium"
+  },
+  {
+   "type": "OTHER",
+   "mhz": 121.5,
+   "desc": "Emergency",
+   "source": "UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+   "as_of": "AIRAC 10/23",
+   "confidence": "medium"
+  }
+ ],
+ "Larnaca": [
+  {
+   "type": "TWR",
+   "mhz": 121.2,
+   "desc": "Larnaca Tower",
+   "source": "https://skyvector.com/airport/LCLK; https://www.learn-atc.com/tools/aerodrome/LCLK (121.205)",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 353.8,
+   "desc": "Larnaca Tower UHF",
+   "source": "https://skyvector.com/airport/LCLK",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "GND",
+   "mhz": 119.4,
+   "desc": "Larnaca Ground",
+   "source": "https://skyvector.com/airport/LCLK; https://www.learn-atc.com/tools/aerodrome/LCLK; UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.9,
+   "desc": "Larnaca Ground alt",
+   "source": "https://skyvector.com/airport/LCLK; https://www.learn-atc.com/tools/aerodrome/LCLK",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "DEL",
+   "mhz": 120.575,
+   "desc": "Larnaca Delivery",
+   "source": "https://skyvector.com/airport/LCLK (120.57); https://www.learn-atc.com/tools/aerodrome/LCLK",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 126.55,
+   "desc": "Larnaca ATIS",
+   "source": "https://skyvector.com/airport/LCLK; https://www.learn-atc.com/tools/aerodrome/LCLK; UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf); OurAirports",
+   "as_of": "",
+   "confidence": "high"
+  },
+  {
+   "type": "APP",
+   "mhz": 121.2,
+   "desc": "Larnaca Approach",
+   "source": "https://skyvector.com/airport/LCLK; UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 130.2,
+   "desc": "Larnaca Approach alt",
+   "source": "https://skyvector.com/airport/LCLK; https://www.learn-atc.com/tools/aerodrome/LCLK",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Nicosia": [],
+ "Paphos": [
+  {
+   "type": "TWR",
+   "mhz": 119.9,
+   "desc": "Pafos Tower",
+   "source": "https://skyvector.com/airport/LCPH; https://www.learn-atc.com/tools/aerodrome/LCPH (119.905); OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "GND",
+   "mhz": 120.8,
+   "desc": "Pafos Ground",
+   "source": "https://skyvector.com/airport/LCPH; https://www.learn-atc.com/tools/aerodrome/LCPH (120.805)",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 127.325,
+   "desc": "Pafos ATIS",
+   "source": "https://skyvector.com/airport/LCPH (127.32); https://www.learn-atc.com/tools/aerodrome/LCPH",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "_notes": {
+  "Adana Sakirpasa": "LTAF closed to commercial traffic Aug 2024 (moved to Cukurova); still in DHMI AIP. Approach service is Incirlik APP. OurAirports 126.5 APP not confirmed by AIP (AIP says 120.2/357.5/362.3), omitted. Couldn't open dhmi.gov.tr directly (timeouts); AIP values came from search-result excerpts.",
+  "Chukurova": "Opened Aug 2024. Only aggregator (learn-atc) data; DHMI AIP LT_AD_2_LTDB_en.pdf exists but wasn't reachable. SkyVector's 119.22 ATIS under LTDB is leftover Adana data.",
+  "Diyarbakir": "SkyVector/learn-atc agree on 118.1/118.675/121.625/119.45. OurAirports APP/GND 122.1 and ATIS 122.425 and ACP 123.2 not confirmed; ATIS 122.425 likely wrong. 122.1 shown by SkyVector only as an extra tower channel.",
+  "Gaziantep": "OurAirports TWR/APP 120.1 not confirmed (118.5 tower, 119.825 approach per SkyVector/learn-atc); omitted. ATIS 119.275 confirmed.",
+  "Gazipasa": "Single-source family (SkyVector/learn-atc) but consistent with OurAirports tower.",
+  "Hatay": "OurAirports has nothing; SkyVector/learn-atc data. Airport damaged/reopened after 2023 quake, values may have changed.",
+  "Kahramanmaras": "118.75 tower confirmed; SAR 123.1 not confirmed (omitted).",
+  "Konya": "Shared mil/civil. OurAirports 122.1 'Main TWR' and GND 122.1 not confirmed as tower/ground (SkyVector shows 122.1 as approach); ATIS 233.4 confirmed (UHF). Emergency 121.5/243.0 omitted. HAVAS 131.425 not confirmed.",
+  "Sanliurfa": "OurAirports empty; data from SkyVector/learn-atc.",
+  "Akrotiri": "Full UK Mil AIP table. OurAirports errors: ATIS 28.82 is really 125.0; GND 26.1 is really 122.1 (VHF) / 240.1 (UHF); OPS 23.405 is 234.05 UHF; APP 122.1 and DIR 122.1 are wrong (APP/Director 123.6/235.05; 122.1 is Ground); TWR 122.1 wrong (Tower is 130.075/339.85). 125.5/126.3 are Nicosia Radar relay.",
+  "Ercan": "DHMI chart (official) gives ATIS 118.35, TWR 120.450 (120.250/120.375 variants), APP 127.75. OurAirports TWR 120.2, APP 126.9, RADAR 126.7 come from older data; kept only as low.",
+  "Gecitkale": "Turkish Air Force field; only learn-atc entries, ATIS identical to Ercan so suspect. No official source found.",
+  "KingsField": "Skydiving DZ strip in Larnaca CTR; no own tower. Drop frequency 130.100; otherwise uses Larnaca. Table's tower value (121.0?) was garbled in extraction so omitted. [Edited 2026-12-13: Larnaca's own Approach/Ground/ATIS retyped OTHER, so they stay Larnaca's in campaign ATC; KingsField's own entry is the 130.1 drop-zone frequency.]",
+  "Larnaca": "OurAirports TWR 119.4 is actually Ground per UK AIP and SkyVector; Tower is 121.2/130.2. APP 121.2 matches Approach. ATIS 126.55 confirmed by UK AIP. Cyprus eAIP not reachable. [Edited 2026-12-13: the TWR 130.2 'Tower alt' entry removed; 130.2 is Approach, as the ATLAS DCS plan (which uses published civil frequencies) and the APP entry here both have it.]",
+  "Nicosia": "Old Nicosia International in UN buffer zone, disused; no published frequencies found.",
+  "Paphos": "OurAirports APP 120.8 is actually Ground (SkyVector, learn-atc); no separate approach frequency found (SkyVector lists conflicting 119.9). ATIS 127.325 only from aggregators."
+ }
+}

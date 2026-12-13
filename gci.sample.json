@@ -130,7 +130,9 @@
     "positions": ["atis", "clearance", "ground", "tower", "departure", "approach", "final"],
     "freqPlan": {
       "baseMhz": 300.0,
-      "fieldStepMhz": 1.0
+      "fieldStepMhz": 1.0,
+      "realWorld": true,
+      "reserved": []
     },
     "dataDir": "",
     "clearanceLimit": "the operating area",

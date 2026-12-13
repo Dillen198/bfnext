@@ -1042,6 +1042,20 @@ From the SkyEye comparison: with several players flying together every flight go
 
 ---
 
+## 38. Real-World ATC Frequencies
+
+Campaign ATC now puts a field's real-world VHF frequencies first on each position, ahead of its block's UHF one, which stays. They come from `bfdb/data/atc_realfreqs.json`, distilled by `scripts/atc_freqdb.py --engine-out` from the frequency database in `data/atc_frequencies` (README there: sources, confidence, what was left out). Only medium or high confidence, only the 118-137 MHz airband, never guard, and none two fields on one map both list. At startup bfdb leaves out any that are on a channel of the default comms plan, GCI, Control or `freqPlan.reserved`. `freqPlan.realWorld: false` turns it off; a field's `positions` override still wins. 34 fields have one; military fields with nothing public keep their block only. The table, the ordering, the clash check and the switch are unit-tested; the rest needs DCS and SRS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 38.1 | Log | Start bfdb with campaign ATC on | `ATC: real-world VHF frequencies for N field(s)`, then a list of any left out (Tbilisi-Lochini Tower 119.000 is the GCI VHF relay); each field's on-the-air line shows `Batumi Tower 118.600 / 3xx.300` | |
+| 38.2 | Dashboard | Open the ATC page | A field with real frequencies shows both, `118.600 / 3xx.300`; a military field shows its UHF alone | |
+| 38.3 | VHF | Tune a held field's real Tower on VHF AM (Batumi 118.6, Beirut 118.9, Larnaca 121.2), call it | Answered as on its UHF; you hear its calls to UHF users too | |
+| 38.4 | Handoffs | Taxi and take off from a field with real Ground and Tower | "Contact <field> Tower <real VHF>": handoffs give the real frequency first | |
+| 38.5 | UHF only | Fly a UHF-only radio, call the block's UHF | Still answered; handoffs name the VHF first, so note whether that confuses (then we can say both) | |
+| 38.6 | Recovery | RTB through Control to a field with a real Approach | "Contact <field> Approach <real VHF>" at 40 nm | |
+| 38.7 | Off | `real_world: false` under `campaign_atc.freq_plan`, restart | Every field back on its block's UHF alone; no real-world line in the log | |
+
 ## Sign-off Table
 
 | Section | Tested By | Date | Pass/Fail | Notes |
@@ -1098,3 +1112,4 @@ From the SkyEye comparison: with several players flying together every flight go
 | 35. AI Sorties Spend Base Stock | | | | |
 | 36. Threat Radius | | | | |
 | 37. One THREAT Call per Group | | | | |
+| 38. Real-World ATC Frequencies | | | | |

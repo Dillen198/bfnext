@@ -620,10 +620,13 @@ impl Ctx {
                 position: *pos,
                 name: f.facility(*pos),
                 label: f.label(*pos),
+                // every frequency, "118.600 / 300.300": a campaign field's
+                // real-world VHF and its block's UHF
                 freq: rs
-                    .first()
+                    .iter()
                     .map(|r| speech::freq(r.freq_hz / 1e6))
-                    .unwrap_or_default(),
+                    .collect::<Vec<_>>()
+                    .join(" / "),
             });
         }
         // keep the airfield's positions in their natural order on the site

@@ -1,0 +1,405 @@
+{
+ "Anapa-Vityazevo": [
+  {
+   "type": "ATIS",
+   "mhz": 135.9,
+   "desc": "Anapa ATIS",
+   "source": "https://vatrus.info/airport/URKA (VATSIM Russia); also SkyVector URKA",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 125.4,
+   "desc": "Anapa ATIS (alt)",
+   "source": "https://skyvector.com/airport/URKA/Anapa-Vityazevo-Airport",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "GND",
+   "mhz": 119.0,
+   "desc": "Anapa Ground",
+   "source": "https://skyvector.com/airport/URKA/Anapa-Vityazevo-Airport; vatrus URKA",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "OTHER",
+   "mhz": 118.9,
+   "desc": "Anapa Apron",
+   "source": "https://skyvector.com/airport/URKA/Anapa-Vityazevo-Airport",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "TWR",
+   "mhz": 119.8,
+   "desc": "Anapa Start (Tower)",
+   "source": "https://skyvector.com/airport/URKA/Anapa-Vityazevo-Airport; OurAirports; vatrus",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 118.7,
+   "desc": "Anapa Krug (Approach/Radar)",
+   "source": "https://skyvector.com/airport/URKA/Anapa-Vityazevo-Airport; OurAirports; vatrus",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Batumi": [
+  {
+   "type": "TWR",
+   "mhz": 118.6,
+   "desc": "Batumi Tower",
+   "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGSB-en-GB.html",
+   "as_of": "AIRAC 2024-03-07",
+   "confidence": "high"
+  },
+  {
+   "type": "APP",
+   "mhz": 124.425,
+   "desc": "Batumi Approach",
+   "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGSB-en-GB.html",
+   "as_of": "AIRAC 2024-03-07",
+   "confidence": "high"
+  }
+ ],
+ "Beslan": [
+  {
+   "type": "ATIS",
+   "mhz": 118.5,
+   "desc": "Vladikavkaz ATIS",
+   "source": "https://skyvector.com/airport/URMO; vatrus URMO",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 118.1,
+   "desc": "Vladikavkaz Start (Tower)",
+   "source": "https://skyvector.com/airport/URMO; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "RADAR",
+   "mhz": 121.2,
+   "desc": "Vladikavkaz Krug (Radar/Approach)",
+   "source": "https://skyvector.com/airport/URMO; vatrus URMO",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Gelendzhik": [
+  {
+   "type": "TWR",
+   "mhz": 121.0,
+   "desc": "Gelendzhik Start (Tower)",
+   "source": "https://skyvector.com/airport/URKG/Gelendzhik-Airport; vatrus URKG",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 122.7,
+   "desc": "Gelendzhik Tower/Radar",
+   "source": "https://skyvector.com/airport/URKG/Gelendzhik-Airport; vatrus URKG",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 124.42,
+   "desc": "Gelendzhik Krug",
+   "source": "https://skyvector.com/airport/URKG/Gelendzhik-Airport",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 133.375,
+   "desc": "Gelendzhik ATIS",
+   "source": "https://skyvector.com/airport/URKG/Gelendzhik-Airport; vatrus URKG",
+   "as_of": "",
+   "confidence": "low"
+  }
+ ],
+ "Krasnodar-Pashkovsky": [
+  {
+   "type": "TWR",
+   "mhz": 118.2,
+   "desc": "Krasnodar Tower",
+   "source": "https://skyvector.com/airport/URKK/Krasnodar-Pashkovsky-Airport; OurAirports; vatrus",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "GND",
+   "mhz": 119.0,
+   "desc": "Krasnodar Ground/Taxiing",
+   "source": "https://skyvector.com/airport/URKK/Krasnodar-Pashkovsky-Airport; vatrus",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 127.7,
+   "desc": "Krasnodar Approach",
+   "source": "https://skyvector.com/airport/URKK/Krasnodar-Pashkovsky-Airport; vatrus",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 129.6,
+   "desc": "Krasnodar Approach (alt)",
+   "source": "https://skyvector.com/airport/URKK/Krasnodar-Pashkovsky-Airport; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "RADAR",
+   "mhz": 121.3,
+   "desc": "Krasnodar Krug (Radar)",
+   "source": "https://skyvector.com/airport/URKK/Krasnodar-Pashkovsky-Airport; vatrus",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 121.8,
+   "desc": "Krasnodar ATIS",
+   "source": "https://vatrus.info/airport/URKK; OurAirports (SkyVector says 122.45)",
+   "as_of": "",
+   "confidence": "low"
+  }
+ ],
+ "Kutaisi": [
+  {
+   "type": "TWR",
+   "mhz": 125.5,
+   "desc": "Kutaisi Tower",
+   "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGKO-en-GB.html",
+   "as_of": "AIRAC 2024-03-07",
+   "confidence": "high"
+  },
+  {
+   "type": "APP",
+   "mhz": 127.1,
+   "desc": "Kutaisi Approach",
+   "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGKO-en-GB.html",
+   "as_of": "AIRAC 2024-03-07",
+   "confidence": "high"
+  }
+ ],
+ "Mineralnye Vody": [
+  {
+   "type": "ATIS",
+   "mhz": 127.4,
+   "desc": "Mineralnye Vody ATIS",
+   "source": "https://skyvector.com/airport/URMM; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.9,
+   "desc": "Taxiing",
+   "source": "https://skyvector.com/airport/URMM; OurAirports (vatrus says 121.8)",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 128.0,
+   "desc": "Start (Tower)",
+   "source": "https://skyvector.com/airport/URMM; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 119.3,
+   "desc": "Approach",
+   "source": "https://skyvector.com/airport/URMM; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "RADAR",
+   "mhz": 120.7,
+   "desc": "Krug (Radar)",
+   "source": "https://skyvector.com/airport/URMM; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Nalchik": [
+  {
+   "type": "TWR",
+   "mhz": 118.3,
+   "desc": "Nalchik Start (Tower)",
+   "source": "https://skyvector.com/airport/URMN; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 126.9,
+   "desc": "Nalchik Approach",
+   "source": "https://skyvector.com/airport/URMN; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Sochi-Adler": [
+  {
+   "type": "ATIS",
+   "mhz": 129.375,
+   "desc": "Sochi ATIS (English)",
+   "source": "https://skyvector.com/airport/URSS; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 126.2,
+   "desc": "Sochi ATIS (Russian)",
+   "source": "https://skyvector.com/airport/URSS",
+   "as_of": "",
+   "confidence": "low"
+  },
+  {
+   "type": "DEL",
+   "mhz": 132.7,
+   "desc": "Sochi Delivery",
+   "source": "https://skyvector.com/airport/URSS; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "GND",
+   "mhz": 119.0,
+   "desc": "Sochi Ground",
+   "source": "https://skyvector.com/airport/URSS; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "OTHER",
+   "mhz": 118.8,
+   "desc": "Sochi Apron",
+   "source": "https://skyvector.com/airport/URSS; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 121.2,
+   "desc": "Sochi Tower",
+   "source": "https://skyvector.com/airport/URSS; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "TWR",
+   "mhz": 135.8,
+   "desc": "Sochi Tower RWY 02/20",
+   "source": "https://skyvector.com/airport/URSS; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "RADAR",
+   "mhz": 119.7,
+   "desc": "Sochi Radar/Krug",
+   "source": "https://skyvector.com/airport/URSS; vatrus; OurAirports",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 124.6,
+   "desc": "Sochi Approach",
+   "source": "https://skyvector.com/airport/URSS; vatrus",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Tbilisi-Lochini": [
+  {
+   "type": "ATIS",
+   "mhz": 132.8,
+   "desc": "Tbilisi ATIS",
+   "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGTB-en-GB.html",
+   "as_of": "AIRAC 2024-03-07",
+   "confidence": "high"
+  },
+  {
+   "type": "TWR",
+   "mhz": 119.0,
+   "desc": "Tbilisi Tower (primary)",
+   "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGTB-en-GB.html",
+   "as_of": "AIRAC 2024-03-07",
+   "confidence": "high"
+  },
+  {
+   "type": "TWR",
+   "mhz": 128.0,
+   "desc": "Tbilisi Tower (secondary)",
+   "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGTB-en-GB.html",
+   "as_of": "AIRAC 2024-03-07",
+   "confidence": "high"
+  },
+  {
+   "type": "APP",
+   "mhz": 134.6,
+   "desc": "Tbilisi Approach",
+   "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGTB-en-GB.html",
+   "as_of": "AIRAC 2024-03-07",
+   "confidence": "high"
+  },
+  {
+   "type": "OTHER",
+   "mhz": 124.15,
+   "desc": "Tbilisi Information (FIS)",
+   "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGTB-en-GB.html",
+   "as_of": "AIRAC 2024-03-07",
+   "confidence": "high"
+  }
+ ],
+ "Gudauta": [],
+ "Kobuleti": [],
+ "Krasnodar-Center": [],
+ "Krymsk": [],
+ "Maykop-Khanskaya": [],
+ "Mozdok": [],
+ "Senaki-Kolkhi": [],
+ "Sukhumi-Babushara": [],
+ "Vaziani": [],
+ "_notes": {
+  "Anapa-Vityazevo": "OurAirports APP 118.7 / TWR 119.8 confirmed by SkyVector and VATSIM Russia. Added ground, apron, ATIS from the same. Civil service reportedly halted Feb 2022. No Russian AIP page reached.",
+  "Batumi": "Georgian eAIP AD 2.18: TWR 118.600, APP 124.425, both H24, no ATIS. OurAirports TWR 120.0 is wrong (not in the eAIP), so excluded.",
+  "Beslan": "Vladikavkaz (URMO). OurAirports KRUG 125.2 is not confirmed (SkyVector and VATRUS both say 121.2), so excluded. 118.0 'TRANSIT' unconfirmed, excluded. SkyVector also lists 124.0 as tower/radar/control (unclear).",
+  "Gelendzhik": "DCS field is Gelendzhik Airport URKG (not the seaplane base URKN that OurAirports matched, which has no data). SkyVector/VATRUS only; also 134.87 ATIS alt and 119.0/121.5 emergency on SkyVector.",
+  "Gudauta": "Military/Abkhazia, no published frequencies found.",
+  "Kobuleti": "Georgian military/ex-Soviet field, no published frequencies found.",
+  "Krasnodar-Center": "Military (Krasnodar-Tsentralny, URKL), nothing public found.",
+  "Krasnodar-Pashkovsky": "OurAirports all matched at least one source. ATIS: OurAirports and VATRUS say 121.8, SkyVector says 122.45 - kept 121.8, low. Tower 121.3 per OurAirports is 'KRUG' (radar) not tower.",
+  "Krymsk": "Military air base, no published frequencies found.",
+  "Kutaisi": "Georgian eAIP AD 2.18 confirms OurAirports TWR 125.5; APP 127.1 added.",
+  "Maykop-Khanskaya": "Military (URKH). Only navaids published (MA NDB 682 kHz); no comm frequencies.",
+  "Mineralnye Vody": "All OurAirports entries confirmed, except GND: OurAirports/SkyVector 121.9 vs VATRUS 121.8. SkyVector also lists 125.25 as a second ATIS.",
+  "Mozdok": "Military, nothing found. Only DCS forum material.",
+  "Nalchik": "OurAirports confirmed by SkyVector and VATRUS. APP and ASR both 126.9 so one entry.",
+  "Senaki-Kolkhi": "Only 132.00 tower found (flightplandatabase and a DCS forum list). It equals the DCS game value, so likely a sim artefact and excluded.",
+  "Sochi-Adler": "OurAirports 'APP Apron 118.8' is actually the apron frequency; OurAirports TWR 118.3 and HEL 118.5 not confirmed (SkyVector shows 118.5 as 'Sochi Control'), excluded. 121.2 and 135.8 tower confirmed. SkyVector also shows 124.0 as approach/control/radar.",
+  "Sukhumi-Babushara": "No frequencies found (not in Georgian eAIP, VATRUS and SkyVector empty).",
+  "Tbilisi-Lochini": "eAIP: TWR 119.0 primary and 128.0 secondary, so OurAirports 'GND 119.0' is really the primary tower and TWR 128.0 the secondary. OurAirports APP 127.2 not in eAIP (134.6), excluded. No dedicated ground frequency.",
+  "Vaziani": "Georgian military/heliport, nothing found.",
+  "_general": "No Soviet-era data found. The two-source rule: Georgian eAIP is high; SkyVector (medium) and VATSIM Russia (low) used for Russian fields; the Russian AIP (caiga.ru) was not reached."
+ }
+}

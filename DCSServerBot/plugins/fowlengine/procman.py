@@ -244,6 +244,8 @@ _CAMPAIGN_FREQ_PLAN_KEY_MAP = {
     "field_step_mhz": "fieldStepMhz",
     "offsets": "offsets",        # {tower: 0.3}
     "modulation": "modulation",
+    "real_world": "realWorld",   # real-world VHF first on each position (default on)
+    "reserved": "reserved",      # [mhz] no real-world frequency may take
 }
 _CAMPAIGN_CONTROL_KEY_MAP = {
     "enabled": "enabled",

@@ -558,7 +558,12 @@ DEFAULT:
     # campaign_atc:
     #   enabled: true
     #   sides: [blue, red]
-    #   freq_plan: {base_mhz: 300.0, field_step_mhz: 1.0}
+    #   freq_plan:                   # each field a UHF block: Clearance .1 ... ATIS .7
+    #     base_mhz: 300.0
+    #     field_step_mhz: 1.0
+    #     real_world: true           # a field's real-world VHF first (data/atc_frequencies)
+    #     reserved: []               # [mhz] channels real-world ones may not take; the
+    #                                # default comms plan, GCI, Control and guard always are
     #   control:                     # Sentry Control 299.0 / Bastion Control 298.0
     #     blue_callsign: Sentry
     #     red_callsign: Bastion
