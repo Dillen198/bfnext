@@ -1072,6 +1072,19 @@ Section 38 changed. A field's Tower is now on DCS's own tower radio, VHF and UHF
 | 39.8 | FOB lost | Lose the FOB | Its Tower goes off the air and off the page; retaken, it comes back on the same frequency | |
 | 39.9 | Off switches | `fobs: false` under `campaign_atc`, restart | No FOB Towers; `freq_plan.real_world: false` puts every field back on its block with all seven positions | |
 
+## 40. ATC Sequencing and Spacing (FAA 7110.65)
+
+Approach keeps arrivals in trail on the final: 3 nm, 5 nm behind a heavy, 4 nm heavy behind heavy, aiming 1.5 nm more. It slows a follower first ("number 2, reduce speed to 210"), then turns it 60° off its vector ("vectors for sequencing") until the gap is made. The ILS and TACAN clearance now gives the 7110.65 5-9-4 intercept: the turn heading, "maintain ... until established on the localizer / final approach course", then who to follow and "resume normal speed". When the wind turns the runway round, Tower and Approach broadcast "Attention all aircraft, runway ... now in use" and arrivals with Approach are told "expect runway ...". A departure behind a heavy off the same runway holds 2 minutes ("wake turbulence, departing KC-135, expect 2 minutes"). Unit-tested; needs two players (or a player and an AI heavy) in DCS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 40.1 | Speed | Two players ask Approach for the ILS, the second 3 nm behind the first | Second hears "number 2, reduce speed to 210" | |
+| 40.2 | Sequencing vector | Keep the second one closing | "turn left/right heading ..., vectors for sequencing", then turned back to join once 4.5 nm behind | |
+| 40.3 | Clearance | Let the second join | "N miles from the airport, turn ... heading ..., maintain ... until established on the localizer, cleared ILS runway ... approach, number 2, follow the <type> on a N mile final, resume normal speed, contact ... Tower" | |
+| 40.4 | Behind a heavy | Follow an AI tanker or transport on the approach | Spacing held at 5 nm, not 3 | |
+| 40.5 | Runway change | Change the wind (admin weather) so the runway turns round while someone is with Approach | Broadcast on Tower and Approach; the arrival hears "expect runway ..." and is vectored to the new runway | |
+| 40.6 | Wake departure | Call ready right after an AI heavy departs the same runway | "hold short ..., wake turbulence, departing <type>, expect 2 minutes"; cleared unprompted about 2 minutes after its lift-off, with "caution wake turbulence" | |
+
 ## Sign-off Table
 
 | Section | Tested By | Date | Pass/Fail | Notes |
@@ -1130,3 +1143,4 @@ Section 38 changed. A field's Tower is now on DCS's own tower radio, VHF and UHF
 | 37. One THREAT Call per Group | | | | |
 | 38. Real-World ATC Frequencies | | | | |
 | 39. ATC: DCS Tower Frequencies and FOBs | | | | |
+| 40. ATC Sequencing and Spacing | | | | |

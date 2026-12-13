@@ -135,6 +135,24 @@ Tower:     Viper 1-1, Incirlik Tower, runway 05, break at the numbers, report ba
 Check in with Approach without saying what you want and it asks: "say
 approach request".
 
+**In trail.** Approach keeps arrivals at least 3 miles apart on final, and
+5 miles behind a heavy (4 if you are heavy too). If you are catching the
+aircraft ahead, it slows you first ("number 2, reduce speed to 210"), then
+turns you out ("turn right heading 120, vectors for sequencing") and back
+in once the gap is made. Your approach clearance names the turn to join and
+who you follow: *"Viper 1-1, 11 miles from the airport, turn left heading
+080, maintain 3,000 until established on the localizer, cleared ILS runway
+05 approach, number 2, follow the KC-135 on a 3 mile final, resume normal
+speed, contact Incirlik Tower."*
+
+**Runway change.** When the wind turns the runway round, Tower and Approach
+tell everyone ("Attention all aircraft, runway 23 now in use") and arrivals
+are told to expect the new runway.
+
+**Behind a heavy.** A departure waits two minutes behind a heavy off the
+same runway: "hold short runway 05, wake turbulence, departing KC-135,
+expect 2 minutes".
+
 Ask Approach for the approach you want: **PAR**, **ILS**, **TACAN**, a
 **visual** or a **straight-in**, or ask Tower for the **overhead**. When you
 have landed and cleared the runway, call Ground for **taxi to parking**.
