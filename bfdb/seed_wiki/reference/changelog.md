@@ -1,10 +1,55 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.12**. Each update
+What changed for players, newest first. Current version: **v3.13**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
+
+## v3.13 — December 13, 2026
+
+**Carriers**
+- Full carrier ATC: Marshal, Approach and Paddles on every friendly carrier.
+- New **DECK** tab on the cockpit panel. Cold start in the Nimitz hangar and
+  get towed by the tug to an elevator, up to the deck and onto a spot, with
+  chocks. The deck crew is on by default.
+
+**Planner and DTC**
+- Points you drop on the map get the real ground elevation, so no more
+  steerpoints at 0 ft.
+- The TACMAP picture now shows on the DTC map.
+- The Hornet's COMM 1/2 pages are a proper channel list again, and the presets
+  you pulled from the mission or the comms card show up there exactly as
+  they'll load in the jet.
+
+**ATO**
+- Sorties carry flight callsigns, and the voice GCI uses them.
+- A sortie links straight to its flight plan with an **Open in Planner**
+  button.
+- A flight can share one DTC cartridge: anyone in the flight attaches the
+  `.dtc` and the rest of the side downloads it. Change it in the jet and
+  re-attach to update it.
+
+**Artillery keeps answering your marks**
+- The HQ's artillery shells an objective's defenders instead of its empty
+  centre.
+- The AI no longer fires your deployed batteries dry, so they keep answering
+  your marks hours after a restart. A battery you've tasked in the last 10
+  minutes is yours, and an empty one now tells you it's out of ammo.
+- Ground units fighting in DCS now count their kills on the Command page.
+
+**Cutting supply lines grounds the enemy's air**
+- AI jets and helicopters use up their base's munitions every sortie. A
+  cut-off field that runs low stops launching until it's resupplied.
+- AI wingmen only launch from a field that has their airframe, and commander
+  deploys and bought formations cost the base materiel.
+- A FARP you build opens with helicopters from its hub.
+
+**Fixes**
+- A kill that lands after you died no longer banks points on your next sortie.
+- JTAC Control has a **DASHBOARD** key to get back from the pinned web app.
+- One Discord sign-in works across all the sites, the range included, and you
+  stay signed in as long as you keep coming back.
 
 ## v3.12 — December 3, 2026
 
