@@ -2575,6 +2575,18 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .and(websec::with_client_ip())
         .then(api_cockpit_ewr_units);
 
+    let cockpit_ewr_radius_route = warp::path!("api" / "cockpit" / "ewr" / "radius")
+        .and(warp::post())
+        .and(extract_session_cookie())
+        .and(cockpit_query())
+        .and(warp::body::content_length_limit(JSON_BODY_LIMIT))
+        .and(warp::body::json::<EwrRadiusBody>())
+        .and(with_db(db.clone()))
+        .and(with_bot_link_cfg(bot_link_cfg.clone()))
+        .and(with_instance(db.clone()))
+        .and(websec::with_client_ip())
+        .then(api_cockpit_ewr_radius);
+
     let cockpit_carp_solve_route = warp::path!("api" / "cockpit" / "carp" / "solve")
         .and(extract_session_cookie())
         .and(cockpit_query())
@@ -3367,6 +3379,7 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .or(admin_priority_route)
         .or(cockpit_ewr_toggle_route
             .or(cockpit_ewr_units_route)
+            .or(cockpit_ewr_radius_route)
             .or(cockpit_cargo_spawn_route)
             .or(cockpit_menu_invoke_route)
             .or(cockpit_jtac_command_route)

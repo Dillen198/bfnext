@@ -7,6 +7,7 @@ pub mod command;
 pub mod db;
 pub mod frontline;
 pub mod gci;
+pub mod gci_threat;
 pub mod groundwar;
 pub mod hq;
 pub mod perf;

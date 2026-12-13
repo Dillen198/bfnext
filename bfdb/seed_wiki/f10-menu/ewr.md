@@ -36,6 +36,14 @@ without touching the batteries in it.
   {"label":"Units to Imperial","says":"EWR units are now Imperial"},
   {"label":"Units to Metric","says":"EWR units are now Metric"},
   {"label":"Ground Intel","says":"Ground Intel\n3 3×ADS, 047 FOR 32km, CONF HIGH\n4 4×ARMOR, 061 FOR 28km, CONF MEDIUM\n2 2×UNK, 012 FOR 45km, CONF LOW"},
+  {"label":"Threat Radius","items":[
+   {"label":"Automatic","says":"Threat radius automatic: about 25-30 nm for fighters with radar missiles, more when they close fast, 15 nm for the rest"},
+   {"label":"10 nm","says":"Threat radius 10 nm: EWR reports and GCI calls you did not ask for only cover hostile air inside 10 nm"},
+   {"label":"20 nm","says":"Threat radius 20 nm: EWR reports and GCI calls you did not ask for only cover hostile air inside 20 nm"},
+   {"label":"30 nm","says":"Threat radius 30 nm: EWR reports and GCI calls you did not ask for only cover hostile air inside 30 nm"},
+   {"label":"40 nm","says":"Threat radius 40 nm: EWR reports and GCI calls you did not ask for only cover hostile air inside 40 nm"},
+   {"label":"60 nm","says":"Threat radius 60 nm: EWR reports and GCI calls you did not ask for only cover hostile air inside 60 nm"}
+  ]},
   {"label":"GCI Voice","items":[
    {"label":"Toggle GCI Calls","says":"GCI voice calls are disabled","note":"Off takes you out of the voice controller's picture entirely: it neither calls nor answers you."},
    {"label":"Toggle Auto Callouts","says":"GCI will stay quiet unless you call — key up and ask for a bogey dope or picture","note":"Clicking again: GCI will call you unprompted (threats, new groups, picture)"},
@@ -89,13 +97,22 @@ Bandits BRAA
 ## Automatic reports
 
 The same `Bandits BRAA` table is pushed to you without asking while `Toggle` is on
-(the default). How often depends on the server's EWR mode, which is
-**{{cfg:ewr_mode|Original}}** here:
+(the default), but it only carries contacts that matter to you: inside your
+**threat radius** and pointed at you (hot or flanking) or within their own
+weapons range. `Threat Radius` sets it (10 to 60 nm, or `-gci radius <nm>` in
+chat for any value from 5 to 160); `Automatic` scales it per contact, about
+25-30 nm for a fighter with radar missiles, 15 nm for the rest, never past
+{{cfg:ewr_threat_max_nm|40}} nm. The voice GCI uses the same radius, see
+[GCI](../gameplay/gci.md#threat-radius). Aircraft flying together are one row
+(`2x Flanker`). With nothing inside your radius, nothing is pushed. How often
+depends on the server's EWR mode, which is **{{cfg:ewr_mode|Original}}** here:
 
 | Mode | Pushes a report | Track positions |
 |---|---|---|
-| `Original` | Every 60 s, sooner when a fresh contact is inside 20 km (or inside 40 km and 30 s have passed) | Updated on every radar sweep |
-| `Delayed` | Every {{cfg:ewr_delay|60}} s | Updated only every {{cfg:ewr_delay|60}} s, so a contact is shown where it was, not where it is |
+| `Original` | At once for a new threat, after 30 s for a new contact, and every 60 s while a threat stays. A contact already reported is not news again for 2 minutes | Updated on every radar sweep |
+| `Delayed` | Every {{cfg:ewr_delay|60}} s while something is inside your radius | Updated only every {{cfg:ewr_delay|60}} s, so a contact is shown where it was, not where it is |
+
+`Report` on request still lists everything your radars hold, nearest threats first.
 
 `Toggle` answers `ewr reports are disabled` or `ewr reports are enabled`. It only
 stops the automatic pushes; `Report` still works.

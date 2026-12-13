@@ -365,6 +365,11 @@ pub enum AdminCommand {
         ucid: Ucid,
         imperial: bool,
     },
+    /// The player's EWR/GCI threat radius in nm; 0 = automatic.
+    EwrSetRadius {
+        ucid: Ucid,
+        nm: u16,
+    },
     EwrGroundIntel {
         ucid: Ucid,
     },
@@ -2654,6 +2659,7 @@ pub(crate) fn query_gci(
             ),
             buddy_spike,
             ato_callsign: None,
+            threat_radius_nm: player.threat_radius_nm,
         });
     }
 
@@ -3271,6 +3277,7 @@ impl AdminCommand {
                 | Self::EwrToggle { .. }
                 | Self::EwrReport { .. }
                 | Self::EwrSetUnits { .. }
+                | Self::EwrSetRadius { .. }
                 | Self::EwrGroundIntel { .. }
                 | Self::CarpSolve { .. }
                 | Self::CarpSolveLatLon { .. }
@@ -4104,6 +4111,10 @@ fn run_admin_command(
         AdminCommand::EwrSetUnits { ucid, imperial } => {
             crate::menu::ewr::ewr_set_units_for(ctx, &ucid, imperial);
             reply_ok!("{}", if imperial { "Imperial" } else { "Metric" })
+        }
+        AdminCommand::EwrSetRadius { ucid, nm } => {
+            let set = crate::menu::ewr::ewr_set_radius_for(ctx, &ucid, nm);
+            reply_ok!("{}", crate::menu::ewr::radius_label(set))
         }
         AdminCommand::EwrGroundIntel { ucid } => {
             let report = crate::menu::ewr::build_ground_intel_report(ctx, &ucid);

@@ -39,6 +39,32 @@ pub(crate) fn ewr_set_units_for(ctx: &mut Context, ucid: &Ucid, imperial: bool) 
     ctx.ewr.set_units(ucid, if imperial { EwrUnits::Imperial } else { EwrUnits::Metric });
 }
 
+/// Set the player's EWR/GCI threat radius (0 = automatic). Returns the
+/// radius now in force (`None` = automatic).
+pub(crate) fn ewr_set_radius_for(ctx: &mut Context, ucid: &Ucid, nm: u16) -> Option<u16> {
+    ctx.db.set_threat_radius(ucid, Some(nm))
+}
+
+/// "20 nm" or "automatic", for replies.
+pub(crate) fn radius_label(nm: Option<u16>) -> CompactString {
+    match nm {
+        Some(n) => format_compact!("{n} nm"),
+        None => "automatic".into(),
+    }
+}
+
+/// What a player is told after changing the radius.
+pub(crate) fn radius_reply(nm: Option<u16>) -> CompactString {
+    match nm {
+        Some(n) => format_compact!(
+            "Threat radius {n} nm: EWR reports and GCI calls you did not ask for only cover hostile air inside {n} nm"
+        ),
+        None => format_compact!(
+            "Threat radius automatic: about 25-30 nm for fighters with radar missiles, more when they close fast, 15 nm for the rest"
+        ),
+    }
+}
+
 pub(crate) fn build_braa_report(
     ctx: &mut Context,
     ucid: &Ucid,
@@ -48,6 +74,7 @@ pub(crate) fn build_braa_report(
         format_compact!("{} BRAA\n", if friendly { "Friendlies" } else { "Bandits" });
     let mode = ctx.db.ephemeral.cfg.ewr_mode;
     let delay = ctx.db.ephemeral.cfg.ewr_delay;
+    let max_nm = ctx.db.ephemeral.cfg.ewr_threat_max_nm as f64;
     if let Some(player) = ctx.db.player(ucid)
         && let Some((_, Some(inst))) = &player.current_slot
     {
@@ -61,6 +88,7 @@ pub(crate) fn build_braa_report(
             inst,
             mode,
             delay,
+            max_nm,
         );
         let _ = writeln!(report, "{}", ewr::HEADER);
         for braa in contacts {
@@ -255,6 +283,41 @@ fn gci_ref_clock(lua: MizLua, gid: GroupId) -> Result<()> {
     gci_ref_set(lua, gid, Some(2), "clock position")
 }
 
+fn radius_set(lua: MizLua, gid: GroupId, nm: u16) -> Result<()> {
+    let mut entered = crate::Entered::enter(lua)?;
+    let ctx = &mut *entered;
+    let (_, slot) = slot_for_group(lua, ctx, &gid).context("getting slot for group")?;
+    if let Some(ucid) = ctx.db.ephemeral.player_in_slot(&slot).copied() {
+        let set = ewr_set_radius_for(ctx, &ucid, nm);
+        ctx.db.ephemeral.msgs().panel_to_group(8, false, gid, radius_reply(set));
+    }
+    Ok(())
+}
+
+fn radius_10(lua: MizLua, gid: GroupId) -> Result<()> {
+    radius_set(lua, gid, 10)
+}
+
+fn radius_20(lua: MizLua, gid: GroupId) -> Result<()> {
+    radius_set(lua, gid, 20)
+}
+
+fn radius_30(lua: MizLua, gid: GroupId) -> Result<()> {
+    radius_set(lua, gid, 30)
+}
+
+fn radius_40(lua: MizLua, gid: GroupId) -> Result<()> {
+    radius_set(lua, gid, 40)
+}
+
+fn radius_60(lua: MizLua, gid: GroupId) -> Result<()> {
+    radius_set(lua, gid, 60)
+}
+
+fn radius_auto(lua: MizLua, gid: GroupId) -> Result<()> {
+    radius_set(lua, gid, 0)
+}
+
 fn ground_intel_report(lua: MizLua, gid: GroupId) -> Result<()> {
     let mut entered = crate::Entered::enter(lua)?;
     let ctx = &mut *entered;
@@ -279,6 +342,16 @@ pub(super) fn add_ewr_menu_for_group(mc: &MissionCommands, group: GroupId) -> Re
     p.command(mc, "Units to Imperial".into(), ewr_units_imperial, group)?;
     p.command(mc, "Units to Metric".into(), ewr_units_metric, group)?;
     p.command(mc, "Ground Intel".into(), ground_intel_report, group)?;
+
+    // Applies to both the text reports and the voice GCI's unprompted calls.
+    let radius = p.submenu(mc, "Threat Radius".into())?;
+    let mut r = Pager::new(group, radius);
+    r.command(mc, "Automatic".into(), radius_auto, group)?;
+    r.command(mc, "10 nm".into(), radius_10, group)?;
+    r.command(mc, "20 nm".into(), radius_20, group)?;
+    r.command(mc, "30 nm".into(), radius_30, group)?;
+    r.command(mc, "40 nm".into(), radius_40, group)?;
+    r.command(mc, "60 nm".into(), radius_60, group)?;
 
     let gci = p.submenu(mc, "GCI Voice".into())?;
     let mut g = Pager::new(group, gci);

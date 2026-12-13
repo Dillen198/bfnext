@@ -2493,6 +2493,7 @@ impl Default for Cfg {
             extra_fixed_wing_objectives: FxHashSet::default(),
             ewr_mode: EwrMode::Original,
             ewr_delay: 60,
+            ewr_threat_max_nm: 40,
             buddy_spike_radar: true,
             frontline: None,
             factory: Some(FactoryCfg {

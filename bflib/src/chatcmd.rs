@@ -104,6 +104,9 @@ fn gci_command(ctx: &mut Context, id: PlayerId, arg: &str) {
         "" | "status" => {
             let (enabled, units, refm) = ctx.ewr.gci_prefs(&ucid);
             let auto = ctx.ewr.gci_auto(&ucid);
+            let radius = crate::menu::ewr::radius_label(
+                ctx.db.player(&ucid).and_then(|p| p.threat_radius_nm),
+            );
             let u = match units {
                 Some(EwrUnits::Metric) => "metric",
                 Some(EwrUnits::Imperial) => "imperial",
@@ -118,16 +121,18 @@ fn gci_command(ctx: &mut Context, id: PlayerId, arg: &str) {
             reply(
                 ctx,
                 format_compact!(
-                    "GCI voice: {} | auto callouts: {} | units: {} | reference: {}
+                    "GCI voice: {} | auto callouts: {} | units: {} | reference: {} | threat radius: {}
   -gci on | off              GCI on or off entirely
   -gci callouts | quiet      unprompted calls on or off
   -gci metric | imperial     spoken units
   -gci braa | bulls | clock   position reference
+  -gci radius 20 | auto      only call hostile air inside 20 nm (EWR text too)
   -gci auto                  follow the server defaults",
                     if enabled { "ON" } else { "OFF" },
                     if auto { "ON" } else { "OFF" },
                     u,
-                    r
+                    r,
+                    radius
                 ),
             );
         }
@@ -168,9 +173,11 @@ fn gci_command(ctx: &mut Context, id: PlayerId, arg: &str) {
         "auto" | "default" => {
             ctx.ewr.gci_set_units(&ucid, None);
             ctx.ewr.gci_set_reference(&ucid, None);
+            ctx.db.set_threat_radius(&ucid, None);
             reply(
                 ctx,
-                "GCI calls will use the server default units and reference".into(),
+                "GCI calls will use the server default units, reference and threat radius"
+                    .into(),
             );
         }
         // Unprompted calls. Separate from on/off: with callouts off the
@@ -187,11 +194,28 @@ fn gci_command(ctx: &mut Context, id: PlayerId, arg: &str) {
                     .into(),
             );
         }
+        other if other == "radius" || other.starts_with("radius ") => {
+            let v = other["radius".len()..].trim().trim_end_matches("nm").trim();
+            let nm = match v {
+                "auto" | "default" | "0" => Some(0),
+                v => v.parse::<u16>().ok(),
+            };
+            match nm {
+                Some(nm) => {
+                    let set = crate::menu::ewr::ewr_set_radius_for(ctx, &ucid, nm);
+                    reply(ctx, crate::menu::ewr::radius_reply(set));
+                }
+                None => reply(
+                    ctx,
+                    "usage: -gci radius <nm> (5-160) or -gci radius auto".into(),
+                ),
+            }
+        }
         other => {
             reply(
                 ctx,
                 format_compact!(
-                    "unknown -gci option '{other}' (try: on, off, metric, imperial, braa, bulls, clock, auto, callouts, quiet)"
+                    "unknown -gci option '{other}' (try: on, off, metric, imperial, braa, bulls, clock, radius, auto, callouts, quiet)"
                 ),
             );
         }
@@ -1442,7 +1466,7 @@ fn help_command(ctx: &mut Context, id: PlayerId) {
         " -action <name> <args>: perform an action, -action help for a list of actions",
         " -bind <uuid>: link your account to the web dashboard (uuid from its login page)",
         " -jtac list | -jtac <id> <cmd>: work a JTAC from chat, -jtac help for the commands",
-        " -gci [on|off|metric|imperial|auto]: control your live GCI voice calls",
+        " -gci [on|off|metric|imperial|radius <nm>|auto]: control your live GCI voice calls",
         " -hq [ops|help]: your side's commander's intent and operations, -request <kind>: ask HQ for support",
         " -help: show this help message",
     ] {

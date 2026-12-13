@@ -1052,6 +1052,7 @@ local state = {
     status = nil,        -- last /context
     ewr = nil,           -- last report text
     ewr_mode = "enemy",  -- "enemy" | "friendly" | "intel"
+    ewr_radius = nil,    -- threat radius the engine last confirmed ("20 nm", "automatic")
     jtac = nil,          -- last /jtac: { side, jtacs, me }
     want_here = nil,     -- { path, until } -- a submenu MENU should open once it exists
     feed = {},           -- messages, oldest first
@@ -1328,7 +1329,8 @@ local function ewr_post(path, body, what)
     api_call("POST", path, nil, body, true, function(data, err, status)
         on_auth_error(status)
         if err then set_note(err, true) return end
-        local said = type(data) == 'table' and (data.state or data.units) or nil
+        local said = type(data) == 'table' and (data.state or data.units or data.radius) or nil
+        if type(data) == 'table' and present(data.radius) then state.ewr_radius = tostring(data.radius) end
         set_note(what .. (present(said) and (": " .. tostring(said)) or ""), false)
         refresh_now()
     end)
@@ -2032,6 +2034,15 @@ renderers.ewr = function()
                         action = function() ewr_post("/api/cockpit/ewr/units", { imperial = true }, "EWR units") end }
     rows[#rows + 1] = { button = true, same_line = true, x = (third + px(4)) * 2, w = third, skin = skins.tool, text = "METRIC",
                         action = function() ewr_post("/api/cockpit/ewr/units", { imperial = false }, "EWR units") end }
+    -- Threat radius: unprompted EWR text and GCI voice calls only cover
+    -- hostile air inside it. Each press steps to the next value.
+    local radius = state.ewr_radius or "?"
+    rows[#rows + 1] = { button = true, x = 0, w = width, skin = skins.tool,
+                        text = "THREAT RADIUS: " .. string.upper(radius) .. "  (NEXT)",
+                        action = function()
+                            local steps = { automatic = 10, ["10 nm"] = 20, ["20 nm"] = 30, ["30 nm"] = 40, ["40 nm"] = 60 }
+                            ewr_post("/api/cockpit/ewr/radius", { nm = steps[radius] or 0 }, "Threat radius")
+                        end }
     rows[#rows + 1] = { text = "", h = px(4) }
 
     if state.errors.ewr and not state.ewr then

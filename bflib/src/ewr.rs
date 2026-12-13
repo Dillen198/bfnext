@@ -97,6 +97,17 @@ pub enum Aspect {
 }
 
 impl Aspect {
+    /// The four-way aspect the GCI and the threat filter use.
+    pub fn gci(self) -> bfprotocols::gci::GciAspect {
+        use bfprotocols::gci::GciAspect;
+        match self {
+            Aspect::Hot => GciAspect::Hot,
+            Aspect::FlankLeft | Aspect::FlankRight => GciAspect::Flank,
+            Aspect::BeamLeft | Aspect::BeamRight => GciAspect::Beam,
+            Aspect::Cold => GciAspect::Cold,
+        }
+    }
+
     /// Compute aspect from the contact's heading and the bearing from player to contact.
     /// `bearing_to_contact` and `contact_heading` are both in degrees (0–360, north-up).
     /// `pos` is the player's 2D position, `cpos` is the contact's 2D position (DCS XZ plane).
@@ -185,6 +196,9 @@ pub struct GibBraa {
     /// How much of a threat the contact is; the text report lists the
     /// biggest threats first.
     pub threat: ThreatClass,
+    /// Aircraft in this row's group: nearby contacts flying together are
+    /// reported once, as "2x Fulcrum".
+    pub count: u8,
     converted: bool,
 }
 
@@ -314,7 +328,7 @@ impl fmt::Display for GibBraa {
         let stale = if self.stale { "*" } else { " " };
         write!(
             f,
-            "{}{:>6} {:>6}{} {:>8} {:>6}{} {:>6} {:>6}s {} {}   {}",
+            "{}{:>6} {:>6}{} {:>8} {:>6}{} {:>6} {:>6}s {} {}   {}{}",
             stale,
             self.bearing,
             self.range,
@@ -326,6 +340,7 @@ impl fmt::Display for GibBraa {
             self.age,
             self.aspect.label(),
             self.detected_by.label(),
+            if self.count > 1 { format_compact!("{}x ", self.count) } else { "".into() },
             self.typ.as_deref().unwrap_or("?"),
         )
     }
@@ -444,6 +459,9 @@ struct PlayerState {
     /// Live voice GCI: position reference — `Some(0)` BRAA (own aircraft),
     /// `Some(1)` bullseye, `Some(2)` clock, `None` server default.
     gci_ref: Option<u8>,
+    /// When each track last went out in an unprompted text report, so the
+    /// same group is not reported again inside `REPORT_COOLDOWN_SECS`.
+    reported: FxHashMap<EnId, DateTime<Utc>>,
 }
 
 impl Default for PlayerState {
@@ -459,6 +477,7 @@ impl Default for PlayerState {
             gci_auto: true,
             gci_units: None,
             gci_ref: None,
+            reported: FxHashMap::default(),
         }
     }
 }
@@ -484,6 +503,19 @@ pub enum ContactClass {
     Bomber,
     Helicopter,
     Unknown,
+}
+
+impl ContactClass {
+    /// The class number the GCI picture carries (`GciContact::class`).
+    pub fn gci_code(self) -> u8 {
+        use bfprotocols::gci_threat::*;
+        match self {
+            ContactClass::Unknown => CLASS_UNKNOWN,
+            ContactClass::Fighter => CLASS_FIGHTER,
+            ContactClass::Bomber => CLASS_BOMBER,
+            ContactClass::Helicopter => CLASS_HELICOPTER,
+        }
+    }
 }
 
 /// Identification-friend-or-foe state for a fused contact.
@@ -2148,6 +2180,7 @@ impl Ewr {
                 detected_by: track.detected_by,
                 typ: None,
                 threat: ThreatClass::Attack,
+                count: 1,
                 converted: false,
             };
             let vspd = track.velocity.y as i16;
@@ -2194,6 +2227,13 @@ impl Ewr {
         ThreatClass::of(tags, typ)
     }
 
+    /// The BRAA text report for one player. `force` is a request (F10, the
+    /// cockpit panel): every live contact, biggest threat first. Without it
+    /// this is the unprompted report, which only carries contacts the
+    /// threat filter (`bfprotocols::gci_threat`) passes for this player and
+    /// is only sent when there is something new or threatening to say.
+    /// `auto_max_nm` caps the automatic radius (`Cfg::ewr_threat_max_nm`).
+    #[allow(clippy::too_many_arguments)]
     pub fn where_chicken(
         &mut self,
         db: &Db,
@@ -2205,17 +2245,21 @@ impl Ewr {
         inst: &InstancedPlayer,
         ewr_mode: EwrMode,
         ewr_delay: u32,
+        auto_max_nm: f64,
     ) -> SmallVec<[GibBraa; 64]> {
+        use bfprotocols::gci_threat::{Callable, ThreatInput, assess};
         let side = player.side;
         let pos = Vector2::new(inst.position.p.x, inst.position.p.z);
-        let mut reports: SmallVec<[GibBraa; 64]> = smallvec![];
+        let own_v = Vector2::new(inst.velocity.x, inst.velocity.z);
+        let player_nm = player.threat_radius_nm;
+        let mut rows: SmallVec<[(GibBraa, Callable, EnId); 64]> = smallvec![];
         let tracks = match self.tracks.get_mut(&side) {
             Some(t) => t,
-            None => return reports,
+            None => return smallvec![],
         };
         let state = self.player_state.entry(*ucid).or_default();
         if !force && !state.enabled {
-            return reports;
+            return smallvec![];
         }
         let ownship = EnId::Player(*ucid);
         // The text report is read by pilots, so bearing and heading are
@@ -2239,7 +2283,24 @@ impl Ewr {
                 let altitude = track.pos.p.y;
                 let aspect = Aspect::compute(bearing, heading, pos, cpos);
                 let typ = Self::contact_type(tucid, db);
-                reports.push(GibBraa {
+                let callable = if friendly {
+                    Callable::Aware
+                } else {
+                    let los = (cpos - pos) / range.max(1.0);
+                    let cv = Vector2::new(track.velocity.x, track.velocity.z);
+                    assess(
+                        &ThreatInput {
+                            range_m: range,
+                            aspect: aspect.gci(),
+                            type_name: typ.as_deref(),
+                            class: Self::classify_contact(tucid, db).gci_code(),
+                            closure_ms: (own_v - cv).dot(&los),
+                        },
+                        player_nm,
+                        auto_max_nm,
+                    )
+                };
+                let braa = GibBraa {
                     range: range as u32,
                     heading: mag(heading),
                     altitude: altitude.max(0.0) as u32,
@@ -2253,52 +2314,45 @@ impl Ewr {
                     threat: Self::threat_class(tucid, typ.as_deref(), db),
                     typ: typ
                         .map(|t| CompactString::from(bfprotocols::gci::type_label(&t))),
+                    count: 1,
                     converted: false,
-                })
+                };
+                rows.push((braa, callable, *tucid));
             }
             age <= DROP_AGE_SECS
         });
-        if reports.is_empty() {
-            return reports;
-        }
         let since_last = (now - state.last).num_seconds();
-        // For proximity-based auto-reports, skip stale tracks as the threat may have moved.
-        // Picked before the threat sort below: urgency is about distance.
-        let closest_fresh = reports
-            .iter()
-            .filter(|r| !r.stale)
-            .min_by_key(|r| r.range)
-            .map(|r| (r.range, r.age));
-        // Biggest threat first (a fighter at 18nm before a helicopter at
-        // 10nm), nearest first within a class.
-        reports.sort_by_key(|r| (r.threat, r.range));
-        while reports.len() > 10 {
-            reports.pop();
+        let send = if force {
+            !rows.is_empty()
+        } else {
+            rows.retain(|(_, c, _)| *c != Callable::No);
+            state.reported.retain(|_, t| (now - *t).num_seconds() < REPORT_COOLDOWN_SECS);
+            auto_report_due(
+                ewr_mode,
+                ewr_delay,
+                since_last,
+                rows.iter()
+                    .map(|(r, c, id)| (*c, r.stale, state.reported.contains_key(id))),
+            )
+        };
+        if !send {
+            return smallvec![];
         }
-        match ewr_mode {
-            EwrMode::Original => {
-                let urgent = closest_fresh.is_some_and(|(range, age)| {
-                    (range <= 20000 && age <= 10)
-                        || (range <= 40000 && age <= 10 && since_last >= 30)
-                });
-                if force || since_last >= 60 || urgent {
-                    state.last = now;
-                    reports.iter_mut().for_each(|r| r.convert(state.units));
-                    reports
-                } else {
-                    smallvec![]
-                }
-            }
-            EwrMode::Delayed => {
-                if force || since_last >= ewr_delay as i64 {
-                    state.last = now;
-                    reports.iter_mut().for_each(|r| r.convert(state.units));
-                    reports
-                } else {
-                    smallvec![]
-                }
+        state.last = now;
+        if !force {
+            for (_, _, id) in &rows {
+                state.reported.insert(*id, now);
             }
         }
+        // Threats first, then the biggest kind of threat (a fighter at 18nm
+        // before a helicopter at 10nm), nearest first within a class.
+        rows.sort_by_key(|(r, c, _)| (std::cmp::Reverse(*c), r.threat, r.range));
+        let mut reports: SmallVec<[GibBraa; 64]> =
+            rows.into_iter().map(|(r, _, _)| r).collect();
+        group_rows(&mut reports);
+        reports.truncate(10);
+        reports.iter_mut().for_each(|r| r.convert(state.units));
+        reports
     }
 
     /// Check whether any enemy radar donor has the player in its detection cone.
@@ -2573,6 +2627,74 @@ impl Ewr {
     }
 }
 
+/// How long a contact that went out in an unprompted text report is left
+/// out of the "something new" trigger.
+const REPORT_COOLDOWN_SECS: i64 = 120;
+
+/// Is an unprompted text report due? `rows` is (how callable, stale, sent
+/// in the last `REPORT_COOLDOWN_SECS`) for every contact that passed the
+/// threat filter.
+fn auto_report_due(
+    mode: EwrMode,
+    delay: u32,
+    since_last: i64,
+    rows: impl Iterator<Item = (bfprotocols::gci_threat::Callable, bool, bool)>,
+) -> bool {
+    use bfprotocols::gci_threat::Callable;
+    let (mut any, mut threat, mut new, mut new_threat) = (false, false, false, false);
+    for (c, stale, sent) in rows {
+        any = true;
+        threat |= c == Callable::Threat;
+        let fresh = !stale && !sent;
+        new |= fresh;
+        new_threat |= fresh && c == Callable::Threat;
+    }
+    if !any {
+        return false;
+    }
+    match mode {
+        // A new threat at once; a new contact after 30s; and while a
+        // threat stays, a refreshed table every minute.
+        EwrMode::Original => {
+            (new_threat && since_last >= 10)
+                || (new && since_last >= 30)
+                || (threat && since_last >= 60)
+        }
+        EwrMode::Delayed => since_last >= delay as i64,
+    }
+}
+
+/// Fold rows that are one group into the first of them (`count` goes up):
+/// within ~9 km of range, 10 degrees of bearing and 25 degrees of heading,
+/// like the voice GCI's grouping. Rows are in metres, before `convert`.
+fn group_rows(rows: &mut SmallVec<[GibBraa; 64]>) {
+    fn ang(a: u16, b: u16) -> i32 {
+        let d = (a as i32 - b as i32).abs() % 360;
+        d.min(360 - d)
+    }
+    let mut out: SmallVec<[GibBraa; 64]> = smallvec![];
+    'next: for r in rows.drain(..) {
+        for g in out.iter_mut() {
+            if (g.range as i64 - r.range as i64).abs() <= 9000
+                && ang(g.bearing, r.bearing) <= 10
+                && ang(g.heading, r.heading) <= 25
+            {
+                g.count = g.count.saturating_add(r.count);
+                g.stale &= r.stale;
+                if g.typ != r.typ {
+                    g.typ = match (&g.typ, &r.typ) {
+                        (Some(_), Some(_)) => Some("mixed".into()),
+                        (a, b) => a.clone().or(b.clone()),
+                    };
+                }
+                continue 'next;
+            }
+        }
+        out.push(r);
+    }
+    *rows = out;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2610,6 +2732,7 @@ mod tests {
             detected_by: DetectedBy::GROUND,
             typ: None,
             threat: ThreatClass::Attack,
+            count: 1,
             converted: false,
         };
         b.convert(EwrUnits::Imperial);
@@ -2631,6 +2754,7 @@ mod tests {
             detected_by: DetectedBy::GROUND,
             typ: Some("Fulcrum".into()),
             threat: ThreatClass::Fighter,
+            count: 1,
             converted: false,
         };
         b.convert(EwrUnits::Imperial);
@@ -2638,6 +2762,78 @@ mod tests {
         let line = b.to_string();
         assert!(line.contains("A23.8"), "{line}");
         assert!(line.ends_with("Fulcrum"), "{line}");
+    }
+
+    fn row(range: u32, bearing: u16, heading: u16, typ: &str) -> GibBraa {
+        GibBraa {
+            bearing,
+            range,
+            altitude: 6000,
+            heading,
+            speed: 250,
+            age: 2,
+            aspect: Aspect::Hot,
+            units: EwrUnits::Metric,
+            stale: false,
+            detected_by: DetectedBy::GROUND,
+            typ: Some(typ.into()),
+            threat: ThreatClass::Fighter,
+            count: 1,
+            converted: false,
+        }
+    }
+
+    #[test]
+    fn a_pair_is_one_row() {
+        // Two Flankers in formation and a third 40 km behind them.
+        let mut rows: SmallVec<[GibBraa; 64]> = smallvec![
+            row(30_000, 40, 220, "Flanker"),
+            row(31_500, 42, 225, "Flanker"),
+            row(70_000, 41, 220, "Flanker"),
+        ];
+        group_rows(&mut rows);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].count, 2);
+        assert_eq!(rows[1].count, 1);
+        let mut first = rows[0].clone();
+        first.convert(EwrUnits::Imperial);
+        assert!(first.to_string().ends_with("2x Flanker"), "{first}");
+        // Same place, crossing headings: two groups.
+        let mut rows: SmallVec<[GibBraa; 64]> =
+            smallvec![row(30_000, 40, 220, "Flanker"), row(30_500, 40, 90, "Fulcrum")];
+        group_rows(&mut rows);
+        assert_eq!(rows.len(), 2);
+    }
+
+    #[test]
+    fn unprompted_reports_need_something_new() {
+        use bfprotocols::gci_threat::Callable::*;
+        let due =
+            |since: i64, rows: &[(bfprotocols::gci_threat::Callable, bool, bool)]| {
+                auto_report_due(EwrMode::Original, 60, since, rows.iter().copied())
+            };
+        // Nothing passed the threat filter (all far or cold): never a report,
+        // however long it has been. This was the 100 nm+ report every minute.
+        assert!(!due(600, &[]));
+        // A new threat goes out at once, a new contact after 30 s.
+        assert!(due(10, &[(Threat, false, false)]));
+        assert!(!due(10, &[(Aware, false, false)]));
+        assert!(due(30, &[(Aware, false, false)]));
+        // Contacts already reported: no repeat inside the cooldown...
+        assert!(!due(90, &[(Aware, false, true)]));
+        // ...except a threat, refreshed every minute while it lasts.
+        assert!(!due(30, &[(Threat, false, true)]));
+        assert!(due(60, &[(Threat, false, true)]));
+        // A stale track is not news.
+        assert!(!due(45, &[(Aware, true, false)]));
+        // Delayed mode keeps its fixed cadence, but only with something to say.
+        assert!(auto_report_due(
+            EwrMode::Delayed,
+            60,
+            60,
+            [(Aware, false, true)].into_iter()
+        ));
+        assert!(!auto_report_due(EwrMode::Delayed, 60, 600, std::iter::empty()));
     }
 
     #[test]

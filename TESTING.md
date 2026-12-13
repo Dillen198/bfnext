@@ -1005,6 +1005,24 @@ From Zobrist's Discord suggestion (12 Dec): a base cut off from its hub kept lau
 | 35.9 | Dry base can't build | Same order where the nearest base has under 100 materiel | Another base in range builds it, or "none of our bases within N km has the 100 materiel to build it (...)", and no treasury points are taken | |
 | 35.10 | Balance | Run a full evening on Levant | Front bases still launch while supplied; note how long an isolated base lasts. If it's too harsh, lower `sortie_supply_pct` or raise `warehouse.airbase_max` | |
 
+## 36. Threat Radius (EWR text and voice GCI)
+
+From the report that GCI called fighters 100 nm+ away. Two things did it: the automatic EWR text table went out every 60 s with the ten biggest threats at any range, and the voice GCI's updates (ripened ID, altitude block, turned hot) fired for groups it had never announced, however far. Now both use one filter (`bfprotocols::gci_threat`): a group is called unprompted only inside the flight's threat radius and only when it is hot or flanking toward the flight or inside its own weapons reach. The radius is the player's own (`-gci radius 20`, F10 GCI/EWR > Threat Radius, cockpit EWR tab), kept on the pilot for the round, or automatic: the contact's weapons reach plus 30 s of closure, 15 nm minimum, `ewr_threat_max_nm` (cfg, 40) for the text and `threatRangeNm` (gci.json, 40) for voice as the ceiling. The voice GCI follows groups by position instead of 5 km buckets, announces a group once, repeats a THREAT at most every `threatRepeatSecs` (90) and other updates at most every `groupCooldownSecs` (60). The filter, the report trigger, row grouping and the voice decisions are unit-tested; the rest needs DCS (and SRS for voice).
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 36.1 | No far calls (text) | Fly CAP with enemy fighters 60-120 nm out and nothing closer; EWR Toggle on | No automatic `Bandits BRAA` table at all. F10 `Report` still lists them | |
+| 36.2 | No far calls (voice) | Same, on SRS with GCI auto callouts on | Only the routine "picture clean" (or a picture of what is inside 40 nm); no new-group, update or threat calls about the far groups for 10 minutes | |
+| 36.3 | Threat comes in | Let a hostile F-15/F-16/Flanker fly hot at you from 50 nm | First call around 30-35 nm as THREAT (voice) and a text table at the same time; THREAT not repeated for 90 s while it keeps coming; "merged" inside 3 nm | |
+| 36.4 | Cold and beaming | A hostile fighter at 20-35 nm flying away or across your nose | Not called unprompted; it appears in a requested PICTURE / F10 Report | |
+| 36.5 | Set a radius | `-gci radius 20`, then repeat 36.3 | Nothing until 20 nm, then THREAT. `-gci` shows `threat radius: 20 nm` | |
+| 36.6 | F10 and cockpit | F10 GCI/EWR > Threat Radius > 10 nm; then the cockpit EWR tab's THREAT RADIUS button a few times | F10 replies "Threat radius 10 nm: ..."; the button cycles AUTOMATIC → 10 → 20 → 30 → 40 → 60 NM → AUTOMATIC and the note shows each value | |
+| 36.7 | Kept on the pilot | Set 20 nm, change slot, then restart the mission (not a new round) | Still 20 nm after both. `-gci auto` puts it back to automatic | |
+| 36.8 | One call per group | A pair of hostile fighters hot at you | Voice: "two ship", one call for the pair; text: one row `2x <type>` | |
+| 36.9 | Moving group not re-announced | A hostile group hot from 30 nm to the merge | One new-group or THREAT call, then updates only on change and no more than once a minute; no repeated "new group" calls as it closes | |
+| 36.10 | Helicopters and bombers | Hostile helicopters at 12 nm hot, a bomber hot from 40 nm | Neither called until 15 nm, then as a group (not THREAT) until 5 nm | |
+| 36.11 | Busy night | An evening with a full server | No complaints of far calls; the GCI frequency is quieter. If threats come too late, raise the auto radius by raising `LOOKAHEAD_SECS` or the reach table in `bfprotocols/src/gci_threat.rs` | |
+
 ---
 
 ## Sign-off Table

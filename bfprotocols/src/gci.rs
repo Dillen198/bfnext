@@ -239,6 +239,10 @@ pub struct GciFlight {
     /// the GCI (`bfdb::ato`). When set, the controller calls the pilot by it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ato_callsign: Option<String>,
+    /// The call radius in nm the player set (`-gci radius 20`, F10 or the
+    /// cockpit panel). `None` = automatic, see [`crate::gci_threat`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threat_radius_nm: Option<u16>,
 }
 
 /// A friendly aircraft this flight has locked up (or shot at). Position is

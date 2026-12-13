@@ -271,6 +271,39 @@ pub(crate) async fn api_cockpit_ewr_units(
     Ok(warp::reply::json(&serde_json::json!({ "units": units })))
 }
 
+#[derive(serde::Deserialize)]
+pub(crate) struct EwrRadiusBody {
+    /// Threat radius in nm; 0 = automatic.
+    pub(crate) nm: u16,
+}
+
+/// POST /api/cockpit/ewr/radius {nm}: the calling player's EWR/GCI threat
+/// radius (0 = automatic). Replies with the radius now in force.
+pub(crate) async fn api_cockpit_ewr_radius(
+    session_id: Option<Uuid>,
+    query: std::collections::HashMap<std::string::String, std::string::String>,
+    body: EwrRadiusBody,
+    db: StatsDb,
+    bot_cfg: Arc<Option<BotLinkConfig>>,
+    inst: Inst,
+    ip: std::net::IpAddr,
+) -> std::result::Result<impl warp::Reply, Error> {
+    let ucid = require_linked_player(&query, session_id, db.clone(), &bot_cfg, &inst, ip)
+        .await?;
+    use netidx::publisher::Value;
+    let radius = call_engine_rpc_str(
+        &db,
+        &inst,
+        "ewr-set-radius",
+        vec![
+            ("ucid", Value::from(ucid.to_string())),
+            ("nm", Value::from(body.nm as u32)),
+        ],
+    )
+    .await?;
+    Ok(warp::reply::json(&serde_json::json!({ "radius": radius })))
+}
+
 pub(crate) async fn api_cockpit_ewr_intel(
     session_id: Option<Uuid>,
     query: std::collections::HashMap<std::string::String, std::string::String>,

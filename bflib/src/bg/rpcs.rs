@@ -97,6 +97,7 @@ pub struct Rpcs {
     _ewr_report: Proc,
     _ewr_set_units: Proc,
     _ewr_ground_intel: Proc,
+    _ewr_set_radius: Proc,
     _carp_solve: Proc,
     _carp_solve_latlon: Proc,
     _cargo_spawn_crate: Proc,
@@ -1367,6 +1368,28 @@ impl Rpcs {
             ucid: Chars = Value::Null; "The calling player's ucid"
         )?;
         let _q = Arc::clone(q);
+        let ewr_set_radius = define_rpc!(
+            publisher,
+            base.append("ewr-set-radius"),
+            "Set the calling player's EWR/GCI threat radius in nm (0 = automatic)",
+            |mut c: RpcCall, ucid: Chars, nm: u32| {
+                let (tx, rx) = oneshot::channel();
+                let ucid = match Ucid::from_str(&ucid) {
+                    Ok(ucid) => ucid,
+                    Err(e) => {
+                        c.reply.send(Value::Error(format!("{e:?}").into()));
+                        return None
+                    }
+                };
+                let nm = nm.min(u16::MAX as u32) as u16;
+                _q.push((AdminCommand::EwrSetRadius { ucid, nm }, tx));
+                Some((c, rx))
+            },
+            Some(wait.clone()),
+            ucid: Chars = Value::Null; "The calling player's ucid",
+            nm: u32 = 0u32; "Threat radius in nm; 0 = automatic"
+        )?;
+        let _q = Arc::clone(q);
         let carp_solve = define_rpc!(
             publisher,
             base.append("carp-solve"),
@@ -1692,6 +1715,7 @@ impl Rpcs {
             _ewr_report: ewr_report,
             _ewr_set_units: ewr_set_units,
             _ewr_ground_intel: ewr_ground_intel,
+            _ewr_set_radius: ewr_set_radius,
             _carp_solve: carp_solve,
             _carp_solve_latlon: carp_solve_latlon,
             _cargo_spawn_crate: cargo_spawn_crate,

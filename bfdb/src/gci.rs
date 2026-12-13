@@ -37,6 +37,7 @@ use bfprotocols::gci::{
     reporting_name, tidy_type, GciAspect, GciBuddySpike, GciContact, GciControlPicture,
     GciFlight, GciRef, GciSamThreat, GciUnits,
 };
+use bfprotocols::gci_threat::{assess, closure_ms, Callable, ThreatInput};
 use dcso3::coalition::Side;
 use serde::Deserialize;
 use std::{
@@ -86,6 +87,12 @@ fn d_threat_range() -> u32 {
 }
 fn d_cooldown() -> u64 {
     25
+}
+fn d_threat_repeat() -> u64 {
+    90
+}
+fn d_group_cooldown() -> u64 {
+    60
 }
 fn d_picture_interval() -> u64 {
     300
@@ -248,10 +255,22 @@ pub(crate) struct GciConfig {
     pub tasking_calls: bool,
     #[serde(default = "d_support_interval")]
     pub support_interval_secs: u64,
-    /// A hostile group beyond this range is not called as "new" (it still
-    /// counts for THREAT once it closes).
+    /// Ceiling in nm of the automatic threat radius. A flight whose player
+    /// set no radius of their own hears nothing unprompted about a hostile
+    /// further out than this; below it the radius scales with what each
+    /// contact can shoot and how fast it closes (about 25-30 nm for a fighter
+    /// with radar missiles), see `bfprotocols::gci_threat`. A player's own
+    /// radius (`-gci radius 20`) replaces it.
     #[serde(default = "d_threat_range")]
     pub threat_range_nm: u32,
+    /// Seconds before a THREAT call about the same group is repeated while
+    /// it stays a threat.
+    #[serde(default = "d_threat_repeat")]
+    pub threat_repeat_secs: u64,
+    /// Seconds before another update (aspect, altitude, fill-in) about the
+    /// same group.
+    #[serde(default = "d_group_cooldown")]
+    pub group_cooldown_secs: u64,
     /// Minimum seconds between calls to one flight. THREAT calls ignore it.
     #[serde(default = "d_cooldown")]
     pub per_player_cooldown_secs: u64,
@@ -667,12 +686,23 @@ const GCI_RPC_TIMEOUT_SECS: u64 = 8;
 
 #[derive(Clone, Copy)]
 struct Tracked {
+    /// Where the group is on the map, to know it again next poll however
+    /// far it or the flight has moved.
+    lat: f64,
+    lon: f64,
     brg: u16,
     rng_m: u32,
     aspect: GciAspect,
     alt_band: i32,
     size: u8,
     threat: bool,
+    /// What the threat filter made of it last poll.
+    callable: Callable,
+    /// The flight has been told about this group (new group or threat).
+    called: bool,
+    /// Last poll a call about this group went out, and the last THREAT call.
+    last_call_tick: Option<u64>,
+    last_threat_tick: Option<u64>,
     missing_ticks: u8,
     /// Poll tick this group was first held — drives ID ripening
     /// (bogey → bandit → hostile).
@@ -735,7 +765,10 @@ struct PlayerGci {
     last_tx: Option<Instant>,
     last_picture: Option<Instant>,
     last_seen_tick: u64,
-    groups: HashMap<(u16, u16), Tracked>,
+    /// Hostile groups this flight's picture holds, by a per-flight id that
+    /// follows the group as it moves (see [`associate`]).
+    groups: HashMap<u32, Tracked>,
+    next_group: u32,
     /// SAM threats already called, bucketed by (bearing/15, range/10km),
     /// with the tick they were last seen so they can time out.
     sams: HashMap<(u16, u16), u64>,
@@ -776,15 +809,70 @@ fn nm(m: u32) -> u32 {
     ((m as f64) / 1852.0).round() as u32
 }
 
-fn is_threat(c: &GciContact) -> bool {
-    let r = nm(c.rng_m);
-    r <= 5 || (r <= 10 && matches!(c.aspect, GciAspect::Hot | GciAspect::Flank))
+/// A group is matched to the one it was last poll when it is within this
+/// many metres of where that one was, plus [`GROUP_GATE_M_PER_SEC`] for every
+/// second between polls.
+const GROUP_GATE_M: f64 = 8_000.0;
+const GROUP_GATE_M_PER_SEC: f64 = 600.0;
+
+/// The tracked group a contact at (lat, lon) is: the nearest one not
+/// already matched this poll, within `gate_m`. `None` means a new group.
+fn associate(
+    groups: &HashMap<u32, Tracked>,
+    lat: f64,
+    lon: f64,
+    gate_m: f64,
+    taken: &HashSet<u32>,
+) -> Option<u32> {
+    groups
+        .iter()
+        .filter(|(id, _)| !taken.contains(id))
+        .map(|(id, t)| (*id, bearing_range(t.lat, t.lon, lat, lon).1))
+        .filter(|(_, d)| *d <= gate_m)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(id, _)| id)
+}
+
+/// What the threat filter makes of a contact for this flight: its own radius
+/// when the player set one, otherwise the automatic radius under
+/// `threatRangeNm`.
+fn threat_of(cfg: &GciConfig, flight: &GciFlight, c: &GciContact) -> Callable {
+    assess(
+        &ThreatInput {
+            range_m: c.rng_m as f64,
+            aspect: c.aspect,
+            type_name: c.type_name.as_deref(),
+            class: c.class,
+            closure_ms: closure_ms(
+                c.brg as f64,
+                flight.heading as f64,
+                flight.speed_ms as f64,
+                c.hdg as f64,
+                c.spd_ms as f64,
+            ),
+        },
+        flight.threat_radius_nm,
+        cfg.threat_range_nm as f64,
+    )
 }
 
 /// Keep the highest-priority (lowest `Prio`) call seen so far.
-fn consider(best: &mut Option<(Prio, String)>, prio: Prio, text: String) {
-    if best.as_ref().is_none_or(|(p, _)| prio < *p) {
-        *best = Some((prio, text));
+fn consider(best: &mut Option<(Prio, String, Option<u32>)>, prio: Prio, text: String) {
+    if best.as_ref().is_none_or(|(p, _, _)| prio < *p) {
+        *best = Some((prio, text, None));
+    }
+}
+
+/// [`consider`] for a call about one tracked group, so the group can be
+/// marked as called once the call actually goes out.
+fn consider_group(
+    best: &mut Option<(Prio, String, Option<u32>)>,
+    prio: Prio,
+    text: String,
+    id: u32,
+) {
+    if best.as_ref().is_none_or(|(p, _, _)| prio < *p) {
+        *best = Some((prio, text, Some(id)));
     }
 }
 
@@ -1006,6 +1094,7 @@ fn decide(
         last_picture: None,
         last_seen_tick: tick,
         groups: HashMap::new(),
+        next_group: 0,
         sams: HashMap::new(),
         launches: HashMap::new(),
         splashes: HashMap::new(),
@@ -1020,90 +1109,133 @@ fn decide(
         g.missing_ticks = g.missing_ticks.saturating_add(1);
     }
 
-    let mut best: Option<(Prio, String)> = None;
-    let is_first_contact = pg.groups.is_empty();
+    let mut best: Option<(Prio, String, Option<u32>)> = None;
+    // The controller's callsign opens the first call about air this flight hears.
+    let is_first_contact = !pg.groups.values().any(|t| t.called);
 
     let poll = cfg.poll_secs.max(1);
+    // Seconds since a tick, `u64::MAX` for never.
+    let since = |t: Option<u64>| t.map_or(u64::MAX, |t| tick.wrapping_sub(t) * poll);
+    let gate_m = GROUP_GATE_M + poll as f64 * GROUP_GATE_M_PER_SEC;
+    let mut taken: HashSet<u32> = HashSet::new();
+    let mut n_callable = 0usize;
     for c in &flight.contacts {
-        let key = group_key(c);
+        let (lat, lon) = project(flight.lat, flight.lon, c.brg as f64, c.rng_m as f64);
+        let id = match associate(&pg.groups, lat, lon, gate_m, &taken) {
+            Some(id) => id,
+            None => {
+                pg.next_group = pg.next_group.wrapping_add(1);
+                pg.next_group
+            }
+        };
+        taken.insert(id);
         let alt_band = c.alt_m / 5000;
-        let now_threat = is_threat(c);
-        let prev = pg.groups.get(&key).copied();
+        let callable = threat_of(cfg, flight, c);
+        let now_threat = callable == Callable::Threat;
+        if callable != Callable::No {
+            n_callable += 1;
+        }
+        let prev = pg.groups.get(&id).copied();
         let first_tick = prev.map_or(tick, |t| t.first_tick);
         let mat = Maturity::from_secs(tick.wrapping_sub(first_tick) * poll);
-        match prev {
-            None => {
-                if nm(c.rng_m) <= cfg.threat_range_nm {
-                    if now_threat {
-                        consider(
-                            &mut best,
-                            Prio::Threat,
-                            threat_call(controller, who, c, &rc, mat),
-                        );
-                    } else {
-                        let lead = if is_first_contact { Some(controller) } else { None };
-                        consider(
-                            &mut best,
-                            Prio::NewGroup,
-                            braa_call(lead, who, c, &rc, mat),
-                        );
-                    }
-                }
-            }
-            Some(t) => {
-                let crossed_in = nm(t.rng_m) >= 10 && nm(c.rng_m) < 10;
-                let went_hot = c.aspect == GciAspect::Hot && t.aspect != GciAspect::Hot;
-                let went_cold = t.threat
-                    && c.aspect == GciAspect::Cold
-                    && t.aspect != GciAspect::Cold;
-                let fillin_changed =
-                    t.size >= 1 && c.group_size >= 2 && c.group_size != t.size;
-                // "bogey" that has now ripened to "bandit" — re-declare once.
-                let ripened = Maturity::from_secs(
-                    tick.wrapping_sub(t.first_tick).saturating_sub(1) * poll,
-                ) == Maturity::Bogey
-                    && mat != Maturity::Bogey;
-                if now_threat && !t.threat {
-                    consider(
-                        &mut best,
-                        Prio::Threat,
-                        threat_call(controller, who, c, &rc, mat),
-                    );
-                } else if nm(c.rng_m) < 3 && nm(t.rng_m) >= 3 {
-                    consider(
-                        &mut best,
-                        Prio::Merged,
-                        format!("{}, merged", spoken_callsign(who)),
-                    );
-                } else if went_cold {
-                    consider(&mut best, Prio::Update, cold_call(who, c, &rc));
-                } else if fillin_changed {
-                    consider(&mut best, Prio::Update, fillin_call(who, c, &rc));
-                } else if went_hot || crossed_in || alt_band != t.alt_band || ripened {
-                    consider(&mut best, Prio::Update, braa_call(None, who, c, &rc, mat));
-                }
+        let t = prev.unwrap_or(Tracked {
+            lat,
+            lon,
+            brg: c.brg,
+            rng_m: c.rng_m,
+            aspect: c.aspect,
+            alt_band,
+            size: c.group_size,
+            threat: false,
+            callable: Callable::No,
+            called: false,
+            last_call_tick: None,
+            last_threat_tick: None,
+            missing_ticks: 0,
+            first_tick,
+        });
+        if callable == Callable::No {
+            // Out of this flight's radius, or not pointed at it and out of
+            // its own reach: tracked, but the controller says nothing.
+        } else if now_threat && since(t.last_threat_tick) >= cfg.threat_repeat_secs {
+            // THREAT: on becoming one, then again every `threatRepeatSecs`
+            // while it stays one -- never once a poll.
+            consider_group(
+                &mut best,
+                Prio::Threat,
+                threat_call(controller, who, c, &rc, mat),
+                id,
+            );
+        } else if !t.called {
+            // A group that just came inside the radius (or turned hot) is
+            // new to this flight, however long the radar has held it.
+            let lead = if is_first_contact { Some(controller) } else { None };
+            consider_group(
+                &mut best,
+                Prio::NewGroup,
+                braa_call(lead, who, c, &rc, mat),
+                id,
+            );
+        } else if prev.is_some() {
+            let crossed_in = nm(t.rng_m) >= 10 && nm(c.rng_m) < 10;
+            let went_hot = c.aspect == GciAspect::Hot && t.aspect != GciAspect::Hot;
+            let went_cold =
+                t.threat && c.aspect == GciAspect::Cold && t.aspect != GciAspect::Cold;
+            let fillin_changed =
+                t.size >= 1 && c.group_size >= 2 && c.group_size != t.size;
+            // "bogey" that has now ripened to "bandit" — re-declare once.
+            let ripened = Maturity::from_secs(
+                tick.wrapping_sub(t.first_tick).saturating_sub(1) * poll,
+            ) == Maturity::Bogey
+                && mat != Maturity::Bogey;
+            let quiet_enough = since(t.last_call_tick) >= cfg.group_cooldown_secs;
+            if nm(c.rng_m) < 3 && nm(t.rng_m) >= 3 {
+                consider_group(
+                    &mut best,
+                    Prio::Merged,
+                    format!("{}, merged", spoken_callsign(who)),
+                    id,
+                );
+            } else if went_cold {
+                consider_group(&mut best, Prio::Update, cold_call(who, c, &rc), id);
+            } else if quiet_enough && fillin_changed {
+                consider_group(&mut best, Prio::Update, fillin_call(who, c, &rc), id);
+            } else if quiet_enough
+                && (went_hot || crossed_in || alt_band != t.alt_band || ripened)
+            {
+                consider_group(
+                    &mut best,
+                    Prio::Update,
+                    braa_call(None, who, c, &rc, mat),
+                    id,
+                );
             }
         }
         pg.groups.insert(
-            key,
+            id,
             Tracked {
+                lat,
+                lon,
                 brg: c.brg,
                 rng_m: c.rng_m,
                 aspect: c.aspect,
                 alt_band,
                 size: c.group_size,
                 threat: now_threat,
+                callable,
                 missing_ticks: 0,
                 first_tick,
+                ..t
             },
         );
     }
 
-    // FADED: a group we were calling has been absent for two polls.
+    // FADED: a group the flight was told about, still inside its radius when
+    // last seen, has been absent for two polls.
     let faded: Vec<Tracked> = pg
         .groups
         .values()
-        .filter(|t| t.missing_ticks == 2 && nm(t.rng_m) <= 60)
+        .filter(|t| t.missing_ticks == 2 && t.called && t.callable != Callable::No)
         .copied()
         .collect();
     for t in faded {
@@ -1151,7 +1283,9 @@ fn decide(
     }
 
     // SPLIT / CONVERGING (clustered-contact count changed).
-    let n_now = flight.contacts.len();
+    // Only groups the filter lets through count: far-off groups splitting
+    // are not this flight's business.
+    let n_now = n_callable;
     if best.is_none() && pg.prev_contacts >= 1 && n_now >= 1 && n_now != pg.prev_contacts
     {
         if n_now > pg.prev_contacts {
@@ -1251,7 +1385,17 @@ fn decide(
             .is_none_or(|t| t.elapsed().as_secs() >= cfg.picture_interval_secs);
         if due {
             pg.last_picture = Some(Instant::now());
-            consider(&mut best, Prio::Picture, picture_call(who, &rc));
+            // Unprompted, so only what is inside the flight's radius.
+            let max_nm = flight.threat_radius_nm.map_or(cfg.threat_range_nm, u32::from);
+            let near: Vec<GciContact> = flight
+                .contacts
+                .iter()
+                .filter(|c| nm(c.rng_m) <= max_nm)
+                .cloned()
+                .collect();
+            let near_flight = GciFlight { contacts: near, ..flight.clone() };
+            let prc = RCtx { flight: &near_flight, ..rc };
+            consider(&mut best, Prio::Picture, picture_call(who, &prc));
         }
     }
 
@@ -1304,7 +1448,17 @@ fn decide(
         pg.last_tx = Some(Instant::now());
         return Some((true, text));
     }
-    let (prio, mut text) = best?;
+    // A flight that runs its own comms has heard of nothing, but must not
+    // get a backlog of calls when it turns callouts back on: count every
+    // group inside its radius as told.
+    if quiet {
+        for t in pg.groups.values_mut() {
+            if t.callable != Callable::No {
+                t.called = true;
+            }
+        }
+    }
+    let (prio, mut text, group) = best?;
     // Ledger is up to date; this flight just doesn't want to be spoken to.
     if quiet {
         return None;
@@ -1328,6 +1482,13 @@ fn decide(
         return None;
     }
     pg.last_tx = Some(Instant::now());
+    if let Some(t) = group.and_then(|id| pg.groups.get_mut(&id)) {
+        t.called = true;
+        t.last_call_tick = Some(tick);
+        if prio == Prio::Threat {
+            t.last_threat_tick = Some(tick);
+        }
+    }
     Some((urgent, text))
 }
 
@@ -2833,5 +2994,133 @@ mod tests {
                 .map(|f| f.ucid.as_str()),
             Some("solo")
         );
+    }
+
+    // ─── Threat filter in the broadcast loop ──────────────────────────────
+
+    const NM: f64 = 1852.0;
+
+    /// A hostile `typ` at `rng_nm` on bearing 360 from a flight heading north
+    /// at 250 m/s; `hdg` 180 is straight at the flight (hot).
+    fn contact(rng_nm: f64, hdg: u16, typ: &str) -> bfprotocols::gci::GciContact {
+        let aspect = match hdg {
+            150..=210 => "hot",
+            120..=240 => "flank",
+            60..=300 => "beam",
+            _ => "cold",
+        };
+        serde_json::from_value(serde_json::json!({
+            "brg": 0, "rng_m": (rng_nm * NM) as u32, "alt_m": 7000, "hdg": hdg,
+            "spd_ms": 250, "aspect": aspect, "class": 1, "type_name": typ,
+            "group_size": 2, "stale": false,
+        }))
+        .unwrap()
+    }
+
+    fn cfg() -> GciConfig {
+        serde_json::from_str(include_str!("../../gci.sample.json")).unwrap()
+    }
+
+    fn up(
+        contacts: Vec<bfprotocols::gci::GciContact>,
+        radius: Option<u16>,
+    ) -> super::GciFlight {
+        let mut f = flight("u1", "KillerDog", "Enfield11", None);
+        f.lat = 35.0;
+        f.lon = 35.0;
+        f.heading = 0;
+        f.speed_ms = 250;
+        f.contacts = contacts;
+        f.threat_radius_nm = radius;
+        f
+    }
+
+    fn run(
+        ledger: &mut std::collections::HashMap<String, super::PlayerGci>,
+        f: &super::GciFlight,
+        tick: u64,
+    ) -> Option<String> {
+        super::decide(ledger, &cfg(), dcso3::coalition::Side::Blue, f, None, &[], tick)
+            .map(|(_, t)| t)
+    }
+
+    #[test]
+    fn fighters_100_nm_out_are_not_called() {
+        let mut ledger = Default::default();
+        // Hot Flankers and a MiG-31 well outside any radius. The first poll
+        // is the routine picture, which only covers the flight's radius.
+        let far =
+            up(vec![contact(100.0, 180, "Su-27"), contact(120.0, 180, "MiG-31")], None);
+        let first = run(&mut ledger, &far, 1).unwrap();
+        assert_eq!(first, "KillerDog, picture clean");
+        for tick in 2..20 {
+            assert_eq!(run(&mut ledger, &far, tick), None, "tick {tick}");
+        }
+        // Still held, but never told.
+        assert!(ledger["u1"].groups.values().all(|t| !t.called));
+    }
+
+    #[test]
+    fn a_hot_fighter_in_reach_is_one_threat_call_then_quiet() {
+        let mut ledger = Default::default();
+        let f = up(vec![contact(24.0, 180, "Su-27")], None);
+        let a = run(&mut ledger, &f, 1).unwrap();
+        assert!(a.contains(", threat, "), "{a}");
+        // The same group five seconds on: no second THREAT inside the repeat.
+        let f = up(vec![contact(22.0, 180, "Su-27")], None);
+        let b = run(&mut ledger, &f, 2).unwrap_or_default();
+        assert!(!b.contains("threat"), "{b}");
+        // 90 s later and still coming: called again.
+        let f = up(vec![contact(20.0, 180, "Su-27")], None);
+        let c = run(&mut ledger, &f, 2 + 90 / 5).unwrap();
+        assert!(c.contains(", threat, "), "{c}");
+    }
+
+    #[test]
+    fn the_players_radius_wins() {
+        let mut ledger = Default::default();
+        // 24 nm hot: a threat on auto, nothing with a 20 nm radius.
+        let f = up(vec![contact(24.0, 180, "Su-27")], Some(20));
+        assert_eq!(run(&mut ledger, &f, 1).as_deref(), Some("KillerDog, picture clean"));
+        assert_eq!(run(&mut ledger, &f, 2), None);
+        // Inside it: called.
+        let f = up(vec![contact(18.0, 180, "Su-27")], Some(20));
+        let a = run(&mut ledger, &f, 3).unwrap();
+        assert!(a.contains(", threat, "), "{a}");
+    }
+
+    #[test]
+    fn a_moving_group_stays_one_group() {
+        let mut ledger = Default::default();
+        // A Fox-2 pair hot at 25 nm, inside a 30 nm radius the player set:
+        // worth a call, not yet a threat (an F-5 closing at ~1000 kt is one
+        // from about 14 nm).
+        let f = up(vec![contact(25.0, 180, "F-5E-3")], Some(30));
+        let a = run(&mut ledger, &f, 1).unwrap();
+        assert!(!a.contains("threat"), "{a}");
+        assert!(a.contains("KillerDog"), "{a}");
+        // It closes 3 nm a poll -- across the old 5 km buckets every time --
+        // and stays the same, already-called group, so it is not "new" again.
+        for (tick, r) in [(2, 22.0), (3, 19.0), (4, 16.0)] {
+            let f = up(vec![contact(r, 180, "F-5E-3")], Some(30));
+            let said = run(&mut ledger, &f, tick).unwrap_or_default();
+            assert!(!said.contains("two ship, zero"), "tick {tick}: {said}");
+            let groups = &ledger["u1"].groups;
+            assert_eq!(groups.len(), 1, "tick {tick}");
+            assert!(groups.values().all(|t| t.called), "tick {tick}");
+        }
+    }
+
+    #[test]
+    fn cold_and_beaming_outside_reach_are_left_to_the_picture() {
+        let mut ledger = Default::default();
+        let f = up(vec![contact(15.0, 0, "F-5E-3"), contact(15.0, 270, "Su-25T")], None);
+        assert_eq!(
+            run(&mut ledger, &f, 1).as_deref().map(|s| s.contains("threat")),
+            Some(false)
+        );
+        for tick in 2..10 {
+            assert_eq!(run(&mut ledger, &f, tick), None, "tick {tick}");
+        }
     }
 }

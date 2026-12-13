@@ -458,6 +458,12 @@ pub struct Player {
     /// made just to hand its start to a main.
     #[serde(default)]
     pub untransferable: i32,
+    /// The radius in nm inside which EWR text reports and the voice GCI
+    /// call hostile air unprompted, when the player set one (`-gci radius`,
+    /// F10 GCI/EWR, the cockpit panel). `None` = automatic, scaled by what
+    /// each contact can shoot and how fast it closes (`gci_threat`).
+    #[serde(default)]
+    pub threat_radius_nm: Option<u16>,
 }
 
 impl Db {
@@ -553,6 +559,17 @@ impl Db {
 
     pub fn player_mut(&mut self, ucid: &Ucid) -> Option<&mut Player> {
         self.persisted.players.get_mut_cow(ucid)
+    }
+
+    /// Set (`Some`) or clear (`None` = automatic) a player's EWR/GCI call
+    /// radius, held to `gci_threat`'s bounds. Returns what was stored.
+    pub fn set_threat_radius(&mut self, ucid: &Ucid, nm: Option<u16>) -> Option<u16> {
+        let nm = nm.and_then(bfprotocols::gci_threat::player_radius);
+        if let Some(p) = self.persisted.players.get_mut_cow(ucid) {
+            p.threat_radius_nm = nm;
+            self.ephemeral.dirty();
+        }
+        nm
     }
 
     pub fn transfer_points(
@@ -1629,6 +1646,7 @@ impl Db {
                         flight: None,
                         sorties: 0,
                         untransferable,
+                        threat_radius_nm: None,
                     },
                 );
                 self.ephemeral.stat(Stat::Register {

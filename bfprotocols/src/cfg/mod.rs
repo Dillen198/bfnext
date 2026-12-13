@@ -210,6 +210,10 @@ fn default_ewr_delay() -> u32 {
     60
 }
 
+fn default_ewr_threat_max_nm() -> u32 {
+    40
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 // #[serde(deny_unknown_fields)]
 pub struct Cfg {
@@ -571,6 +575,14 @@ pub struct Cfg {
     /// EWR track update delay in seconds (only used when ewr_mode is Delayed)
     #[serde(default = "default_ewr_delay")]
     pub ewr_delay: u32,
+    /// Ceiling in nm of the automatic threat radius: the unprompted EWR text
+    /// report never mentions a contact further out than this unless the
+    /// player set a wider radius themselves (`-gci radius`). Below it the
+    /// radius scales with each contact's weapons reach and closure, see
+    /// `bfprotocols::gci_threat`. The voice GCI's own ceiling is
+    /// `threatRangeNm` in gci.json.
+    #[serde(default = "default_ewr_threat_max_nm")]
+    pub ewr_threat_max_nm: u32,
     /// Poll each airborne player's radar (DCS `Unit.getRadar`) for a lock on
     /// a friendly aircraft and warn them -- text plus the GCI "buddy spike"
     /// call. A missile fired at a friendly is caught from the Shot event

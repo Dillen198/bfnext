@@ -107,18 +107,43 @@ Set these in-game with chat commands, or from the F10 menu under
 | `-gci braa` | `Reference: BRAA` | Position as bearing/range **from your jet** |
 | `-gci bulls` | `Reference: Bullseye` | Position as bearing/range **from the bullseye** |
 | `-gci clock` | `Reference: Clock` | Position as a **clock code + high/low** relative to your nose |
-| `-gci auto` | `Units: Server Default` (units only) | Back to the server's default units and reference |
+| `-gci radius 20` / `-gci radius auto` | `GCI/EWR → Threat Radius` | Only hear about hostile air inside 20 nm (5-160). Also limits the automatic EWR text reports. `auto` = the server's scaled radius, see below. Also on the cockpit panel's EWR tab |
+| `-gci auto` | `Units: Server Default` (units only) | Back to the server's default units, reference and threat radius |
 
 ```dcsmessage
-GCI voice: ON | auto callouts: OFF | units: server default | reference: BRAA (own jet)
+GCI voice: ON | auto callouts: OFF | units: server default | reference: BRAA (own jet) | threat radius: automatic
   -gci on | off              GCI on or off entirely
   -gci callouts | quiet      unprompted calls on or off
   -gci metric | imperial     spoken units
   -gci braa | bulls | clock   position reference
+  -gci radius 20 | auto      only call hostile air inside 20 nm (EWR text too)
   -gci auto                  follow the server defaults
 ```
 
-Your choices follow you across slots until the mission restarts.
+Your choices follow you across slots until the mission restarts, except the
+threat radius, which is kept with your pilot for the rest of the round.
+
+### Threat radius
+
+GCI only speaks first about hostile air that matters to you:
+
+- **Inside your radius.** Left on `auto`, the radius depends on the contact:
+  how far its missiles reach plus 30 seconds of its closure. That is about
+  25-30 nm for a fighter with radar missiles, more for a Tomcat or a Foxhound
+  coming fast, and 15 nm for helicopters, bombers and gun or heater-only
+  types. It never goes past the server's ceiling ({{cfg:ewr_threat_max_nm|40}} nm
+  for the EWR text). Set a number and that is the radius for everything.
+- **Pointed at you or able to shoot.** Inside the radius a group is called
+  when it is hot or flanking toward you, or already within its own weapons
+  range. A group beaming or running cold outside its reach is left for the
+  picture.
+- **Once per group.** A group is announced once when it comes inside your
+  radius. A THREAT about it is repeated at most every 90 s while it stays a
+  threat, and other updates about it (turned hot, new altitude, fill-in) at
+  most every 60 s.
+
+Asking always gets you everything: PICTURE, BOGEY DOPE and the F10 `Report`
+are not limited by the radius.
 
 ---
 
@@ -126,16 +151,16 @@ Your choices follow you across slots until the mission restarts.
 
 | Call | Meaning |
 |------|---------|
-| *"…, threat, single group, BRAA 340 for 12, 18 thousand, hot"* | A hostile is close and dangerous (≈10 nm hot, or ≈5 nm any aspect). Highest priority — it jumps the quiet timer. |
+| *"…, threat, single group, BRAA 340 for 22, 18 thousand, hot"* | A hostile can shoot you, or will within about 30 s: inside its weapons range and not running away, or inside 5 nm whatever it is doing. Highest priority — it jumps the quiet timer. |
 | *"…, bogey, BRAA 090 for 38, 22 thousand, flank"* | A fresh radar hit, no ID yet. It **ripens**: after ~15 s *"bandit Flanker"*, then *"hostile Flanker"* once the track is solid. |
-| *"…, single group, BRAA 090 for 32, 24 thousand, flank, hostile fighters"* | A new group on your picture (outside threat range). |
+| *"…, single group, BRAA 090 for 32, 24 thousand, flank, hostile fighters"* | A group came inside your threat radius pointed at you (not yet a threat). |
 | *"…, north group … / south group …"* | When several flights see the same raid, GCI names groups by direction ("north / south / center group") so the whole coalition shares one picture. |
 | *"…, single group, … , hot"* re-call | A group you were told about turned hot, closed inside 10 nm, or changed altitude block. |
 | *"…, single group cold, extending"* | A threat turned away. |
 | *"…, lead group now two ship"* | The group's count changed. |
 | *"…, groups splitting, two groups"* / *"groups converging, single group"* | One group broke into several, or several merged into one. |
 | *"…, merged"* | A hostile is inside ~3 nm of you. |
-| *"…, single group faded, last bullseye 270 for 50"* | A tracked group dropped off radar. |
+| *"…, single group faded, last bullseye 270 for 50"* | A group you were told about dropped off radar. |
 | *"…, splash, 270 for 12"* | A hostile you were warned about went down. |
 | *"…, Magic, SAM launch, 210 for 18, defend, defend"* | An enemy SAM missile is in the air near you. |
 | *"…, Magic, medium range SAM threat, 210 for 24, defend"* | A live enemy SAM's engagement ring now covers you. |

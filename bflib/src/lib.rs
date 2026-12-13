@@ -3078,6 +3078,7 @@ fn generate_ewr_reports(ctx: &mut Context, now: DateTime<Utc>) -> Result<()> {
             inst,
             ctx.db.ephemeral.cfg.ewr_mode,
             ctx.db.ephemeral.cfg.ewr_delay,
+            ctx.db.ephemeral.cfg.ewr_threat_max_nm as f64,
         );
         if !braa_to_chickens.is_empty() {
             let mut report = format_compact!("Bandits BRAA\n");

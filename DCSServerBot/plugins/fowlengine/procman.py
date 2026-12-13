@@ -109,6 +109,8 @@ _GCI_KEY_MAP = {
     "support_calls": "supportCalls",
     "support_interval_secs": "supportIntervalSecs",
     "threat_range_nm": "threatRangeNm",
+    "threat_repeat_secs": "threatRepeatSecs",
+    "group_cooldown_secs": "groupCooldownSecs",
     "per_player_cooldown_secs": "perPlayerCooldownSecs",
     "picture_interval_secs": "pictureIntervalSecs",
     "poll_secs": "pollSecs",
