@@ -25,6 +25,7 @@ that isn't a specific missile on a specific pylon.
 | Forward-base stockpile cap | {{cfg:warehouse.materiel.airbase_capacity|3}} × production |
 | Cost to repair one group | {{cfg:warehouse.materiel.repair_cost|250}} |
 | Cost per crate unpacked | {{cfg:warehouse.materiel.deploy_cost|100}} |
+| Cost per group a commander deploys or buys as a formation | {{cfg:warehouse.materiel.order_cost|0}}, from the base that builds it |
 
 **The rule that matters: if the objective doesn't have the materiel on hand, the
 repair does not happen.** The base stays broken until a convoy gets through.

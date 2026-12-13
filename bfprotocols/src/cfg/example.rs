@@ -2375,6 +2375,7 @@ impl Default for Cfg {
                     airbase_capacity: 3,
                     repair_cost: 250,
                     deploy_cost: 100,
+                    order_cost: 100,
                 }),
                 production_scaling: Some(ProductionScalingConfig {
                     enabled: true,

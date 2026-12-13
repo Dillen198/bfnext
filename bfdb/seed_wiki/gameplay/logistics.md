@@ -65,6 +65,14 @@ Shoot down a regiment and it stays gone until production or a ferry flight
 replaces it. The AI gets no reservation, so the last jet on the ramp is
 whoever's slot or launch gets there first.
 
+AI sorties burn stores as well. Each AI aircraft takes
+{{cfg:ai_air_stock.sortie_supply_pct|0}}% of every munition at its field as it
+launches. A field whose supply has fallen under
+{{cfg:ai_air_stock.min_supply_pct|0}}% launches no AI flights at all. A base
+cut off from its hub runs itself down launching AI and then goes quiet, while
+one that convoys and pilots keep supplied keeps launching. AI wingmen come out
+of the same stock.
+
 ## How supplies move
 
 ### Hubs keep a reserve

@@ -70,6 +70,7 @@ pub mod markup;
 pub mod mizinit;
 pub mod nuclear;
 pub mod objective;
+pub mod order_supply;
 pub mod persisted;
 pub mod player;
 pub mod recon;

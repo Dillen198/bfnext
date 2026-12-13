@@ -120,10 +120,13 @@
     "fuel_critical_per_hour": 3
   },
 
-  "_ai_air_stock_note": "Optional real orders of battle (Red Storm Rising, ENGINE.md 3.1); needs warehouse. AI flights (HQ packages, air_life packages, bought air actions) take their airframes from the warehouse of the field they launch from, the stock players fly from; a field without enough of the type can't launch it, and the HQ picks another aircraft from hq.air or skips the job. Shot down, crashed or ejected: gone. Landed at a friendly base: back in that base's stock (return_on_land; the flight is removed once all its aircraft are down). Removed by the engine (package lifetime, RTB cull, restart): back to the field it launched from if its side still holds it, else to the side's nearest field. Players and AI share the stock first come first served. unlimited_aircraft fields and warehouse.exempt_airframes types are never drawn from; exempt_actions names actions or .miz templates that fly for free. Each side's airframes by type and its losses this round go to the dashboard (/api/oob). Absent = off.",
+  "_ai_air_stock_note": "Optional real orders of battle (Red Storm Rising, ENGINE.md 3.1); needs warehouse. AI flights (HQ packages, air_life packages, bought air actions) take their airframes from the warehouse of the field they launch from, the stock players fly from; a field without enough of the type can't launch it, and the HQ picks another aircraft from hq.air or skips the job. Shot down, crashed or ejected: gone. Landed at a friendly base: back in that base's stock (return_on_land; the flight is removed once all its aircraft are down). Removed by the engine (package lifetime, RTB cull, restart): back to the field it launched from if its side still holds it, else to the side's nearest field. Players and AI share the stock first come first served. unlimited_aircraft fields and warehouse.exempt_airframes types are never drawn from; exempt_actions names actions or .miz templates that fly for free. air_life wingmen draw too (wingmen, default true). Stores: each aircraft that draws also takes sortie_supply_pct percent of every munition at its field (on top of the fuel DCS takes), and a field whose munitions readiness is under min_supply_pct launches no such flight, so a base cut off from its hub runs down and stops launching; both default 0 (off). Each side's airframes by type and its losses this round go to the dashboard (/api/oob). Absent = off.",
   "ai_air_stock": {
     "enabled": true,
     "return_on_land": true,
+    "wingmen": true,
+    "sortie_supply_pct": 1.5,
+    "min_supply_pct": 10,
     "exempt_actions": ["Tanker", "AWACS"]
   },
 

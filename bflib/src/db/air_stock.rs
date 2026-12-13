@@ -38,6 +38,14 @@ for more details.
 //!   holds it, else to the side's nearest field that can operate it, else it
 //!   is lost. Never more of a type than the flight drew.
 //!
+//! Airframes conserve, so what makes a sortie cost a base is its stores:
+//! the draw also takes `sortie_supply_pct` of each munition's full stock
+//! per aircraft, and `air_stock_field_ok` turns a field away while its
+//! munitions readiness is under `min_supply_pct` (`field_supplied`). A base
+//! cut off from its hub runs down and stops launching; a supplied one goes
+//! on. air_life wingmen go through the same need/field/draw
+//! (`air_stock_wingman_needs`).
+//!
 //! DCS takes the airframes out of its own warehouse when a flight starts
 //! from parking (see `stock_for_ground_start`), so the draw only mirrors
 //! that into the model and leaves `Inventory::unsynced` alone; a return is
@@ -213,6 +221,34 @@ pub(crate) fn field_holds(obj: &Objective, need: &[(String, u32)]) -> bool {
         })
 }
 
+/// Is `obj` supplied well enough to launch an AI flight that draws from
+/// stock: its munitions readiness (`Objective::supply`, the dashboard's
+/// figure) at least `min_pct`? 0 is no check, and a field that stocks no
+/// munitions at all (nothing to run short of) is never held back.
+pub(crate) fn field_supplied(obj: &Objective, min_pct: u8) -> bool {
+    min_pct == 0
+        || obj.supply >= min_pct
+        || !obj
+            .warehouse
+            .equipment
+            .into_iter()
+            .any(|(n, inv)| is_munition_item(n.as_str()) && inv.capacity > 0)
+}
+
+/// A store a sortie spends: weapons, not airframes, vehicles, fortifications
+/// or the model-only materiel.
+fn is_munition_item(name: &str) -> bool {
+    name.starts_with("weapons.")
+}
+
+/// How much of a munition with full stock `capacity` a sortie taking `frac`
+/// of it uses: at least one round, so a small store runs down too.
+fn sortie_take(capacity: u32, frac: f32) -> u32 {
+    // f32 can't hold 0.1 exactly: shave off the representation error so 10%
+    // of 100 is 10, not 11.
+    ((capacity as f64 * frac as f64 - 1e-6).ceil() as u32).max(1)
+}
+
 /// Of `types`, how many airframes the side holds; None when an unlimited
 /// base holds one of them (it never runs out).
 pub(crate) fn stock_of(
@@ -319,13 +355,49 @@ impl Db {
         (!need.is_empty()).then_some(need)
     }
 
+    /// What each of a wingman's `templates` (called as `label`) takes out
+    /// of stock, in order: None for one that takes nothing. All None with
+    /// `ai_air_stock` or its `wingmen` off. A template the mission lacks
+    /// takes nothing here and fails at the spawn, as before.
+    pub(crate) fn air_stock_wingman_needs(
+        &mut self,
+        spctx: &SpawnCtx,
+        idx: &MizIndex,
+        side: Side,
+        label: &str,
+        templates: &[String],
+    ) -> Vec<Option<AirNeed>> {
+        let on = self
+            .air_stock_on()
+            .is_some_and(|cfg| Self::air_stock_cfg(&cfg).is_some_and(|c| c.wingmen));
+        templates
+            .iter()
+            .map(|t| {
+                if !on {
+                    return None;
+                }
+                let types = self.air_stock_template(spctx, idx, side, t.as_str()).ok()?;
+                self.air_stock_need(label, t.as_str(), &types)
+            })
+            .collect()
+    }
+
     /// Does field `oid` hold `need`?
     pub(crate) fn air_stock_field_ok(
         &self,
         oid: &ObjectiveId,
         need: &[(String, u32)],
     ) -> bool {
-        self.persisted.objectives.get(oid).is_some_and(|o| field_holds(o, need))
+        let min = self.air_stock_min_supply();
+        self.persisted
+            .objectives
+            .get(oid)
+            .is_some_and(|o| field_holds(o, need) && field_supplied(o, min))
+    }
+
+    /// `AiAirStockCfg::min_supply_pct`, 0 with the feature off.
+    fn air_stock_min_supply(&self) -> u8 {
+        Self::air_stock_cfg(&self.ephemeral.cfg).map_or(0, |c| c.min_supply_pct)
     }
 
     /// Could `side` fly `template` (for `action`) from any of its bases
@@ -345,11 +417,13 @@ impl Db {
             return true;
         };
         let extra = &self.ephemeral.cfg.extra_fixed_wing_objectives;
+        let min = self.air_stock_min_supply();
         self.persisted.objectives.into_iter().any(|(_, o)| {
             o.owner == side
                 && !o.captureable()
                 && is_launch_kind(&o.kind, true, extra.contains(&o.name))
                 && field_holds(o, &need)
+                && field_supplied(o, min)
         })
     }
 
@@ -362,12 +436,28 @@ impl Db {
         field: ObjectiveId,
         need: &[(String, u32)],
     ) {
+        let share =
+            Self::air_stock_cfg(&self.ephemeral.cfg).map_or(0., |c| c.sortie_share());
         let Some(obj) = self.persisted.objectives.get_mut_cow(&field) else { return };
         if obj.unlimited_aircraft {
             return;
         }
         let id = obj.id;
         let name = obj.name.clone();
+        // The sortie's munitions: `sortie_supply_pct` of each munition's full
+        // stock per aircraft, so a field that gets nothing in empties at a
+        // steady rate. Pushed to DCS at the next reconcile.
+        let aircraft: u32 = need.iter().map(|(_, n)| *n).sum();
+        let frac = (share * aircraft as f32).min(0.5);
+        let mut spent = 0u32;
+        if frac > 0. {
+            for (item, inv) in obj.warehouse.equipment.iter_mut_cow() {
+                if is_munition_item(item.as_str()) && inv.stored > 0 {
+                    spent =
+                        spent.saturating_add(inv.debit(sortie_take(inv.capacity, frac)));
+                }
+            }
+        }
         let mut drawn: Vec<(String, u32)> = vec![];
         let mut left: SmallVec<[(String, u32); 2]> = SmallVec::new();
         for (t, n) in need {
@@ -384,6 +474,12 @@ impl Db {
         }
         for (item, amount) in left {
             self.ephemeral.stat(Stat::EquipmentInventory { id, item, amount });
+        }
+        if spent > 0 {
+            info!(
+                "[AIR_STOCK] {gid:?} ({side:?}) spent {spent} munitions ({:.1}% of each) at {name}",
+                frac * 100.
+            );
         }
         if !drawn.is_empty() {
             info!("[AIR_STOCK] {gid:?} ({side:?}) drew {} from {name}", describe(&drawn));
@@ -1134,6 +1230,153 @@ mod tests {
         assert_eq!(tot[1]["mig-29s"], SideStock { stock: 8, unlimited: true });
         assert_eq!(stock_of(&tot[1], &["MiG-29S".into()]), None);
         assert_eq!(stock_of(&tot[1], &["Tu-22M3".into()]), Some(4));
+    }
+
+    /// Put `n` of munition `item` (full stock 100) into `oid`'s warehouse.
+    fn arm(db: &mut Db, oid: ObjectiveId, item: &str, n: u32) {
+        db.persisted
+            .objectives
+            .get_mut_cow(&oid)
+            .unwrap()
+            .warehouse
+            .equipment
+            .insert_cow(
+                item.into(),
+                Inventory { stored: n, capacity: 100, ..Default::default() },
+            );
+    }
+
+    #[test]
+    fn a_sortie_spends_munitions_and_never_airframes_twice() {
+        let (mut db, mozdok, kutaisi, _) =
+            db(Some(r#"{"sortie_supply_pct": 1.5, "exempt_actions": ["Tanker"]}"#));
+        arm(&mut db, kutaisi, "weapons.missiles.R-77", 100);
+        arm(&mut db, kutaisi, "weapons.bombs.FAB_500", 1);
+        let n = need(&db, &[("MiG-29S", 2)]).unwrap();
+        let gid = flight(&mut db, Side::Red, "MiG-29S", 2, 50_000.);
+        db.air_stock_draw(gid, Side::Red, kutaisi, &n);
+        // a pair at 1.5% each: 3 of the 100 R-77s, the last FAB-500 too
+        assert_eq!(stored(&db, kutaisi, "weapons.missiles.R-77"), 97);
+        assert_eq!(stored(&db, kutaisi, "weapons.bombs.FAB_500"), 0);
+        // the airframes went once, and the munitions draw is pushed to DCS
+        assert_eq!(stored(&db, kutaisi, "MiG-29S"), 0);
+        let inv = *db
+            .persisted
+            .objectives
+            .get(&kutaisi)
+            .unwrap()
+            .warehouse
+            .equipment
+            .get("weapons.missiles.R-77")
+            .unwrap();
+        assert_eq!(inv.unsynced, -3);
+        // another field's stores are not touched
+        arm(&mut db, mozdok, "weapons.missiles.R-77", 100);
+        let gid = flight(&mut db, Side::Red, "MiG-29S", 2, 50_000.);
+        db.air_stock_draw(gid, Side::Red, kutaisi, &n);
+        assert_eq!(stored(&db, mozdok, "weapons.missiles.R-77"), 100);
+        // the knob off: only DCS's own draw
+        let (mut db, _, kutaisi, _) = super::tests::db(Some("{}"));
+        arm(&mut db, kutaisi, "weapons.missiles.R-77", 100);
+        let gid = flight(&mut db, Side::Red, "MiG-29S", 2, 50_000.);
+        db.air_stock_draw(gid, Side::Red, kutaisi, &n);
+        assert_eq!(stored(&db, kutaisi, "weapons.missiles.R-77"), 100);
+        // an unlimited field spends nothing
+        let (mut db, ..) = super::tests::db(Some(r#"{"sortie_supply_pct": 10}"#));
+        let free = base(&mut db, 9, "Sochi", "Red", 300_000., &[("MiG-29S", 1)], true);
+        arm(&mut db, free, "weapons.missiles.R-77", 100);
+        let gid = flight(&mut db, Side::Red, "MiG-29S", 2, 300_000.);
+        db.air_stock_draw(gid, Side::Red, free, &n);
+        assert_eq!(stored(&db, free, "weapons.missiles.R-77"), 100);
+    }
+
+    #[test]
+    fn sortie_take_rounds_up_to_a_whole_round() {
+        assert_eq!(sortie_take(100, 0.1), 10);
+        assert_eq!(sortie_take(100, 0.03), 3);
+        assert_eq!(sortie_take(100, 0.031), 4);
+        assert_eq!(sortie_take(1, 0.03), 1);
+        assert_eq!(sortie_take(0, 0.03), 1);
+    }
+
+    #[test]
+    fn an_unsupplied_field_launches_nothing_that_draws() {
+        let (mut db, mozdok, kutaisi, _) = db(Some(r#"{"min_supply_pct": 25}"#));
+        db.persisted
+            .air_stock
+            .rt
+            .templates
+            .insert("RMIG29".into(), vec![("MiG-29S".into(), 2)]);
+        let n = need(&db, &[("MiG-29S", 2)]).unwrap();
+        // no munitions stocked at all: nothing to run short of
+        assert!(db.air_stock_field_ok(&kutaisi, &n));
+        arm(&mut db, kutaisi, "weapons.missiles.R-77", 10);
+        arm(&mut db, mozdok, "weapons.missiles.R-77", 10);
+        let set_supply = |db: &mut Db, oid: ObjectiveId, pct: u8| {
+            db.persisted.objectives.get_mut_cow(&oid).unwrap().supply = pct;
+        };
+        set_supply(&mut db, kutaisi, 20);
+        set_supply(&mut db, mozdok, 60);
+        assert!(!db.air_stock_field_ok(&kutaisi, &n));
+        assert!(db.air_stock_field_ok(&mozdok, &n));
+        assert!(db.air_stock_side_can_fly(Side::Red, "HQ CAP 1", "RMIG29"));
+        // both under the line: the HQ is told no field can fly it
+        set_supply(&mut db, mozdok, 10);
+        assert!(!db.air_stock_side_can_fly(Side::Red, "HQ CAP 1", "RMIG29"));
+        // exempt flights need nothing, so they never ask
+        let t = [(String::from("MiG-29S"), 2)];
+        let (db2, ..) = super::tests::db(Some(
+            r#"{"min_supply_pct": 25, "exempt_actions": ["Tanker"]}"#,
+        ));
+        assert!(db2.air_stock_need("Tanker", "RKC", &t).is_none());
+    }
+
+    /// The suggestion this answers: a base cut off from its hub launches AI
+    /// until its stores are gone, though every pair comes home, and a supply
+    /// run puts it back in business.
+    #[test]
+    fn an_isolated_field_runs_dry_and_resupply_restores_it() {
+        let (mut db, _, kutaisi, _) =
+            db(Some(r#"{"sortie_supply_pct": 5, "min_supply_pct": 25}"#));
+        arm(&mut db, kutaisi, "weapons.missiles.R-77", 100);
+        let mut prod = super::super::ephemeral::Production::default();
+        prod.equipment.insert(
+            "weapons.missiles.R-77".into(),
+            super::super::ephemeral::Equipment { production: 10 },
+        );
+        prod.equipment.insert(
+            "MiG-29S".into(),
+            super::super::ephemeral::Equipment { production: 2 },
+        );
+        db.ephemeral.production_by_side.insert(Side::Red, Arc::new(prod));
+        db.update_supply_status().unwrap();
+        let n = need(&db, &[("MiG-29S", 2)]).unwrap();
+        let mut sorties = 0;
+        while db.air_stock_field_ok(&kutaisi, &n) {
+            let gid = flight(&mut db, Side::Red, "MiG-29S", 2, 50_000.);
+            db.air_stock_draw(gid, Side::Red, kutaisi, &n);
+            // it comes home: both airframes back
+            db.delete_group(&gid).unwrap();
+            db.update_supply_status().unwrap();
+            sorties += 1;
+            assert!(sorties < 20, "the field never ran dry");
+        }
+        // 10% of the magazine a pair: down from 100 to under 25 in 8 sorties
+        assert_eq!(sorties, 8);
+        assert_eq!(stored(&db, kutaisi, "MiG-29S"), 2);
+        assert_eq!(stored(&db, kutaisi, "weapons.missiles.R-77"), 20);
+        // a convoy gets through
+        db.persisted
+            .objectives
+            .get_mut_cow(&kutaisi)
+            .unwrap()
+            .warehouse
+            .equipment
+            .get_mut_cow(&String::from("weapons.missiles.R-77"))
+            .unwrap()
+            .credit(60);
+        db.update_supply_status().unwrap();
+        assert!(db.air_stock_field_ok(&kutaisi, &n));
     }
 
     #[test]

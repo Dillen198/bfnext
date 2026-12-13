@@ -296,7 +296,8 @@
       "hub_capacity": 6,
       "airbase_capacity": 3,
       "repair_cost": 250,
-      "deploy_cost": 100
+      "deploy_cost": 100,
+      "order_cost": 100
     },
     "production_scaling": {
       "enabled": true,
@@ -18009,6 +18010,9 @@
   "ai_air_stock": {
     "enabled": true,
     "return_on_land": true,
+    "wingmen": true,
+    "sortie_supply_pct": 1.5,
+    "min_supply_pct": 10,
     "exempt_actions": [
       "E-3A AWACS",
       "E-2C Hawkeye",

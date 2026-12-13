@@ -33,6 +33,7 @@ use crate::{
         actions::{ActionArgs, ActionCmd, WithFromTo, WithJtac, WithObj, WithPos},
         group::DeployKind,
         markup::objective_visible_to,
+        order_supply::OrderBaseErr,
     },
     spawnctx::SpawnCtx,
 };
@@ -408,26 +409,26 @@ fn deploy_base(
     ctx: &Context,
     side: Side,
     pos: Vector2,
+    materiel: u32,
 ) -> Result<(ObjectiveId, Vector2), CompactString> {
     let reach = ctx.db.ephemeral.cfg.command.deploy_range_m;
     ctx.db
-        .objectives()
-        .filter(|(_, o)| {
-            o.owner() == side
-                && !o.threatened()
+        .pick_order_base(side, pos, reach, materiel, |o| {
+            !o.threatened()
                 && !o.kind().is_carrier_group()
                 && !o.kind().is_naval_base()
                 && !o.kind().is_special_sam_site()
         })
-        .map(|(id, o)| (*id, o.pos(), dist(o.pos(), pos)))
-        .filter(|(_, _, d)| *d <= reach)
-        .min_by(|a, b| a.2.total_cmp(&b.2))
-        .map(|(id, p, _)| (id, p))
-        .ok_or_else(|| {
-            format_compact!(
+        .map_err(|e| match e {
+            OrderBaseErr::NoneInRange => format_compact!(
                 "none of our bases is within {:.0} km of that point",
                 reach / 1000.
-            )
+            ),
+            OrderBaseErr::NoMateriel { nearest, have, need } => format_compact!(
+                "none of our bases within {:.0} km has the {need} materiel to build it \
+                 ({nearest} has {have}): it needs a convoy or supply run first",
+                reach / 1000.
+            ),
         })
 }
 
@@ -849,7 +850,8 @@ fn deploy(
     if let Some(b) = in_enemy_base(ctx, side, pos) {
         return Err(format_compact!("that is inside {b}"));
     }
-    let (from, from_pos) = deploy_base(ctx, side, pos)?;
+    let materiel = ctx.db.order_materiel(1);
+    let (from, from_pos) = deploy_base(ctx, side, pos, materiel)?;
     // A deploy order takes about a second on the DCS thread ("admin command
     // took 944 ms", even for a 2 km drive). Time the two suspects so the log
     // says which one it is.
@@ -887,6 +889,7 @@ fn deploy(
         )
         .map_err(err)?;
     let queue_ms = t_queue.elapsed().as_millis();
+    ctx.db.spend_order_materiel(from, materiel);
     pay(ctx, side, cost);
     let from_name = objective_name(ctx, &from);
     info!(
@@ -953,7 +956,8 @@ pub(super) fn buy_formation(
         wps.push(from_ll(lua, *ll)?);
     }
     let first = wps.first().copied().unwrap_or(to);
-    let (from, _) = deploy_base(ctx, side, first)?;
+    let materiel = ctx.db.order_materiel(count);
+    let (from, _) = deploy_base(ctx, side, first, materiel)?;
     let (_, what) = ctx
         .db
         .buy_formation(
@@ -971,6 +975,7 @@ pub(super) fn buy_formation(
             now,
         )
         .map_err(err)?;
+    ctx.db.spend_order_materiel(from, materiel);
     pay(ctx, side, cost);
     if let Some(u) = ucid {
         ctx.groundwar.last_order.insert(u, now);

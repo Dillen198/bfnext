@@ -988,6 +988,23 @@ Briefing → ATO tab. A sortie puts up to four pilots in a flight ("Viper 1") fo
 | 34.9 | Open the flight plan | Link a flight plan to a sortie, save, click "Open … in the Planner" | The Planner tab opens on that plan; picking the Planner tab by hand later opens it as it was | |
 | 34.10 | Shared cartridge round trip | Lead attaches a .dtc built in the Planner; wingman downloads it into `Saved Games\DCS\DTC`, loads it in the jet, changes a steerpoint in DCS, saves and attaches it again | The ATO shows the new file from the wingman; the lead downloads it and the change loads in their jet | |
 
+## 35. AI Sorties Spend Base Stock
+
+From Zobrist's Discord suggestion (12 Dec): a base cut off from its hub kept launching AI jets and helicopters, and its airframes and ammunition hardly changed. `ai_air_stock` already booked airframes out and back in. A pair that survives gives its jets back, so only its stores can run the base down. Each AI aircraft that draws from stock now also takes `sortie_supply_pct` of every munition at its field, on top of the fuel DCS takes. A field whose munitions readiness is under `min_supply_pct` launches no such flight. Both are 1.5 and 10 in the Levant, Syria and Red Storm cfgs. air_life wingmen draw from stock too (`wingmen`). A commander's deploy order or bought formation takes `materiel.order_cost` per group from the base that builds it. See `bflib/src/db/air_stock.rs` and `bflib/src/db/order_supply.rs`. The bookkeeping is unit-tested. Everything below needs DCS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 35.1 | AI launch debits | Note a front field's F-16C count and an AIM-120 count on the dashboard, then let the HQ send a CAP pair from it | bfnext log: `[AIR_STOCK] ... drew 2 <type> from <field>` and `spent N munitions (3.0% of each)`; both counts drop on the dashboard and in the F10 warehouse view after the next logistics tick | |
+| 35.2 | Loss stays lost | Shoot one of the pair down; let the other come home | Only one airframe comes back, at the base it lands at | |
+| 35.3 | Landing returns | Watch an AI flight land at a friendly base (sent home at the end of its package) | About 30 s after every live aircraft is down: `is down at friendly bases, booking it back in`; the flight is removed and that base gains the airframes. Munitions are not returned | |
+| 35.4 | Isolated base runs dry | Cut a field off from its hub (no convoy, airlift or player supply gets in) and leave the HQ running | Its supply % falls with each sortie and is not refilled; under 10% no `[LAUNCH]` comes from it any more, and the HQ flies from other fields or holds. No error spam, the HQ keeps thinking | |
+| 35.5 | Resupply restores it | Run a supply transfer, crate or convoy into the dry field | Supply % rises over 10%; sorties launch from it again | |
+| 35.6 | Exempt flights | With the field dry, buy a tanker or AWACS that would launch from it | It still launches (exempt actions draw nothing and spend nothing) | |
+| 35.7 | Wingman draws | Call a wingman at a field with one F-16C; call another | The first launches and the field's F-16C goes to 0; the second comes from another field, or "No friendly airfield near you has a ... airframe in stock". Let the first land or expire: the airframe goes back | |
+| 35.8 | Commander orders cost materiel | Command map: order a deployment, then buy a formation, from a base with plenty of materiel | `[MATERIEL] <base> spent 100 materiel on an order` (formation: 100 per copy); the base's materiel drops on the dashboard | |
+| 35.9 | Dry base can't build | Same order where the nearest base has under 100 materiel | Another base in range builds it, or "none of our bases within N km has the 100 materiel to build it (...)", and no treasury points are taken | |
+| 35.10 | Balance | Run a full evening on Levant | Front bases still launch while supplied; note how long an isolated base lasts. If it's too harsh, lower `sortie_supply_pct` or raise `warehouse.airbase_max` | |
+
 ---
 
 ## Sign-off Table
@@ -1043,3 +1060,4 @@ Briefing → ATO tab. A sortie puts up to four pilots in a flight ("Viper 1") fo
 | 32. Campaign ATC | | | | |
 | 33. Ground Moves in Legs | | | | |
 | 34. ATO Flight Callsigns | | | | |
+| 35. AI Sorties Spend Base Stock | | | | |

@@ -692,12 +692,36 @@ fn request_wingman(
     // It comes up from the nearest friendly field that can launch it -- a
     // jet needs free parking at an airbase, a helicopter any airbase, FARP
     // or FOB -- starts up there and flies out to join, instead of appearing
-    // in the air behind the player.
-    let Some(field) = ctx.db.pick_launch_field(lua, side, here, rotary, false, 0.) else {
-        return Ok(format_compact!(
-            "No friendly {} near you has room to launch a wingman right now.",
-            if rotary { "airbase, FARP or FOB" } else { "airfield" }
-        ));
+    // in the air behind the player. With `ai_air_stock` the field also has
+    // to hold the airframe of one of the templates, and gives it up.
+    let spctx = SpawnCtx::new(lua)?;
+    let needs = ctx.db.air_stock_wingman_needs(
+        &spctx,
+        &ctx.idx,
+        side,
+        label.as_str(),
+        &templates,
+    );
+    let stocked = needs.iter().any(|n| n.is_some());
+    let field =
+        ctx.db.pick_launch_field_where(lua, side, here, rotary, false, 0., |oid| {
+            needs
+                .iter()
+                .any(|n| n.as_ref().is_none_or(|n| ctx.db.air_stock_field_ok(oid, n)))
+        });
+    let Some(field) = field else {
+        return Ok(if stocked {
+            format_compact!(
+                "No friendly {} near you has a {label} airframe in stock and room to launch it \
+                 right now.",
+                if rotary { "airbase, FARP or FOB" } else { "airfield" }
+            )
+        } else {
+            format_compact!(
+                "No friendly {} near you has room to launch a wingman right now.",
+                if rotary { "airbase, FARP or FOB" } else { "airfield" }
+            )
+        });
     };
     let origin: ObjectiveId = field.oid;
     // The player's DCS group is what the Escort task follows.
@@ -742,10 +766,14 @@ fn request_wingman(
         air_point(here, altitude, speed, Task::ComboTask(hold)),
     ];
 
-    let spctx = SpawnCtx::new(lua)?;
     let mut spawned = None;
     let mut last_err = None;
-    for template in &templates {
+    for (template, need) in templates.iter().zip(&needs) {
+        if let Some(need) = need
+            && !ctx.db.air_stock_field_ok(&origin, need)
+        {
+            continue;
+        }
         match ctx.db.spawn_air_flight(
             perf,
             &spctx,
@@ -759,6 +787,9 @@ fn request_wingman(
             mission.clone(),
         ) {
             Ok(gid) => {
+                if let Some(need) = need {
+                    ctx.db.air_stock_draw(gid, side, origin, need);
+                }
                 spawned = Some(gid);
                 break;
             }

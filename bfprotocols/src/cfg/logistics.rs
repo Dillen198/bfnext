@@ -532,6 +532,13 @@ pub struct MaterielConfig {
     /// Units drawn from a crate's origin objective for every crate consumed
     /// when a deployable is unpacked.
     pub deploy_cost: u32,
+    /// Units drawn from the base a commander's order builds ground units at,
+    /// for every group: a deploy order, or each copy of a bought formation.
+    /// Only a base in range that holds it can build them, so a base cut off
+    /// from its hub stops turning treasury points into armour. 0 (the
+    /// default) = the order costs treasury points only.
+    #[serde(default)]
+    pub order_cost: u32,
 }
 
 pub(super) fn default_materiel_hub_capacity() -> u32 {
