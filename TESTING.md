@@ -1099,6 +1099,22 @@ Players of one flight ("Viper 1-1", "Viper 1-2") within 1 nm and 1,000 ft of eac
 | 41.6 | Split | #2 breaks away more than 3 nm and calls Approach on its own | Worked as its own flight ("Viper 1-2, ...") | |
 | 41.7 | Wingman talks | #2 does the talking, #1 stays silent | #2 leads: "Viper 1-2 flight, ..." | |
 
+## 42. ATC Helicopter and FOB Procedures (7110.65 3-11)
+
+bflib now sends the controllers whether a player is in a helicopter and its type: before this every player was treated as fixed-wing. At an airfield a helicopter is cleared to "air-taxi", "cleared for takeoff from your present position, remain clear of runway ... final" (off its ramp, not the runway), and let go 4 nm out with "frequency change approved" if it stays below the Departure handoff height. Inbound, Tower sends it "proceed direct the <ramp>, remain clear of runway ... final, report short final" and clears it "cleared to land the <ramp>" (no wheels check) when it calls, or automatically inside 0.6 nm. At a FOB, inbound is "land into the wind, report short final"; inside 1 nm it is cleared to land (automatically too). A departure holds on the pad while another is on short final; an arrival continues while one lifts or follows the one ahead. "cleared for departure" became "cleared for takeoff". Unit-tested; needs a bflib and bfdb release and two helicopters in DCS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 42.1 | Helicopter seen | Take a UH-1 or UH-60 slot at a field; ATC RADIO page | Type shown as Huey / Black Hawk, not blank | |
+| 42.2 | Air-taxi | Ask Ground for taxi | "... air-taxi via ..." | |
+| 42.3 | Takeoff off the ramp | Call Tower ready on the ramp | "cleared for takeoff from your present position, remain clear of runway ... final"; a jet on final is called | |
+| 42.4 | Leaving low | Fly out below 1,500 ft AGL | "frequency change approved" about 4 nm out | |
+| 42.5 | Inbound to a ramp | Call Tower inbound from 5 nm | "proceed direct the <ramp>, remain clear of runway ... final, report short final" | |
+| 42.6 | Landing | Don't call; fly to the ramp | "cleared to land the <ramp>" inside about 0.6 nm, no "check wheels down" | |
+| 42.7 | FOB inbound | Call a FOB Tower inbound from 5 nm | "land into the wind, report short final"; "cleared to land" inside 1 nm without calling | |
+| 42.8 | FOB pad held | Second helicopter calls ready while the first is on short final | "hold on the pad, traffic, <type> on short final", then cleared for takeoff once the first is down | |
+| 42.9 | FOB continue | Call short final while another lifts off | "continue, traffic, <type> lifting from the pads", then cleared to land | |
+
 ## Sign-off Table
 
 | Section | Tested By | Date | Pass/Fail | Notes |
@@ -1159,3 +1175,4 @@ Players of one flight ("Viper 1-1", "Viper 1-2") within 1 nm and 1,000 ft of eac
 | 39. ATC: DCS Tower Frequencies and FOBs | | | | |
 | 40. ATC Sequencing and Spacing | | | | |
 | 41. ATC Formations | | | | |
+| 42. ATC Helicopter and FOB Procedures | | | | |

@@ -84,6 +84,10 @@ what is being said.
 
 ## Talking to ATC
 
+New to voice controllers? Start with
+[Talking on the Radio](../getting-started/radio-and-voice.md): SRS set-up,
+your name and callsign, and how to make a call.
+
 Key up on the position's frequency and say **who you are calling, who you
 are, and what you want**. Plain, standard phraseology works best; say numbers
 as digits.
@@ -191,15 +195,39 @@ You:    FOB Alpha Tower, Hog 1-1, request start-up.
 Tower:  Hog 1-1, FOB Alpha Tower, start-up approved, altimeter 2992,
         report ready for departure.
 You:    FOB Alpha Tower, Hog 1-1, request departure.
-Tower:  Hog 1-1, FOB Alpha Tower, wind 270 at 8, altimeter 2992, cleared
-        for departure, report clear of the circuit.
+Tower:  Hog 1-1, FOB Alpha Tower, wind 270 at 8, cleared for takeoff,
+        report clear of the circuit.
         ... (2 miles out)
 Tower:  Hog 1-1, FOB Alpha Tower, frequency change approved.
 
 You:    FOB Alpha Tower, Hog 1-1, 5 miles north, inbound for landing.
-Tower:  Hog 1-1, FOB Alpha Tower, wind 270 at 8, altimeter 2992, cleared
-        to land.
+Tower:  Hog 1-1, FOB Alpha Tower, wind 270 at 8, altimeter 2992, land into
+        the wind, report short final.
+        ... (inside a mile)
+Tower:  Hog 1-1, FOB Alpha Tower, wind 270 at 8, cleared to land.
 ```
+
+Inside a mile you are cleared to land whether you called short final or not.
+Tower keeps the pads to one helicopter at a time: a departure **holds on the
+pad** while another is on short final and is cleared as soon as that one is
+down, and an arrival is told to **continue** while one lifts off, or to
+follow the one landing ahead ("number 2, follow the Black Hawk on short
+final").
+
+### Helicopters at an airfield
+
+At an airfield, helicopters fly the US military helicopter procedures
+(FAA 7110.65 3-11) and keep off the runway:
+
+- **Ground** clears you to **air-taxi** rather than taxi.
+- **Tower** clears you **for takeoff from your present position** (a ramp or
+  pad, not the runway) and tells you to **remain clear of the runway final**,
+  with any jet on final called. Staying low, you are let go with
+  "frequency change approved" 4 miles out instead of being handed to radar.
+- Coming in, call Tower: you are sent **direct to a ramp** (the one you name,
+  else the nearest), clear of the fixed-wing final, and **cleared to land the
+  ramp** on short final, or automatically as you come in. Ask for a runway
+  ("inbound for runway 05") and you are worked like a jet.
 
 ---
 

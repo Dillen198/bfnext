@@ -1726,6 +1726,15 @@ pub(crate) fn query_atc(
             .map(|s| s.to_string())
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| player.name.to_string());
+        // the controllers' wake classes, traffic calls and helicopter
+        // procedures need the type
+        let rotary = unit.as_ref().and_then(|u| u.get_category().ok())
+            == Some(dcso3::unit::UnitCategory::Helicopter);
+        let unit_type = unit
+            .as_ref()
+            .and_then(|u| u.get_type_name().ok())
+            .map(|t| t.to_string())
+            .unwrap_or_default();
         let fp = Vector2::new(inst.position.p.x, inst.position.p.z);
         let v = inst.velocity;
         let heading = if v.x.abs() > f64::EPSILON || v.z.abs() > f64::EPSILON {
@@ -1767,11 +1776,11 @@ pub(crate) fn query_atc(
             field: nearest.as_ref().map(|(_, _, id)| id.clone()),
             field_brg: nearest.as_ref().map_or(0, |(_, b, _)| *b),
             field_rng_m: nearest.as_ref().map_or(0, |(r, _, _)| *r as u32),
-            rotary: false,
+            rotary,
             ai: false,
             ai_plan: None,
             ai_state: None,
-            unit_type: String::new(),
+            unit_type,
         });
     }
 

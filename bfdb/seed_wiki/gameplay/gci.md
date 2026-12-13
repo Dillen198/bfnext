@@ -44,6 +44,9 @@ regardless. Checking in is just good manners and lets you confirm two-way.
 
 ## Talking to GCI
 
+SRS set-up, your name and callsign, and how calls are heard are on
+[Talking on the Radio](../getting-started/radio-and-voice.md).
+
 On servers with **speech recognition** enabled you can key up on the GCI
 frequency and ask. Two rules make it work:
 

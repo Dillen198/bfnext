@@ -21,6 +21,25 @@ a linked page says otherwise, the later one is right.
   (3xx.3, on the ATC RADIO page). It approves start-up and clears you to lift
   and to land. See [Military ATC](../gameplay/atc.md).
 
+**ATC procedures to the US military rulebook (FAA 7110.65)**
+- **In trail on the approach.** Approach keeps arrivals 3 miles apart, 5
+  behind a heavy: it slows you ("reduce speed to 210"), turns you out for
+  sequencing and back in. The ILS and TACAN clearance gives the turn to join,
+  "maintain ... until established", who you follow and "resume normal speed".
+- **Runway change** is broadcast on Tower and Approach, and arrivals are told
+  to expect the new runway. A departure behind a heavy waits two minutes.
+- **Formations.** Players of one flight close together are worked as one
+  ("Viper 1-1 flight"): what the lead is cleared for, the flight is. Section
+  takeoffs and formation landings are fine.
+- **Helicopters** at an airfield air-taxi, take off from their ramp clear of
+  the runway and land on a ramp. At a FOB, Tower keeps the pads to one at a
+  time: hold on the pad, continue, or number 2.
+
+**New: Talking on the Radio**
+- One page on how the voice controllers work, setting up SRS (no renaming
+  needed in the jet), your callsign, and how to call. See
+  [Talking on the Radio](../getting-started/radio-and-voice.md).
+
 ## v3.15 — December 13, 2026
 
 **One THREAT call for the whole flight**

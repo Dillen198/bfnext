@@ -9,10 +9,12 @@
 //! departures go once they are clear.
 //!
 //! - "Alpha Tower, Hog 1-1, request start-up" → start-up approved, altimeter.
-//! - "request departure" / "ready for lift-off" → wind, altimeter, cleared
-//!   for departure; out past two miles → frequency change approved.
-//! - "inbound for landing" / "short final" → wind, altimeter, cleared to land,
-//!   with any other helicopter in the circuit called.
+//! - "request departure" / "ready for lift-off" → wind, cleared for takeoff
+//!   (7110.65 3-11-2); out past two miles → frequency change approved. With
+//!   a helicopter on short final it holds on the pad until that one is down.
+//! - "inbound for landing" → wind, altimeter, land into the wind, report
+//!   short final; inside a mile → cleared to land (3-11-4), or number two
+//!   behind the one landing ahead, or continue while one lifts off the pad.
 //! - On the ground again → "welcome to Alpha".
 
 use super::{
@@ -29,11 +31,17 @@ use std::collections::HashMap;
 const LOCAL_NM: f64 = 3.;
 /// A departure this far out is let go, nm.
 const RELEASE_NM: f64 = 2.;
+/// Short final: inside this a helicopter is cleared to land, nm.
+const SHORT_NM: f64 = 1.;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stage {
-    /// Cleared for departure: let go once clear.
+    /// Holding on the pad for traffic landing.
+    Holding,
+    /// Cleared for takeoff: let go once clear.
     Departing,
+    /// Told to report short final, or to continue behind traffic.
+    Inbound,
     /// Cleared to land.
     Landing,
 }
@@ -113,25 +121,104 @@ impl Fob {
         self.mouth.say(Pos::Tower, None, a, call, &me, text, self.now, out);
     }
 
+    /// "wind 270 at 8".
+    fn wind(&self) -> String {
+        speech::wind(
+            self.field.wind_from_deg,
+            self.field.wind_speed_kts,
+            self.field.magvar_deg,
+        )
+    }
+
+    /// "UH-1" for a type, else "helicopter".
+    fn kind(a: &Air) -> String {
+        type_label(&a.typ).unwrap_or_else(|| "helicopter".into())
+    }
+
+    /// The nearest other helicopter coming in to the pads: cleared to land,
+    /// or inside short final, and airborne, nearer than `within` nm.
+    fn landing_traffic(&self, a: &Air, within: f64) -> Option<&Air> {
+        self.air
+            .iter()
+            .filter(|o| o.id != a.id && !o.on_ground)
+            .filter(|o| {
+                matches!(self.cleared.get(&o.id), Some(Stage::Landing))
+                    || matches!(self.cleared.get(&o.id), Some(Stage::Inbound))
+                        && self.nm(o) < SHORT_NM
+            })
+            .filter(|o| self.nm(o) < within)
+            .min_by(|x, y| self.nm(x).total_cmp(&self.nm(y)))
+    }
+
+    /// Another helicopter landing ahead of `a`, nearer the pads.
+    fn landing_ahead(&self, a: &Air) -> Option<&Air> {
+        self.landing_traffic(a, self.nm(a).min(SHORT_NM + 0.5))
+    }
+
+    /// Another helicopter cleared off the pads and not yet clear of them.
+    fn lifting(&self, a: &Air) -> Option<&Air> {
+        self.air.iter().find(|o| {
+            o.id != a.id
+                && matches!(self.cleared.get(&o.id), Some(Stage::Departing))
+                && self.nm(o) < 0.5
+        })
+    }
+
     fn depart(&mut self, a: &Air, call: &str, out: &mut Vec<Tx>) {
+        let me = self.me();
+        if let Some(o) = self.landing_traffic(a, SHORT_NM + 0.5) {
+            let t = format!(
+                "{call}, {me}, hold on the pad, traffic, {} on short final.",
+                Self::kind(o)
+            );
+            self.say(a, call, t, out);
+            self.cleared.insert(a.id, Stage::Holding);
+            return;
+        }
         let t = format!(
-            "{call}, {}, {}, cleared for departure, report clear of the circuit.",
-            self.me(),
-            self.weather()
+            "{call}, {me}, {}, cleared for takeoff{}, report clear of the circuit.",
+            self.wind(),
+            self.traffic_note(a.id)
         );
         self.say(a, call, t, out);
         self.cleared.insert(a.id, Stage::Departing);
     }
 
+    /// An inbound helicopter: told to report short final while it is out,
+    /// cleared to land inside, or held behind the traffic at the pads.
     fn land(&mut self, a: &Air, call: &str, out: &mut Vec<Tx>) {
-        let t = format!(
-            "{call}, {}, {}, cleared to land{}.",
-            self.me(),
-            self.weather(),
-            self.traffic_note(a.id)
-        );
+        let me = self.me();
+        if self.nm(a) > SHORT_NM {
+            let t = format!(
+                "{call}, {me}, {}, land into the wind, report short final{}.",
+                self.weather(),
+                self.traffic_note(a.id)
+            );
+            self.say(a, call, t, out);
+            self.cleared.insert(a.id, Stage::Inbound);
+            return;
+        }
+        if let Some(t) = self.continue_for(a, call) {
+            self.say(a, call, t, out);
+            self.cleared.insert(a.id, Stage::Inbound);
+            return;
+        }
+        let t = format!("{call}, {me}, {}, cleared to land.", self.wind());
         self.say(a, call, t, out);
         self.cleared.insert(a.id, Stage::Landing);
+    }
+
+    /// Why `a` must continue rather than land yet, as Tower says it.
+    fn continue_for(&self, a: &Air, call: &str) -> Option<String> {
+        if let Some(o) = self.landing_ahead(a) {
+            return Some(format!(
+                "{call}, number 2, follow the {} on short final, continue.",
+                Self::kind(o)
+            ));
+        }
+        self.lifting(a).map(|o| {
+            format!("{call}, continue, traffic, {} lifting from the pads.", Self::kind(o))
+        })
     }
 }
 
@@ -175,10 +262,38 @@ impl Facility for Fob {
                 let gone = match s {
                     Stage::Departing => !a.on_ground && self.nm(a) > RELEASE_NM,
                     Stage::Landing => a.on_ground && a.gs < 5. && self.nm(a) < 1.,
+                    Stage::Holding | Stage::Inbound => false,
                 };
                 gone.then(|| (a.clone(), s))
             })
             .collect();
+        // inside short final: cleared to land once the pads are free
+        let ready: Vec<Air> = self
+            .air
+            .iter()
+            .filter(|a| !a.on_ground && self.nm(a) <= SHORT_NM)
+            .filter(|a| matches!(self.cleared.get(&a.id), Some(Stage::Inbound)))
+            .filter(|a| self.landing_ahead(a).is_none() && self.lifting(a).is_none())
+            .cloned()
+            .collect();
+        for a in ready {
+            let call = self.calls.of(&a);
+            let t = format!("{call}, {}, {}, cleared to land.", self.me(), self.wind());
+            self.say(&a, &call, t, &mut out);
+            self.cleared.insert(a.id, Stage::Landing);
+        }
+        // held on the pad: off once the landing traffic is down
+        let free: Vec<Air> = self
+            .air
+            .iter()
+            .filter(|a| matches!(self.cleared.get(&a.id), Some(Stage::Holding)))
+            .filter(|a| self.landing_traffic(a, SHORT_NM + 0.5).is_none())
+            .cloned()
+            .collect();
+        for a in free {
+            let call = self.calls.of(&a);
+            self.depart(&a, &call, &mut out);
+        }
         for (a, s) in done {
             self.cleared.remove(&a.id);
             let call = self.calls.of(&a);
@@ -186,7 +301,7 @@ impl Facility for Fob {
                 Stage::Departing => {
                     format!("{call}, {}, frequency change approved.", self.me())
                 }
-                Stage::Landing => format!("{call}, welcome to {}.", self.callsign),
+                _ => format!("{call}, welcome to {}.", self.callsign),
             };
             self.say(&a, &call, t, &mut out);
         }
@@ -349,7 +464,9 @@ impl Facility for Fob {
             Some(a) => {
                 let nm = self.nm(a);
                 let state = match self.cleared.get(&a.id) {
-                    Some(Stage::Departing) => ", cleared for departure",
+                    Some(Stage::Holding) => ", holding on the pad for landing traffic",
+                    Some(Stage::Departing) => ", cleared for takeoff",
+                    Some(Stage::Inbound) => ", inbound, to report short final",
                     Some(Stage::Landing) => ", cleared to land",
                     None => "",
                 };
@@ -472,19 +589,26 @@ mod tests {
         }
 
         fn tick(&mut self, t: AtcTraffic) -> Vec<String> {
+            self.tick_all(vec![t])
+        }
+
+        fn tick_all(&mut self, traffic: Vec<AtcTraffic>) -> Vec<String> {
             self.now += 1.;
-            let atc =
-                AtcPicture { airfields: vec![fob()], traffic: vec![t], mission_s: None };
+            let atc = AtcPicture { airfields: vec![fob()], traffic, mission_s: None };
             let pic = Picture { atc: &atc, range: None, now: self.now, mission_s: None };
             self.f.update(&pic).into_iter().map(|t| t.text).collect()
         }
 
         fn say(&mut self, text: &str) -> Vec<String> {
+            self.say_as(1, text)
+        }
+
+        fn say_as(&mut self, id: u64, text: &str) -> Vec<String> {
             let p = parse(text, "FOB Alpha");
             self.f
                 .respond(
                     Pos::Tower,
-                    &Caller { unit_id: Some(1), srs_name: "pilot1".into() },
+                    &Caller { unit_id: Some(id), srs_name: format!("pilot{id}") },
                     text,
                     p,
                     self.now,
@@ -518,7 +642,7 @@ mod tests {
         // asking for taxi or clearance on the pad is asking to lift
         let r = w.say("FOB Alpha Tower, Hog 1-1, request taxi");
         assert!(
-            r[0].contains("cleared for departure") && r[0].contains("wind 270 at 8"),
+            r[0].contains("cleared for takeoff") && r[0].contains("wind 270 at 8"),
             "{r:?}"
         );
         assert!(w.tick(helo(1., false)).is_empty(), "not yet clear");
@@ -526,10 +650,70 @@ mod tests {
         assert!(r.iter().any(|t| t.contains("frequency change approved")), "{r:?}");
 
         // back for landing
+        w.tick(helo(5., false));
         let r = w.say("FOB Alpha Tower, Hog 1-1, 5 miles north, inbound for landing");
-        assert!(r[0].contains("cleared to land"), "{r:?}");
+        assert!(r[0].contains("land into the wind, report short final"), "{r:?}");
+        assert!(w.tick(helo(3., false)).is_empty());
+        // inside a mile: cleared without having to call
+        let r = w.tick(helo(0.8, false));
+        assert!(r.iter().any(|t| t.contains("cleared to land")), "{r:?}");
         let r = w.tick(helo(0.05, true));
         assert!(r.iter().any(|t| t.contains("welcome to FOB Alpha")), "{r:?}");
+    }
+
+    /// A second helicopter, Hog 2-1, `nm` north.
+    fn helo2(nm: f64, on_ground: bool) -> AtcTraffic {
+        AtcTraffic {
+            ucid: "u2".into(),
+            unit_id: Some(2),
+            callsign: "Hog 2-1".into(),
+            player_name: "pilot2".into(),
+            unit_type: "UH-60A".into(),
+            ..helo(nm, on_ground)
+        }
+    }
+
+    #[test]
+    fn a_departure_holds_on_the_pad_for_one_landing() {
+        let mut w = World::new();
+        w.tick_all(vec![helo(0., true), helo2(3., false)]);
+        // Hog 2-1 inbound and cleared inside a mile
+        w.say_as(2, "FOB Alpha Tower, Hog 2-1, 3 miles north, inbound for landing");
+        let r = w.tick_all(vec![helo(0., true), helo2(0.7, false)]);
+        assert!(
+            r.iter().any(|t| t.contains("Hog 2-1") && t.contains("cleared to land")),
+            "{r:?}"
+        );
+        // Hog 1-1 asks to lift: holds for it
+        let r = w.say("FOB Alpha Tower, Hog 1-1, ready for departure");
+        assert!(
+            r[0].contains("hold on the pad, traffic, Black Hawk on short final"),
+            "{r:?}"
+        );
+        // Hog 2-1 down: Hog 1-1 goes
+        let r = w.tick_all(vec![helo(0., true), helo2(0.05, true)]);
+        assert!(
+            r.iter().any(|t| t.contains("Hog 1-1") && t.contains("cleared for takeoff")),
+            "{r:?}"
+        );
+    }
+
+    #[test]
+    fn an_arrival_continues_while_one_lifts() {
+        let mut w = World::new();
+        w.tick_all(vec![helo(0., true), helo2(0.8, false)]);
+        w.say("FOB Alpha Tower, Hog 1-1, ready for departure");
+        let r = w.say_as(2, "FOB Alpha Tower, Hog 2-1, short final");
+        assert!(
+            r[0].contains("continue, traffic, Huey") && r[0].contains("lifting"),
+            "{r:?}"
+        );
+        // Hog 1-1 has gone: Hog 2-1 is cleared
+        let r = w.tick_all(vec![helo(1., false), helo2(0.6, false)]);
+        assert!(
+            r.iter().any(|t| t.contains("Hog 2-1") && t.contains("cleared to land")),
+            "{r:?}"
+        );
     }
 
     #[test]

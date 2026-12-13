@@ -4605,6 +4605,13 @@ impl StatsDb {
                 include_str!("../seed_wiki/getting-started/cockpit-overlay.md"),
             ),
             (
+                "getting-started/radio-and-voice",
+                "Talking on the Radio (SRS)",
+                "Getting Started",
+                4,
+                include_str!("../seed_wiki/getting-started/radio-and-voice.md"),
+            ),
+            (
                 "playbooks/first-sortie",
                 "Your First Sortie",
                 "Playbooks",
