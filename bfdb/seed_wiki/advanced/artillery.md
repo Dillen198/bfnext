@@ -158,6 +158,15 @@ is out of ammunition.`
 There is no fire-adjustment (add/drop, left/right) command: re-aim by moving
 the JTAC's target or by calling Request Fires on a new mark.
 
+## Your batteries stay yours
+
+The HQ and the ground war call fire missions of their own. They use the
+batteries at their bases, never one a player deployed, and a battery any
+player tasked (JTAC, Request Fires or a commander's order) is left alone for
+{{cfg:artillery.player_claim_secs|600}} s after. An AI mission fires a battery
+until it is empty, and nothing reloads a deployed battery before the next
+restart: before this a ground-war call could empty your HIMARS without a word.
+
 ## Using it well
 
 - **Register, then fire for effect.** `Fire One` from the battery you mean to

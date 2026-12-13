@@ -4448,6 +4448,7 @@ impl Db {
                     lua,
                     side,
                     None,
+                    true,
                     super::actions::WithPos { cfg: acfg.clone(), pos },
                 ) {
                     Ok(_) => info!(

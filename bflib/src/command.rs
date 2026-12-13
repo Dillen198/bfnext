@@ -932,7 +932,7 @@ fn order_inner(
                 CompactString::from("artillery isn't enabled on this server")
             })?;
             ctx.db
-                .artillery_strike(lua, side, ucid, WithPos { cfg, pos })
+                .artillery_strike(lua, side, ucid, false, WithPos { cfg, pos })
                 .map_err(|e| format_compact!("{e}"))?;
             pay(ctx, side, cost);
             Ok(format_compact!("barrage on the marked point ({cost} from the treasury)"))

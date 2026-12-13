@@ -1037,7 +1037,8 @@ impl Db {
                     .context("moving unit")?,
             },
             ActionArgs::Artillery(args) => self
-                .artillery_strike(lua, side, ucid, args)
+                // An action with no player is the HQ's own.
+                .artillery_strike(lua, side, ucid, ucid.is_none(), args)
                 .context("calling artillery fire support")?,
             ActionArgs::Recon(args) => self
                 .recon_flight(perf, spctx, idx, side, ucid, name, cmd.action, args)
@@ -4981,6 +4982,7 @@ impl Db {
             aim_and_fire_route(center, target, group_facing(self, &gid), fire_task);
         dcs_group.get_controller()?.set_task(task)?;
         self.ephemeral.arty_last_fired.insert(gid, now);
+        self.claim_battery_for_player(gid, "commander's order");
         info!("command: {side:?} battery {name} firing at {target:?}");
         Ok(format_compact!("{name} firing, {:.1} km", d / 1000.))
     }
@@ -4990,10 +4992,17 @@ impl Db {
         lua: MizLua,
         side: Side,
         _ucid: Option<Ucid>,
+        ai: bool,
         args: WithPos<ArtilleryCfg>,
     ) -> Result<Option<GroupId>> {
         let cfg = args.cfg.clone();
         let target_pos = args.pos;
+        // `ai`: no player behind it, the HQ or the ground war calling for
+        // fire. Those leave players' batteries alone (see `db::arty_claim`).
+        let rules = self.ai_arty_rules(&cfg);
+        if ai && !rules.enabled {
+            bail!("AI fire missions are off (artillery.ai_fire_missions)");
+        }
 
         let land = Land::singleton(lua)?;
         let alt = land.get_height(LuaVec2(target_pos)).unwrap_or(0.);
@@ -5004,6 +5013,7 @@ impl Db {
         let now = self.ephemeral.now();
         let cooldown = Duration::seconds(cfg.cooldown_secs as i64);
         self.ephemeral.arty_last_fired.retain(|_, t| now - *t < cooldown);
+        self.expire_battery_claims(rules, now);
 
         // Collect groups with alive Artillery/Launcher units within their configured range.
         // Works for ground artillery, missile launchers, and naval units — any unit type
@@ -5011,6 +5021,7 @@ impl Db {
         let mut candidates: Vec<(GroupId, f64)> = Vec::new();
         let mut too_close = false;
         let mut reloading = false;
+        let mut held: SmallVec<[(GroupId, super::arty_claim::AiHold); 4]> = smallvec![];
         {
             let group_ids: Vec<GroupId> = self
                 .persisted
@@ -5051,7 +5062,11 @@ impl Db {
                 if min_range > 0.0 && dist < min_range {
                     too_close = true;
                 } else if dist <= max_range {
-                    if self.ephemeral.arty_last_fired.contains_key(&gid) {
+                    if let Some(why) =
+                        ai.then(|| self.ai_battery_hold(rules, &gid, now)).flatten()
+                    {
+                        held.push((gid, why));
+                    } else if self.ephemeral.arty_last_fired.contains_key(&gid) {
                         reloading = true;
                     } else {
                         candidates.push((gid, dist));
@@ -5060,7 +5075,18 @@ impl Db {
             }
         }
 
+        if !held.is_empty() {
+            info!(
+                "artillery_strike: {side:?} AI fire mission at {target_pos:?} passed over {} player batteries: {held:?}",
+                held.len()
+            );
+        }
         if candidates.is_empty() {
+            if !held.is_empty() && !reloading && !too_close {
+                bail!(
+                    "every battery in range belongs to players or is on a player mission"
+                );
+            }
             if reloading {
                 bail!(
                     "every battery in range fired within the last {}s, try again shortly",
@@ -5118,9 +5144,15 @@ impl Db {
                 }
                 std::result::Result::Ok(()) => {
                     info!(
-                        "artillery_strike: ordered {:?} group {} to fire at {:?}",
-                        side, group_name, target_pos
+                        "artillery_strike: ordered {:?} group {} to fire at {:?} ({})",
+                        side,
+                        group_name,
+                        target_pos,
+                        if ai { "AI" } else { "player" }
                     );
+                    if !ai {
+                        self.claim_battery_for_player(*gid, "Request Fires");
+                    }
                     if cfg.cooldown_secs > 0 {
                         self.ephemeral.arty_last_fired.insert(*gid, now);
                     }

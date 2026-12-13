@@ -337,7 +337,10 @@ pub(crate) fn available(
                 ActionKind::Recon(_) | ActionKind::Drone(_) => {
                     put(OpKind::Recon, c.recon, pick)
                 }
-                ActionKind::Artillery(_) => put(OpKind::Artillery, c.artillery, pick),
+                // `artillery.ai_fire_missions: false` keeps the HQ's guns quiet.
+                ActionKind::Artillery(_) if ctx.db.ai_fire_missions_on() => {
+                    put(OpKind::Artillery, c.artillery, pick)
+                }
                 ActionKind::Reinforce(_) => put(OpKind::Reinforce, c.reinforce, pick),
                 ActionKind::Bomber(_) => put(OpKind::Bomber, c.bomber, pick),
                 ActionKind::Awacs(_) => put(OpKind::Awacs, c.awacs, pick),
@@ -358,7 +361,7 @@ pub(crate) fn available(
     let cfgs = &ctx.db.ephemeral.cfg;
     // No Artillery action: the campaign's own fire-mission config (the one
     // F10 "Request Fires" uses) still lets the HQ task its batteries.
-    if cfgs.artillery.is_some() {
+    if cfgs.artillery.as_ref().is_some_and(|a| a.ai_fire_missions) {
         put(OpKind::Artillery, c.artillery, None);
     }
     if let Some(e) = cfgs.campaign_events.as_ref().filter(|e| e.enabled) {

@@ -271,8 +271,27 @@ pub struct ArtilleryCfg {
     /// Unset = batteries stay put.
     #[serde(default)]
     pub shoot_and_scoot_m: Option<f64>,
+    /// The HQ and the ground war order fire missions of their own (no
+    /// player asked for them). `false` turns those off; players' missions,
+    /// the JTAC menu, Request Fires and a commander's orders, still fire.
+    /// Read from the campaign's top-level `artillery` block. Default: true.
+    #[serde(default = "super::default_true")]
+    pub ai_fire_missions: bool,
+    /// Whether the AI's own fire missions may use batteries players
+    /// deployed. Off, they are the players' alone: an AI mission fires a
+    /// battery until it is empty, and nothing reloads a deployed battery
+    /// before the next restart. Default: false.
+    #[serde(default)]
+    pub ai_uses_deployed: bool,
+    /// Seconds a battery a player tasked is left to that player: the AI's
+    /// fire missions pass it over until then. Default: 600.
+    #[serde(default = "default_arty_player_claim")]
+    pub player_claim_secs: u32,
 }
 
+pub(super) fn default_arty_player_claim() -> u32 {
+    600
+}
 pub(super) fn default_arty_max() -> f64 {
     30_000.0
 }
@@ -299,6 +318,9 @@ impl Default for ArtilleryCfg {
             max_groups: default_arty_group_count(),
             cooldown_secs: default_arty_cooldown(),
             shoot_and_scoot_m: None,
+            ai_fire_missions: true,
+            ai_uses_deployed: false,
+            player_claim_secs: default_arty_player_claim(),
         }
     }
 }

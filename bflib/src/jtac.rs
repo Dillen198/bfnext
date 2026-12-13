@@ -155,6 +155,28 @@ pub(crate) fn group_facing(db: &Db, gid: &GroupId) -> Option<f64> {
         .find_map(|uid| db.unit(uid).ok().filter(|u| !u.dead).map(|u| u.heading))
 }
 
+/// Rounds left in battery `gid`: the first ammo entry of each live unit, as
+/// the JTAC menu has always counted them. A launcher DCS no longer has (dead,
+/// or not spawned) counts none instead of failing the whole count, which
+/// used to leave a battery that had lost one gun unable to Fire All, Combo or
+/// report its ammo until the next restart.
+pub(crate) fn battery_rounds(db: &Db, lua: MizLua, gid: &GroupId) -> Result<u32> {
+    let mut total = 0u32;
+    for uid in db.group(gid)?.units.into_iter() {
+        let Ok(u) = db.unit(uid) else { continue };
+        if u.dead {
+            continue;
+        }
+        let Ok(unit) = Unit::get_by_name(lua, &u.name) else { continue };
+        if let Ok(ammo) = unit.get_ammo()
+            && let Ok(first) = ammo.first()
+        {
+            total = total.saturating_add(first.count().unwrap_or(0));
+        }
+    }
+    Ok(total)
+}
+
 /// Wrap `fire_task` in a ground `Task::Mission`. If the battery is not already
 /// pointed at `target`, the mission first walks it ~`ARTILLERY_AIM_NUDGE_M`
 /// toward the target so the AI reorients the hull, then fires; otherwise it
@@ -1403,6 +1425,11 @@ impl Jtac {
                 if let Some(reason) = Jtacs::artillery_range_reason(db, gid, pos) {
                     bail!("{reason}");
                 }
+                // DCS takes a fire mission from an empty battery without a
+                // word and does nothing: say so instead.
+                if battery_rounds(db, lua, gid)? == 0 {
+                    bail!("Artillery Abort: {gid} ({name}) is out of ammunition.");
+                }
                 adjustment.target = pos;
                 let pos = pos + adjustment.adjust;
                 let task = Task::FireAtPoint {
@@ -1417,6 +1444,9 @@ impl Jtac {
                 let task = aim_and_fire_route(apos, pos, group_facing(db, gid), task);
                 let group = Group::get_by_name(lua, &name)
                     .with_context(|| format_compact!("getting group {}", name))?;
+                // The units of this mission, not of every mission since the
+                // restart.
+                adjustment.group.clear();
                 for unit in group.get_units()? {
                     let unit = unit?;
                     let id = unit.object_id()?;
@@ -1445,24 +1475,12 @@ impl Jtac {
                 let name = db.group(gid)?.name.clone();
                 let apos = db.group_center(gid)?;
 
-                // Get total ammunition from all units in the artillery group
-                let mut total_ammo = 0u8;
-                for unit_id in db.group(gid)?.units.into_iter() {
-                    let first = Unit::get_by_name(lua, &db.unit(unit_id)?.name)?
-                        .get_ammo()?
-                        .first();
-                    let unit_ammo = match first {
-                        Ok(ammo_info) => ammo_info.count()? as u8,
-                        Err(_e) => 0, // Skip units with no ammo
-                    };
-                    total_ammo = total_ammo.saturating_add(unit_ammo);
-                }
-
+                let total_ammo = battery_rounds(db, lua, gid)?;
                 if total_ammo == 0 {
                     bail!("Artillery Abort: {gid} is out of ammunition.");
                 }
 
-                let total_required = rounds_per_target * num_targets;
+                let total_required = rounds_per_target as u32 * num_targets as u32;
                 if total_ammo < total_required {
                     bail!(
                         "Artillery Abort: {gid} has only {total_ammo} rounds remaining, cannot fire {total_required} rounds ({rounds_per_target} per target for {num_targets} targets)."
@@ -1472,9 +1490,10 @@ impl Jtac {
                 // Create fire tasks for each target
                 let mut fire_task_vec: Vec<Task> = vec![];
                 let mut allocated_ammo = total_ammo;
+                let per_target = rounds_per_target as u32;
 
                 for (i, (_, target)) in self.contacts.iter().enumerate() {
-                    if i >= num_targets as usize || allocated_ammo < rounds_per_target {
+                    if i >= num_targets as usize || allocated_ammo < per_target {
                         break;
                     }
 
@@ -1493,7 +1512,7 @@ impl Jtac {
                     };
 
                     fire_task_vec.push(task);
-                    allocated_ammo -= rounds_per_target;
+                    allocated_ammo -= per_target;
                 }
 
                 if fire_task_vec.is_empty() {
@@ -1509,6 +1528,9 @@ impl Jtac {
 
                 let group = Group::get_by_name(lua, &name)
                     .with_context(|| format_compact!("getting group {}", name))?;
+                // The units of this mission, not of every mission since the
+                // restart.
+                adjustment.group.clear();
                 for unit in group.get_units()? {
                     let unit = unit?;
                     let id = unit.object_id()?;
@@ -2172,25 +2194,12 @@ impl Jtacs {
             }
         });
 
-        // Get total ammunition from all units in the artillery group
-        let total_ammo = {
-            let mut total = 0u8;
-            for unit_id in db.group(shooter)?.units.into_iter() {
-                let first =
-                    Unit::get_by_name(lua, &db.unit(unit_id)?.name)?.get_ammo()?.first();
-                let unit_ammo = match first {
-                    Ok(ammo_info) => ammo_info.count()? as u8,
-                    Err(_e) => 0, // Skip units with no ammo
-                };
-                total = total.saturating_add(unit_ammo);
-            }
-            if total == 0 {
-                bail!("Artillery Abort: {shooter} is out of ammunition.");
-            }
-            total
-        };
-
-        jtac.artillery_mission(db, lua, adjustment, shooter, total_ammo)
+        let total_ammo = battery_rounds(db, lua, shooter)?;
+        if total_ammo == 0 {
+            bail!("Artillery Abort: {shooter} is out of ammunition.");
+        }
+        let n = u8::try_from(total_ammo).unwrap_or(u8::MAX);
+        jtac.artillery_mission(db, lua, adjustment, shooter, n)
     }
 
     /// Fire every gun in `nearby_artillery` at the current JTAC target simultaneously.
@@ -2206,7 +2215,7 @@ impl Jtacs {
         jtid: &JtId,
         n: u8,
         at: Option<ObjectiveId>,
-    ) -> Result<(usize, SmallVec<[CompactString; 4]>)> {
+    ) -> Result<(SmallVec<[GroupId; 8]>, SmallVec<[CompactString; 4]>)> {
         let jtac = self
             .jtacs
             .iter_mut()
@@ -2229,7 +2238,7 @@ impl Jtacs {
             bail!("no nearby artillery groups registered with this JTAC");
         }
 
-        let mut fired = 0usize;
+        let mut fired: SmallVec<[GroupId; 8]> = smallvec![];
         let mut skipped: SmallVec<[CompactString; 4]> = smallvec![];
         for gid in &arty_gids {
             if let Some(reason) = Jtacs::artillery_range_reason(db, gid, target_pos) {
@@ -2258,27 +2267,13 @@ impl Jtacs {
             };
             // n == 0 is the "fire all ammo" sentinel: sum each gun's actual
             // rounds and expend that. A fixed n just uses that count.
-            let expend = if n == 0 {
-                let mut total = 0i64;
-                for uid in group.units.into_iter() {
-                    if let Ok(u) = db.unit(uid)
-                        && let Ok(unit) = Unit::get_by_name(lua, &u.name)
-                        && let Ok(ammo) = unit.get_ammo()
-                        && let Ok(info) = ammo.first()
-                    {
-                        total += info.count().unwrap_or(0) as i64;
-                    }
-                }
-                if total == 0 {
-                    skipped.push(format_compact!(
-                        "{gid} ({group_name}) is out of ammunition"
-                    ));
-                    continue;
-                }
-                total
-            } else {
-                n as i64
-            };
+            let rounds = battery_rounds(db, lua, gid).unwrap_or(0);
+            if rounds == 0 {
+                skipped
+                    .push(format_compact!("{gid} ({group_name}) is out of ammunition"));
+                continue;
+            }
+            let expend = if n == 0 { rounds as i64 } else { n as i64 };
             let fire_task = Task::FireAtPoint {
                 point: LuaVec2(adjusted_pos),
                 radius: None,
@@ -2294,11 +2289,11 @@ impl Jtacs {
                 && let Ok(con) = group.get_controller()
                 && con.set_task(mission).is_ok()
             {
-                fired += 1;
+                fired.push(*gid);
             }
         }
 
-        if fired == 0 {
+        if fired.is_empty() {
             if !skipped.is_empty() {
                 let joined =
                     skipped.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("; ");
@@ -2315,19 +2310,7 @@ impl Jtacs {
         lua: MizLua,
         shooter: &GroupId,
     ) -> Result<dcso3::String> {
-        let group = db.group(shooter)?;
-        let mut total_ammo = 0u8;
-
-        for unit_id in group.units.into_iter() {
-            let first =
-                Unit::get_by_name(lua, &db.unit(unit_id)?.name)?.get_ammo()?.first();
-            let unit_ammo = match first {
-                Ok(ammo_info) => ammo_info.count()? as u8,
-                Err(_e) => 0, // Skip units with no ammo
-            };
-            total_ammo = total_ammo.saturating_add(unit_ammo);
-        }
-
+        let total_ammo = battery_rounds(db, lua, shooter)?;
         let result =
             format!("Artillery Group {} has {} rounds total", shooter, total_ammo);
         Ok(result.into())

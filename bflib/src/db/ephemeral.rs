@@ -396,6 +396,10 @@ pub struct Ephemeral {
     /// Battery -> when it last fired a player-requested mission, for the
     /// per-battery `ArtilleryCfg::cooldown_secs`.
     pub(super) arty_last_fired: FxHashMap<GroupId, DateTime<Utc>>,
+    /// Battery -> when a player last tasked it. The AI's own fire missions
+    /// leave it alone for `ArtilleryCfg::player_claim_secs` (see
+    /// `db::arty_claim`).
+    pub(super) arty_player_claim: FxHashMap<GroupId, DateTime<Utc>>,
     pub(super) delayspawnq: BTreeMap<DateTime<Utc>, SmallVec<[GroupId; 8]>>,
     pub(super) awacs_stn: u32,
     /// Aircraft templates already reported for spawning with no fuel, so the
@@ -705,6 +709,7 @@ impl Default for Ephemeral {
             clone_templates: FxHashMap::default(),
             nuclear_launched: false,
             arty_last_fired: FxHashMap::default(),
+            arty_player_claim: FxHashMap::default(),
             delayspawnq: BTreeMap::default(),
             awacs_stn: 0o77777,
             fuel_fixed_templates: FxHashSet::default(),

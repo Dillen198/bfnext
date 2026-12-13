@@ -308,6 +308,11 @@ They do not cover the DCS runtime (spawns, events, F10 menus, slots), real Disco
 | 10.15 | Dashboard JTAC buttons | Same page: Shift, Auto, IR, Smoke, 9-line, set code 1511 | Each acts as the `-jtac` chat command does; card updates; out-of-range rows refuse to lase | |
 | 10.16 | Dashboard JTAC off server | Same page while not connected to DCS | Order refused with "join the server to command a JTAC" | |
 | 10.17 | Fighters hunt high helos | Enemy CAP up; fly a player helo at 300 ft AGL within 45 km of it, then drop to 50 ft | Log `helo hunt: <flight> after <unit>`, the flight turns on you; below 100 ft `... off (it went low)` and it goes back to its CAP. Landed helos are never attacked | |
+| 10.18 | AI leaves player artillery alone | Deploy a HIMARS (or Firtina) near a front where the ground war is fighting; leave it 30+ min, then call a JTAC Fire For Effect | It fires. Log shows `artillery_strike: ... AI fire mission ... passed over N player batteries` and never `ordered ... group DEP... (AI)` | |
+| 10.19 | Player mission holds the battery | Fire a garrison battery from Request Fires, then watch the HQ plan an Artillery op in range within 10 min | Log `artillery: <gid> (...) on a player mission (Request Fires)`; the HQ's mission picks another battery or reports `every battery in range belongs to players...` | |
+| 10.20 | Empty battery says so | Fire All from a JTAC, wait for the rounds, then Fire For Effect | `Artillery Abort: <gid> (<name>) is out of ammunition.` instead of silence | |
+| 10.21 | AI artillery switch | Set `artillery.ai_fire_missions: false`, restart | No HQ Artillery ops, no `ground war: ... artillery fire mission` lines; JTAC and Request Fires still fire | |
+| 10.22 | ATACMS is ATACMS | Unpack a Himars ATACMS set | Looks like a HIMARS (the real pod does too); the F10 map label or Tacview shows type `CHAP_M142_ATACMS_M48` (HE) or `_M39A1` (CM) | |
 
 ---
 

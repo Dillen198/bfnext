@@ -196,7 +196,13 @@ fn launch_inner(
                 let cfg =
                     cfg.ok_or_else(|| CompactString::from("no artillery config"))?;
                 ctx.db
-                    .artillery_strike(lua, side, None, WithPos { cfg, pos: c.pos })
+                    .artillery_strike(
+                        lua,
+                        side,
+                        owner,
+                        owner.is_none(),
+                        WithPos { cfg, pos: c.pos },
+                    )
                     .map_err(err)?;
             }
             Ok((Handle::Fired, "fire mission sent".into()))

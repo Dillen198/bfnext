@@ -43,6 +43,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 pub mod actions;
 pub mod air_stock;
+pub mod arty_claim;
 pub mod balance;
 pub mod battle;
 pub mod capture_report;

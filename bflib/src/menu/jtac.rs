@@ -621,6 +621,7 @@ pub(crate) fn jtac_artillery_mission_in(
 ) -> Result<()> {
     match ctx.jtac.artillery_mission(&ctx.db, lua, &arg.fst, &arg.snd, arg.trd) {
         Ok(()) => {
+            ctx.db.claim_battery_for_player(arg.snd, "JTAC fire mission");
             let jtac = get_jtac(&ctx.jtac, &arg.fst).context("getting jtac")?;
             let (near, name) = change_info(jtac, &ctx.db, &arg.fth);
             let msg = format_compact!(
@@ -649,6 +650,7 @@ pub fn jtac_artillery_fire_all(
     let ctx = &mut *entered;
     match ctx.jtac.artillery_fire_all(&ctx.db, lua, &arg.fst, &arg.snd) {
         Ok(()) => {
+            ctx.db.claim_battery_for_player(arg.snd, "JTAC fire all");
             let jtac = get_jtac(&ctx.jtac, &arg.fst).context("getting jtac")?;
             let (near, name) = change_info(jtac, &ctx.db, &arg.trd);
             let msg = format_compact!(
@@ -699,7 +701,11 @@ fn group_fire(
     let mut entered = crate::Entered::enter(lua)?;
     let ctx = &mut *entered;
     match ctx.jtac.fire_all_artillery_together(&ctx.db, lua, &jtid, n, at) {
-        Ok((count, skipped)) => {
+        Ok((fired, skipped)) => {
+            for gid in &fired {
+                ctx.db.claim_battery_for_player(*gid, "JTAC group fire");
+            }
+            let count = fired.len();
             let jtac = get_jtac(&ctx.jtac, &jtid).context("getting jtac")?;
             let (near, name) = change_info(jtac, &ctx.db, &ucid);
             let rounds = if n == 0 {
@@ -772,6 +778,7 @@ pub fn jtac_artillery_combo_mission(
         num_targets,
     ) {
         Ok(()) => {
+            ctx.db.claim_battery_for_player(arg.snd, "JTAC combo mission");
             let jtac = get_jtac(&ctx.jtac, &arg.fst).context("getting jtac")?;
             let (_near, name) = change_info(jtac, &ctx.db, &arg.fth);
             let msg = format_compact!(
