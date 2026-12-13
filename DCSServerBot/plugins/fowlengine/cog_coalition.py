@@ -198,6 +198,13 @@ class CoalitionMixin:
 
     async def _sync_role_kind(self, kind: dict):
         groups: dict = {}
+        # A server whose roster could not be read -- bfdb timing out while it
+        # restarts, say -- leaves its pilots out of the merge. Revoking on what
+        # is left would strip every role that server backs (12-13: a Levant
+        # timeout right after a bfdb update cost 10 of 13 Commanders), and
+        # which pair it would have joined is not always known by then, so a
+        # failure anywhere makes this whole pass grant-only.
+        failed = False
         for server in self.bot.servers.values():
             try:
                 config = self.get_config(server) or {}
@@ -229,7 +236,12 @@ class CoalitionMixin:
                 for ucid, side in sides.items():
                     g["sides"].setdefault(ucid, set()).add(side)
             except Exception as ex:
-                self.log.error(f"FowlEngine: {kind['label']} role sync for {server.name}: {ex}")
+                failed = True
+                self.log.error(f"FowlEngine: {kind['label']} role sync for {server.name}: "
+                               f"{type(ex).__name__}: {ex}")
+        if failed:
+            for g in groups.values():
+                g["complete"] = False
         for g in groups.values():
             if len(g["servers"]) > 1 and not kind.get("shared"):
                 self._warn_once(
@@ -372,33 +384,30 @@ class CoalitionMixin:
         if cr.get("revoke_when_unregistered", True) and (sides or kind["empty_ok"]) and g["complete"]:
             holders = sum(len(r.members) for r in roles.values())
             cap = max(REVOKE_MIN_PER_TICK, int(holders * REVOKE_MAX_FRACTION))
-            hit_cap = False
-            for side, role in roles.items():
-                for member in list(role.members):
-                    entry = want.get(member.id)
-                    if entry and side in entry[1]:
-                        continue
-                    if revoked >= cap:
-                        hit_cap = True
-                        break
-                    try:
-                        await member.remove_roles(
-                            role, reason=f"Fowl Engine: {kind['revoked']}")
-                        revoked += 1
-                    except discord.Forbidden:
-                        self.log.error(f"FowlEngine: cannot remove {role.name} from {member}")
-                        break
-                    except Exception as ex:
-                        self.log.debug(f"FowlEngine: role revoke for {member} failed: {ex}")
-                if hit_cap:
-                    break
-            if hit_cap:
+            # Count first, revoke after: past the cap NOTHING is revoked. It
+            # used to revoke up to the cap and then stop, so a bad roster still
+            # cost `cap` people their role.
+            doomed = [(member, role) for side, role in roles.items()
+                      for member in list(role.members)
+                      if not ((entry := want.get(member.id)) and side in entry[1])]
+            if len(doomed) > cap:
                 self.log.error(
-                    f"FowlEngine: {label} role sync for {name} wanted to revoke more "
-                    f"than {cap} of {holders} role holders in one pass and stopped. That is "
-                    f"almost always bfdb answering with a stale or partial roster, not that "
-                    f"many people genuinely losing the role -- check {kind['endpoint']} "
-                    f"before assuming the roles are wrong.")
+                    f"FowlEngine: {label} role sync for {name} would revoke {len(doomed)} of "
+                    f"{holders} role holders in one pass (the limit is {cap}); revoked none. "
+                    f"That is almost always bfdb answering with a stale or partial roster, "
+                    f"not that many people genuinely losing the role -- check "
+                    f"{kind['endpoint']} before assuming the roles are wrong.")
+                doomed = []
+            for member, role in doomed:
+                try:
+                    await member.remove_roles(
+                        role, reason=f"Fowl Engine: {kind['revoked']}")
+                    revoked += 1
+                except discord.Forbidden:
+                    self.log.error(f"FowlEngine: cannot remove {role.name} from {member}")
+                    break
+                except Exception as ex:
+                    self.log.debug(f"FowlEngine: role revoke for {member} failed: {ex}")
         elif cr.get("revoke_when_unregistered", True):
             self.log.warning(
                 f"FowlEngine: no complete {kind['endpoint']} roster for {name}; skipping "

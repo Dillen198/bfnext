@@ -1495,6 +1495,81 @@ def test_incomplete_roster_never_revokes():
     assert blue in holder.roles
 
 
+def test_over_the_cap_revokes_nobody():
+    # 13 Commanders, a roster backing 2: 11 to revoke, past the cap of 10
+    # (REVOKE_MIN_PER_TICK). The 12-13 pass revoked 10 of them and then
+    # stopped; it must revoke none.
+    apply = _apply_roles_fn()
+    cmd = _Role(5)
+    holders = [_Member(100 + i, cmd) for i in range(13)]
+    members = {f"u{100 + i}": holders[i] for i in range(2)}
+
+    class _Bot:
+        async def get_member_by_ucid(self, ucid):
+            return members.get(ucid)
+    cog = types.SimpleNamespace(bot=_Bot(), log=log)
+    kind = {"label": "commander", "keys": (("Commander", "commander"),), "fetch": None,
+            "endpoint": "/api/admin/commanders", "granted": "commander",
+            "revoked": "no longer a commander", "empty_ok": True}
+    g = {"roles": {"Commander": cmd}, "cr": {}, "servers": ["vs1", "redstorm"],
+         "complete": True, "sides": {u: {"Commander"} for u in members}}
+    asyncio.run(apply(cog, g, kind))
+    assert all(cmd in m.roles for m in holders)
+    # within the cap it still revokes
+    g["sides"] = {f"u{100 + i}": {"Commander"} for i in range(12)}
+    members.update({f"u{100 + i}": holders[i] for i in range(12)})
+    asyncio.run(apply(cog, g, kind))
+    assert cmd not in holders[12].roles and all(cmd in m.roles for m in holders[:12])
+
+
+def _sync_role_kind_fn():
+    import ast
+    src = (PLUGIN / "cog_coalition.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.walk(ast.parse(src))
+              if isinstance(n, ast.AsyncFunctionDef) and n.name == "_sync_role_kind")
+    ns = {}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), "cog_coalition.py", "exec"), ns)
+    return ns["_sync_role_kind"]
+
+
+def test_an_unreadable_roster_makes_the_pass_grant_only():
+    # Levant's roster timed out, RedStorm's answered: the shared Commander
+    # role must not be reconciled against RedStorm's alone.
+    sync = _sync_role_kind_fn()
+    cmd = _Role(5)
+    applied = []
+
+    async def fetch(cog, server, config):
+        if server.name == "vs1":
+            raise TimeoutError()
+        return {"u1": "Commander"}
+
+    async def apply(g, kind):
+        applied.append(dict(g))
+    servers = {n: types.SimpleNamespace(name=n) for n in ("vs1", "redstorm")}
+    cog = types.SimpleNamespace(
+        bot=types.SimpleNamespace(servers=servers), log=log,
+        get_config=lambda s: {"coalition_roles": {"commander": "Commander"}},
+        _coalition_roles_cfg=lambda c: c["coalition_roles"],
+        _is_range=lambda s: False,
+        _coalition_role_pair=lambda s, cr, keys: {"Commander": cmd},
+        _warn_once=lambda *a: None,
+        _apply_coalition_roles=apply)
+    kind = {"label": "commander", "keys": (("Commander", "commander"),), "fetch": fetch,
+            "shared": True}
+    asyncio.run(sync(cog, kind))
+    assert len(applied) == 1 and applied[0]["complete"] is False
+    assert applied[0]["sides"] == {"u1": {"Commander"}}  # still granted from what was read
+
+    # every roster read: complete
+    async def fine(cog, server, config):
+        return {"u1": "Commander"}
+    kind["fetch"] = fine
+    applied.clear()
+    asyncio.run(sync(cog, kind))
+    assert applied[0]["complete"] is True
+
+
 # ---- persistent Discord embeds are edited in place, never re-posted per tick -------
 
 def _upsert_embed_fn():
