@@ -83,6 +83,8 @@
   "_threat_note": "threatRangeNm is the CEILING of the automatic threat radius: unprompted calls about hostile air scale with what the contact can shoot and how fast it closes (about 25-30 nm for a fighter with radar missiles, 15 nm for the rest) and never reach past this. A player can set their own radius instead (-gci radius 20, F10 GCI/EWR > Threat Radius). threatRepeatSecs: a THREAT about the same group again only after this long. groupCooldownSecs: likewise for updates (aspect, altitude, fill-in) about one group.",
   "threatRangeNm": 40,
   "threatRepeatSecs": 90,
+  "_srs_note": "callsRequireSrs: speak first only to pilots whose SRS client is tuned to one of this side's GCI frequencies (answers to requests are not affected). Everyone is called when the SRS client list isn't available.",
+  "callsRequireSrs": true,
   "groupCooldownSecs": 60,
   "perPlayerCooldownSecs": 25,
   "pictureIntervalSecs": 300,

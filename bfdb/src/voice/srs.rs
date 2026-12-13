@@ -22,7 +22,7 @@ use anyhow::{Context, Result};
 use libloading::{Library, Symbol};
 use serde_json::json;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     io::{Read, Write},
     net::{TcpStream, UdpSocket},
     path::Path,
@@ -76,6 +76,19 @@ pub(crate) type LiveTap = Arc<dyn Fn(LiveVoice) + Send + Sync>;
 struct ClientInfo {
     name: String,
     unit_id: Option<u64>,
+    /// The radios it is tuned to, (Hz, modulation), when the server has told
+    /// us. `None` until a message carried its `RadioInfo.radios`.
+    radios: Option<Vec<(f64, u8)>>,
+}
+
+/// Who is listening on a set of frequencies, from the SRS client list.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Tuned {
+    /// DCS unit ids of the jets whose SRS client has one of them tuned.
+    pub units: HashSet<u64>,
+    /// Names of tuned clients that report no unit (an external SRS client
+    /// with no jet, a player not yet in a cockpit).
+    pub names: Vec<String>,
 }
 
 const GUID_LEN: usize = 22;
@@ -102,6 +115,7 @@ const MSG_UPDATE: i64 = 0;
 const MSG_PING: i64 = 1;
 const MSG_SYNC: i64 = 2;
 const MSG_RADIO_UPDATE: i64 = 3;
+const MSG_CLIENT_DISCONNECT: i64 = 5;
 const MSG_VERSION_MISMATCH: i64 = 6;
 const MSG_EAM_PASSWORD: i64 = 7;
 const _: () = {
@@ -443,6 +457,17 @@ impl SrsClient {
             *cur = radios;
             self.0.radios_dirty.store(true, Ordering::Relaxed);
         }
+    }
+
+    /// The SRS clients tuned to any of `radios`, from the client list the
+    /// server streams us. `None` when we can't tell: not connected, or the
+    /// server has not shared any client's radios -- callers then treat
+    /// everyone as listening.
+    pub(crate) fn tuned(&self, radios: &[Radio]) -> Option<Tuned> {
+        if !self.is_connected() {
+            return None;
+        }
+        tuned_in(&self.0.clients.lock().unwrap(), radios)
     }
 
     /// Is someone else transmitting on `freq_hz` right now?
@@ -890,19 +915,58 @@ fn emit_rx(
 /// reliable than matching the SRS display name against the DCS pilot name.
 /// Players in an external (non-DCS) SRS client have no unit, hence the option.
 fn learn_clients(c: &Inner, v: &serde_json::Value) {
-    let mut map = c.clients.lock().unwrap();
+    learn_clients_into(&mut c.clients.lock().unwrap(), v);
+}
+
+/// [`learn_clients`] on the map itself. A SYNC carries the whole client list
+/// and replaces what we knew; an update about one client keeps what it does
+/// not repeat (an UPDATE with no `RadioInfo` leaves its radios alone); a
+/// disconnect forgets the client.
+fn learn_clients_into(map: &mut HashMap<String, ClientInfo>, v: &serde_json::Value) {
+    let msg = v.get("MsgType").and_then(|t| t.as_i64());
+    if msg == Some(MSG_CLIENT_DISCONNECT) {
+        if let Some(g) =
+            v.get("Client").and_then(|cl| cl.get("ClientGuid")).and_then(|x| x.as_str())
+        {
+            map.remove(g);
+        }
+        return;
+    }
+    let full_list =
+        msg == Some(MSG_SYNC) && v.get("Clients").is_some_and(|c| c.is_array());
+    let mut fresh: HashMap<String, ClientInfo> = HashMap::new();
     let mut ins = |cl: &serde_json::Value| {
-        if let (Some(g), Some(nm)) = (
+        let (Some(g), Some(nm)) = (
             cl.get("ClientGuid").and_then(|x| x.as_str()),
             cl.get("Name").and_then(|x| x.as_str()),
-        ) {
-            let unit_id = cl
-                .get("RadioInfo")
-                .and_then(|r| r.get("unitId"))
-                .and_then(|u| u.as_u64())
-                .filter(|u| *u > 0 && *u != UNIT_ID as u64);
-            map.insert(g.to_string(), ClientInfo { name: nm.to_string(), unit_id });
-        }
+        ) else {
+            return;
+        };
+        let ri = cl.get("RadioInfo").filter(|r| r.is_object());
+        let unit_id = ri
+            .and_then(|r| r.get("unitId"))
+            .and_then(|u| u.as_u64())
+            .filter(|u| *u > 0 && *u != UNIT_ID as u64);
+        let radios =
+            ri.and_then(|r| r.get("radios")).and_then(|r| r.as_array()).map(|rs| {
+                rs.iter()
+                    .filter_map(|r| {
+                        let hz = r.get("freq")?.as_f64()?;
+                        let m = r.get("modulation")?.as_u64()?;
+                        (hz > 1.0 && m <= u8::MAX as u64).then_some((hz, m as u8))
+                    })
+                    .collect::<Vec<_>>()
+            });
+        let prev = map.get(g);
+        let info = ClientInfo {
+            name: nm.to_string(),
+            unit_id: match ri {
+                Some(_) => unit_id,
+                None => prev.and_then(|p| p.unit_id),
+            },
+            radios: radios.or_else(|| prev.and_then(|p| p.radios.clone())),
+        };
+        fresh.insert(g.to_string(), info);
     };
     if let Some(cl) = v.get("Client") {
         ins(cl);
@@ -912,6 +976,37 @@ fn learn_clients(c: &Inner, v: &serde_json::Value) {
             ins(cl);
         }
     }
+    if full_list {
+        map.clear();
+    }
+    map.extend(fresh);
+}
+
+/// Who in `clients` has one of `radios` tuned. `None` when no client's
+/// radios are known: the server is not sharing them, so nobody can be ruled
+/// out.
+fn tuned_in(clients: &HashMap<String, ClientInfo>, radios: &[Radio]) -> Option<Tuned> {
+    if !clients.values().any(|c| c.radios.is_some()) {
+        return None;
+    }
+    let mut t = Tuned::default();
+    // Our own clients (this GCI, the ATC positions) are tuned to our
+    // frequencies by definition; they are not listeners.
+    for (_, c) in clients.iter().filter(|(g, _)| !is_own_guid(g.as_bytes())) {
+        let on = c.radios.as_ref().is_some_and(|rs| {
+            rs.iter().any(|(hz, m)| radios.iter().any(|r| r.matches(*hz, *m)))
+        });
+        if !on {
+            continue;
+        }
+        match c.unit_id {
+            Some(u) => {
+                t.units.insert(u);
+            }
+            None => t.names.push(c.name.clone()),
+        }
+    }
+    Some(t)
 }
 
 /// Connect + handshake + serve until the connection drops, then return so the
@@ -1172,4 +1267,74 @@ fn new_guid() -> [u8; GUID_LEN] {
         *b = ALPHA[(r % ALPHA.len() as u64) as usize];
     }
     g
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{learn_clients_into, tuned_in, ClientInfo, Radio};
+    use serde_json::json;
+    use std::collections::HashMap;
+
+    fn client(guid: &str, name: &str, unit: u64, freqs: &[f64]) -> serde_json::Value {
+        let radios: Vec<_> =
+            freqs.iter().map(|f| json!({ "freq": f * 1e6, "modulation": 0 })).collect();
+        json!({
+            "ClientGuid": guid, "Name": name,
+            "RadioInfo": { "unitId": unit, "radios": radios },
+        })
+    }
+
+    #[test]
+    fn who_is_on_the_gci_frequency() {
+        let gci = [Radio::new(251.0, 0, "Magic")];
+        let mut map: HashMap<String, ClientInfo> = HashMap::new();
+        // no client list yet: nobody can be ruled out
+        assert!(tuned_in(&map, &gci).is_none());
+        learn_clients_into(
+            &mut map,
+            &json!({ "MsgType": 2, "Clients": [
+                client("a", "Alpha", 1001, &[251.0, 124.0]),
+                client("b", "Bravo", 1002, &[305.0]),
+                client("c", "Charlie", 0, &[251.0]),
+            ]}),
+        );
+        let t = tuned_in(&map, &gci).unwrap();
+        assert!(t.units.contains(&1001));
+        assert!(!t.units.contains(&1002));
+        assert_eq!(t.names, vec!["Charlie".to_string()]);
+        // Bravo retunes to the GCI frequency
+        learn_clients_into(
+            &mut map,
+            &json!({ "MsgType": 0, "Client": client("b", "Bravo", 1002, &[251.0]) }),
+        );
+        assert!(tuned_in(&map, &gci).unwrap().units.contains(&1002));
+        // an update with no radio info keeps what we knew
+        learn_clients_into(
+            &mut map,
+            &json!({ "MsgType": 0, "Client": { "ClientGuid": "b", "Name": "Bravo" } }),
+        );
+        assert!(tuned_in(&map, &gci).unwrap().units.contains(&1002));
+        // FM on the same number is another channel
+        learn_clients_into(
+            &mut map,
+            &json!({ "MsgType": 0, "Client": {
+                "ClientGuid": "b", "Name": "Bravo",
+                "RadioInfo": { "unitId": 1002, "radios": [{ "freq": 251e6, "modulation": 1 }] },
+            }}),
+        );
+        assert!(!tuned_in(&map, &gci).unwrap().units.contains(&1002));
+        // Alpha leaves
+        learn_clients_into(
+            &mut map,
+            &json!({ "MsgType": 5, "Client": { "ClientGuid": "a", "Name": "Alpha" } }),
+        );
+        assert!(!tuned_in(&map, &gci).unwrap().units.contains(&1001));
+        // a fresh sync is the whole list
+        learn_clients_into(
+            &mut map,
+            &json!({ "MsgType": 2, "Clients": [client("d", "Delta", 1004, &[251.0])] }),
+        );
+        assert_eq!(map.len(), 1);
+        assert!(tuned_in(&map, &gci).unwrap().units.contains(&1004));
+    }
 }

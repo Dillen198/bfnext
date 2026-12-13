@@ -267,6 +267,13 @@ pub(crate) struct GciConfig {
     /// it stays a threat.
     #[serde(default = "d_threat_repeat")]
     pub threat_repeat_secs: u64,
+    /// Speak first only to pilots whose SRS client is tuned to one of the
+    /// side's GCI frequencies (SkyEye's `threat-monitoring-requires-srs`).
+    /// Answers to a request are not affected. When the SRS client list is
+    /// not available (GCI not connected, or the server shares no radios)
+    /// everyone is called, as with this off.
+    #[serde(default = "d_true")]
+    pub calls_require_srs: bool,
     /// Seconds before another update (aspect, altitude, fill-in) about the
     /// same group.
     #[serde(default = "d_group_cooldown")]
@@ -465,8 +472,14 @@ pub(crate) async fn run(
         ));
     }
 
+    let voice = build_voice(&cfg, rx_for_srs);
+    // Who is on the GCI frequency, from each side's SRS client list.
+    let ears: Vec<(Side, Option<srs::SrsClient>, Vec<Radio>)> = vec![
+        (Side::Blue, voice.blue.clone(), voice.blue_radios.clone()),
+        (Side::Red, voice.red.clone(), voice.red_radios.clone()),
+    ];
     tokio::spawn(transmit_worker(
-        build_voice(&cfg, rx_for_srs),
+        voice,
         discord,
         cfg.inter_call_gap_secs,
         transcript_tx,
@@ -521,7 +534,6 @@ pub(crate) async fn run(
             let seen: Vec<&str> =
                 picture.flights.iter().map(|f| f.ucid.as_str()).collect();
             total_flights += picture.flights.len();
-            let mut nonurgent_this_side = 0u8;
             for flight in &picture.flights {
                 if !flight.contacts.is_empty() || !flight.sam_threats.is_empty() {
                     flights_in_combat += 1;
@@ -580,28 +592,40 @@ pub(crate) async fn run(
                         }
                     }
                 }
-                if let Some((urgent, text)) =
-                    decide(&mut ledger, &cfg, side, flight, be, &named, tick)
-                {
-                    // Multi-flight deconfliction: at most 2 non-urgent GCI
-                    // transmissions queued per side per tick.
-                    if !urgent {
-                        nonurgent_this_side += 1;
-                        if nonurgent_this_side > 2 {
-                            continue;
-                        }
-                    }
-                    let _ = tx.try_send(QueuedCall {
-                        queued: Instant::now(),
-                        side,
-                        urgent,
-                        text,
-                    });
-                }
+            }
+
+            // Who can hear us: unprompted calls only go to pilots tuned to
+            // the GCI frequency, when SRS can tell us who they are.
+            let tuned = if cfg.calls_require_srs {
+                ears.iter()
+                    .find(|(s, _, _)| *s == side)
+                    .and_then(|(_, c, radios)| c.as_ref()?.tuned(radios))
+            } else {
+                None
+            };
+            let listening = |f: &GciFlight| on_frequency(tuned.as_ref(), f);
+
+            let ss = side_state.entry(side_str).or_default();
+            for (urgent, text) in side_calls(
+                &mut ledger,
+                &mut ss.threats,
+                &cfg,
+                side,
+                &picture.flights,
+                be,
+                &named,
+                tick,
+                &listening,
+            ) {
+                let _ = tx.try_send(QueuedCall {
+                    queued: Instant::now(),
+                    side,
+                    urgent,
+                    text,
+                });
             }
 
             // Coalition-wide calls: tumbleweed, chute, support location.
-            let ss = side_state.entry(side_str).or_default();
             for (urgent, text) in coalition_calls(ss, &cfg, side, &picture, tick) {
                 let _ = tx.try_send(QueuedCall {
                     queued: Instant::now(),
@@ -749,6 +773,51 @@ struct SideState {
     /// engine keeps a posted task in the picture for a couple of minutes.
     tasks_called: HashSet<i64>,
     initialized: bool,
+    /// Hostile groups the side's THREAT calls are about.
+    threats: ThreatBook,
+}
+
+/// One hostile group the side has made THREAT calls about, followed across
+/// polls by position like a flight's own groups ([`associate`]). The repeat
+/// timer is the group's, not each flight's: everyone it threatens is on the
+/// same frequency and hears the same call.
+struct ThreatGroup {
+    lat: f64,
+    lon: f64,
+    /// Last poll a THREAT call about it went out.
+    last_call_tick: Option<u64>,
+    /// Flights (ucid) that have been named in a THREAT call about it.
+    told: HashSet<String>,
+    missing_ticks: u64,
+}
+
+#[derive(Default)]
+struct ThreatBook {
+    groups: HashMap<u32, ThreatGroup>,
+    next: u32,
+}
+
+/// A group this poll's threat filter found threatening one flight, before
+/// the side's calls are collated: one per (flight, group).
+struct ThreatCand {
+    /// The flight's own id for the group (`PlayerGci::groups`).
+    gid: u32,
+    contact: GciContact,
+    lat: f64,
+    lon: f64,
+    /// When the flight first held the group, for ID ripening.
+    first_tick: u64,
+}
+
+/// What [`decide`] would say to one flight this poll.
+struct FlightCall {
+    /// `None` for the calls that outrank everything (buddy spike, the
+    /// jamming notice); those are already committed to the ledger.
+    prio: Option<Prio>,
+    urgent: bool,
+    text: String,
+    /// The tracked group it is about, marked as called once it goes out.
+    group: Option<u32>,
 }
 
 /// Phase 4: an active GCI-controlled intercept for one flight.
@@ -784,6 +853,8 @@ struct PlayerGci {
     jammed: bool,
     /// Buddy spike last called: (friendly key, was a shot, poll tick).
     buddy: Option<(String, bool, u64)>,
+    /// The pilot was on the GCI frequency last poll (for the log).
+    listening: bool,
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Debug)]
@@ -1064,6 +1135,11 @@ fn name_side_groups(picture: &GciControlPicture) -> Vec<NamedGroup> {
         .collect()
 }
 
+/// Update one flight's ledger for this poll and work out the call it should
+/// get, without committing it: [`side_calls`] decides what goes out once the
+/// side's THREAT calls are collated. Groups that threaten the flight are
+/// pushed to `threats` instead of being called here.
+#[allow(clippy::too_many_arguments)]
 fn decide(
     ledger: &mut HashMap<String, PlayerGci>,
     cfg: &GciConfig,
@@ -1072,11 +1148,14 @@ fn decide(
     bullseye: Option<(f64, f64)>,
     named: &[NamedGroup],
     tick: u64,
-) -> Option<(bool, String)> {
+    listening: bool,
+    threats: &mut Vec<ThreatCand>,
+) -> Option<FlightCall> {
     // This flight runs its own comms — the controller answers when called but
-    // never opens. Still tick the ledger below so that turning callouts back on
+    // never opens — or its pilot is not on the GCI frequency to hear us. Still
+    // tick the ledger below so that turning callouts back on (or tuning in)
     // does not dump a backlog of stale contacts; just say nothing.
-    let quiet = !flight.auto;
+    let quiet = !flight.auto || !listening;
     let controller = cfg.controller(side);
     let who = address(flight);
     let rc = RCtx {
@@ -1102,6 +1181,7 @@ fn decide(
         intercept: None,
         jammed: false,
         buddy: None,
+        listening: true,
     });
     pg.side = side;
     pg.last_seen_tick = tick;
@@ -1154,18 +1234,22 @@ fn decide(
             missing_ticks: 0,
             first_tick,
         });
+        if now_threat && !quiet {
+            // THREAT calls are the side's, one per hostile group to every
+            // flight it threatens: see `collate_threats`.
+            threats.push(ThreatCand {
+                gid: id,
+                contact: c.clone(),
+                lat,
+                lon,
+                first_tick,
+            });
+        }
         if callable == Callable::No {
             // Out of this flight's radius, or not pointed at it and out of
             // its own reach: tracked, but the controller says nothing.
-        } else if now_threat && since(t.last_threat_tick) >= cfg.threat_repeat_secs {
-            // THREAT: on becoming one, then again every `threatRepeatSecs`
-            // while it stays one -- never once a poll.
-            consider_group(
-                &mut best,
-                Prio::Threat,
-                threat_call(controller, who, c, &rc, mat),
-                id,
-            );
+        } else if now_threat && !t.called {
+            // Its first word to this flight is the THREAT call.
         } else if !t.called {
             // A group that just came inside the radius (or turned hot) is
             // new to this flight, however long the radar has held it.
@@ -1427,15 +1511,19 @@ fn decide(
     pg.jammed = flight.comms_jammed;
     if flight.comms_jammed && !was_jammed && !quiet {
         pg.last_tx = Some(Instant::now());
-        return Some((
-            true,
-            format!(
+        return Some(FlightCall {
+            prio: None,
+            urgent: true,
+            text: format!(
                 "{}, {}, you are being jammed, comms degraded",
                 spoken_callsign(who),
                 controller
             ),
-        ));
+            group: None,
+        });
     }
+    // Off the frequency nobody hears it, so it waits like everything else.
+    let buddy = buddy.filter(|_| listening);
     if let Some((key, shot, mut text)) = buddy {
         pg.buddy = Some((key, shot, tick));
         if flight.comms_jammed {
@@ -1446,7 +1534,7 @@ fn decide(
             text = break_up(&text, roll);
         }
         pg.last_tx = Some(Instant::now());
-        return Some((true, text));
+        return Some(FlightCall { prio: None, urgent: true, text, group: None });
     }
     // A flight that runs its own comms has heard of nothing, but must not
     // get a backlog of calls when it turns callouts back on: count every
@@ -1481,15 +1569,410 @@ fn decide(
     if !cooldown_ok {
         return None;
     }
+    Some(FlightCall { prio: Some(prio), urgent, text, group })
+}
+
+/// A call from [`decide`] is going out: note it in the flight's ledger.
+fn commit_call(pg: &mut PlayerGci, call: &FlightCall, tick: u64) {
     pg.last_tx = Some(Instant::now());
-    if let Some(t) = group.and_then(|id| pg.groups.get_mut(&id)) {
+    if let Some(t) = call.group.and_then(|id| pg.groups.get_mut(&id)) {
         t.called = true;
         t.last_call_tick = Some(tick);
-        if prio == Prio::Threat {
-            t.last_threat_tick = Some(tick);
+    }
+}
+
+/// Is this flight's pilot on the GCI frequency? Their SRS client reports the
+/// jet's unit id; one with no unit (an external SRS client) is matched by
+/// name. `None` -- we can't tell -- and a flight the engine gave no unit id
+/// both count as listening.
+fn on_frequency(tuned: Option<&srs::Tuned>, f: &GciFlight) -> bool {
+    let Some(t) = tuned else { return true };
+    match f.unit_id {
+        None => true,
+        Some(u) => t.units.contains(&u) || t.names.iter().any(|n| name_matches(n, f)),
+    }
+}
+
+/// Every unprompted call for one side this poll, in the order to queue them:
+/// buddy spikes and jamming notices, then the collated THREAT calls, then
+/// each flight's own call (at most two non-urgent ones a poll).
+#[allow(clippy::too_many_arguments)]
+fn side_calls(
+    ledger: &mut HashMap<String, PlayerGci>,
+    book: &mut ThreatBook,
+    cfg: &GciConfig,
+    side: Side,
+    flights: &[GciFlight],
+    bullseye: Option<(f64, f64)>,
+    named: &[NamedGroup],
+    tick: u64,
+    listening: &dyn Fn(&GciFlight) -> bool,
+) -> Vec<(bool, String)> {
+    let mut pending: Vec<Option<FlightCall>> = Vec::with_capacity(flights.len());
+    let mut cands: Vec<(usize, ThreatCand)> = vec![];
+    for (fi, f) in flights.iter().enumerate() {
+        let on = listening(f);
+        let mut mine = vec![];
+        let call = decide(ledger, cfg, side, f, bullseye, named, tick, on, &mut mine);
+        cands.extend(mine.into_iter().map(|c| (fi, c)));
+        pending.push(call);
+        if let Some(pg) = ledger.get_mut(&f.ucid) {
+            if pg.listening != on {
+                if on {
+                    log::info!("gci: {} is on the GCI frequency", f.player_name);
+                } else {
+                    log::info!(
+                        "gci: {} is not on the GCI frequency, holding unprompted calls",
+                        f.player_name
+                    );
+                }
+            }
+            pg.listening = on;
         }
     }
-    Some((urgent, text))
+
+    let mut out: Vec<(bool, String)> = vec![];
+    // Already committed and outranking everything.
+    for call in pending.iter().flatten().filter(|c| c.prio.is_none()) {
+        out.push((call.urgent, call.text.clone()));
+    }
+    // A flight with a call of its own that outranks a THREAT (SAM launch,
+    // buddy spike, jamming) hears that this poll and the THREAT next.
+    let busy: Vec<bool> = pending
+        .iter()
+        .map(|c| c.as_ref().is_some_and(|c| c.prio.is_none_or(|p| p < Prio::Threat)))
+        .collect();
+    let mut heard_threat = vec![false; flights.len()];
+    for (text, called) in collate_threats(
+        ledger, book, cfg, side, flights, bullseye, named, tick, &cands, &busy,
+    ) {
+        for fi in called {
+            heard_threat[fi] = true;
+        }
+        out.push((true, text));
+    }
+    let mut nonurgent = 0u8;
+    for (fi, call) in pending.into_iter().enumerate() {
+        let Some(call) = call else { continue };
+        let Some(prio) = call.prio else { continue };
+        // The THREAT was this flight's call this poll.
+        if heard_threat[fi] && prio > Prio::Threat {
+            continue;
+        }
+        // Multi-flight deconfliction: at most 2 non-urgent GCI transmissions
+        // queued per side per poll.
+        if !call.urgent {
+            nonurgent += 1;
+            if nonurgent > 2 {
+                continue;
+            }
+        }
+        if let Some(pg) = ledger.get_mut(&flights[fi].ucid) {
+            commit_call(pg, &call, tick);
+        }
+        out.push((call.urgent, call.text));
+    }
+    out
+}
+
+/// Two flights' sightings within this many metres are the same hostile group.
+const SAME_GROUP_M: f64 = 5_000.0;
+
+/// The side's THREAT calls this poll: one per hostile group, naming every
+/// flight it threatens. Each flight's own threat filter decided whether the
+/// group threatens it (`cands`, from [`decide`]); here the sightings of one
+/// group are gathered, and the group's own repeat timer decides who is
+/// called. A flight the group threatens that has not been named in a call
+/// about it yet is called at once, timer or not. Returns each call with the
+/// flights (indices into `flights`) it named.
+#[allow(clippy::too_many_arguments)]
+fn collate_threats(
+    ledger: &mut HashMap<String, PlayerGci>,
+    book: &mut ThreatBook,
+    cfg: &GciConfig,
+    side: Side,
+    flights: &[GciFlight],
+    bullseye: Option<(f64, f64)>,
+    named: &[NamedGroup],
+    tick: u64,
+    cands: &[(usize, ThreatCand)],
+    busy: &[bool],
+) -> Vec<(String, Vec<usize>)> {
+    let poll = cfg.poll_secs.max(1);
+    // Gather sightings of one group: nearest cluster within reach that does
+    // not already hold this flight.
+    let mut clusters: Vec<Vec<usize>> = vec![];
+    for (ci, (fi, c)) in cands.iter().enumerate() {
+        let best = clusters
+            .iter()
+            .enumerate()
+            .filter(|(_, cl)| !cl.iter().any(|&k| cands[k].0 == *fi))
+            .map(|(i, cl)| {
+                let (la, lo) =
+                    centroid(cl.iter().map(|&k| (cands[k].1.lat, cands[k].1.lon)));
+                (i, bearing_range(la, lo, c.lat, c.lon).1)
+            })
+            .filter(|(_, d)| *d <= SAME_GROUP_M)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i);
+        match best {
+            Some(i) => clusters[i].push(ci),
+            None => clusters.push(vec![ci]),
+        }
+    }
+
+    for g in book.groups.values_mut() {
+        g.missing_ticks = g.missing_ticks.saturating_add(1);
+    }
+    let since = |t: Option<u64>| t.map_or(u64::MAX, |t| tick.wrapping_sub(t) * poll);
+    let mut taken: HashSet<u32> = HashSet::new();
+    let mut out = vec![];
+    for cl in &clusters {
+        let (glat, glon) = centroid(cl.iter().map(|&k| (cands[k].1.lat, cands[k].1.lon)));
+        let id = book
+            .groups
+            .iter()
+            .filter(|(id, _)| !taken.contains(id))
+            .map(|(id, g)| {
+                let gate =
+                    GROUP_GATE_M + (g.missing_ticks * poll) as f64 * GROUP_GATE_M_PER_SEC;
+                (*id, bearing_range(g.lat, g.lon, glat, glon).1, gate)
+            })
+            .filter(|(_, d, gate)| d <= gate)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(id, _, _)| id)
+            .unwrap_or_else(|| {
+                book.next = book.next.wrapping_add(1);
+                book.next
+            });
+        taken.insert(id);
+        let g = book.groups.entry(id).or_insert_with(|| ThreatGroup {
+            lat: glat,
+            lon: glon,
+            last_call_tick: None,
+            told: HashSet::new(),
+            missing_ticks: 0,
+        });
+        g.lat = glat;
+        g.lon = glon;
+        g.missing_ticks = 0;
+
+        // Flights already named in a call about it know it, whichever of
+        // their own groups it is now.
+        for &k in cl {
+            let (fi, c) = &cands[k];
+            if g.told.contains(&flights[*fi].ucid) {
+                if let Some(t) = ledger
+                    .get_mut(&flights[*fi].ucid)
+                    .and_then(|pg| pg.groups.get_mut(&c.gid))
+                {
+                    t.called = true;
+                }
+            }
+        }
+        let due = since(g.last_call_tick) >= cfg.threat_repeat_secs;
+        let mut called: Vec<usize> = cl
+            .iter()
+            .copied()
+            .filter(|&k| {
+                let fi = cands[k].0;
+                !busy[fi] && (due || !g.told.contains(&flights[fi].ucid))
+            })
+            .collect();
+        // Through enemy jamming most calls don't reach a flight.
+        let mut rolls = vec![];
+        called.retain(|&k| {
+            let f = &flights[cands[k].0];
+            if !f.comms_jammed {
+                return true;
+            }
+            let roll = jam_roll(&f.ucid, tick);
+            rolls.push(roll);
+            roll % 10 >= 7
+        });
+        if called.is_empty() {
+            continue;
+        }
+        let poll_mat = |first: u64| Maturity::from_secs(tick.wrapping_sub(first) * poll);
+        let mat =
+            poll_mat(called.iter().map(|&k| cands[k].1.first_tick).min().unwrap_or(tick));
+        let sightings: Vec<(&GciFlight, &GciContact)> =
+            called.iter().map(|&k| (&flights[cands[k].0], &cands[k].1.contact)).collect();
+        let mut text = collated_threat_call(
+            cfg,
+            side,
+            &sightings,
+            (glat, glon),
+            bullseye,
+            named,
+            mat,
+        );
+        if called.iter().all(|&k| flights[cands[k].0].comms_jammed) {
+            text = break_up(&text, rolls.first().copied().unwrap_or(0));
+        }
+        g.last_call_tick = Some(tick);
+        for &k in &called {
+            let (fi, c) = &cands[k];
+            g.told.insert(flights[*fi].ucid.clone());
+            if let Some(pg) = ledger.get_mut(&flights[*fi].ucid) {
+                pg.last_tx = Some(Instant::now());
+                if let Some(t) = pg.groups.get_mut(&c.gid) {
+                    t.called = true;
+                    t.last_call_tick = Some(tick);
+                    t.last_threat_tick = Some(tick);
+                }
+            }
+        }
+        out.push((text, called.iter().map(|&k| cands[k].0).collect()));
+    }
+    // Keep a group's timer through a short absence (it turned cold and back,
+    // or the radar lost it for a poll or two).
+    let keep = cfg.threat_repeat_secs.max(4 * poll);
+    book.groups.retain(|_, g| g.missing_ticks * poll <= keep);
+    out
+}
+
+/// Mean of a set of positions (fine at tactical ranges).
+fn centroid(pts: impl Iterator<Item = (f64, f64)>) -> (f64, f64) {
+    let (mut la, mut lo, mut n) = (0.0, 0.0, 0.0);
+    for (a, b) in pts {
+        la += a;
+        lo += b;
+        n += 1.0;
+    }
+    if n == 0.0 {
+        (0.0, 0.0)
+    } else {
+        (la / n, lo / n)
+    }
+}
+
+/// Smallest difference between two bearings, degrees.
+fn bearing_diff(a: f64, b: f64) -> f64 {
+    let d = (a - b).rem_euclid(360.0);
+    d.min(360.0 - d)
+}
+
+/// How the controller names everyone a call is for: pilots of one ATO
+/// sortie together as "Viper flight", everyone else by their own callsign,
+/// in picture order.
+fn listener_names(flights: &[&GciFlight]) -> String {
+    // ("Viper 1" sortie, "Viper" word) of a pilot's ATO callsign "Viper 1-2".
+    let sortie = |f: &GciFlight| -> Option<(String, String)> {
+        let cs = f.ato_callsign.as_deref().map(str::trim).filter(|s| !s.is_empty())?;
+        let key = cs.split('-').next().unwrap_or(cs).trim().to_lowercase();
+        let word = cs.split_whitespace().next()?.to_string();
+        Some((key, word))
+    };
+    let mut parts: Vec<String> = vec![];
+    let mut done: HashSet<String> = HashSet::new();
+    for f in flights {
+        match sortie(f) {
+            Some((key, word)) => {
+                if !done.insert(key.clone()) {
+                    continue;
+                }
+                let n = flights
+                    .iter()
+                    .filter(|o| sortie(o).is_some_and(|(k, _)| k == key))
+                    .count();
+                if n >= 2 {
+                    parts.push(format!("{word} flight"));
+                } else {
+                    parts.push(spoken_callsign(address(f)));
+                }
+            }
+            None => parts.push(spoken_callsign(address(f))),
+        }
+    }
+    parts.join(", ")
+}
+
+/// One THREAT call about one hostile group at (`glat`, `glon`) for every
+/// flight in `sightings`, each with the group as that flight sees it.
+///
+/// A single flight hears the call in its own units and reference, as before.
+/// Several hear BRAA from their midpoint when every one of them would hear
+/// the same numbers within 5 degrees and 1 nm (and none asked for bullseye);
+/// otherwise the group's bullseye position and its track.
+fn collated_threat_call(
+    cfg: &GciConfig,
+    side: Side,
+    sightings: &[(&GciFlight, &GciContact)],
+    (glat, glon): (f64, f64),
+    bullseye: Option<(f64, f64)>,
+    named: &[NamedGroup],
+    mat: Maturity,
+) -> String {
+    let controller = cfg.controller(side);
+    let units_of = |f: &GciFlight| f.units.unwrap_or_else(|| cfg.default_units());
+    let ref_of = |f: &GciFlight| f.reference.unwrap_or_else(|| cfg.default_reference());
+    let (lead_f, lead) = sightings
+        .iter()
+        .copied()
+        .min_by_key(|(_, c)| c.rng_m)
+        .expect("a THREAT call has someone to call");
+    if sightings.len() == 1 {
+        let rc = RCtx {
+            units: units_of(lead_f),
+            refm: ref_of(lead_f),
+            flight: lead_f,
+            be: bullseye,
+            bulls_name: cfg.bullseye_name(side),
+            groups: named,
+        };
+        return threat_call(controller, address(lead_f), lead, &rc, mat);
+    }
+    let fs: Vec<&GciFlight> = sightings.iter().map(|(f, _)| *f).collect();
+    let units = if fs.iter().all(|f| units_of(f) == units_of(lead_f)) {
+        units_of(lead_f)
+    } else {
+        cfg.default_units()
+    };
+    let (mlat, mlon) = centroid(fs.iter().map(|f| (f.lat, f.lon)));
+    let (mbrg, mrng) = bearing_range(mlat, mlon, glat, glon);
+    let agree = sightings.iter().all(|(_, c)| {
+        bearing_diff(c.brg as f64, mbrg) <= 5.0 && (c.rng_m as f64 - mrng).abs() <= 1852.0
+    });
+    let wants_bulls = fs.iter().any(|f| ref_of(f) == GciRef::Bullseye);
+    let label = match (name_at(named, glat, glon), lead.group_size) {
+        (Some(n), s) if s >= 2 => format!("{n}, {}", fill_word(s)),
+        (Some(n), _) => n.to_string(),
+        (None, s) => fill_word(s).to_string(),
+    };
+    let (pos, motion) = match bullseye {
+        Some((blat, blon)) if !agree || wants_bulls => {
+            let (b, d) = bearing_range(blat, blon, glat, glon);
+            (
+                format!(
+                    "{} {} {}",
+                    cfg.bullseye_name(side),
+                    digit_string(b.round() as u16 % 360),
+                    range_phrase(d as u32, units)
+                ),
+                format!("track {}", track_word(lead.hdg)),
+            )
+        }
+        _ => (
+            format!(
+                "{} for {}",
+                digit_string(mbrg.round() as u16 % 360),
+                range_phrase(mrng as u32, units)
+            ),
+            aspect_word(lead.aspect).to_string(),
+        ),
+    };
+    format!(
+        "{}, {}, threat, {}, {}, {}, {}, {}{}",
+        listener_names(&fs),
+        controller,
+        label,
+        pos,
+        altitude_phrase(lead.alt_m, units),
+        motion,
+        declare_phrase_aged(lead, mat),
+        trend_word(lead.vspd_ms),
+    )
 }
 
 /// A cheap, repeatable roll per flight and poll (bfdb has no RNG).
@@ -1721,6 +2204,17 @@ struct RCtx<'a> {
     groups: &'a [NamedGroup],
 }
 
+/// The coalition-wide name for the group at (`lat`, `lon`), if one was
+/// assigned this poll.
+fn name_at(groups: &[NamedGroup], lat: f64, lon: f64) -> Option<&'static str> {
+    groups
+        .iter()
+        .map(|g| (bearing_range(g.lat, g.lon, lat, lon).1, g.name))
+        .filter(|(d, _)| *d < 32_000.0)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, n)| n)
+}
+
 impl RCtx<'_> {
     /// The coalition-wide name for the group at this bearing/range, if one was
     /// assigned this tick.
@@ -1730,15 +2224,7 @@ impl RCtx<'_> {
         }
         let (glat, glon) =
             project(self.flight.lat, self.flight.lon, brg as f64, rng_m as f64);
-        self.groups
-            .iter()
-            .map(|g| {
-                let (_, d) = bearing_range(g.lat, g.lon, glat, glon);
-                (d, g.name)
-            })
-            .filter(|(d, _)| *d < 32_000.0)
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, n)| n)
+        name_at(self.groups, glat, glon)
     }
 
     /// Group label: the shared name if there is one, otherwise the fill word.
@@ -3035,18 +3521,46 @@ mod tests {
         f
     }
 
-    fn run(
-        ledger: &mut std::collections::HashMap<String, super::PlayerGci>,
-        f: &super::GciFlight,
+    /// The broadcast loop's state for one side.
+    #[derive(Default)]
+    struct Sim {
+        ledger: std::collections::HashMap<String, super::PlayerGci>,
+        book: super::ThreatBook,
+    }
+
+    /// One poll of the side's unprompted calls.
+    fn poll(
+        st: &mut Sim,
+        flights: &[super::GciFlight],
+        bullseye: Option<(f64, f64)>,
         tick: u64,
-    ) -> Option<String> {
-        super::decide(ledger, &cfg(), dcso3::coalition::Side::Blue, f, None, &[], tick)
-            .map(|(_, t)| t)
+        listening: &dyn Fn(&super::GciFlight) -> bool,
+    ) -> Vec<String> {
+        super::side_calls(
+            &mut st.ledger,
+            &mut st.book,
+            &cfg(),
+            dcso3::coalition::Side::Blue,
+            flights,
+            bullseye,
+            &[],
+            tick,
+            listening,
+        )
+        .into_iter()
+        .map(|(_, t)| t)
+        .collect()
+    }
+
+    fn run(st: &mut Sim, f: &super::GciFlight, tick: u64) -> Option<String> {
+        let mut said = poll(st, std::slice::from_ref(f), None, tick, &|_| true);
+        assert!(said.len() <= 1, "one call per flight per poll: {said:?}");
+        said.pop()
     }
 
     #[test]
     fn fighters_100_nm_out_are_not_called() {
-        let mut ledger = Default::default();
+        let mut ledger = Sim::default();
         // Hot Flankers and a MiG-31 well outside any radius. The first poll
         // is the routine picture, which only covers the flight's radius.
         let far =
@@ -3057,12 +3571,12 @@ mod tests {
             assert_eq!(run(&mut ledger, &far, tick), None, "tick {tick}");
         }
         // Still held, but never told.
-        assert!(ledger["u1"].groups.values().all(|t| !t.called));
+        assert!(ledger.ledger["u1"].groups.values().all(|t| !t.called));
     }
 
     #[test]
     fn a_hot_fighter_in_reach_is_one_threat_call_then_quiet() {
-        let mut ledger = Default::default();
+        let mut ledger = Sim::default();
         let f = up(vec![contact(24.0, 180, "Su-27")], None);
         let a = run(&mut ledger, &f, 1).unwrap();
         assert!(a.contains(", threat, "), "{a}");
@@ -3078,7 +3592,7 @@ mod tests {
 
     #[test]
     fn the_players_radius_wins() {
-        let mut ledger = Default::default();
+        let mut ledger = Sim::default();
         // 24 nm hot: a threat on auto, nothing with a 20 nm radius.
         let f = up(vec![contact(24.0, 180, "Su-27")], Some(20));
         assert_eq!(run(&mut ledger, &f, 1).as_deref(), Some("KillerDog, picture clean"));
@@ -3091,7 +3605,7 @@ mod tests {
 
     #[test]
     fn a_moving_group_stays_one_group() {
-        let mut ledger = Default::default();
+        let mut ledger = Sim::default();
         // A Fox-2 pair hot at 25 nm, inside a 30 nm radius the player set:
         // worth a call, not yet a threat (an F-5 closing at ~1000 kt is one
         // from about 14 nm).
@@ -3105,7 +3619,7 @@ mod tests {
             let f = up(vec![contact(r, 180, "F-5E-3")], Some(30));
             let said = run(&mut ledger, &f, tick).unwrap_or_default();
             assert!(!said.contains("two ship, zero"), "tick {tick}: {said}");
-            let groups = &ledger["u1"].groups;
+            let groups = &ledger.ledger["u1"].groups;
             assert_eq!(groups.len(), 1, "tick {tick}");
             assert!(groups.values().all(|t| t.called), "tick {tick}");
         }
@@ -3113,7 +3627,7 @@ mod tests {
 
     #[test]
     fn cold_and_beaming_outside_reach_are_left_to_the_picture() {
-        let mut ledger = Default::default();
+        let mut ledger = Sim::default();
         let f = up(vec![contact(15.0, 0, "F-5E-3"), contact(15.0, 270, "Su-25T")], None);
         assert_eq!(
             run(&mut ledger, &f, 1).as_deref().map(|s| s.contains("threat")),
@@ -3122,5 +3636,198 @@ mod tests {
         for tick in 2..10 {
             assert_eq!(run(&mut ledger, &f, tick), None, "tick {tick}");
         }
+    }
+
+    // ─── One THREAT call per group, to everyone on the frequency ──────────
+
+    /// A flight `east_nm` east and `north_nm` north of (35, 35), heading
+    /// north at 250 m/s.
+    fn at(
+        ucid: &str,
+        name: &str,
+        ato: Option<&str>,
+        east_nm: f64,
+        north_nm: f64,
+    ) -> super::GciFlight {
+        let mut f = flight(ucid, name, "Enfield11", ato);
+        let (la, lo) = super::project(35.0, 35.0, 90.0, east_nm * NM);
+        let (la, lo) = super::project(la, lo, 0.0, north_nm * NM);
+        f.lat = la;
+        f.lon = lo;
+        f.heading = 0;
+        f.speed_ms = 250;
+        f.unit_id =
+            Some(1000 + ucid.len() as u64 * 7 + ucid.bytes().map(u64::from).sum::<u64>());
+        f
+    }
+
+    /// The hostile group at (`lat`, `lon`) flying `hdg`, as `f` sees it.
+    fn seen_by(
+        f: &super::GciFlight,
+        lat: f64,
+        lon: f64,
+        hdg: u16,
+        typ: &str,
+    ) -> bfprotocols::gci::GciContact {
+        let (brg, rng) = super::bearing_range(f.lat, f.lon, lat, lon);
+        let brg = brg.round() as u16 % 360;
+        let toward = (brg + 180) % 360;
+        let off = super::bearing_diff(hdg as f64, toward as f64);
+        let aspect = match off {
+            o if o <= 30.0 => "hot",
+            o if o <= 60.0 => "flank",
+            o if o <= 110.0 => "beam",
+            _ => "cold",
+        };
+        serde_json::from_value(serde_json::json!({
+            "brg": brg, "rng_m": rng as u32, "alt_m": 7000, "hdg": hdg,
+            "spd_ms": 250, "aspect": aspect, "class": 1, "type_name": typ,
+            "group_size": 2, "stale": false,
+        }))
+        .unwrap()
+    }
+
+    /// Everyone in `fs` sees the Flanker pair at `north_nm` north of (35, 35),
+    /// coming south.
+    fn flankers(fs: &mut [super::GciFlight], north_nm: f64) {
+        let (la, lo) = super::project(35.0, 35.0, 0.0, north_nm * NM);
+        for f in fs.iter_mut() {
+            f.contacts = vec![seen_by(f, la, lo, 180, "Su-27")];
+        }
+    }
+
+    fn threats(said: &[String]) -> Vec<&String> {
+        said.iter().filter(|s| s.contains(", threat, ")).collect()
+    }
+
+    #[test]
+    fn four_together_hear_one_threat_call() {
+        let mut st = Sim::default();
+        let mut fs = vec![
+            at("a", "Alpha", Some("Viper 1-1"), -0.25, 0.25),
+            at("b", "Bravo", Some("Viper 1-2"), 0.25, 0.25),
+            at("c", "Charlie", Some("Viper 1-3"), -0.25, -0.25),
+            at("d", "Delta", Some("Viper 1-4"), 0.25, -0.25),
+        ];
+        flankers(&mut fs, 24.0);
+        let said = poll(&mut st, &fs, None, 1, &|_| true);
+        let t = threats(&said);
+        assert_eq!(t.len(), 1, "{said:?}");
+        // one sortie: "Viper flight"; close together: BRAA from the middle
+        assert!(
+            t[0].starts_with(
+                "Viper flight, Magic, threat, two ship, zero zero zero for 24 miles"
+            ),
+            "{}",
+            t[0]
+        );
+        assert!(t[0].contains(", hot, "), "{}", t[0]);
+        // and nobody gets a call of their own about it on top
+        assert_eq!(said.len(), 1, "{said:?}");
+        // quiet through the repeat, then one call again for all four
+        for tick in 2..(1 + 90 / 5) {
+            flankers(&mut fs, 24.0 - tick as f64 * 0.2);
+            assert!(
+                threats(&poll(&mut st, &fs, None, tick, &|_| true)).is_empty(),
+                "tick {tick}"
+            );
+        }
+        flankers(&mut fs, 20.0);
+        let said = poll(&mut st, &fs, None, 1 + 90 / 5, &|_| true);
+        let t = threats(&said);
+        assert_eq!(t.len(), 1, "{said:?}");
+        assert!(t[0].starts_with("Viper flight, Magic, threat, "), "{}", t[0]);
+    }
+
+    #[test]
+    fn apart_they_are_named_and_given_bullseye() {
+        let mut st = Sim::default();
+        // 14 nm apart, the group between them: BRAA differs by far more
+        // than 5 degrees, so the call uses bullseye.
+        let mut fs = vec![
+            at("a", "KillerDog", None, -7.0, 0.0),
+            at("b", "Bravo", Some("Colt 1-1"), 7.0, 0.0),
+        ];
+        flankers(&mut fs, 20.0);
+        let be = Some(super::project(35.0, 35.0, 180.0, 30.0 * NM));
+        let said = poll(&mut st, &fs, be, 1, &|_| true);
+        let t = threats(&said);
+        assert_eq!(t.len(), 1, "{said:?}");
+        // a lone sortie member is called by their own callsign
+        assert!(t[0].starts_with("KillerDog, Colt 1 1, Magic, threat, two ship, bullseye zero zero zero 50 miles"), "{}", t[0]);
+        assert!(t[0].contains("track south"), "{}", t[0]);
+        // no bullseye known: BRAA from the middle all the same
+        let mut st = Sim::default();
+        let said = poll(&mut st, &fs, None, 1, &|_| true);
+        assert!(threats(&said)[0].contains("zero zero zero for 20 miles"), "{said:?}");
+    }
+
+    #[test]
+    fn a_flight_joining_during_the_repeat_gets_its_first_call() {
+        let mut st = Sim::default();
+        // Bravo trails Alpha by 12 nm: the Flankers threaten Alpha first.
+        let mut fs =
+            vec![at("a", "Alpha", None, 0.0, 0.0), at("b", "Bravo", None, 0.0, -12.0)];
+        flankers(&mut fs, 24.0);
+        let said = poll(&mut st, &fs, None, 1, &|_| true);
+        let t = threats(&said);
+        assert_eq!(t.len(), 1, "{said:?}");
+        assert!(t[0].starts_with("Alpha, Magic, threat, "), "{}", t[0]);
+        // As they close, Bravo comes into it inside the group's 90 s:
+        // Bravo's first THREAT, for Bravo alone, Alpha not told again.
+        let mut bravo_at = None;
+        for tick in 2..(1 + 90 / 5) {
+            flankers(&mut fs, 24.0 - (tick - 1) as f64 * 1.0);
+            let said = poll(&mut st, &fs, None, tick, &|_| true);
+            for t in threats(&said) {
+                assert!(bravo_at.is_none(), "tick {tick}: a second call {t}");
+                assert!(t.starts_with("Bravo, Magic, threat, "), "tick {tick}: {t}");
+                bravo_at = Some(tick);
+            }
+        }
+        assert!(bravo_at.is_some(), "Bravo never called");
+    }
+
+    #[test]
+    fn only_pilots_on_the_frequency_are_called() {
+        let mut st = Sim::default();
+        let mut fs =
+            vec![at("a", "Alpha", None, 0.0, 0.0), at("b", "Bravo", None, 0.5, 0.0)];
+        flankers(&mut fs, 24.0);
+        let alpha = fs[0].unit_id.unwrap();
+        let tuned = crate::voice::srs::Tuned {
+            units: [alpha].into_iter().collect(),
+            names: vec![],
+        };
+        let on = |f: &super::GciFlight| super::on_frequency(Some(&tuned), f);
+        let said = poll(&mut st, &fs, None, 1, &on);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].starts_with("Alpha, Magic, threat, "), "{}", said[0]);
+        // Bravo stays off: nothing at all for Bravo, not even a picture
+        for tick in 2..6 {
+            flankers(&mut fs, 24.0 - tick as f64 * 0.2);
+            for s in poll(&mut st, &fs, None, tick, &on) {
+                assert!(!s.contains("Bravo"), "tick {tick}: {s}");
+            }
+        }
+        // Bravo tunes in: the THREAT, now, without waiting out the repeat
+        let tuned = crate::voice::srs::Tuned {
+            units: fs.iter().filter_map(|f| f.unit_id).collect(),
+            names: vec![],
+        };
+        let on = |f: &super::GciFlight| super::on_frequency(Some(&tuned), f);
+        let said = poll(&mut st, &fs, None, 6, &on);
+        let t = threats(&said);
+        assert_eq!(t.len(), 1, "{said:?}");
+        assert!(t[0].starts_with("Bravo, Magic, threat, "), "{}", t[0]);
+        // an external SRS client with no jet is matched by name, and with no
+        // client list at all everyone counts as listening
+        let by_name = crate::voice::srs::Tuned {
+            units: Default::default(),
+            names: vec!["[JTF] Bravo".into()],
+        };
+        assert!(super::on_frequency(Some(&by_name), &fs[1]));
+        assert!(!super::on_frequency(Some(&by_name), &fs[0]));
+        assert!(super::on_frequency(None, &fs[0]));
     }
 }

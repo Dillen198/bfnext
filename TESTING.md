@@ -1023,6 +1023,23 @@ From the report that GCI called fighters 100 nm+ away. Two things did it: the au
 | 36.10 | Helicopters and bombers | Hostile helicopters at 12 nm hot, a bomber hot from 40 nm | Neither called until 15 nm, then as a group (not THREAT) until 5 nm | |
 | 36.11 | Busy night | An evening with a full server | No complaints of far calls; the GCI frequency is quieter. If threats come too late, raise the auto radius by raising `LOOKAHEAD_SECS` or the reach table in `bfprotocols/src/gci_threat.rs` | |
 
+## 37. One THREAT Call per Group, Only to Pilots on the Frequency
+
+From the SkyEye comparison: with several players flying together every flight got its own THREAT about the same hostile group, so four players heard four calls, and players not on SRS were called too. Now each poll gathers the flights a group threatens (each flight's own threat filter still decides, section 36) and says one call naming them all: "Viper flight" when they are one ATO sortie, otherwise their callsigns joined. Position is BRAA from their midpoint when every one of them would hear the same numbers within 5 degrees and 1 nm (and none asked for bullseye), otherwise the group's bullseye position and track. The THREAT repeat (`threatRepeatSecs`, 90) is the group's, not each flight's: a flight that comes into it during the 90 s gets its own first call at once. Unprompted calls (threats, new groups, updates, picture, buddy spike) only go to a pilot whose SRS client is tuned to one of the side's GCI frequencies, matched by the jet's unit id (by name for an external SRS client with no jet); `callsRequireSrs` in gci.json (default on), and everyone is called when GCI is not connected to SRS or the server shares no client radios. Answers to requests are unchanged. The collation, the repeat and the gate are unit-tested; the rest needs DCS and SRS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 37.1 | One call for a flight | Four players in one ATO sortie (`Viper 1-1`..`1-4`), close formation, all on the GCI frequency; a hostile pair hot at them from 50 nm | One "Viper flight, Magic, threat, two ship, <brg> for <rng>, ..." call, not four; BRAA matches what each of you sees within a few degrees | |
+| 37.2 | Repeat is per group | Keep the group coming | The next THREAT about it 90 s later, again one call for the flight | |
+| 37.3 | Not one sortie | Two players with no sortie, close together | "KillerDog, Bravo, Magic, threat, ..." | |
+| 37.4 | Spread out | Two players 15+ nm apart both threatened by the same group | One call naming both, position as bullseye and "track <direction>" instead of hot/flank | |
+| 37.5 | Joining late | A second flight comes into the same group's threat 30 s after the first call | It gets its own THREAT at once, named alone; the first flight is not called again until the group's repeat | |
+| 37.6 | Off the frequency | One player tunes SRS off the GCI frequency (or has no SRS), another stays on; a threat comes in | Only the player on frequency is called; bfdb log: "gci: <name> is not on the GCI frequency, holding unprompted calls" | |
+| 37.7 | Tuning in | The off-frequency player tunes the GCI frequency while still threatened | Log "gci: <name> is on the GCI frequency"; their THREAT within a poll or two, without waiting out the 90 s | |
+| 37.8 | External SRS client | Fly with the standalone SRS client not linked to DCS (no unit), named like your pilot | Still called when tuned (matched by name) | |
+| 37.9 | Gate off / SRS down | `callsRequireSrs: false`, or stop the SRS server | Everyone with callouts on is called again, as before | |
+| 37.10 | Requests unaffected | Off the GCI frequency, key up on it with "Magic, picture" after tuning in | Answered as before | |
+
 ---
 
 ## Sign-off Table
@@ -1079,3 +1096,5 @@ From the report that GCI called fighters 100 nm+ away. Two things did it: the au
 | 33. Ground Moves in Legs | | | | |
 | 34. ATO Flight Callsigns | | | | |
 | 35. AI Sorties Spend Base Stock | | | | |
+| 36. Threat Radius | | | | |
+| 37. One THREAT Call per Group | | | | |

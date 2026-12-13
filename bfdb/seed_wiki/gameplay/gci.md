@@ -31,7 +31,9 @@ its own under it.
    [comms plan](comms-plan.md) in your briefing.
 2. **Tune it in SRS.** Put the GCI frequency on a radio you can hear (COM2 /
    the guard radio / an SRS overlay preset). AM vs FM matters — match what the
-   note says.
+   note says. **GCI only speaks first to pilots tuned to it:** it reads the SRS
+   client list, and while your radios are off its frequency it holds your
+   calls (the moment you tune in, a threat it holds for you is called).
 3. **Fly.** Once you are airborne GCI starts tracking your flight and will
    start calling contacts as they appear.
 
@@ -141,9 +143,36 @@ GCI only speaks first about hostile air that matters to you:
   radius. A THREAT about it is repeated at most every 90 s while it stays a
   threat, and other updates about it (turned hot, new altitude, fill-in) at
   most every 60 s.
+- **One THREAT for everyone it threatens.** When a group threatens several
+  flights, GCI says one call naming them all instead of one each. See
+  [Flying together](#flying-together).
 
 Asking always gets you everything: PICTURE, BOGEY DOPE and the F10 `Report`
 are not limited by the radius.
+
+### Flying together
+
+Four of you in the same airspace used to hear four THREAT calls about the
+same group. Now GCI gathers everyone a group threatens (each pilot's own
+radius still decides who that is) and makes **one** call:
+
+```
+Magic:  Viper flight, Magic, threat, two ship, 010 for 24, 22 thousand, hot, hostile Flankers.
+Magic:  KillerDog, Colt 1-1, Magic, threat, two ship, bullseye 040 for 50, 22 thousand, track south, hostile Flankers.
+```
+
+- **Who is named.** Pilots of one ATO sortie (Viper 1-1, Viper 1-2, ...) are "Viper flight";
+  anyone else is named by their own callsign, all in one call.
+- **Where.** If every one of you would hear the same BRAA within 5° and
+  1 nm, the call gives BRAA from the middle of the group of you. Spread out
+  (or if anyone chose `-gci bulls`) it gives the group's **bullseye** position
+  and the direction it is tracking instead.
+- **Repeats.** The 90 s THREAT repeat belongs to the hostile group: the next
+  call about it goes to everyone it still threatens. If it starts threatening
+  another flight in between, that flight gets its own first call straight
+  away.
+- **Alone,** you hear exactly what you heard before, in your own units and
+  reference.
 
 ---
 
@@ -206,9 +235,14 @@ the radio is busy with another call, wait a moment and send again.
 
 ## Notes & limits
 
-- **One flight is served per cycle** and there's a short cooldown between calls
+- **One call per flight per cycle** and there's a short cooldown between calls
   to any one flight, so the frequency doesn't flood. Threat / SAM / splash /
-  vector calls always come through.
+  vector calls always come through, and a THREAT about one group is one call
+  for every flight it threatens.
+- **Tuned in to be called.** Unprompted calls only go to pilots whose SRS is
+  tuned to the GCI frequency (in the jet, or an external SRS client with your
+  pilot name). If the server's SRS doesn't share who is tuned to what, GCI
+  calls everyone as before.
 - Contact **type** ("Flankers", "Viper", "bomber") is only spoken when your
   network has identified it; otherwise it's just "hostile".
 - **Red** GCI speaks the same English brevity in a Russian-accented voice.
