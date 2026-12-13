@@ -1,10 +1,24 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.13**. Each update
+What changed for players, newest first. Current version: **v3.14**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
+
+## v3.14 — December 13, 2026
+
+**GCI stops calling bandits 100 miles away**
+- GCI and the EWR report only call a group on their own when it's inside your
+  threat radius and hot or flanking you, or already in its missile range. The
+  radius scales with the bandit: about 25–30 nm for a fighter with radar
+  missiles, more for a fast F-14 or MiG-31, 15 nm for helos and bombers.
+- Set your own radius with `-gci radius 20` in chat, or under
+  `F10 → GCI/EWR → Threat Radius`. `-gci auto` puts it back.
+- Each group is announced once, THREAT repeats at most every 90 s, and a pair
+  reads as one line ("2x Flanker").
+- PICTURE, BOGEY DOPE and the F10 report still give you everything.
+  See [GCI](../gameplay/gci.md).
 
 ## v3.13 — December 13, 2026
 
