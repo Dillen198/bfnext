@@ -1,10 +1,25 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.15**. Each update
+What changed for players, newest first. Current version: **v3.16**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
+
+## v3.16 — December 13, 2026
+
+**ATC Tower on the field's own frequencies**
+- A field's Tower answers on the field's DCS tower frequencies, VHF and UHF,
+  the same "Tower Frequencies" your ATIS panel shows. Where two fields on the
+  map share one, it is left off both.
+- Clearance and Ground are staffed only at fields that really have them (Ben
+  Gurion, Beirut, Akrotiri and others). Everywhere else call Tower for your
+  clearance and taxi.
+
+**A Tower at every FOB**
+- Every FOB your side holds has a Tower for helicopters on one frequency
+  (3xx.3, on the ATC RADIO page). It approves start-up and clears you to lift
+  and to land. See [Military ATC](../gameplay/atc.md).
 
 ## v3.15 — December 13, 2026
 
