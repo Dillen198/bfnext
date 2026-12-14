@@ -152,6 +152,21 @@ mod command_tests {
     use super::*;
 
     #[test]
+    fn prices_go_into_the_command_block() {
+        let p = bfprotocols::cfg::PricesCfg { baseline: 75, ..Default::default() };
+        let mut cfg = serde_json::to_value(bfprotocols::cfg::Cfg::default()).unwrap();
+        cfg.as_object_mut().unwrap().remove("command");
+        let out = super::with_prices(cfg, &p).unwrap();
+        assert_eq!(out["command"]["prices"]["baseline"], 75);
+        // and the rest of the command block is kept
+        let mut cfg = serde_json::to_value(bfprotocols::cfg::Cfg::default()).unwrap();
+        cfg["command"]["deploy_range_m"] = serde_json::json!(12345.0);
+        let out = super::with_prices(cfg, &p).unwrap();
+        assert_eq!(out["command"]["deploy_range_m"], 12345.0);
+        assert!(super::with_prices(serde_json::json!([1]), &p).is_err());
+    }
+
+    #[test]
     fn each_command_asks_for_its_role() {
         assert_eq!(command_role("repair all"), admin::Role::OPS);
         assert_eq!(command_role("-admin tick"), admin::Role::OPS);
@@ -767,26 +782,129 @@ pub(crate) async fn api_admin_cfg_post(
     })?;
     let _validated: bfprotocols::cfg::Cfg = serde_json::from_value(body.cfg.clone())
         .map_err(|e| websec::bad_request(format!("config is invalid: {e}")))?;
-    let pretty = serde_json::to_string_pretty(&body.cfg)
-        .map_err(|e| anyhow::anyhow!("serializing config: {e}"))?;
-    task::block_in_place(|| -> Result<()> {
-        if path.exists() {
-            let backup = path.with_file_name(format!(
-                "{}.bak.{}",
-                path.file_name().and_then(|n| n.to_str()).unwrap_or("cfg"),
-                chrono::Utc::now().format("%Y%m%d%H%M%S")
-            ));
-            std::fs::copy(&path, &backup).map_err(|e| {
-                anyhow::anyhow!("backing up {:?} to {:?}: {e}", path, backup)
-            })?;
-            prune_cfg_backups(&path, CFG_BACKUPS_KEPT);
-        }
-        std::fs::write(&path, pretty)
-            .map_err(|e| anyhow::anyhow!("writing {:?}: {e}", path))?;
-        Ok(())
-    })?;
+    task::block_in_place(|| write_cfg_backed_up(&path, &body.cfg))?;
     audit(&db, &who, "save engine config", path.to_str(), Some(&inst.id));
     Ok(warp::reply::json(&serde_json::json!({"ok": true})))
+}
+
+/// Write the engine config at `path`, keeping the old file as a timestamped
+/// backup beside it (the newest `CFG_BACKUPS_KEPT`).
+fn write_cfg_backed_up(path: &std::path::Path, cfg: &serde_json::Value) -> Result<()> {
+    let pretty = serde_json::to_string_pretty(cfg)
+        .map_err(|e| anyhow::anyhow!("serializing config: {e}"))?;
+    if path.exists() {
+        let backup = path.with_file_name(format!(
+            "{}.bak.{}",
+            path.file_name().and_then(|n| n.to_str()).unwrap_or("cfg"),
+            chrono::Utc::now().format("%Y%m%d%H%M%S")
+        ));
+        std::fs::copy(path, &backup)
+            .map_err(|e| anyhow::anyhow!("backing up {:?} to {:?}: {e}", path, backup))?;
+        prune_cfg_backups(path, CFG_BACKUPS_KEPT);
+    }
+    std::fs::write(path, pretty)
+        .map_err(|e| anyhow::anyhow!("writing {:?}: {e}", path))?;
+    Ok(())
+}
+
+/// `cfg` (an engine config's JSON) with `command.prices` replaced by
+/// `prices`, checked to still parse as the engine's config.
+pub(crate) fn with_prices(
+    mut cfg: serde_json::Value,
+    prices: &bfprotocols::cfg::PricesCfg,
+) -> Result<serde_json::Value> {
+    let obj = cfg
+        .as_object_mut()
+        .ok_or_else(|| anyhow::anyhow!("the engine config is not a JSON object"))?;
+    let command = obj.entry("command").or_insert_with(|| serde_json::json!({}));
+    command
+        .as_object_mut()
+        .ok_or_else(|| anyhow::anyhow!("the config's command block is not an object"))?
+        .insert("prices".into(), serde_json::to_value(prices)?);
+    let _: bfprotocols::cfg::Cfg = serde_json::from_value(cfg.clone())
+        .map_err(|e| anyhow::anyhow!("the config would no longer load: {e}"))?;
+    Ok(cfg)
+}
+
+#[derive(Deserialize)]
+pub(crate) struct SavePricesBody {
+    pub(crate) prices: bfprotocols::cfg::PricesCfg,
+}
+
+/// POST /api/admin/prices — the price list's editor: new treasury prices
+/// (`command.prices`). Unlike a whole-config save this needs no restart: the
+/// engine takes them at once (`set-prices`), and they are written into the
+/// config file as well, with a backup, so a restart keeps them. Either half
+/// may fail on its own (the engine down, no `--engine-config`); the reply
+/// says which happened, and it is an error only when neither did.
+pub(crate) async fn api_admin_prices_post(
+    session_id: Option<Uuid>,
+    body: SavePricesBody,
+    db: StatsDb,
+    inst: Inst,
+) -> std::result::Result<impl warp::Reply, Error> {
+    use netidx::publisher::Value;
+    let who = require_role(session_id, db.clone(), admin::Role::OPS).await?;
+    body.prices
+        .check()
+        .map_err(|e| websec::bad_request(format!("those prices are invalid: {e}")))?;
+    let saved: std::result::Result<(), std::string::String> =
+        match inst.cfg.engine_config.clone() {
+            None => Err("this server has no engine config path (--engine-config)".into()),
+            Some(path) => task::block_in_place(|| -> Result<()> {
+                let text = std::fs::read_to_string(&path)
+                    .map_err(|e| anyhow::anyhow!("reading {:?}: {e}", path))?;
+                let cfg = serde_json::from_str(&text)
+                    .map_err(|e| anyhow::anyhow!("reading {:?}: {e}", path))?;
+                write_cfg_backed_up(&path, &with_prices(cfg, &body.prices)?)
+            })
+            .map_err(|e| e.to_string()),
+        };
+    let json = serde_json::to_string(&body.prices).map_err(anyhow::Error::from)?;
+    let live = call_engine_rpc_str(
+        &db,
+        &inst,
+        "set-prices",
+        vec![("prices", Value::from(json))],
+    )
+    .await
+    .map(|_| ())
+    .map_err(|e| e.0.to_string());
+    // the price list and the catalogue show the new prices straight away
+    crate::routes::command::COMMAND_CACHE.clear_all();
+    crate::routes::command::COMMAND_LAST_GOOD
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
+    let p = &body.prices;
+    audit(
+        &db,
+        &who,
+        "set prices",
+        Some(&format!(
+            "baseline {} deploy fee {} formation fee {} units {} (live: {}, saved: {})",
+            p.baseline,
+            p.deploy_fee,
+            p.formation_fee,
+            p.units.len(),
+            live.is_ok(),
+            saved.is_ok()
+        )),
+        Some(&inst.id),
+    );
+    if let (Err(s), Err(l)) = (&saved, &live) {
+        return Err(websec::unavailable(format!(
+            "the prices were neither saved ({s}) nor applied ({l})"
+        ))
+        .into());
+    }
+    Ok(warp::reply::json(&serde_json::json!({
+        "ok": true,
+        "live": live.is_ok(),
+        "live_error": live.err(),
+        "saved": saved.is_ok(),
+        "saved_error": saved.err(),
+    })))
 }
 
 /// GET /api/admin/pilot-sides — every pilot's campaign coalition on this

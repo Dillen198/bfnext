@@ -7,6 +7,8 @@
 import { useMemo, useState, type ReactElement } from 'react'
 import type { FormationPurchase, GroundObjective, LatLon, OrderOption } from '../../api'
 import { km } from './geo'
+import { QuoteCard } from './QuoteCard'
+import { breakdownText, orderTotal } from '../../lib/price'
 import type { Side } from './theme'
 
 export const FORMATION_PREFIX = 'formation:'
@@ -32,8 +34,12 @@ export function formationBase(objectives: GroundObjective[], side: Side, first: 
   return best
 }
 
-export function FormationShop({ opts, limits, treasury, canCommand, busy, armed, onArm }: {
+export function FormationShop({ opts, limits, treasury, canCommand, busy, armed, onArm, incomePerHour, initialKey, initialCount }: {
   opts: OrderOption[]
+  incomePerHour?: number | null
+  /** Preselected from the price list's formation builder. */
+  initialKey?: string
+  initialCount?: number
   limits: FormationPurchase
   treasury: number
   canCommand: boolean
@@ -42,13 +48,14 @@ export function FormationShop({ opts, limits, treasury, canCommand, busy, armed,
   armed: string | null
   onArm: (o: OrderOption, count: number) => void
 }): ReactElement {
-  const [key, setKey] = useState(opts[0]?.key ?? '')
-  const [count, setCount] = useState(() => Math.min(limits.max_count, Math.max(limits.min_count, 6)))
+  const [key, setKey] = useState(() => (initialKey && opts.some((o) => o.key === initialKey) ? initialKey : opts[0]?.key ?? ''))
+  const [count, setCount] = useState(() => Math.min(limits.max_count, Math.max(limits.min_count, initialCount ?? 6)))
   const opt = useMemo(() => opts.find((o) => o.key === key) ?? opts[0], [opts, key])
   const full = limits.in_field >= limits.max_in_field
   if (!opt) return <p className="gw-drawer-note">Nothing this side can buy as a formation.</p>
   const n = Math.min(limits.max_count, Math.max(limits.min_count, count))
-  const total = opt.cost * n
+  // the vehicles per copy, the formation fee once
+  const total = orderTotal(opt, n)
   const why = full
     ? `${limits.in_field} of ${limits.max_in_field} formations already in the field`
     : total > treasury ? `the treasury has ${treasury.toLocaleString()} of ${total.toLocaleString()}` : ''
@@ -71,10 +78,12 @@ export function FormationShop({ opts, limits, treasury, canCommand, busy, armed,
           <b>ROUTE {n} × {opt.label.toUpperCase()}</b>
           <span>{why || `from our nearest base within ${Math.round(limits.range_m / 1000)} km of the first point · ${limits.in_field}/${limits.max_in_field} in the field`}</span>
         </button>
-        <button className="cm-op-go" disabled={off} onClick={() => onArm(opt, n)} title={why || `${total.toLocaleString()} from the treasury`}>
+        <button className="cm-op-go" disabled={off} onClick={() => onArm(opt, n)}
+          title={why || `${total.toLocaleString()} from the treasury: ${breakdownText(opt, n) || `${n} × ${opt.cost.toLocaleString()}`}`}>
           {total.toLocaleString()}
         </button>
       </div>
+      <QuoteCard compact lines={opt.breakdown ?? []} copies={n} treasury={treasury} incomePerHour={incomePerHour} />
     </div>
   )
 }

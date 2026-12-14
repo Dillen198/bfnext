@@ -419,6 +419,8 @@ impl Coalition {
                                     side,
                                     country: cid,
                                     path: base.clone(),
+                                    // a unit with no type still indexes
+                                    typ: unit.typ().unwrap_or_default(),
                                 }),
                             };
                             match idx.units_by_name.entry(name.clone()) {
@@ -504,6 +506,8 @@ struct IndexedUnit {
     side: Side,
     country: country::Country,
     path: Path,
+    /// The DCS type, as the mission file has it.
+    typ: String,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -553,6 +557,27 @@ impl MizIndex {
         cidx.vehicles
             .iter()
             .map(|(name, gid)| (name.clone(), by_gid.get(gid).copied().unwrap_or(0)))
+            .collect()
+    }
+
+    /// The DCS types of the units in each of `side`'s vehicle groups, by
+    /// group name, one entry per unit (a platoon of four T-72s is four
+    /// "T-72B"). Order is not the mission's.
+    pub fn vehicle_group_types(&self, side: Side) -> FxHashMap<String, Vec<String>> {
+        let Some(cidx) = self.by_side.get(&side) else {
+            return FxHashMap::default();
+        };
+        let mut by_gid: FxHashMap<GroupId, Vec<String>> = FxHashMap::default();
+        for (uid, gid) in &cidx.groups_by_unit {
+            if let Some(u) = cidx.units.get(uid) {
+                by_gid.entry(*gid).or_default().push(u.typ.clone());
+            }
+        }
+        cidx.vehicles
+            .iter()
+            .map(|(name, gid)| {
+                (name.clone(), by_gid.get(gid).cloned().unwrap_or_default())
+            })
             .collect()
     }
 }

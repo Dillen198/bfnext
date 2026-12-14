@@ -77,6 +77,7 @@ pub struct Rpcs {
     _hq_directive: Proc,
     _hq_command: Proc,
     _set_commanders: Proc,
+    _set_prices: Proc,
     _query_command: Proc,
     _command_order: Proc,
     _ground_command: Proc,
@@ -1021,6 +1022,26 @@ impl Rpcs {
             commanders: Chars = Value::Null; "JSON Commanders"
         )?;
         let _q = Arc::clone(q);
+        let set_prices = define_rpc!(
+            publisher,
+            base.append("set-prices"),
+            "Replace the treasury prices (JSON PricesCfg, the config's command.prices) from bfdb's price editor; in force at once",
+            |mut c: RpcCall, prices: Chars| {
+                let (tx, rx) = oneshot::channel();
+                let prices = match serde_json::from_str::<bfprotocols::cfg::PricesCfg>(&prices) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        c.reply.send(Value::Error(format!("bad prices: {e}").into()));
+                        return None
+                    }
+                };
+                _q.push((AdminCommand::SetPrices { prices }, tx));
+                Some((c, rx))
+            },
+            Some(wait.clone()),
+            prices: Chars = Value::Null; "JSON PricesCfg"
+        )?;
+        let _q = Arc::clone(q);
         let query_ground_war = define_rpc!(
             publisher,
             base.append("query-ground-war"),
@@ -1696,6 +1717,7 @@ impl Rpcs {
             _hq_directive: hq_directive,
             _hq_command: hq_command,
             _set_commanders: set_commanders,
+            _set_prices: set_prices,
             _query_command: query_command,
             _command_order: command_order,
             _ground_command: ground_command,

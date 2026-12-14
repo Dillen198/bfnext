@@ -141,6 +141,7 @@ use dcso3::{
 /// At most this many orders per commander per minute, and this long between
 /// two of them.
 mod orders;
+pub(crate) mod prices;
 pub(crate) use orders::HUNTER_PREFIX;
 pub(crate) use orders::{Hunters, tick_hunters};
 
@@ -582,7 +583,20 @@ pub(crate) fn picture(
         supply,
         defences,
         buy_formation: orders::formation_purchase(ctx, side),
+        prices: Some(orders::price_sheet(ctx, side)),
     }
+}
+
+/// An admin's new prices (`command.prices`), from bfdb: in force from the
+/// next order and the next command picture. bfdb saves them to the config
+/// file too, so a restart keeps them.
+pub(crate) fn set_prices(
+    ctx: &mut Context,
+    prices: bfprotocols::cfg::PricesCfg,
+) -> Result<(), String> {
+    prices.check()?;
+    std::sync::Arc::make_mut(&mut ctx.db.ephemeral.cfg).command.prices = prices;
+    Ok(())
 }
 
 /// The issuer's recent orders, for the rate limit. `None` keys an admin.

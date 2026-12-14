@@ -33,6 +33,7 @@ const ScopePage        = lazy(() => import('./scope/ScopePage'))
 const TacMapPage       = lazy(() => import('./pages/TacMapPage'))
 const SnapshotPage     = lazy(() => import('./pages/SnapshotPage'))
 const GroundWarPage    = lazy(() => import('./pages/GroundWarPage'))
+const PriceListPage    = lazy(() => import('./pages/PriceListPage'))
 const HqPage           = lazy(() => import('./pages/HqPage'))
 const AtcPage          = lazy(() => import('./pages/AtcPage'))
 const ReplayListPage   = lazy(() => import('./replay/ReplayListPage'))
@@ -130,6 +131,7 @@ export default function App() {
                 <Route path="replay/:rec" element={<ReplayPage />} />
               <Route path="intel" element={<RequireCoalition what="recon intel"><IntelPage /></RequireCoalition>} />
               <Route path="command" element={<RequireCoalition what="command"><GroundWarPage /></RequireCoalition>} />
+              <Route path="prices" element={<RequireCoalition what="the price list"><PriceListPage /></RequireCoalition>} />
               <Route path="ground" element={<RequireCoalition what="ground command"><GroundWarPage /></RequireCoalition>} />
               <Route path="hq" element={<RequireCoalition what="the theatre HQ"><HqPage /></RequireCoalition>} />
               <Route path="atc" element={<RequireCoalition what="ATC radio"><AtcPage /></RequireCoalition>} />

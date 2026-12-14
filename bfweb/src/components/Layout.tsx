@@ -25,6 +25,7 @@ import {
   Briefing,
   ReconIntel,
   Armor,
+  Supply,
   CommandCenter,
   Rankings,
   KillFeed,
@@ -80,6 +81,8 @@ const COALITION_NAV: NavItem[] = [
   { to: '/intel',    icon: ReconIntel, label: 'RECON INTEL'  },
   { to: '/hq',       icon: CommandCenter, label: 'THEATRE HQ' },
   { to: '/command',  icon: Armor,      label: 'COMMAND' },
+  // What the treasury pays for every order, and the admins' price editor.
+  { to: '/prices',   icon: Supply,     label: 'PRICE LIST' },
   // Your side's airfield controllers: frequencies, transcript, live listen.
   { to: '/atc',      icon: Comms,      label: 'ATC RADIO' },
   // The cockpit panel's JTAC tab on its own: a second screen or a phone.

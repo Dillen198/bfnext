@@ -1001,3 +1001,17 @@
   font: 10px var(--font-mono);
 }
 .ob-news button:hover { color: inherit; }
+
+/* An order's price opens out under it (QuoteCard). */
+.cm-op-more {
+  width: 18px;
+  font: 700 10px var(--font-mono);
+  color: var(--gw-dim);
+  background: rgba(230, 225, 207, 0.04);
+  border: 1px solid var(--gw-line);
+  cursor: pointer;
+}
+.cm-op-more[aria-expanded='true'] { color: var(--gw-pencil); }
+.cm-ops .qt, .cm-buy .qt { margin-top: 2px; }
+.cm-pricelink { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; font: 9px var(--font-mono); letter-spacing: 0.12em; color: var(--gw-dim); }
+.cm-pricelink a { color: var(--gw-pencil); text-decoration: none; border-bottom: 1px dotted var(--gw-pencil); }

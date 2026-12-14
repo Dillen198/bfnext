@@ -8,7 +8,8 @@
 // enemy only from the fog-of-war feeds. Orders go to /api/command/order and
 // the engine checks every one: the asset is ours, the treasury can pay, the
 // battery is in range and reloaded.
-import { memo, useMemo, type ReactElement, type ReactNode } from 'react'
+import { memo, useMemo, useState, type ReactElement, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Layer, Marker, Source } from '../../components/GLMap'
 import type { Feature, FeatureCollection } from 'geojson'
 import { X } from '@icons'
@@ -17,6 +18,8 @@ import {
   type GroundObjective, type HqOpKind, type LatLon, type OrderOption,
 } from '../../api'
 import { FormationShop, isFormationKey } from './buyFormation'
+import { QuoteCard } from './QuoteCard'
+import { breakdownText } from '../../lib/price'
 import { TARGET_TEXT, type AssetMode, type Layers } from './commandFeed'
 import { offset } from './geo'
 import { assetSvg } from './assetGlyph'
@@ -278,9 +281,13 @@ const OP_LABEL: Partial<Record<HqOpKind, string>> = {
 
 const CATEGORY_ORDER = ['Air', 'Fires', 'Ground', 'Naval', 'Logistics', 'Intel']
 
+const fmtScale = (f: number): string => (Number.isInteger(f) ? String(f) : f.toFixed(2))
+
 /** The order catalogue: everything this side can order, grouped. */
-function OrderCatalog({ orders, armed, canCommand, busy, onArm }: {
+function OrderCatalog({ orders, armed, canCommand, busy, onArm, treasury, incomePerHour }: {
   orders: OrderOption[]
+  treasury: number
+  incomePerHour: number | null
   armed: string | null
   canCommand: boolean
   busy: boolean
@@ -299,6 +306,8 @@ function OrderCatalog({ orders, armed, canCommand, busy, onArm }: {
     }
     return [...by.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]))
   }, [orders])
+  // The order whose price is opened out, line by line.
+  const [open, setOpen] = useState<string | null>(null)
   if (orders.length === 0) return <p className="gw-drawer-note">This side has nothing to order on this server.</p>
   return (
     <>
@@ -308,17 +317,30 @@ function OrderCatalog({ orders, armed, canCommand, busy, onArm }: {
           <div className="cm-ops">
             {list.map((o) => {
               const off = !!o.why_not
+              const lines = o.breakdown ?? []
+              const priced = breakdownText(o)
               return (
-                <div key={o.key} className={`cm-op${off ? ' off' : ''}${armed === o.key ? ' armed' : ''}`}>
-                  <button className="cm-op-where" disabled={!canCommand || busy || off} onClick={() => onArm(o)}
-                    title={off ? o.why_not : `${o.detail}. ${TARGET_TEXT[o.target].toLowerCase()}.`}>
-                    <b>{o.label.toUpperCase()}</b>
-                    <span>{off ? o.why_not : o.detail}</span>
-                  </button>
-                  <button className="cm-op-go" disabled={!canCommand || busy || off} onClick={() => onArm(o)}
-                    title={off ? o.why_not : `${o.cost.toLocaleString()} from the treasury`}>
-                    {o.cost.toLocaleString()}
-                  </button>
+                <div key={o.key}>
+                  <div className={`cm-op${off ? ' off' : ''}${armed === o.key ? ' armed' : ''}`}>
+                    <button className="cm-op-where" disabled={!canCommand || busy || off} onClick={() => onArm(o)}
+                      title={off ? o.why_not : `${o.detail}. ${TARGET_TEXT[o.target].toLowerCase()}.`}>
+                      <b>{o.label.toUpperCase()}</b>
+                      <span>{off ? o.why_not : o.detail}</span>
+                    </button>
+                    {lines.length > 0 && (
+                      <button className="cm-op-more" aria-expanded={open === o.key} aria-label={`Price of ${o.label}`}
+                        title={priced} onClick={() => setOpen(open === o.key ? null : o.key)}>
+                        {open === o.key ? '−' : '+'}
+                      </button>
+                    )}
+                    <button className="cm-op-go" disabled={!canCommand || busy || off} onClick={() => onArm(o)}
+                      title={off ? o.why_not : `${o.cost.toLocaleString()} from the treasury${priced ? `: ${priced}` : ''}`}>
+                      {o.cost.toLocaleString()}
+                    </button>
+                  </div>
+                  {(open === o.key || armed === o.key) && (
+                    <QuoteCard compact lines={lines} treasury={treasury} incomePerHour={incomePerHour} />
+                  )}
                 </div>
               )
             })}
@@ -329,8 +351,10 @@ function OrderCatalog({ orders, armed, canCommand, busy, onArm }: {
   )
 }
 
-export function LaunchPanel({ cp, selObj, side, canCommand, busy, armed, onArm, onArmFormation, onOrder, onFocus, onBarrage, onClose }: {
+export function LaunchPanel({ cp, selObj, side, canCommand, busy, armed, onArm, onArmFormation, onOrder, onFocus, onBarrage, onClose, initialBuy }: {
   cp: CommandPicture
+  /** A formation picked on the price list (`?buy=<key>&n=<count>`). */
+  initialBuy?: { key: string; count?: number }
   selObj: GroundObjective | null
   side: Side
   canCommand: boolean
@@ -357,13 +381,20 @@ export function LaunchPanel({ cp, selObj, side, canCommand, busy, armed, onArm, 
         <button disabled={!canCommand || busy} onClick={onBarrage} title="Every battery of ours in range fires on a point (V)"><kbd>V</kbd> BARRAGE</button>
       </div>
 
-      <OrderCatalog orders={cp.orders ?? []} armed={armed} canCommand={canCommand} busy={busy} onArm={onArm} />
+      <div className="cm-pricelink">
+        <Link to={`/prices${location.search.includes('mock') ? '?mock' : ''}`}>PRICE LIST</Link>
+        {cp.prices && cp.prices.scale !== 1 && <span title="Every price on this server is multiplied by this">prices ×{fmtScale(cp.prices.scale)}</span>}
+      </div>
+
+      <OrderCatalog orders={cp.orders ?? []} armed={armed} canCommand={canCommand} busy={busy} onArm={onArm}
+        treasury={cp.treasury} incomePerHour={cp.prices?.income_per_hour ?? null} />
 
       {cp.buy_formation && forSale.length > 0 && (
         <>
           <h3>BUY A FORMATION</h3>
           <FormationShop opts={forSale} limits={cp.buy_formation} treasury={cp.treasury} canCommand={canCommand}
-            busy={busy} armed={armed} onArm={onArmFormation} />
+            busy={busy} armed={armed} onArm={onArmFormation} incomePerHour={cp.prices?.income_per_hour ?? null}
+            initialKey={initialBuy?.key} initialCount={initialBuy?.count} />
         </>
       )}
 

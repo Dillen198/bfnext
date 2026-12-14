@@ -54,10 +54,12 @@ pub use ground_war::{
     GarrisonCfg, GroundAiCfg, GroundCombatCfg, GroundWarCfg, PurchasedFormationCfg,
 };
 mod hq;
+mod prices;
 pub use hq::{
     EscortPolicy, HqAirCfg, HqAirTemplate, HqCfg, HqCostsCfg, HqGapFillCfg, HqLimitsCfg,
     HqPackagesCfg, HqPostureCfg, HqRequestsCfg, HqStrategistCfg, HqSupportCfg,
 };
+pub use prices::{PriceClasses, PricesCfg};
 
 pub use ai_air_stock::AiAirStockCfg;
 pub use ai_fill::{AiFillCfg, AI_FILL_MIN_PRESSURE};
