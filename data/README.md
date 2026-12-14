@@ -56,4 +56,8 @@ field list: each field's TACAN, VOR and ILS (by runway end) from DCS's terrain
 data, which Approach checks requests against and holds arrivals at. It also
 writes the wiki's Airfield Navaids page. Its inputs (pydcs's airport tables and
 DCS Retribution's beacon dumps) are not kept; the script says where to get
-them.
+them. `sources/dimon_navaids.json` is DimOn's in-game-checked "Aerodrome Data
+and Frequencies" kneeboard (February 2026) for the Syria and Caucasus fields it
+covers: it decides which navaids those fields have and which runway end each
+ILS serves, which the dumps leave out for a dozen fields. The same kneeboard
+agrees with every DCS tower frequency in `frequencies.json`.

@@ -1210,6 +1210,13 @@ mod tests {
         let b = &n["Batumi"];
         assert_eq!(b.tacan_channel().as_deref(), Some("16X"));
         assert_eq!(b.ils_for("13").map(|i| i.mhz), Some(110.3));
+        // the localizers pydcs ties to no runway, from the kneeboard
+        let t = &n["Tbilisi-Lochini"];
+        assert_eq!(t.ils_for("31L").map(|i| i.mhz), Some(108.9));
+        assert_eq!(n["Ben Gurion"].ils_for("26").map(|i| i.mhz), Some(108.7));
+        // a VOR/DME's channel is no TACAN; a real TACAN is
+        assert!(n["Gazipasa"].tacan.is_none());
+        assert_eq!(n["Konya"].tacan_channel().as_deref(), Some("88X"));
         // a field DCS gives nothing is known to have nothing
         let t = &n["Tabqa"];
         assert!(t.tacan.is_none() && t.vor.is_none() && t.ils.is_empty());

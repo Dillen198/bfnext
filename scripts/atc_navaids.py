@@ -11,12 +11,17 @@ data. Two public dumps of that carry what we need:
     resources/dcs/beacons/<t>.json): each beacon's type, ident, frequency and
     TACAN channel.
 
-Neither is kept in the repo. Fetch them and run:
+Neither ties every localizer to its runway end, and a VOR/DME's channel is
+no TACAN, so DimOn's in-game-checked kneeboard
+(data/atc_frequencies/sources/dimon_navaids.json) decides which navaids a
+field it lists has, and which end each ILS serves; DCS's beacons still give
+the idents. Neither dump is kept in the repo. Fetch them and run:
 
   python scripts/atc_navaids.py \
       --fields data/atc_frequencies/frequencies.json \
       --pydcs syria=airports_syria.py --pydcs caucasus=airports_caucasus.py \
       --beacons syria=syria.json --beacons caucasus=caucasus.json \
+      --kneeboard data/atc_frequencies/sources/dimon_navaids.json \
       --out bfdb/data/atc_navaids.json \
       --md bfdb/seed_wiki/reference/airfield-navaids.md
 
@@ -72,15 +77,49 @@ def field_navaids(dcs_id: int, beacons: dict, sides: dict[str, str]) -> dict:
             nav["tacan"] = {"channel": int(b["channel"]), "band": "X", "ident": ident}
         if t in (VOR, VOR_DME, VORTAC) and b.get("hertz") and "vor" not in nav:
             nav["vor"] = {"mhz": mhz(b["hertz"]), "ident": ident}
-            # a VOR/DME's paired channel is a TACAN for a military jet
-            if t == VOR_DME and b.get("channel") and "tacan" not in nav:
-                nav["tacan"] = {"channel": int(b["channel"]), "band": "X", "ident": ident}
         if t == ILS_LOCALIZER and b.get("hertz"):
             side = sides.get(bid)
             f = mhz(b["hertz"])
             # a localizer is VHF 108-112; the UHF ones are something else
             if side and f is not None and 108.0 <= f <= 112.0:
                 nav.setdefault("ils", {}).setdefault(side, {"mhz": f, "ident": ident})
+    return nav
+
+
+def ident_for(beacons: dict, mine: str, kind: str, want: float,
+              taken: frozenset = frozenset()) -> str:
+    """The ident DCS gives the beacon on `want` (MHz, or a TACAN channel),
+    the field's own beacons first, then any on the map; an ident in `taken`
+    only if there is no other (two runway ends on one frequency)."""
+    types = {"tacan": (TACAN, VORTAC), "vor": (VOR, VOR_DME, VORTAC),
+             "ils": (ILS_LOCALIZER,)}[kind]
+    found = []
+    for own in (True, False):
+        for k, b in beacons.items():
+            if k.startswith(mine) != own or b.get("beacon_type") not in types:
+                continue
+            got = b.get("channel") if kind == "tacan" else mhz(b.get("hertz"))
+            if got is not None and abs(float(got) - want) < 0.001:
+                found.append((b.get("callsign") or "").strip())
+        if found:
+            break
+    fresh = [i for i in found if i not in taken]
+    return (fresh or found or [""])[0]
+
+
+def from_kneeboard(kb: dict, dcs_id: int, beacons: dict) -> dict:
+    mine = f"airfield{dcs_id}_"
+    nav: dict = {}
+    if "tacan" in kb:
+        ch = int(kb["tacan"])
+        nav["tacan"] = {"channel": ch, "band": "X", "ident": ident_for(beacons, mine, "tacan", ch)}
+    if "vor" in kb:
+        f = float(kb["vor"])
+        nav["vor"] = {"mhz": f, "ident": ident_for(beacons, mine, "vor", f)}
+    for side, f in sorted(kb.get("ils", {}).items()):
+        taken = frozenset(i["ident"] for i in nav.get("ils", {}).values())
+        nav.setdefault("ils", {})[side] = {
+            "mhz": float(f), "ident": ident_for(beacons, mine, "ils", float(f), taken)}
     return nav
 
 
@@ -93,9 +132,10 @@ and hold arrivals at the field's TACAN or VOR. PAR and ASR (radar) and visual
 approaches are available at every field. See
 [Military ATC](../gameplay/atc.md#instrument-approaches-and-holding).
 
-A dash means DCS gives the field none. TACAN channels are X band. The table is
-generated from DCS's terrain data; a DCS update that moves a navaid moves it
-here at the next engine update.
+A dash means the field has none. TACAN channels are X band. A VOR/DME's
+DME is not listed as a TACAN: it gives range, not bearing. The table comes
+from DCS's terrain data, checked against DimOn's in-game "Aerodrome Data and
+Frequencies" kneeboard (February 2026).
 
 | Field | TACAN | VOR | ILS |
 |---|---|---|---|
@@ -129,6 +169,7 @@ def main() -> int:
     ap.add_argument("--fields", required=True, help="data/atc_frequencies/frequencies.json")
     ap.add_argument("--pydcs", action="append", default=[], help="terrain=airports.py")
     ap.add_argument("--beacons", action="append", default=[], help="terrain=beacons.json")
+    ap.add_argument("--kneeboard", help="data/atc_frequencies/sources/dimon_navaids.json")
     ap.add_argument("--out", required=True)
     ap.add_argument("--md", help="the wiki's Airfield Navaids page")
     a = ap.parse_args()
@@ -143,10 +184,15 @@ def main() -> int:
         with open(p, encoding="utf-8") as f:
             beacons[t] = json.load(f)
 
+    kb: dict = {}
+    if a.kneeboard:
+        with open(a.kneeboard, encoding="utf-8") as f:
+            kb = {t: v for t, v in json.load(f).items() if not t.startswith("_")}
     with open(a.fields, encoding="utf-8") as f:
         db = json.load(f)
     out: dict[str, dict] = {}
     missing = []
+    changed: list[str] = []
     for fld in db["fields"]:
         t = fld.get("terrain")
         dcs = fld.get("dcs") or {}
@@ -154,6 +200,12 @@ def main() -> int:
             missing.append(fld["name"])
             continue
         nav = field_navaids(int(dcs["dcs_id"]), beacons[t], sides.get(t, {}))
+        k = kb.get(t, {}).get(fld["name"])
+        if k is not None:
+            fixed = from_kneeboard(k, int(dcs["dcs_id"]), beacons[t])
+            if fixed != nav:
+                changed.append(fld["name"])
+            nav = fixed
         out[fld["name"]] = nav
     doc = {
         "_about": "Each campaign airfield's TACAN, VOR and ILS (by runway end) "
@@ -170,6 +222,8 @@ def main() -> int:
     n_t = sum(1 for v in out.values() if "tacan" in v)
     n_i = sum(len(v.get("ils", {})) for v in out.values())
     print(f"{len(out)} fields: {n_t} with a TACAN, {n_i} ILS runway ends; not found: {missing}")
+    if changed:
+        print(f"kneeboard changed {len(changed)}: {', '.join(changed)}")
     return 0
 
 
