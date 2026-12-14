@@ -284,6 +284,44 @@ freqs, engine build sha, pending updates, next rotation), or `/fe_gci`.
 
 **GCI transcript**: every AWACS call is mirrored to #vs-gci, 🔵/🔴 by side.
 
+**Data export (competitive settings)**: what a client may export from DCS.
+Own-aircraft export is what force-feedback sticks, motion rigs, SimShaker and
+home cockpits read. Object and sensor export give every client the positions
+of everything around it, so competitive servers turn those two off.
+
+- Manager or dashboard: SERVER BOT → Servers → open the server → **Data
+  export**. Pick **Competitive** (own aircraft only), **Open** (all three) or
+  **Locked** (none). The server must be shut down first (DCS writes the file
+  back when it stops), and the change applies at the next start.
+- By hand: with the server shut down, edit
+  `<instance>\Config\serverSettings.lua` and set, inside `["advanced"]`:
+
+  ```lua
+  ["allow_ownship_export"] = true,
+  ["allow_object_export"] = false,
+  ["allow_sensor_export"] = false,
+  ```
+
+  Then start the server. Note that a box built by the Manager's New Box starts
+  with all three on.
+
+**Gameplay options (competitive)**: no labels, padlock, mini HUD, external
+views, unlimited fuel or weapons, and so on, with G-effects realistic. These
+are set by the `BFViewLock` extension in `nodes.yaml`, under the instance's
+`extensions:`:
+
+```yaml
+BFViewLock:
+  preset: competitive
+  battle_damage_assessment: false            # BDA: true for on, false for off
+  # difficulty: {easyCommunication: false}   # to enforce easy comms off too
+```
+
+It writes them into the server's `Config/options.lua` before every start (see
+`miz/MISSION_BUILD_GUIDE.md`, "Competitive gameplay options"). Untick
+"enforce" for these options in the mission's options template, or the
+mission's setting wins.
+
 ---
 
 ## 9. Troubleshooting

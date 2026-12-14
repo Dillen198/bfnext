@@ -48,7 +48,11 @@
 use crate::db::{RoundId, StatsDb};
 use crate::geo;
 use anyhow::Result;
-use bfprotocols::{cfg::UnitTag, db::objective::ObjectiveKind, shots::Dead};
+use bfprotocols::{
+    cfg::UnitTag,
+    db::objective::ObjectiveKind,
+    shots::{Dead, Who},
+};
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -274,7 +278,9 @@ const CAT_ORDER: &[&str] = &[
     "GROUND",
 ];
 
-fn loss_category(db: &StatsDb, round: RoundId, k: &Dead) -> &'static str {
+/// The category a kill's victim falls in. The kill feed shows this too
+/// (`api_kills`), so the bulletins and the feed always agree.
+pub(crate) fn loss_category(db: &StatsDb, round: RoundId, k: &Dead) -> &'static str {
     if let Some(tags) = db.victim_tags(round, &k.victim) {
         // Order matters: a Shilka is AAA *and* armour, a 2S19 is artillery
         // *and* armour. The more specific claim wins.
@@ -319,7 +325,13 @@ fn loss_category(db: &StatsDb, round: RoundId, k: &Dead) -> &'static str {
         .map(|s| s.target_typ.as_str())
         .find(|t| !t.is_empty())
         .unwrap_or("");
-    type_category(typ)
+    let cat = type_category(typ);
+    // A player is always flying something: an airframe the patterns miss is
+    // still an aircraft, never "GROUND".
+    if matches!(k.victim, Who::Player { .. }) && cat != "HELO" {
+        return "AIRCRAFT";
+    }
+    cat
 }
 
 /// Fallback classifier, kept deliberately close to the patterns
@@ -334,6 +346,9 @@ fn type_category(t: &str) -> &'static str {
         "ch-",
         "ka-",
         "sa 342",
+        "sa342",
+        "oh58",
+        "oh-58",
         "gazelle",
         "huey",
         "hind",
@@ -342,7 +357,7 @@ fn type_category(t: &str) -> &'static str {
         return "HELO";
     }
     if has(&[
-        "f-", "f/a-", "mig-", "su-", "a-10", "av8", "av-8", "tornado", "mirage",
+        "f-", "f/a-", "fa-18", "mig-", "su-", "a-10", "av8", "av-8", "tornado", "mirage",
         "m-2000", "c-130", "c-17", "kc-", "e-3", "e-2", "b-1", "b-52", "tu-", "an-",
         "il-", "jf-17", "ajs37", "l-39", "c-101", "mb-339", "yak-",
     ]) {

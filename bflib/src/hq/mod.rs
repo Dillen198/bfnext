@@ -88,8 +88,11 @@ pub(crate) fn dist(a: Vector2, b: Vector2) -> f64 {
 /// The HQ config, if it is on.
 pub(crate) fn cfg(ctx: &Context) -> Option<(SmartCommanderCfg, HqCfg)> {
     let sc = ctx.db.ephemeral.cfg.smart_commander.as_ref()?;
-    let hq = sc.hq.as_ref().filter(|h| h.enabled)?;
-    Some((sc.clone(), hq.clone()))
+    let mut hq = sc.hq.as_ref().filter(|h| h.enabled)?.clone();
+    // Everything downstream prices at `cost_scale`: make it the effective
+    // scale, so the planner, its escorts and every commander order agree.
+    hq.cost_scale = treasury::price_scale(&ctx.db.ephemeral.cfg);
+    Some((sc.clone(), hq))
 }
 
 /// The HQ is running the war (so the older systems it replaces -- the Smart
@@ -1113,8 +1116,25 @@ pub(crate) fn commander_launch(
 /// `cost_scale`), for commander orders the HQ doesn't plan itself.
 pub(crate) fn cost_of(ctx: &Context, kind: OpKind) -> Option<i64> {
     let (_, cfg) = cfg(ctx)?;
-    let c = &cfg.costs;
-    let raw = match kind {
+    Some(treasury::scaled(raw_cost(&cfg.costs, kind), cfg.cost_scale))
+}
+
+/// What an operation of `kind` costs, priced as the HQ prices it: its costs
+/// table at the effective scale. A server with no HQ uses the default table,
+/// so the command map's actions are priced the same way everywhere.
+pub(crate) fn op_price(ctx: &Context, kind: OpKind) -> i64 {
+    match cfg(ctx) {
+        Some((_, cfg)) => treasury::scaled(raw_cost(&cfg.costs, kind), cfg.cost_scale),
+        None => treasury::scaled(
+            raw_cost(&bfprotocols::cfg::HqCostsCfg::default(), kind),
+            treasury::price_scale(&ctx.db.ephemeral.cfg),
+        ),
+    }
+}
+
+/// `kind`'s entry in a costs table, before any scale.
+pub(crate) fn raw_cost(c: &bfprotocols::cfg::HqCostsCfg, kind: OpKind) -> i64 {
+    match kind {
         OpKind::Cap => c.cap,
         OpKind::Strike => c.strike,
         OpKind::Sead => c.sead,
@@ -1132,13 +1152,12 @@ pub(crate) fn cost_of(ctx: &Context, kind: OpKind) -> Option<i64> {
         OpKind::NavalStrike => c.naval_strike,
         OpKind::AirRepair => c.air_repair,
         OpKind::AntiShip => c.anti_ship,
-    };
-    Some(treasury::scaled(raw, cfg.cost_scale))
+    }
 }
 
 /// The scale the HQ prices things at on this server (1 without an HQ).
 pub(crate) fn cost_scale(ctx: &Context) -> f64 {
-    cfg(ctx).map_or(1., |(_, c)| c.cost_scale.max(0.))
+    treasury::price_scale(&ctx.db.ephemeral.cfg)
 }
 
 /// May `ucid` take command of the HQ? `None` is bfdb on an admin's behalf.

@@ -332,7 +332,13 @@ fn last_check(
 /// `smart_commander.tick_period_secs` (the gate is `ctx.hq.rules_last`).
 /// Messages go to everyone, effects to the campaign event queue.
 pub(crate) fn tick(ctx: &mut Context, now: DateTime<Utc>) {
-    let Some(sc) = ctx.db.ephemeral.cfg.smart_commander.clone() else { return };
+    let Some(mut sc) = ctx.db.ephemeral.cfg.smart_commander.clone() else { return };
+    // Rules mode charged its flat prices whatever the income: price it at the
+    // same scale as everything else (`treasury::price_scale`).
+    let scale = super::treasury::price_scale(&ctx.db.ephemeral.cfg);
+    for c in [&mut sc.barrage_cost, &mut sc.ambush_cost, &mut sc.cap_cost] {
+        *c = super::treasury::scaled(*c, scale);
+    }
     if (now - ctx.hq.rules_last).num_seconds() < sc.tick_period_secs as i64 {
         return;
     }

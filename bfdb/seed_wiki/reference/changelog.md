@@ -1,12 +1,12 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.16**. Each update
+What changed for players, newest first. Current version: **v3.17**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
-## v3.16 — December 13, 2026
+## v3.17 — December 14, 2026
 
 **ATC Tower on the field's own frequencies**
 - A field's Tower answers on the field's DCS tower frequencies, VHF and UHF,
@@ -46,6 +46,36 @@ a linked page says otherwise, the later one is right.
 - One page on how the voice controllers work, setting up SRS (no renaming
   needed in the jet), your callsign, and how to call. See
   [Talking on the Radio](../getting-started/radio-and-voice.md).
+
+## v3.16 — December 14, 2026
+
+**War economy: real prices, and a price list**
+- Every order is now priced vehicle by vehicle from what the unit is: a
+  long-range SAM costs far more than a tank, a tank more than an IFV, an IFV
+  more than an AAA gun. A bought formation adds a formation fee once.
+- Prices follow the treasury's income, so a server that earns more charges
+  more. Where orders cost next to nothing before, they now cost what the
+  income says they should.
+- The new **PRICE LIST** page (under COMMAND) shows what everything costs and
+  why: each order's quote line by line, how long the income takes to pay for
+  it, every vehicle and its class, and a formation builder that sends what you
+  build straight to the command map. See [Command](../advanced/command.md).
+- On the command map, the order you are placing and the formation you are
+  buying show their quote: each vehicle, the fees, the total, and what it
+  leaves in the treasury.
+
+**AI CAP leaves low helicopters alone**
+- A helicopter now has to stay above the low-level line for several seconds
+  before CAP is sent after it, so one cresting a ridge no longer draws
+  fighters.
+- A flight called off because its helicopter went low turns back to its
+  station at once instead of pressing the attack.
+
+**Kill feed**
+- Kills are sorted by what the engine knows the unit is: a SAM launcher is no
+  longer listed as a helicopter, nor a jet as ground.
+- Cluster weapons (JSOW and the like) name the weapon instead of leaving it
+  blank.
 
 ## v3.15 — December 13, 2026
 

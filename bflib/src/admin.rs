@@ -270,6 +270,11 @@ pub enum AdminCommand {
         ucid: Option<Ucid>,
         order: bfprotocols::command::CommandOrder,
     },
+    /// An admin's new treasury prices (`command.prices`), from bfdb's price
+    /// editor. Applied at once; bfdb saves them to the config file.
+    SetPrices {
+        prices: bfprotocols::cfg::PricesCfg,
+    },
     /// Who commands each side (`crate::command`), from bfdb.
     SetCommanders {
         commanders: bfprotocols::command::Commanders,
@@ -3959,6 +3964,12 @@ fn run_admin_command(
             match serde_json::to_string(&reply) {
                 Ok(json) => rep.out.push(NetIdxValue::from(json)),
                 Err(e) => reply_err!("failed to serialize the command reply: {e:?}"),
+            }
+        }
+        AdminCommand::SetPrices { prices } => {
+            match crate::command::set_prices(ctx, prices) {
+                Ok(()) => rep.out.push(NetIdxValue::from("ok")),
+                Err(e) => reply_err!("refused the prices: {e}"),
             }
         }
         AdminCommand::SetCommanders { commanders } => {

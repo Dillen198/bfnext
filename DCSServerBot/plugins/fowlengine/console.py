@@ -199,6 +199,29 @@ _ACTION_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 AUDIT_LIMIT_MAX = 1000
 
 
+# DCS's three export switches (serverSettings.lua, `advanced`), and the
+# presets the Servers tab offers. Own-aircraft export is what force-feedback
+# sticks, motion rigs, SimShaker and home cockpits read; object and sensor
+# export hand every client the positions of everything around it, which
+# competitive servers turn off.
+EXPORT_KEYS = ("allow_ownship_export", "allow_object_export", "allow_sensor_export")
+EXPORT_PRESETS = {
+    "competitive": {"allow_ownship_export": True, "allow_object_export": False, "allow_sensor_export": False},
+    "open": {"allow_ownship_export": True, "allow_object_export": True, "allow_sensor_export": True},
+    "locked": {"allow_ownship_export": False, "allow_object_export": False, "allow_sensor_export": False},
+}
+
+
+def export_state(settings: Any) -> dict:
+    """The three switches as serverSettings.lua has them, and which preset
+    that is ("custom" when none). DCS's default for a missing key is on."""
+    adv = settings.get("advanced") if isinstance(settings, dict) else None
+    adv = adv if isinstance(adv, dict) else {}
+    values = {k: bool(adv.get(k, True)) for k in EXPORT_KEYS}
+    preset = next((n for n, v in EXPORT_PRESETS.items() if v == values), "custom")
+    return {"preset": preset, "values": values}
+
+
 def caller_roles(header: Optional[str]) -> frozenset[str]:
     """The dashboard roles bfdb named in X-Fowl-Roles. No header at all is
     the key holder itself (Fowl Engine Manager): every role. An empty one is
@@ -504,6 +527,7 @@ class ConsoleApi:
         r.add_api_route("/console/music", self.music_upload, methods=["POST"])
         r.add_api_route("/console/screenshot", self.screenshot, methods=["GET"])
         r.add_api_route("/console/server", self.server_overview, methods=["GET"])
+        r.add_api_route("/console/exports", self.exports_set, methods=["POST"])
         r.add_api_route("/console/stream", self.stream, methods=["GET"])
         r.add_api_route("/console/access", self.access_get, methods=["GET"])
         r.add_api_route("/console/access", self.access_set, methods=["POST"])
@@ -863,7 +887,8 @@ class ConsoleApi:
         if sv is None:
             return self._err(404, f"no server {name!r}")
         out: dict = {"name": name, "weather": None, "clouds": None, "visibility": None, "fog": None,
-                     "extensions": [], "schedule": None, "restart": None}
+                     "extensions": [], "schedule": None, "restart": None,
+                     "exports": export_state(self._safe(lambda: sv.settings, {}) or {})}
         mission = self._safe(lambda: sv.current_mission)
         if mission is not None:
             out["weather"] = jsonable(self._safe(lambda: mission.weather))
@@ -890,6 +915,40 @@ class ConsoleApi:
                 out["schedule"] = jsonable(cfg.get("schedule"))
                 out["restart"] = jsonable(cfg.get("restart"))
         return out
+
+    async def exports_set(self, request: Request):
+        """{server, preset}: set DCS's export switches to one of EXPORT_PRESETS.
+        Only while the server is down: DCS reads serverSettings.lua at start
+        and writes it back when it stops, so a change made while it runs would
+        be lost."""
+        roles = caller_roles(_header(request, "X-Fowl-Roles"))
+        if not may_use(roles, "ops"):
+            return self._err(403, "needs the ops role")
+        body = await self._json(request)
+        name = str(body.get("server") or "")
+        preset = str(body.get("preset") or "")
+        if preset not in EXPORT_PRESETS:
+            return self._err(400, f"preset must be one of {', '.join(EXPORT_PRESETS)}")
+        sv = self.cog.bot.servers.get(name)
+        if sv is None:
+            return self._err(404, f"no server {name!r}")
+        status = getattr(self._safe(lambda: sv.status), "name", "")
+        if status not in ("SHUTDOWN", "STOPPED", "UNREGISTERED"):
+            return self._err(409, "shut the server down first: DCS writes its settings back when it stops")
+        try:
+            settings = sv.settings
+            adv = dict(settings.get("advanced") or {})
+            adv.update(EXPORT_PRESETS[preset])
+            # reassigned whole: the bot writes serverSettings.lua on a top-level set
+            settings["advanced"] = adv
+        except Exception as ex:  # noqa: BLE001
+            self.log.exception("FowlEngine/console: exports not written")
+            return self._err(500, f"could not write the server's settings: {ex}")
+        who = _clean_name(_header(request, "X-Fowl-Actor"), "dashboard")
+        self.log.info(f"FowlEngine/console: {name} exports set to {preset} (by {who})")
+        await self._audit(f"[web:fowlengine/{_clean_name(_header(request, 'X-Fowl-Subject'), who)}] "
+                          f"set {name}'s exports to {preset}")
+        return {"ok": True, "server": name, **export_state(sv.settings)}
 
     # ---- the live stream -----------------------------------------------------------------
 

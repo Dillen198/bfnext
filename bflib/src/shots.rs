@@ -36,8 +36,17 @@ pub struct ShotDb {
     by_target: FxHashMap<DcsOid<ClassUnit>, Vec<Shot>>,
     dead: FxHashMap<DcsOid<ClassUnit>, DateTime<Utc>>,
     recently_dead: FxHashMap<DcsOid<ClassUnit>, DateTime<Utc>>,
+    /// The newest weapon each unit released, from its Shot events. A cluster
+    /// weapon's bomblets hit with no weapon name (the dispenser is gone by
+    /// then), so a JSOW or CBU kill used to reach the kill feed with a blank
+    /// weapon; the hit borrows this name instead.
+    last_release: FxHashMap<DcsOid<ClassUnit>, (String, DateTime<Utc>)>,
     last_gc: DateTime<Utc>,
 }
+
+/// How long a released weapon can still be the one doing the hitting: a
+/// glide weapon tossed from far out is in the air a few minutes.
+const RELEASE_WINDOW: Duration = Duration::minutes(5);
 
 macro_rules! ok {
     ($r:expr) => {
@@ -202,6 +211,13 @@ impl ShotDb {
     }
 
     pub fn shot(&mut self, db: &Db, now: DateTime<Utc>, e: &ShotEvent) -> Result<()> {
+        // Only the event's own fields: no call into the weapon, so this is
+        // safe for every shooter, ground and ship included.
+        if let (Some(name), Some(u)) = (e.weapon_name.as_ref(), e.initiator.as_ref())
+            && let Ok(oid) = u.object_id()
+        {
+            self.last_release.insert(oid, (name.clone(), now));
+        }
         // A shot with no weapon name can't match an exclusion entry, so it
         // falls through to the normal path -- same as any unlisted weapon.
         if let Some(name) = e.weapon_name.as_ref()
@@ -309,7 +325,9 @@ impl ShotDb {
         let target_typ = target.get_type_name()?;
         let shooter_typ =
             shooter.get_type_name().ok().map(|s| dcso3::String::from(s.as_str()));
-        let shooter = some!(self::shooter(db, shooter.object_id()?));
+        let shooter_oid = shooter.object_id()?;
+        let weapon_name = weapon_name.or_else(|| self.released_by(&shooter_oid, now));
+        let shooter = some!(self::shooter(db, shooter_oid));
         let target = some!(who(db, target_oid.clone()));
         self.by_target.entry(target_oid.clone()).or_default().push(Shot {
             weapon_name,
@@ -325,6 +343,19 @@ impl ShotDb {
             self.dead.insert(target_oid, now);
         }
         Ok(())
+    }
+
+    /// The weapon `shooter` released last, if it is recent enough to be what
+    /// just hit.
+    fn released_by(
+        &self,
+        shooter: &DcsOid<ClassUnit>,
+        now: DateTime<Utc>,
+    ) -> Option<String> {
+        self.last_release
+            .get(shooter)
+            .filter(|(_, t)| now - *t <= RELEASE_WINDOW)
+            .map(|(name, _)| name.clone())
     }
 
     pub fn bring_out_your_dead(&mut self, now: DateTime<Utc>) -> Vec<Dead> {
@@ -343,6 +374,7 @@ impl ShotDb {
         self.recently_dead.retain(|_, t| now - *t <= FIVE_MIN);
         if now - self.last_gc >= THIRTY_MIN {
             self.last_gc = now;
+            self.last_release.retain(|_, (_, t)| now - *t <= RELEASE_WINDOW);
             self.by_target.retain(|_, shots| {
                 shots.retain(|shot| now - shot.time <= THIRTY_MIN);
                 !shots.is_empty()

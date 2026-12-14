@@ -19,6 +19,7 @@ import { useTableSort, SortTh } from '../components/SortableTh'
 import { useDashLook } from '../lib/look'
 import { campaign } from '../config/campaign'
 import { unitName, weaponName } from '@shared/web/names'
+import { SERVER_LABEL, guessTargetLabel, type TargetLabel } from '../lib/killCategory'
 import { Card as LvCard, Tape } from '../components/Levant'
 import './levant/killfeed.css'
 
@@ -33,45 +34,27 @@ const KILL_COLS: { label: string; key: KillCol }[] = [
   { label: 'Victim', key: 'victim' },
 ]
 
-// Classify from DCS unit type name (target_type field contains the DCS type string)
-function classifyTarget(targetType: string | null): { label: string; color: string; bg: string; icon?: IconComponent } {
-  const t = (targetType ?? '').toLowerCase()
-  // Aircraft patterns
-  if (
-    /\bf-\d|\bf\/a-|\bf-16|f-18|f-15|mig-|su-\d|a-10|av-8|eurofighter|typhoon|tornado|rafale|gripen|mirage|hawk|hornet|viper|eagle|flanker|fullback|frogfoot|fencer|foxbat|foxhound|warthog|harrier|phantom|lightning|hercules|globemaster|strategic/.test(t) ||
-    /aircraft|plane|jet|fighter|bomber|transport|tanker|awacs|recon/.test(t)
-  ) return { label: 'AIRCRAFT', color: '#60a5fa', bg: '#60a5fa18', icon: Aircraft }
-  // Helicopter patterns
-  if (/mi-|uh-|ah-|ch-|ka-|sa-\d|heli|huey|apache|blackhawk|chinook|hind|hip|havoc|hokum|seahawk|lynx|gazelle/.test(t) ||
-    /helicopter|helo|rotary/.test(t)
-  ) return { label: 'HELO', color: '#38bdf8', bg: '#38bdf818', icon: Helicopter }
-  // Naval
-  if (/ship|boat|frigate|destroyer|carrier|corvette|patrol|naval|lha|cvn|ddg|ffg|slava|kuznetsov|perry|oliver|oliver hazard/.test(t))
-    return { label: 'NAVAL', color: '#06b6d4', bg: '#06b6d418', icon: Ship }
-  // Armor
-  if (/t-\d{2,3}|m1|m60|leopard|challenger|abrams|merkava|k1|leclerc|tank|apc|ifv|bmp-|btr-|bradley|marder|warrior|cv90|stryker|armored/.test(t) ||
-    /armor|tank/.test(t)
-  ) return { label: 'ARMOR', color: '#f97316', bg: '#f9731618', icon: Armor }
-  // Air defence
-  if (/sa-\d|s-300|s-400|patriot|hawk|roland|gepard|tunguska|shilka|flak|aaa|vulcan|linebacker|tor|buk|kub|sa-6|sa-8|sa-10|sa-11|sa-13|sa-15|sa-19|radar|tre|str|fan song|search|track|acquisition|crow bar|straight flush|flap lid|clam shell|dog ear|fire dome|low blow/.test(t) ||
-    /sam |manpad|stinger|igla|strela|air.def/.test(t)
-  ) return { label: 'AIR DEF', color: '#a78bfa', bg: '#a78bfa18', icon: Sam }
-  // Artillery / MLRS
-  if (/2s\d|m109|paladin|pzh|as-90|caesar|howitzer|mlrs|bm-21|bm-30|smerch|uragan|grad|artillery|mortar/.test(t))
-    return { label: 'ARTY', color: '#fb923c', bg: '#fb923c18', icon: Arty }
-  // Infantry
-  if (/infantry|soldier|troop|manpad|squad|sniper|atgm crew|stinger crew/.test(t))
-    return { label: 'INF', color: '#22c55e', bg: '#22c55e18', icon: Infantry }
-  // Logistics / vehicles
-  if (/truck|supply|ural|kamaz|zil|hemtt|fmtv|mhz|logistics|cargo|transport|car|suv|jeep|humvee|hmmwv|land rover/.test(t))
-    return { label: 'VEHICLE', color: '#fbbf24', bg: '#fbbf2418', icon: Logistics }
-  // Radar / EW
-  if (/radar|ew |elint|jammer/.test(t))
-    return { label: 'RADAR', color: '#e879f9', bg: '#e879f918', icon: Radar }
-  // Structure
-  if (/building|structure|depot|hangar|bunker|farp|warehouse|fuel|ammo|command|cp |hq /.test(t))
-    return { label: 'STRUCT', color: '#94a3b8', bg: '#94a3b818', icon: Structure }
-  return { label: 'GND', color: '#64748b', bg: '#64748b18' }
+type TargetStyle = { label: string; color: string; bg: string; icon?: IconComponent }
+const style = (label: string, color: string, icon?: IconComponent): TargetStyle =>
+  ({ label, color, bg: `${color}18`, icon })
+const STYLES = {
+  AIRCRAFT: style('AIRCRAFT', '#60a5fa', Aircraft),
+  HELO: style('HELO', '#38bdf8', Helicopter),
+  NAVAL: style('NAVAL', '#06b6d4', Ship),
+  'AIR DEF': style('AIR DEF', '#a78bfa', Sam),
+  RADAR: style('RADAR', '#e879f9', Radar),
+  ARTY: style('ARTY', '#fb923c', Arty),
+  ARMOR: style('ARMOR', '#f97316', Armor),
+  APC: style('APC', '#f97316', Armor),
+  INF: style('INF', '#22c55e', Infantry),
+  VEHICLE: style('VEHICLE', '#fbbf24', Logistics),
+  STRUCT: style('STRUCT', '#94a3b8', Structure),
+  GND: style('GND', '#64748b'),
+} satisfies Record<TargetLabel, TargetStyle>
+/** A kill's target category: bfdb's, from the engine's unit tags, when it sends one. */
+function classifyTarget(k: Kill): TargetStyle {
+  const server = k.category ? SERVER_LABEL[k.category] : undefined
+  return STYLES[server ?? guessTargetLabel(k.target_type)]
 }
 
 // ── Filters ───────────────────────────────────────────────────────────────────
@@ -343,7 +326,7 @@ export default function KillFeed() {
       if (side !== 'All' && k.killer?.side !== side) return false
       if (who === 'Players' && !k.killer?.ucid) return false
       if (who === 'AI' && (!k.killer || k.killer.ucid)) return false
-      if (cat && classifyTarget(k.target_type).label !== cat) return false
+      if (cat && classifyTarget(k).label !== cat) return false
       if (needle) {
         const hay = [nameOf(k.killer?.ucid), nameOf(k.victim.ucid), k.killer?.airframe, unitName(k.killer?.airframe), k.killer?.weapon, weaponName(k.killer?.weapon), k.target_type, unitName(k.target_type)]
           .filter(Boolean).join(' ').toLowerCase()
@@ -422,7 +405,7 @@ export default function KillFeed() {
   const exchange = useMemo(() => {
     const m = new Map<string, { blue: number; red: number; color: string; icon?: IconComponent }>()
     shown.forEach(k => {
-      const c = classifyTarget(k.target_type)
+      const c = classifyTarget(k)
       const e = m.get(c.label) ?? { blue: 0, red: 0, color: c.color, icon: c.icon }
       if (k.killer?.side === 'Blue') e.blue++
       else if (k.killer?.side === 'Red') e.red++
@@ -431,11 +414,11 @@ export default function KillFeed() {
     return [...m.entries()].map(([name, e]) => ({ name, ...e })).sort((a, b) => (b.blue + b.red) - (a.blue + a.red))
   }, [shown])
   const exMax = Math.max(1, ...exchange.map(e => Math.max(e.blue, e.red)))
-  const cats = useMemo(() => [...new Set(kills.map(k => classifyTarget(k.target_type).label))].sort(), [kills])
+  const cats = useMemo(() => [...new Set(kills.map(k => classifyTarget(k).label))].sort(), [kills])
 
   const killCols = useMemo(() => ({
     time:     (k: Kill) => k.time,
-    category: (k: Kill) => classifyTarget(k.target_type).label,
+    category: (k: Kill) => classifyTarget(k).label,
     killer:   (k: Kill) => nameOf(k.killer?.ucid) ?? (k.killer?.airframe ? unitName(k.killer.airframe) : (k.killer ? 'AI' : 'Environment')),
     airframe: (k: Kill) => k.killer?.airframe ? unitName(k.killer.airframe) : null,
     weapon:   (k: Kill) => k.killer?.weapon ? weaponName(k.killer.weapon) : null,
@@ -558,7 +541,7 @@ export default function KillFeed() {
                     {sortedKills.map((k, i) => {
                       const killerName = nameOf(k.killer?.ucid)
                       const victimName = nameOf(k.victim.ucid)
-                      const c = classifyTarget(k.target_type)
+                      const c = classifyTarget(k)
                       // No killer = environment/crash; Neutral AI = unknown coalition
                       const hasKiller = k.killer != null
                       const isEnv = !hasKiller || k.killer!.side === 'Neutral'
@@ -728,7 +711,7 @@ export default function KillFeed() {
                 {sortedKills.map((k, i) => {
                   const killerName = nameOf(k.killer?.ucid)
                   const victimName = nameOf(k.victim.ucid)
-                  const c = classifyTarget(k.target_type)
+                  const c = classifyTarget(k)
                   const cell: React.CSSProperties = { padding: '6px 12px', fontSize: '0.68rem', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }
                   // No killer = environment/crash; Neutral AI = unknown coalition
                   const hasKiller = k.killer != null

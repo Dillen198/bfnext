@@ -180,6 +180,12 @@ too, where the server runs the smart commander:
   runs and reinforcements. While the HQ runs, the drip into bases only takes
   {{cfg:smart_commander.hq.objective_funding_share|0.5}} of the income, so the
   HQ always has something left to act with.
+- Commanders spend the same treasury from the dashboard. Every order there is
+  priced line by line: ground units vehicle by vehicle by class, plus a
+  deployment or formation fee, and air and naval actions at the HQ's price for
+  the same operation. Prices follow the income: a server paying ten times the
+  default income charges at least ten times the default prices. See
+  [Command: Prices](../advanced/command.md#prices).
 
 ## See Also
 

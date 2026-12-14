@@ -199,6 +199,65 @@ pub struct CommandPicture {
     /// "formation:<deployable>", priced per copy.
     #[serde(default)]
     pub buy_formation: Option<FormationPurchase>,
+    /// How this server prices things, for the price list. None from an
+    /// engine that does not itemise.
+    #[serde(default)]
+    pub prices: Option<PriceSheet>,
+}
+
+/// The price list: how every treasury price on this server is worked out,
+/// for one side (`crate::cfg::PricesCfg`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PriceSheet {
+    /// Itemised prices are on (`command.prices.enabled`).
+    pub enabled: bool,
+    /// What every price is multiplied by.
+    pub scale: f64,
+    /// The HQ's own `cost_scale` (1 without an HQ); `scale` is never less
+    /// than this.
+    pub cost_scale: f64,
+    /// The treasury's regular income per hour, before underdog pay. None
+    /// when there is no regular deposit.
+    pub income_per_hour: Option<f64>,
+    /// One unit of value after the scale: what a class multiple of 1 costs.
+    pub baseline_each: i64,
+    /// The fees after the scale.
+    pub deploy_fee: i64,
+    pub formation_fee: i64,
+    /// Every class: its multiple and what one vehicle of it costs.
+    pub classes: Vec<PriceClassRow>,
+    /// Every vehicle type this side can deploy or buy, priced.
+    pub vehicles: Vec<VehiclePrice>,
+    /// The settings as configured, for the admins' editor.
+    pub settings: crate::cfg::PricesCfg,
+}
+
+/// One price class on the price list.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PriceClassRow {
+    /// The `command.prices.classes` key: "armor", "sam_long", ...
+    pub key: String,
+    /// "MBT", "long-range SAM", ...
+    pub label: String,
+    pub multiple: f64,
+    /// One vehicle of this class after the scale.
+    pub each: i64,
+}
+
+/// One vehicle type on the price list.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VehiclePrice {
+    /// The DCS type name.
+    pub typ: String,
+    /// The class label it is priced as.
+    pub class: String,
+    /// The class key ("armor"), empty for a type with a fixed price.
+    pub class_key: String,
+    pub each: i64,
+    /// Priced by `command.prices.units`, not its class.
+    pub fixed: bool,
+    /// The deployables it comes in ("Armor / T-72B Platoon", ...).
+    pub used_in: Vec<String>,
 }
 
 /// The limits on buying a formation, for the command map.
@@ -314,6 +373,28 @@ pub struct OrderOption {
     /// Empty when it can be ordered now; otherwise why not.
     #[serde(default)]
     pub why_not: String,
+    /// How `cost` is made up, line by line (its lines add up to it). For a
+    /// formation, one copy's lines and the fee: the dashboard multiplies by
+    /// the count it orders. Empty from an engine that does not itemise.
+    #[serde(default)]
+    pub breakdown: Vec<PriceLine>,
+}
+
+/// One line of an order's price: `count` of something at `each`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PriceLine {
+    /// What it is: a DCS unit type, "deployment fee", an action's name.
+    pub label: String,
+    /// How it was priced: "MBT", "fixed", "x20 of 150", ... Empty for none.
+    #[serde(default)]
+    pub basis: String,
+    pub count: u32,
+    /// Treasury points each, after every scale.
+    pub each: i64,
+    /// Paid once per order however many copies (a formation's fee), not
+    /// once per copy.
+    #[serde(default)]
+    pub per_order: bool,
 }
 
 /// An order from the command map. Externally tagged on purpose: an

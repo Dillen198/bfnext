@@ -4352,7 +4352,7 @@ fn warn_missing_template_once(template: &str) -> bool {
 /// logistics helos fell into -- and engages helicopters and ground units.
 /// Fixed-wing is deliberately absent from its target list: an attack helo told
 /// to chase a fast mover only flies itself somewhere it dies.
-fn air_station_task(
+pub(crate) fn air_station_task(
     station: dcso3::Vector2,
     rotary: bool,
     cfg: &bfprotocols::cfg::CampaignEventsCfg,

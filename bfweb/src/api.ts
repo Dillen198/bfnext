@@ -698,6 +698,70 @@ export interface CommandPicture {
    *  when the server doesn't sell them; what can be bought is in `orders`
    *  under "formation:<deployable>", priced per copy. */
   buy_formation?: FormationPurchase | null
+  /** How this server prices things (the price list). Absent from an engine
+   *  that does not itemise. */
+  prices?: PriceSheet | null
+}
+
+/** `command.prices` as configured (`bfprotocols::cfg::PricesCfg`). */
+export interface PricesCfg {
+  enabled: boolean
+  follow_income: boolean
+  reference_income_per_hour: number
+  baseline: number
+  classes: Record<string, number>
+  /** Exact prices by DCS type, before the scale. */
+  units: Record<string, number>
+  deploy_fee: number
+  formation_fee: number
+  action_factor: number
+}
+
+/** The price list for one side (`bfprotocols::command::PriceSheet`). */
+export interface PriceSheet {
+  enabled: boolean
+  /** What every price is multiplied by. */
+  scale: number
+  /** The HQ's own cost scale (1 without an HQ); `scale` is never below it. */
+  cost_scale: number
+  /** The regular treasury income per hour, before underdog pay. */
+  income_per_hour: number | null
+  /** What a class multiple of 1 costs, after the scale. */
+  baseline_each: number
+  deploy_fee: number
+  formation_fee: number
+  classes: PriceClassRow[]
+  vehicles: VehiclePrice[]
+  settings: PricesCfg
+}
+
+export interface PriceClassRow {
+  /** The `command.prices.classes` key. */
+  key: string
+  label: string
+  multiple: number
+  each: number
+}
+
+export interface VehiclePrice {
+  typ: string
+  class: string
+  /** Empty for a type with a fixed price. */
+  class_key: string
+  each: number
+  fixed: boolean
+  used_in: string[]
+}
+
+/** POST /api/admin/prices: what happened to the new prices. */
+export interface PricesSaveReply {
+  ok: boolean
+  /** In force in the running mission. */
+  live: boolean
+  live_error: string | null
+  /** Written into the engine config file, so a restart keeps them. */
+  saved: boolean
+  saved_error: string | null
 }
 
 export interface FormationPurchase {
@@ -741,6 +805,22 @@ export interface OrderOption {
   detail: string
   /** Empty when it can be ordered now. */
   why_not: string
+  /** How `cost` is made up; for a formation, one copy's lines plus the fee
+   *  (`per_order`). Absent from an engine that does not itemise. */
+  breakdown?: PriceLine[]
+}
+
+/** One line of an order's price (`bfprotocols::command::PriceLine`). */
+export interface PriceLine {
+  /** A DCS unit type, "deployment fee", an action's name. */
+  label: string
+  /** How it was priced: "MBT", "fixed", "the HQ's CAP", "150 x 2". */
+  basis: string
+  count: number
+  /** Treasury points each, after every scale. */
+  each: number
+  /** Paid once per order, not once per copy (a formation's fee). */
+  per_order: boolean
 }
 
 /** POST /api/command/order (externally tagged, as the engine parses it). */
@@ -825,6 +905,9 @@ export interface Kill {
   victim: { ucid: string | null; side: string }
   killer: { ucid: string | null; side: string; weapon: string | null; airframe: string | null } | null
   target_type: string | null
+  /** bfdb's own call, from the engine's unit tags (AIRCRAFT, HELO, AIR DEF, ...); absent from an older bfdb. */
+  category?: string
+  is_air?: boolean
 }
 
 // ── Briefing (navaids / radios / artillery / deployables / threats) ──
@@ -2064,6 +2147,14 @@ export interface BotServerOverview {
   /** scheduler.yaml's `schedule` for this server, e.g. {"00-24": "YYYYYYY"}. */
   schedule: Record<string, string> | null
   restart: unknown
+  /** DCS's export switches from serverSettings.lua and the preset they match. */
+  exports?: BotExports
+}
+
+export type BotExportPreset = 'competitive' | 'open' | 'locked'
+export interface BotExports {
+  preset: BotExportPreset | 'custom'
+  values: { allow_ownship_export: boolean; allow_object_export: boolean; allow_sensor_export: boolean }
 }
 
 /** A row of the bot's `audit` table (its columns vary by bot version). */
@@ -2799,6 +2890,8 @@ export const api = {
     cfg:         () => get<Record<string, unknown>>('/admin/cfg'),
     cfgSchema:   () => get<JsonSchema>('/admin/cfg/schema'),
     cfgSave:     (cfg: Record<string, unknown>) => post<{ ok: boolean }>('/admin/cfg', { cfg }),
+    /** New treasury prices: in force at once, and saved to the config. */
+    pricesSave:  (prices: PricesCfg) => post<PricesSaveReply>('/admin/prices', { prices }),
     /** Name a round (null or blank goes back to its scenario). */
     renameRound: (id: number, name: string | null) =>
                    post<{ ok: boolean; name: string | null }>(`/admin/rounds/${id}/rename`, { name }),
@@ -2887,6 +2980,9 @@ export const api = {
     screenshotUrl: (server: string, key: string) =>
       `${BASE}${withInstance(`/admin/ops/console/screenshot?server=${encodeURIComponent(server)}&key=${encodeURIComponent(key)}`)}`,
     server:  (name: string) => get<BotServerOverview>(`/admin/ops/console/server?name=${encodeURIComponent(name)}`),
+    /** Set a stopped server's export switches to a preset. */
+    setExports: (server: string, preset: BotExportPreset) =>
+      post<{ ok: boolean; server: string } & BotExports>('/admin/ops/console/exports', { server, preset }),
     /** The live feed (server-sent events, `fleet`), or null where there is
      *  none to open (the Manager talks to the bot another way). */
     streamUrl: (): string | null => transport ? null : `${BASE}${withInstance('/admin/ops/console/stream')}`,

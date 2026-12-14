@@ -2,11 +2,11 @@
 // detail -- its missions, players, DCS settings and coalition passwords.
 
 import { useRef, useState } from 'react'
-import { api, type BotFleet, type BotServer } from '../../api'
+import { api, type BotExportPreset, type BotFleet, type BotServer } from '../../api'
 import { cloudsName, duration, getPath, scheduleRows, serverControls, statusTone, type ServerControl } from '../../lib/botconsole'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { Btn, Card, ConfirmBtn, Empty, LinkBtn, Pill, Table, useAction, useRead, useRunner } from './ui'
+import { Btn, Card, ConfirmBtn, Empty, LinkBtn, Pill, Table, useAction, useCatalog, useRead, useRunner } from './ui'
 import { CELL, DIM, INPUT, MONO, RED, TH, errText } from './style'
 import {
   ChevronDown, ChevronRight, Cloud, Comms, Config, Download, Pause, Play, PlayCircle, RotateCcw, RotateCw, Save,
@@ -225,6 +225,71 @@ function MissionsCard({ s }: { s: BotServer }) {
   )
 }
 
+// ── Data export (serverSettings.lua's three export switches) ─────────────────
+
+const EXPORT_PRESETS: { key: BotExportPreset; label: string; what: string }[] = [
+  { key: 'competitive', label: 'Competitive', what: 'Own aircraft only: force feedback, motion rigs, SimShaker and home cockpits work; nothing about other aircraft or sensors leaves the game.' },
+  { key: 'open', label: 'Open', what: 'Everything: own aircraft, every object around it and sensor data. Tools can show players what they could not see in the cockpit.' },
+  { key: 'locked', label: 'Locked', what: 'Nothing: not even the player\'s own aircraft, so force feedback and cockpit hardware stop working.' },
+]
+const EXPORT_LABEL: Record<string, string> = {
+  allow_ownship_export: 'Own aircraft', allow_object_export: 'Other objects', allow_sensor_export: 'Sensors',
+}
+
+function ExportsCard({ s }: { s: BotServer }) {
+  const qc = useQueryClient()
+  // the plugin checks the ops role itself; the catalog says what the caller holds
+  const roles = useCatalog().data?.roles ?? []
+  const can = roles.includes('ops') || roles.includes('admin')
+  const q = useQuery({ queryKey: ['bot', 'server', s.name], queryFn: () => api.bot.server(s.name), refetchInterval: 60_000, retry: false })
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const ex = q.data?.exports
+  const down = ['SHUTDOWN', 'STOPPED', 'UNREGISTERED'].includes((s.status ?? '').toUpperCase())
+  const set = async (preset: BotExportPreset) => {
+    setBusy(true)
+    setMsg(null)
+    try {
+      await api.bot.setExports(s.name, preset)
+      setMsg(`Set to ${preset}. It takes effect when the server starts.`)
+      await qc.invalidateQueries({ queryKey: ['bot', 'server', s.name] })
+    } catch (e) {
+      setMsg(errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (!ex) return null
+  return (
+    <Card icon={<Download size={13} style={{ color: 'var(--accent)' }} />} title={`Data export · ${s.name}`}
+      right={<Pill tone={ex.preset === 'competitive' ? 'ok' : ex.preset === 'custom' ? 'warn' : 'dim'}>{ex.preset}</Pill>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="flex gap-4" style={{ flexWrap: 'wrap' }}>
+          {Object.entries(ex.values).map(([k, v]) => (
+            <div key={k}>
+              <div style={{ ...DIM, letterSpacing: '0.08em' }}>{EXPORT_LABEL[k] ?? k}</div>
+              <Pill tone={v ? 'ok' : 'down'}>{v ? 'allowed' : 'blocked'}</Pill>
+            </div>
+          ))}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
+          {EXPORT_PRESETS.map((p) => (
+            <div key={p.key} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div>
+                <Btn active={ex.preset === p.key} disabled={!can || !down || busy || ex.preset === p.key}
+                  title={down ? '' : 'Only while the server is down'} onClick={() => void set(p.key)}>{p.label}</Btn>
+              </div>
+              <div style={{ fontSize: '0.64rem', color: 'var(--text-muted)' }}>{p.what}</div>
+            </div>
+          ))}
+        </div>
+        {!down && can && <Empty>Shut the server down to change this: DCS writes its settings back when it stops.</Empty>}
+        {msg && <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{msg}</div>}
+      </div>
+    </Card>
+  )
+}
+
 // ── DCS settings and coalition passwords ────────────────────────────────────
 
 function ConfigCard({ s }: { s: BotServer }) {
@@ -392,6 +457,7 @@ function ServerDetail({ s }: { s: BotServer }) {
         <Card title={`Players · ${s.players.length}`} pad={false}><PlayerRows servers={[s]} /></Card>
       )}
       <MissionsCard s={s} />
+      <ExportsCard s={s} />
       <ConfigCard s={s} />
       <CoalitionsCard s={s} />
     </div>

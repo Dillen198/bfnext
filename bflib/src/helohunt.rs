@@ -25,6 +25,14 @@ for more details.
 //! `campaign_events.cap_hunts_helos_above_ft` above the ground, within a
 //! fighter flight's engage radius, gets that flight sent after it. Drop below
 //! the line and the flight is called off, so going low is the defence.
+//!
+//! Two guards since 14 December ("used to be I wasn't targeted under 100ft
+//! agl, but they're going after me now"). A helo must stay above the line
+//! for `CONFIRM_SECS` before a flight is sent, so a moment above it, cresting
+//! a ridge as the ground falls away, starts nothing. And a reactive-CAP flight
+//! called off gets its station task back on the spot, instead of keeping its
+//! attack order until the next `retarget_cap_groups` pass, up to two slow
+//! ticks later.
 
 use crate::{
     Context,
@@ -57,6 +65,10 @@ const REST_SECS: i64 = 60;
 /// radius.
 const LEASH_FACTOR: f64 = 1.5;
 const FT_PER_M: f64 = 3.28084;
+/// How long a helo has to stay above the line before it is hunted. Under
+/// one slow tick (10 s by default), so in practice: above it on two passes
+/// running.
+const CONFIRM_SECS: i64 = 8;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Hunt {
@@ -73,12 +85,19 @@ pub(crate) struct Hunt {
 pub(crate) struct HeloHunts {
     hunts: FxHashMap<GroupId, Hunt>,
     rest_until: FxHashMap<GroupId, DateTime<Utc>>,
+    /// When each helo above the line was first seen there, this time up.
+    above_since: FxHashMap<Ucid, DateTime<Utc>>,
 }
 
 /// Should a helicopter this high above the ground be hunted? `min_ft` 0
 /// turns hunting off.
 pub(crate) fn huntable(agl_m: f64, min_ft: u32) -> bool {
     min_ft > 0 && agl_m * FT_PER_M >= min_ft as f64
+}
+
+/// Has a helo first seen above the line at `since` stayed there long enough?
+fn confirmed(since: DateTime<Utc>, now: DateTime<Utc>) -> bool {
+    (now - since).num_seconds() >= CONFIRM_SECS
 }
 
 struct Helo {
@@ -190,9 +209,33 @@ fn end_hunt(
 ) {
     ctx.helo_hunts.rest_until.insert(gid, now + chrono::Duration::seconds(REST_SECS));
     match hunt.event {
-        // Re-stationed by `retarget_cap_groups` on its next pass.
+        // Back on station now: the station task replaces the attack outright.
+        // With no station on record, `retarget_cap_groups` sets one next pass.
         Some(eid) => {
-            ctx.event_scheduler.cap_station_by_event.remove(&eid);
+            let station = ctx.event_scheduler.cap_station_by_event.get(&eid).copied();
+            let name = ctx.db.persisted.groups.get(&gid).map(|g| g.name.clone());
+            let restationed = match (station, name) {
+                (Some(station), Some(name)) => {
+                    let cfg =
+                        ctx.db.ephemeral.cfg.campaign_events.clone().unwrap_or_default();
+                    // Only jet CAP hunts (`fighters`), so no terrain lookup.
+                    let task = crate::air_station_task(station, false, &cfg, None);
+                    match Group::get_by_name(lua, name.as_str())
+                        .and_then(|g| g.get_controller())
+                        .and_then(|c| c.set_task(task))
+                    {
+                        Ok(()) => true,
+                        Err(e) => {
+                            warn!("helo hunt: re-stationing {name}: {e:?}");
+                            false
+                        }
+                    }
+                }
+                _ => false,
+            };
+            if !restationed {
+                ctx.event_scheduler.cap_station_by_event.remove(&eid);
+            }
         }
         // DCS drops an attack task by itself when its target dies, and then
         // the mission underneath is current again: only pop one that is
@@ -295,10 +338,21 @@ pub(crate) fn tick(
     if min_ft == 0 {
         return Ok(());
     }
+    let above: FxHashSet<Ucid> =
+        helos.iter().filter(|h| huntable(h.agl_m, min_ft)).map(|h| h.ucid).collect();
+    let since = &mut ctx.helo_hunts.above_since;
+    since.retain(|u, _| above.contains(u));
+    for u in &above {
+        since.entry(*u).or_insert(now);
+    }
     let mut taken: FxHashSet<Ucid> =
         ctx.helo_hunts.hunts.values().map(|h| h.ucid).collect();
-    for h in helos.iter().filter(|h| huntable(h.agl_m, min_ft)) {
+    for h in helos.iter().filter(|h| above.contains(&h.ucid)) {
         if taken.contains(&h.ucid) {
+            continue;
+        }
+        // Above the line for a moment only (cresting a ridge): not yet.
+        if !ctx.helo_hunts.above_since.get(&h.ucid).is_some_and(|t| confirmed(*t, now)) {
             continue;
         }
         let best = fighters
@@ -352,5 +406,16 @@ mod tests {
         assert!(huntable(500., 100));
         // 0 turns it off
         assert!(!huntable(500., 0));
+    }
+
+    #[test]
+    fn a_moment_above_the_line_is_not_enough() {
+        let t0 = Utc::now();
+        let at = |s| t0 + chrono::Duration::seconds(s);
+        // first seen above it this pass
+        assert!(!confirmed(t0, t0));
+        assert!(!confirmed(t0, at(CONFIRM_SECS - 1)));
+        // still above it on the next pass, one slow tick later
+        assert!(confirmed(t0, at(10)));
     }
 }

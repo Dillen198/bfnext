@@ -38,6 +38,7 @@ import { createCommandMock } from './commandMock'
 import { visibleNames } from './groundwar/declutter'
 import { AssetLines, AssetMarker, AssetPanel, BaseOrders, EnemyAirMarker, LaunchPanel, LayerToggles, type AssetNote } from './groundwar/command'
 import { formationBase, isFormationKey } from './groundwar/buyFormation'
+import { breakdownText, orderTotal } from '../lib/price'
 import { ALL_LAYERS, MODE_TEXT, TARGET_TEXT, assetName, enemyAirOf, shown, useCommandFeed, useTacPicture, type AssetMode, type Layers } from './groundwar/commandFeed'
 import { Coverage, RoutePreview, SupplyNetwork, Territory, Threats } from './groundwar/overlays'
 import { OrbatPanel } from './groundwar/orbat'
@@ -198,7 +199,16 @@ export default function GroundWarPage(): ReactElement {
   const [selEnemyId, setSelEnemyId] = useState<number | null>(null)
   const [selAssetId, setSelAssetId] = useState<number | null>(null)
   const [assetMode, setAssetMode] = useState<AssetMode>('none')
-  const [showLaunch, setShowLaunchRaw] = useState(false)
+  // The price list's formation builder sends `?buy=formation:<name>&n=6`:
+  // open the command panel with that formation picked.
+  const [initialBuy] = useState(() => {
+    const q = new URLSearchParams(location.search)
+    const key = q.get('buy')
+    if (!key || !isFormationKey(key)) return undefined
+    const n = Number(q.get('n'))
+    return { key, count: Number.isFinite(n) && n > 0 ? n : undefined }
+  })
+  const [showLaunch, setShowLaunchRaw] = useState(initialBuy != null)
   const [showOrbat, setShowOrbatRaw] = useState(false)
   // the command panel and the order of battle share the left side
   const setShowLaunch = (v: boolean | ((s: boolean) => boolean)) => setShowLaunchRaw((s) => {
@@ -329,10 +339,11 @@ export default function GroundWarPage(): ReactElement {
     setPending(null)
     setWps([])
     const base = cp?.buy_formation && pic ? formationBase(pic.objectives, side, pts[0], cp.buy_formation.range_m) : null
-    const total = p.opt.cost * p.count
+    const total = orderTotal(p.opt, p.count)
+    const lines = breakdownText(p.opt, p.count)
     void order(
       { buy_formation: { key: p.opt.key, count: p.count, to: pts[pts.length - 1], via: pts.slice(0, -1) } },
-      `Buy ${p.count} × ${p.opt.label} for ${total.toLocaleString()} treasury points? ${base ? `They set out from ${base.name}` : 'They set out from our nearest base'} along the route you drew.`,
+      `Buy ${p.count} × ${p.opt.label} for ${total.toLocaleString()} treasury points${lines ? ` (${lines})` : ''}? ${base ? `They set out from ${base.name}` : 'They set out from our nearest base'} along the route you drew.`,
     )
   }
   /** Aim the armed catalogue order: a point, a base, or two bases. */
@@ -1004,7 +1015,7 @@ export default function GroundWarPage(): ReactElement {
         <LaunchPanel cp={cp} selObj={selObj} side={side} canCommand={canOrder} busy={busy}
           armed={pending?.opt.key ?? null} onArm={armOrder} onArmFormation={armFormation}
           onOrder={(o, c) => void order(o, c)} onFocus={(p) => flyTo(p, 11)} onBarrage={() => armAsset('barrage')}
-          onClose={() => setShowLaunch(false)} />
+          onClose={() => setShowLaunch(false)} initialBuy={initialBuy} />
       )}
       {showOrbat && (
         <OrbatPanel pic={pic} onEvent={onEvent} onClose={() => setShowOrbat(false)}

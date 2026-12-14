@@ -91,7 +91,7 @@ COMMAND Viper: barrage on the marked point ({{cfg:smart_commander.hq.costs.artil
 ```
 
 The price shown is what that order cost on this server (the HQ's artillery
-price, times its cost scale where the server sets one). A Move reads
+price, times the server's price scale: see [Prices](#prices)). A Move reads
 "COMMAND Viper: 3rd Mech Coy (Senaki): moving to a position 12 km away by
 road, returning fire only". Attack, Defend, Hold, Withdraw and Raise are
 announced the way F10 orders are, with "(dashboard)" after your name.
@@ -136,7 +136,8 @@ inside an enemy base ("Gori is an enemy base: order an attack to take it").
 Where the ground war is on, commanders can buy a whole new formation from the
 treasury, under **BUY A FORMATION** on the command panel (**L**):
 
-1. Pick the unit type (each shows its price per copy) and set how many with
+1. Pick the unit type (each shows its price per copy, and the table under it
+   the whole order line by line) and set how many with
    **−** / **+**: {{cfg:ground_war.purchase.min_count|2}} to
    {{cfg:ground_war.purchase.max_count|8}}.
 2. Press **ROUTE**, click up to 12 waypoints, and **right-click** or press
@@ -156,8 +157,10 @@ name then says how many vehicles one copy is, for example "T-80UD / BMP-2
 Platoon (7 vehicles each)", and six of those are 42 vehicles.
 
 It is named like any other, by its unit type and base, for example "6th
-T-72B3 Coy (Kutaisi)". Each copy costs the deployable's own price times
-{{cfg:ground_war.purchase.cost_factor|1}}. The nearest base is the one used:
+T-72B3 Coy (Kutaisi)". Each copy costs its vehicles' [prices](#prices)
+times {{cfg:ground_war.purchase.cost_factor|1}}, and the order adds a
+formation fee of {{cfg:command.prices.formation_fee|100}} once, however many
+copies you buy. The nearest base is the one used:
 if it is consolidating, the order is refused rather than sent from the next
 one.
 
@@ -209,7 +212,7 @@ Everything happens in DCS. Nothing is decided on the map instead:
   Arleigh Burke surface action group, since DCS has no modern Western
   submarine) sails out from your nearest naval base or carrier group to the
   point and attacks the enemy ships it finds with its own anti-ship missiles.
-  It costs {{cfg:command.hunters.cost|300}} before the HQ's cost scale,
+  It costs {{cfg:command.hunters.cost|300}} before the server's price scale,
   sails up to {{cfg:command.hunters.range_m|400000}} m from where it set out,
   and a side can have {{cfg:command.hunters.max_per_side|2}} at sea at once.
   It shows on your map; **Sail** sends it elsewhere. It heads home after
@@ -217,6 +220,64 @@ Everything happens in DCS. Nothing is decided on the map instead:
   side hears "COMMAND: Surface action group 1 has been lost."
 - **Logistics**: repair flights, base-to-base transfers, carrier repair and
   respawn.
+
+## Prices
+
+The **PRICE LIST** page (in the sidebar, under COMMAND, and linked from the
+top of the command panel) shows what everything costs and why:
+
+- **Orders**: everything your side can order, with its price, how long the
+  treasury's income takes to pay for it and what share of the treasury it
+  is. Search, filter by category, sort, or show only what you can afford.
+  Click an order for its quote, line by line, and a link to order it on the
+  command map.
+- **Vehicles**: every unit type your side can deploy, buy or drop, the class
+  it is priced as and what it comes in.
+- **Classes**: the class table below, with this server's prices.
+- **Formation builder**: pick a unit and how many, see the quote change as
+  you go, then send it to the command map with the route still to draw.
+- **Edit prices** (admins): change the baseline, fees, class multiples and
+  exact prices for single unit types, with a preview of what changes. Saving
+  applies them in the running mission at once and writes them to the engine
+  config, with a backup, so a restart keeps them.
+
+On the command map, the **+** beside an order's price opens the same quote,
+and the order you are placing and the formation you are buying always show
+theirs: each vehicle, the fees, the total, and what it leaves in the treasury.
+
+- **Ground units** are priced vehicle by vehicle, by what each one is. A
+  vehicle costs {{cfg:command.prices.baseline|50}} times the multiple for its
+  class:
+
+  | Class | Multiple | | Class | Multiple |
+  |---|---|---|---|---|
+  | Long-range SAM | 12 | | MBT | 3 |
+  | Missile launcher | 8 | | Artillery | 2.5 |
+  | Medium-range SAM | 6 | | Short-range SAM | 2.5 |
+  | EWR | 4 | | IFV / ATGM | 2 |
+  | APC | 1.5 | | AAA | 1 |
+  | Unarmed | 0.5 | | Logistics | 0.4 |
+  | Infantry | 0.2 | | Anything else | 1 |
+
+  So an AAA gun, an IFV with anti-tank missiles (a Bradley) and a tank cost 1,
+  2 and 3 times the same baseline. The class comes from what the engine knows
+  the unit is, the most specific first: a Tunguska is a SAM, a Shilka is AAA. A server can set an exact price for a unit type
+  instead. A deployment by road adds a deployment fee of
+  {{cfg:command.prices.deploy_fee|25}}. A bought formation adds a formation
+  fee of {{cfg:command.prices.formation_fee|100}} per order: six tanks are
+  6 × 150 + 100 = 1,000 at the default prices.
+- **Air, naval and fire-support actions** cost what the
+  [Theatre HQ](./theatre-hq.md) pays for the same operation: fighters cost a
+  CAP, attack flights a strike, SEAD flights a SEAD mission, an AWACS, tanker,
+  bomber or naval strike its own HQ price. So the AI and the commanders pay
+  the same. A paratroop drop or an air-delivered deployable is its units plus
+  the HQ's helicopter lift. Anything else costs its own action price.
+- **One scale** multiplies every price: the HQ's cost scale, and never less
+  than the server's treasury income compared with the default income of 500
+  every 5 minutes. A server that pays ten times the default income charges at
+  least ten times the default prices, so a richer server doesn't make
+  everything cheap. The default prices set six tanks at about ten minutes of
+  income.
 
 ## What it costs, and what you can't do
 

@@ -1670,6 +1670,22 @@ type GciMap =
     Arc<std::collections::HashMap<InstanceId, (broadcast::Sender<String>, LogHistory)>>;
 
 /// The whole route chain, in the order it is matched.
+/// POST /api/admin/prices: the price editor's save. Built outside
+/// build_routes, whose stack frame in a debug build is already most of a test
+/// thread's stack.
+fn admin_prices_routes(db: StatsDb) -> warp::filters::BoxedFilter<(Response,)> {
+    warp::path!("api" / "admin" / "prices")
+        .and(warp::post())
+        .and(extract_session_cookie())
+        .and(warp::body::content_length_limit(256 * 1024))
+        .and(warp::body::json::<SavePricesBody>())
+        .and(with_db(db.clone()))
+        .and(with_instance(db))
+        .then(api_admin_prices_post)
+        .map(warp::Reply::into_response)
+        .boxed()
+}
+
 fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
     let RouteCtx {
         db,
@@ -2788,6 +2804,9 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .and(with_instance(db.clone()))
         .then(api_admin_cfg_post);
 
+    // Its own function, boxed: see ato_routes below.
+    let admin_prices_route = admin_prices_routes(db.clone());
+
     let wiki_list_route = warp::path!("api" / "wiki" / "pages")
         .and(with_db(db.clone()))
         .and(warp::query::<Q>())
@@ -3374,7 +3393,10 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .or(admin_side_switch)
         .or(admin_ban_route)
         .or(admin_unban_route)
-        .or(admin_cfg_post_route)
+        // one boxed link, not two: every `.or` in this chain is a level of
+        // recursion when a request is polled, and the debug-build test
+        // threads are close to their stack limit
+        .or(admin_cfg_post_route.or(admin_prices_route).boxed())
         .or(commander_spawn_route)
         .or(admin_priority_route)
         .or(cockpit_ewr_toggle_route

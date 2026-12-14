@@ -60,6 +60,11 @@ pub struct CommandCfg {
     /// Older configs' `max_ordered_groups` is read as this.
     #[serde(default = "default_max_ordered_vehicles", alias = "max_ordered_groups")]
     pub max_ordered_vehicles: u32,
+    /// What the treasury charges for each order: vehicles by class or type,
+    /// a fee per deployment and per formation, and factors on the actions'
+    /// and operations' own prices. See `prices`.
+    #[serde(default)]
+    pub prices: super::PricesCfg,
 }
 
 /// `CommandCfg::hunters`.
@@ -143,6 +148,7 @@ impl Default for CommandCfg {
             hunters: HuntersCfg::default(),
             deploy_range_m: default_deploy_range_m(),
             max_ordered_vehicles: default_max_ordered_vehicles(),
+            prices: super::PricesCfg::default(),
         }
     }
 }

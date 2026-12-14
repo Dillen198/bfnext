@@ -314,7 +314,13 @@ function consoleRequest(b: Box, path: string, method: string, doc: Record<string
           id: i + 2, side: i % 2 ? 'RED' : 'BLUE', slot: 1, sub_slot: 0, unit_type: 'F-16C_50', unit_callsign: '', unit_name: '', group_name: '',
           active: true, verified: true, watchlist: false, banned: false, muted: false, vip: false, discord: null })) })) })
   }
-  if (path === 'server') return ok({ name: '', weather: null, clouds: null, visibility: null, fog: null, extensions: [], schedule: { '00-24': 'YYYYYYY' }, restart: null })
+  if (path === 'server') return ok({ name: '', weather: null, clouds: null, visibility: null, fog: null, extensions: [], schedule: { '00-24': 'YYYYYYY' }, restart: null,
+    exports: { preset: 'open', values: { allow_ownship_export: true, allow_object_export: true, allow_sensor_export: true } } })
+  if (path === 'exports' && method === 'POST') {
+    const preset = String(doc.preset)
+    const own = preset !== 'locked', rest = preset === 'open'
+    return ok({ ok: true, server: doc.server, preset, values: { allow_ownship_export: own, allow_object_export: rest, allow_sensor_export: rest } })
+  }
   if (path === 'access') return ok({ editable: true, actions: MOCK_ACTIONS.map(([name, kind, role, plugin]) => ({ name, kind, plugin, default: role, role, locked: plugin === 'admin' })) })
   if (path === 'config/files') return ok({ files: [] })
   if (path === 'audit') return ok({ rows: [], limit: 200 })

@@ -26,7 +26,7 @@ details.
 //! forces drive to the convoy, ships sail and shoot. Nothing is decided on
 //! the map instead of in DCS.
 
-use super::{afford, from_ll, pay, to_ll};
+use super::{afford, from_ll, pay, prices, to_ll};
 use crate::{
     Context,
     db::{
@@ -39,12 +39,12 @@ use crate::{
 };
 use bfprotocols::{
     cfg::{
-        Action, ActionKind, Deployable, DeployableKind, GroundWarCfg,
+        Action, ActionKind, Deployable, DeployableKind, GroundWarCfg, PricesCfg,
         PurchasedFormationCfg, UnitTag,
     },
     command::{
         Asset, AssetKind, AssetUnit, FormationPurchase, LatLon, OrderOption, OrderTarget,
-        Verb,
+        PriceClassRow, PriceLine, PriceSheet, VehiclePrice, Verb,
     },
     db::{group::GroupId, objective::ObjectiveId},
     hq::OpKind,
@@ -197,7 +197,8 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
     if let Some(actions) = ctx.db.ephemeral.cfg.actions.get(&side) {
         for (name, action) in actions {
             let Some((category, target, detail)) = meta(&action.kind) else { continue };
-            let cost = scaled(ctx, action.cost as i64);
+            let breakdown = action_lines(ctx, side, name.as_str(), action);
+            let cost = prices::total(&breakdown, 1);
             out.push(OrderOption {
                 key: format!("action:{name}"),
                 label: name.to_string(),
@@ -206,18 +207,21 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
                 cost,
                 detail: detail.into(),
                 why_not: why_not_cost(ctx, side, cost),
+                breakdown,
             });
         }
     }
     let used = ordered_use(ctx, side);
     let sizes = ctx.idx.vehicle_group_sizes(side);
+    let types = ctx.idx.vehicle_group_types(side);
     if let Some(deps) = ctx.db.ephemeral.cfg.deployables.get(&side) {
         for d in deps {
             if !d.kind.is_group() {
                 continue;
             }
             let name = d.path.join(" / ");
-            let cost = scaled(ctx, (d.cost as i64).max(10));
+            let breakdown = deploy_lines(ctx, &types, d);
+            let cost = prices::total(&breakdown, 1);
             let out_now = deployed_count(ctx, side, &d.path);
             let mut why = why_not_cost(ctx, side, cost);
             if d.limit > 0 && out_now >= d.limit as usize && why.is_empty() {
@@ -239,6 +243,7 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
                     ctx.db.ephemeral.cfg.command.deploy_range_m / 1000.
                 ),
                 why_not: why,
+                breakdown,
             });
         }
     }
@@ -260,8 +265,11 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
                 Some(n) if n > 1 => format!("{short} ({n} vehicles each)"),
                 _ => short,
             };
-            let cost = copy_cost(ctx, p, d);
-            let mut why = why_not_cost(ctx, side, cost * p.min_count.max(1) as i64);
+            let breakdown = formation_lines(ctx, &types, p, d);
+            // one copy: the shop multiplies by the count and adds the fee
+            let cost = copy_part(&breakdown);
+            let mut why =
+                why_not_cost(ctx, side, prices::total(&breakdown, p.min_count.max(1)));
             if in_field >= gw.max_formations_per_side as usize && why.is_empty() {
                 why = format!(
                     "{in_field} of {} formations already in the field",
@@ -288,6 +296,7 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
                     p.max_count.max(p.min_count.max(1))
                 ),
                 why_not: why,
+                breakdown,
             });
         }
     }
@@ -302,6 +311,7 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
                 cost,
                 detail: "a force drives out from our nearest base to cut off the enemy convoy nearest the point".into(),
                 why_not: why_not_cost(ctx, side, cost),
+                breakdown: vec![op_line("Ambush convoy", "the HQ's ambush", cost)],
             });
         }
         if let Some(cost) = crate::hq::cost_of(ctx, OpKind::MissileStrike) {
@@ -319,6 +329,11 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
                 detail: "our deployed missile launchers in range fire on the point"
                     .into(),
                 why_not: why,
+                breakdown: vec![op_line(
+                    "Missile strike",
+                    "the HQ's missile strike",
+                    cost,
+                )],
             });
         }
     }
@@ -334,9 +349,11 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
         if at_sea >= h.max_per_side as usize && why.is_empty() {
             why = format!("{at_sea} hunter groups already at sea");
         }
+        let label =
+            if side == Side::Red { "Submarine hunt" } else { "Surface action group" };
         out.push(OrderOption {
             key: "op:hunt".into(),
-            label: if side == Side::Red { "Submarine hunt".into() } else { "Surface action group".into() },
+            label: label.into(),
             category: "Naval".into(),
             target: OrderTarget::Sea,
             cost,
@@ -345,6 +362,13 @@ pub(super) fn catalog(ctx: &Context, side: Side) -> Vec<OrderOption> {
                 types.join(", ")
             ),
             why_not: why,
+            breakdown: vec![PriceLine {
+                label: format!("{label} ({})", types.join(", ")),
+                basis: format!("{} x {}", h.cost, fmt_scale(crate::hq::cost_scale(ctx))),
+                count: 1,
+                each: cost,
+                per_order: true,
+            }],
         });
     }
     out
@@ -385,9 +409,322 @@ fn copy_size(sizes: &FxHashMap<dcso3::String, usize>, d: &Deployable) -> Option<
     }
 }
 
-/// The treasury price of one copy of `d` in a purchased formation.
-fn copy_cost(ctx: &Context, p: &PurchasedFormationCfg, d: &Deployable) -> i64 {
-    ((scaled(ctx, (d.cost as i64).max(10)) as f64) * p.cost_factor.max(0.)).round() as i64
+/// The price list for `side`: the scale and where it comes from, the fees,
+/// every class and every vehicle type the side can deploy, buy or drop.
+pub(super) fn price_sheet(ctx: &Context, side: Side) -> PriceSheet {
+    let cfg = &ctx.db.ephemeral.cfg;
+    let p = &cfg.command.prices;
+    let scale = crate::hq::cost_scale(ctx);
+    let tags = &cfg.unit_classification;
+    let sc = cfg.smart_commander.as_ref();
+    let income = sc.and_then(|s| {
+        crate::hq::treasury::income_per_hour(
+            s.treasury_income_amount,
+            s.treasury_income_period_secs,
+        )
+    });
+    let cost_scale = sc
+        .and_then(|s| s.hq.as_ref())
+        .filter(|h| h.enabled)
+        .map_or(1., |h| h.cost_scale.max(0.));
+    let classes = prices::PriceClass::ALL
+        .iter()
+        .map(|c| {
+            let multiple = c.multiple(&p.classes);
+            PriceClassRow {
+                key: c.key().into(),
+                label: c.label().into(),
+                multiple,
+                each: prices::scale(p.baseline.max(0) as f64 * multiple.max(0.), scale),
+            }
+        })
+        .collect();
+    // every vehicle type, and what it comes in
+    let types = ctx.idx.vehicle_group_types(side);
+    let mut used: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    let mut note = |template: &str, what: String| {
+        for t in template_types(&types, template) {
+            let e = used.entry(t.to_string()).or_default();
+            if !e.contains(&what) {
+                e.push(what.clone());
+            }
+        }
+    };
+    for d in cfg.deployables.get(&side).into_iter().flatten() {
+        if let DeployableKind::Group { template } = &d.kind {
+            note(template.as_str(), d.path.join(" / "));
+        }
+    }
+    for t in cfg.troops.get(&side).into_iter().flatten() {
+        note(t.template.as_str(), format!("Troops / {}", t.name));
+    }
+    let mut vehicles: Vec<VehiclePrice> = used
+        .into_iter()
+        .map(|(typ, used_in)| {
+            let (each, class) = prices::vehicle(p, tags, &typ, scale);
+            let fixed = p.units.contains_key(&typ);
+            let class_key = if fixed {
+                String::new()
+            } else {
+                prices::class_of(tags, &typ).key().into()
+            };
+            VehiclePrice { typ, class, class_key, each, fixed, used_in }
+        })
+        .collect();
+    vehicles.sort_by(|a, b| b.each.cmp(&a.each).then_with(|| a.typ.cmp(&b.typ)));
+    PriceSheet {
+        enabled: p.enabled,
+        scale,
+        cost_scale,
+        income_per_hour: income,
+        baseline_each: prices::scale(p.baseline.max(0) as f64, scale),
+        deploy_fee: prices::scale(p.deploy_fee.max(0) as f64, scale),
+        formation_fee: prices::scale(p.formation_fee.max(0) as f64, scale),
+        classes,
+        vehicles,
+        settings: p.clone(),
+    }
+}
+
+/// `command.prices`, when it is on.
+fn price_cfg(ctx: &Context) -> Option<&PricesCfg> {
+    let p = &ctx.db.ephemeral.cfg.command.prices;
+    p.enabled.then_some(p)
+}
+
+fn fmt_scale(f: f64) -> String {
+    if f.fract() == 0. { format!("{f:.0}") } else { format!("{f:.2}") }
+}
+
+/// An operation priced as the HQ prices it, as one line.
+fn op_line(label: &str, basis: &str, each: i64) -> PriceLine {
+    PriceLine {
+        label: label.into(),
+        basis: basis.into(),
+        count: 1,
+        each,
+        per_order: true,
+    }
+}
+
+/// The DCS types in `template`, one per vehicle.
+fn template_types<'a>(
+    types: &'a FxHashMap<dcso3::String, Vec<dcso3::String>>,
+    template: &str,
+) -> &'a [dcso3::String] {
+    types.get(template).map(|v| v.as_slice()).unwrap_or(&[])
+}
+
+/// The vehicles of `template`, itemised (`command.prices` on). A template
+/// the mission doesn't have is one vehicle of class "other" named `what`.
+fn vehicle_lines(
+    ctx: &Context,
+    p: &PricesCfg,
+    types: &FxHashMap<dcso3::String, Vec<dcso3::String>>,
+    template: &str,
+    what: &str,
+) -> Vec<PriceLine> {
+    let scale = crate::hq::cost_scale(ctx);
+    let classes = &ctx.db.ephemeral.cfg.unit_classification;
+    let tys = template_types(types, template);
+    if tys.is_empty() {
+        let (each, basis) = prices::vehicle(p, classes, what, scale);
+        return vec![PriceLine {
+            label: what.into(),
+            basis,
+            count: 1,
+            each,
+            per_order: false,
+        }];
+    }
+    prices::vehicles(p, classes, tys, scale)
+}
+
+/// One copy of `d`, itemised, each line times `factor`. With prices off,
+/// the old single line: the deployable's player-points cost, at least 10.
+fn copy_lines(
+    ctx: &Context,
+    types: &FxHashMap<dcso3::String, Vec<dcso3::String>>,
+    d: &Deployable,
+    factor: f64,
+) -> Vec<PriceLine> {
+    let what = d.path.last().map(|s| s.as_str()).unwrap_or("deployable");
+    let factor = factor.max(0.);
+    let mut lines = match (price_cfg(ctx), &d.kind) {
+        (Some(p), DeployableKind::Group { template }) => {
+            vehicle_lines(ctx, p, types, template.as_str(), what)
+        }
+        _ => vec![PriceLine {
+            label: what.into(),
+            basis: "points".into(),
+            count: 1,
+            each: scaled(ctx, (d.cost as i64).max(10)),
+            per_order: false,
+        }],
+    };
+    if factor != 1. {
+        for l in &mut lines {
+            l.each = (l.each as f64 * factor).round() as i64;
+            l.basis = format!("{} x {factor}", l.basis);
+        }
+    }
+    lines
+}
+
+/// A road deployment of `d`: its vehicles and the deployment fee.
+fn deploy_lines(
+    ctx: &Context,
+    types: &FxHashMap<dcso3::String, Vec<dcso3::String>>,
+    d: &Deployable,
+) -> Vec<PriceLine> {
+    let mut lines = copy_lines(ctx, types, d, 1.);
+    if let Some(p) = price_cfg(ctx) {
+        lines.push(prices::fee(
+            "deployment fee",
+            p.deploy_fee,
+            crate::hq::cost_scale(ctx),
+        ));
+    }
+    lines
+}
+
+/// One copy of `d` in a bought formation, and the formation fee (paid once
+/// per order, `per_order`).
+fn formation_lines(
+    ctx: &Context,
+    types: &FxHashMap<dcso3::String, Vec<dcso3::String>>,
+    fp: &PurchasedFormationCfg,
+    d: &Deployable,
+) -> Vec<PriceLine> {
+    let mut lines = copy_lines(ctx, types, d, fp.cost_factor);
+    if let Some(p) = price_cfg(ctx) {
+        lines.push(prices::fee(
+            "formation fee",
+            p.formation_fee,
+            crate::hq::cost_scale(ctx),
+        ));
+    }
+    lines
+}
+
+/// What one copy costs, without the once-per-order lines.
+fn copy_part(lines: &[PriceLine]) -> i64 {
+    lines.iter().filter(|l| !l.per_order).map(|l| l.each * l.count as i64).sum()
+}
+
+/// The HQ operation an action is the same thing as, for its price.
+fn op_for(kind: &ActionKind) -> Option<OpKind> {
+    Some(match kind {
+        ActionKind::Fighters(_) => OpKind::Cap,
+        ActionKind::Attackers(_) => OpKind::Strike,
+        ActionKind::Sead(_) => OpKind::Sead,
+        ActionKind::Bomber(_) => OpKind::Bomber,
+        ActionKind::Awacs(_) => OpKind::Awacs,
+        ActionKind::Tanker(_) => OpKind::Tanker,
+        ActionKind::Recon(_) | ActionKind::Drone(_) => OpKind::Recon,
+        ActionKind::Artillery(_) => OpKind::Artillery,
+        ActionKind::CruiseMissileSpawn(_) => OpKind::MissileStrike,
+        ActionKind::NavalCruiseMissileStrike(_) => OpKind::NavalStrike,
+        ActionKind::Reinforce(_) => OpKind::Reinforce,
+        ActionKind::LogisticsRepair(_) | ActionKind::LogisticsTransfer(_) => {
+            OpKind::AirRepair
+        }
+        ActionKind::Strike(s)
+            if matches!(s.mission, bfprotocols::cfg::StrikeMission::AntiShip) =>
+        {
+            OpKind::AntiShip
+        }
+        ActionKind::Strike(_) => OpKind::Strike,
+        _ => return None,
+    })
+}
+
+/// What an action costs, itemised. An action the HQ also flies costs what
+/// the HQ pays for it. One that drops units (paratroopers, an air-delivered
+/// deployable) is its units plus the airlift. Anything else is its own
+/// `cost` times `action_factor`. With prices off, its `cost` at the scale.
+fn action_lines(
+    ctx: &Context,
+    side: Side,
+    name: &str,
+    action: &Action,
+) -> Vec<PriceLine> {
+    let Some(p) = price_cfg(ctx) else {
+        return vec![op_line(name, "action cost", scaled(ctx, action.cost as i64))];
+    };
+    let cfg = &ctx.db.ephemeral.cfg;
+    let types = || ctx.idx.vehicle_group_types(side);
+    let airlift = |kind: OpKind| {
+        op_line(
+            "airlift",
+            &format!("the HQ's {}", op_label(kind)),
+            crate::hq::op_price(ctx, kind),
+        )
+    };
+    match &action.kind {
+        ActionKind::Deployable(c) => {
+            let dep = cfg.deployables.get(&side).and_then(|ds| {
+                ds.iter().find(|d| {
+                    d.path.last().is_some_and(|l| l.as_str() == c.name.as_str())
+                        || d.path.join(" / ") == c.name.as_str()
+                })
+            });
+            if let Some(d) = dep {
+                let mut lines = copy_lines(ctx, &types(), d, 1.);
+                lines.push(airlift(OpKind::HeloSupply));
+                return lines;
+            }
+        }
+        ActionKind::Paratrooper(c) => {
+            let troop = cfg
+                .troops
+                .get(&side)
+                .and_then(|ts| ts.iter().find(|t| t.name.as_str() == c.name.as_str()));
+            if let Some(t) = troop {
+                let mut lines =
+                    vehicle_lines(ctx, p, &types(), t.template.as_str(), t.name.as_str());
+                lines.push(airlift(OpKind::HeloTroops));
+                return lines;
+            }
+        }
+        k => {
+            if let Some(op) = op_for(k) {
+                return vec![op_line(
+                    name,
+                    &format!("the HQ's {}", op_label(op)),
+                    crate::hq::op_price(ctx, op),
+                )];
+            }
+        }
+    }
+    vec![prices::factored(
+        name,
+        action.cost as i64,
+        p.action_factor,
+        crate::hq::cost_scale(ctx),
+    )]
+}
+
+fn op_label(kind: OpKind) -> &'static str {
+    match kind {
+        OpKind::Cap => "CAP",
+        OpKind::Strike => "strike",
+        OpKind::Sead => "SEAD",
+        OpKind::Recon => "recon",
+        OpKind::Artillery => "artillery mission",
+        OpKind::MissileStrike => "missile strike",
+        OpKind::Ambush => "ambush",
+        OpKind::Convoy => "convoy",
+        OpKind::HeloSupply => "helo supply run",
+        OpKind::HeloTroops => "helo troop lift",
+        OpKind::Reinforce => "reinforcement",
+        OpKind::Bomber => "bomber",
+        OpKind::Awacs => "AWACS",
+        OpKind::Tanker => "tanker",
+        OpKind::NavalStrike => "naval strike",
+        OpKind::AirRepair => "air repair",
+        OpKind::AntiShip => "anti-ship strike",
+    }
 }
 
 /// The limits on buying a formation, for the picture.
@@ -570,7 +907,7 @@ pub(super) fn order(
         let Some((_, target, _)) = meta(&action.kind) else {
             return Err("that is ordered from the asset on the map".into());
         };
-        let cost = scaled(ctx, action.cost as i64);
+        let cost = prices::total(&action_lines(ctx, side, name, &action), 1);
         afford(ctx, side, cost)?;
         let air = matches!(
             action.kind,
@@ -835,7 +1172,8 @@ fn deploy(
         return Err("bases are built by their crates, not ordered".into());
     };
     let template = template.clone();
-    let cost = scaled(ctx, (spec.cost as i64).max(10));
+    let cost =
+        prices::total(&deploy_lines(ctx, &ctx.idx.vehicle_group_types(side), &spec), 1);
     afford(ctx, side, cost)?;
     if spec.limit > 0 && deployed_count(ctx, side, &spec.path) >= spec.limit as usize {
         return Err(format_compact!("all {} allowed are already deployed", spec.limit));
@@ -944,7 +1282,8 @@ pub(super) fn buy_formation(
     if count < min || count > max {
         return Err(format_compact!("a formation is {min} to {max} of them"));
     }
-    let cost = copy_cost(ctx, &p, &spec) * count as i64;
+    let lines = formation_lines(ctx, &ctx.idx.vehicle_group_types(side), &p, &spec);
+    let cost = prices::total(&lines, count);
     afford(ctx, side, cost)?;
     let n = count as usize * vehicles_per_copy(&ctx.idx.vehicle_group_sizes(side), &spec);
     if let Some(full) = why_not_room(ordered_use(ctx, side), n) {
