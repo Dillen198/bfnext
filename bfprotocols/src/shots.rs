@@ -28,6 +28,14 @@ pub enum Who {
 }
 
 impl Who {
+    /// The DCS object, which identifies the shooter or target across shots.
+    pub fn unit(&self) -> &DcsOid<ClassUnit> {
+        match self {
+            Self::AI { unit, .. } => unit,
+            Self::Player { unit, .. } => unit,
+        }
+    }
+
     pub fn side(&self) -> &Side {
         match self {
             Self::AI { side, .. } => side,

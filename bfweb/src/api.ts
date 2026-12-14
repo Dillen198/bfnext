@@ -825,6 +825,9 @@ export interface Kill {
   victim: { ucid: string | null; side: string }
   killer: { ucid: string | null; side: string; weapon: string | null; airframe: string | null } | null
   target_type: string | null
+  /** bfdb's own call, from the engine's unit tags (AIRCRAFT, HELO, AIR DEF, ...); absent from an older bfdb. */
+  category?: string
+  is_air?: boolean
 }
 
 // ── Briefing (navaids / radios / artillery / deployables / threats) ──

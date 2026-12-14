@@ -743,10 +743,26 @@ pub(crate) async fn api_kills(
                     .max_by_key(|s| s.time)
                     .or_else(|| dead.shots.last())
                     .map(|s| {
+                        // Cluster submunitions hit with no weapon name (the
+                        // dispenser is gone by then): name the newest weapon
+                        // the same shooter put on this target instead of a
+                        // blank cell.
+                        let weapon =
+                            display_weapon(s.weapon_name.as_ref()).or_else(|| {
+                                dead.shots
+                                    .iter()
+                                    .filter(|o| o.shooter.unit() == s.shooter.unit())
+                                    .filter_map(|o| {
+                                        display_weapon(o.weapon_name.as_ref())
+                                            .map(|w| (o.time, w))
+                                    })
+                                    .max_by_key(|(t, _)| *t)
+                                    .map(|(_, w)| w)
+                            });
                         serde_json::json!({
                             "ucid": s.shooter.ucid().map(|u| u.to_string()),
                             "side": format!("{:?}", s.shooter.side()),
-                            "weapon": display_weapon(s.weapon_name.as_ref()),
+                            "weapon": weapon,
                             "airframe": s.shooter_typ.as_deref(),
                         })
                     });
@@ -759,6 +775,9 @@ pub(crate) async fn api_kills(
                     "killer": killer,
                     "target_type": dead.shots.first().map(|s| s.target_typ.to_string()),
                     "is_air": is_air,
+                    // From the engine's unit tags where it still has them,
+                    // the same call the news bulletins make.
+                    "category": crate::news::loss_category(&db, rid, dead),
                 })
             })
             .collect();
