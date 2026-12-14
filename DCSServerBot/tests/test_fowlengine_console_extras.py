@@ -243,6 +243,33 @@ def test_console_server_overview(world):  # noqa: F811
     assert c.get(f"{BASE}/console/server?name=x", headers=ADMIN).status_code == 404
 
 
+def test_console_export_presets(world):  # noqa: F811
+    api, layer, c = _console_client(world)
+    sv = world.servers[0]
+    sv.settings = {"name": "vs1", "advanced": {"allow_ownship_export": True, "allow_object_export": True,
+                                               "allow_sensor_export": True, "maxPing": 0}}
+    ops = {**KEY, "X-Fowl-Roles": "ops", "X-Fowl-Actor": "Fowl"}
+    assert c.get(f"{BASE}/console/server?name=vs1", headers=ops).json()["exports"]["preset"] == "open"
+    # not while DCS runs: it writes its settings back when it stops
+    sv.status = Status.RUNNING
+    r = c.post(f"{BASE}/console/exports", headers=ops, json={"server": "vs1", "preset": "competitive"})
+    assert r.status_code == 409
+    sv.status = Status.SHUTDOWN
+    r = c.post(f"{BASE}/console/exports", headers=ops, json={"server": "vs1", "preset": "competitive"})
+    assert r.status_code == 200, r.text
+    assert r.json()["preset"] == "competitive"
+    assert sv.settings["advanced"] == {"allow_ownship_export": True, "allow_object_export": False,
+                                       "allow_sensor_export": False, "maxPing": 0}     # the rest kept
+    assert co.export_state({"advanced": {"allow_ownship_export": False, "allow_object_export": True}}) == {
+        "preset": "custom", "values": {"allow_ownship_export": False, "allow_object_export": True,
+                                       "allow_sensor_export": True}}
+    assert co.export_state({})["preset"] == "open"                  # DCS's default is on
+    for bad, code in (({"server": "vs1", "preset": "everything"}, 400), ({"server": "x", "preset": "open"}, 404)):
+        assert c.post(f"{BASE}/console/exports", headers=ops, json=bad).status_code == code
+    mod = {**KEY, "X-Fowl-Roles": "moderation"}
+    assert c.post(f"{BASE}/console/exports", headers=mod, json={"server": "vs1", "preset": "open"}).status_code == 403
+
+
 # ---- the live stream ----------------------------------------------------------------
 
 
