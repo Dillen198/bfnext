@@ -251,11 +251,18 @@ def write_outputs(a, fields: list) -> None:
                           "real-world VHF ones, put ahead of the field's UHF block "
                           "frequency. 'researched' is which positions the research "
                           "lists for a field: Ground and Clearance are staffed only "
-                          "there. Generated from data/atc_frequencies by "
+                          "there. 'tower_vhf' is each field's DCS tower VHF: the "
+                          "engine makes a Tower left without a VHF (shared, or on "
+                          "a campaign channel) a free one near it. Generated from "
+                          "data/atc_frequencies by "
                           "scripts/atc_freqdb.py --engine-out; do not edit by hand.",
                 "_built": date.today().isoformat(),
                 "fields": table,
                 "researched": researched(fields),
+                # each field's DCS tower VHF, kept or not: a Tower left
+                # without a VHF gets a made-up one near it
+                "tower_vhf": {r["name"]: dcs_tower(r)[0] for r in fields
+                              if dcs_tower(r) and dcs_tower(r)[0] < 200},
             }, fh, indent=1, ensure_ascii=False, sort_keys=True)
             fh.write("\n")
         print(f"engine table: {len(table)} fields, "
@@ -422,7 +429,9 @@ def write_md(path: str, fields: list, table: dict, dropped: list[str]) -> None:
         "118-137 MHz, not guard) ahead of their UHF plan frequency. Ground and Clearance "
         "are staffed only where the research lists them; elsewhere Tower gives clearances "
         "and taxi. At startup the engine also drops any frequency that is a GCI, Control "
-        "or comms-plan channel; a Tower left with none goes back to its plan frequency. "
+        "or comms-plan channel. A Tower left without a VHF (below, or on one of those "
+        "channels) gets a made-up one: the free channel nearest its DCS VHF, 50 kHz "
+        "steps, 118-137 MHz; a field with no DCS radio gets one too, with its plan UHF. "
         "Frequencies two fields on one map both claim (none kept on a tie):",
         "",
     ]

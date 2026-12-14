@@ -52,9 +52,17 @@ ATIS ends with what the field can do for you right now:
 
 **Tower** is on the field's own DCS tower frequencies, VHF and UHF: the same
 "Tower Frequencies" the in-game ATIS panel shows you (Gaziantep: 120.1 and
-250.1). Some fields on the Syria map share a DCS frequency with another field
-(Tabqa and H4 are both 118.5). There the shared one is left out and Tower is on
-the other alone. A field with no DCS frequency left uses its block, below.
+250.1). Every Tower has a VHF and a UHF frequency. Where DCS's VHF can't be
+used, Tower gets a made-up one close to it instead:
+
+- some fields on the Syria map share a DCS VHF with another field (Bassel
+  Al-Assad, Deir ez-Zor, Jirah and Marka are all 118.1), so each gets its own
+  (Bassel 118.15, Deir ez-Zor 118.2, ...);
+- some Caucasus fields' DCS VHF is one of the campaign's own channels (Kobuleti
+  133, Kutaisi 134), so they get the next one up (133.05, 134.05).
+
+A field DCS gives no tower radio at all gets a made-up VHF and its block's UHF.
+The ATC RADIO page always shows the frequency in use.
 
 Every other position has a **block of 1 MHz**, starting at **300.0 MHz**. The
 fields are numbered in name order, so the first field alphabetically is on

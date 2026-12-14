@@ -11,7 +11,8 @@ a linked page says otherwise, the later one is right.
 **ATC Tower on the field's own frequencies**
 - A field's Tower answers on the field's DCS tower frequencies, VHF and UHF,
   the same "Tower Frequencies" your ATIS panel shows. Where two fields on the
-  map share one, it is left off both.
+  map share a VHF, or it is one of the campaign's own channels, Tower gets a
+  made-up VHF close to it, so every Tower has a VHF and a UHF.
 - Clearance and Ground are staffed only at fields that really have them (Ben
   Gurion, Beirut, Akrotiri and others). Everywhere else call Tower for your
   clearance and taxi.
