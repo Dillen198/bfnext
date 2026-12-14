@@ -607,6 +607,32 @@ people in a cockpit too — that one *is* mission-enforceable, but keeping every
 view switch in one place is easier to reason about. A key set to `null` is left
 at whatever the server already has.
 
+**Competitive gameplay options** go there too: `preset: competitive` makes
+BFViewLock write these into the server's difficulty options before every
+start:
+- off: labels, padlock, mini HUD, cockpit visual recon, easy flight, all
+  external views (F2 included), unlimited fuel and weapons, wake turbulence,
+  battle damage assessment, unrestricted SATNAV, radio assist and immortal;
+- G-effects realistic.
+
+Easy comms is left to the player. Add `difficulty: {easyCommunication: false}`
+to enforce it, and change any other preset value the same way. Battle damage
+assessment has its own switch, `battle_damage_assessment: true` or `false`,
+which wins over the preset, as do `external_views` and the camera switches.
+
+DCS has no "own aircraft only" setting for F2: once external views are
+allowed, pressing F2 again cycles through other aircraft. Turning external
+views off (the preset does) is the only way to stop that. DCS applies the
+server's own options to every client for whatever the mission does not
+enforce, so the preset covers every mission the server runs. An option the
+mission *does* enforce (an "enforce" tick in the options template) wins over
+the server for that option, so untick those in the options template.
+
+```yaml
+BFViewLock:
+  preset: competitive
+```
+
 **Warehouses:** `bftools miz` forces **weapons and fuel to limited** on every
 airbase and every ship warehouse (carriers included) regardless of what the
 inventory template or editor has set — bflib is the sole authority for

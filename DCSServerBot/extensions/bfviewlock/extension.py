@@ -18,6 +18,16 @@ DCS splits view restrictions across two places.
     `forcedOptions`. They are read from the server's `Config/options.lua`,
     which is what this writes.
 
+It also carries a gameplay preset, `preset: competitive`: the difficulty
+options a competitive server wants for everyone (no labels, no padlock, no
+external views, realistic G, no unlimited fuel or weapons, ...). Those are
+written into the same file. DCS applies the server's own options to every
+client for anything the mission does not enforce itself, so this holds
+for every mission the server runs, however it was built. A mission that
+does enforce one of them (its Mission Editor "enforce" tick, `forcedOptions`)
+wins over the server for that option, so leave those unticked in the
+options template.
+
 It runs in `prepare()`, which DCSServerBot calls right before each DCS start
 -- DCS is down, so the file it would otherwise rewrite on exit is ours to
 change. Every restart re-applies it, so a manual edit (or DCS writing its own
@@ -37,6 +47,8 @@ nodes.yaml:
             f11_free_camera: false        # F11 free camera
             spectator_external_views: false
             # not touched unless you set them:
+            # preset: competitive         # the gameplay options in _PRESETS
+            # battle_damage_assessment: true   # BDA on or off, over the preset
             # external_views: false       # ALL external views for players too
             # f10_awacs: true
             # miscellaneous: {...}        # any other options.lua misc key
@@ -56,6 +68,7 @@ _KEYS = {
     "f10_awacs": ("miscellaneous", "f10_awacs"),
     "spectator_external_views": ("difficulty", "spectatorExternalViews"),
     "external_views": ("difficulty", "externalViews"),
+    "battle_damage_assessment": ("difficulty", "RBDAI"),
 }
 
 # Applied when the config does not mention them. These are the three that let
@@ -66,6 +79,33 @@ _DEFAULTS = {
     "f5_nearest_ac": False,
     "f11_free_camera": False,
     "spectator_external_views": False,
+}
+
+
+# Gameplay presets: options.lua difficulty keys, as DCS's own options database
+# names them (MissionEditor/modules/Options/optionsDb.lua). `difficulty:` in
+# the config is applied after the preset, so any one of them can be changed.
+_PRESETS: dict[str, dict] = {
+    "competitive": {
+        "cockpitVisualRM": False,     # cockpit visual recon mode
+        "easyFlight": False,
+        "padlock": False,
+        "miniHUD": False,
+        "geffect": "realistic",       # G-effects
+        "externalViews": False,       # all external views, the player's own aircraft too
+        "spectatorExternalViews": False,
+        "fuel": False,                # unlimited fuel
+        "weapons": False,             # unlimited weapons
+        "labels": 0,                  # no labels
+        "wakeTurbulence": False,      # performance and multiplayer sync
+        "RBDAI": False,               # battle damage assessment
+        "unrestrictedSATNAV": False,
+        "radio": False,               # radio assists
+        "immortal": False,
+        # easyCommunication is left to the player: off means tuning the
+        # exact frequency for every call (JTAC, ATC, tankers). Add it under
+        # `difficulty:` to enforce it.
+    },
 }
 
 
@@ -96,6 +136,10 @@ class BFViewLock(Extension):
         """
         changed: dict[str, bool] = {}
         by_section: dict[str, dict[str, bool]] = {}
+        # the preset first, so a named switch or `difficulty:` can change any of it
+        preset = self._preset()
+        if preset:
+            by_section.setdefault("difficulty", {}).update(_PRESETS[preset])
         for name, value in self._wanted().items():
             section, key = _KEYS[name]
             by_section.setdefault(section, {})[key] = value
@@ -113,6 +157,16 @@ class BFViewLock(Extension):
             self.server.options[section] = current
             changed.update({f"{section}.{k}": v for k, v in updates.items()})
         return changed
+
+    def _preset(self) -> str | None:
+        name = self.config.get("preset")
+        if not name:
+            return None
+        name = str(name).strip().lower()
+        if name not in _PRESETS:
+            self.log.warning(f"{self.name}: unknown preset {name!r} (known: {', '.join(_PRESETS)}), ignored")
+            return None
+        return name
 
     @override
     async def prepare(self) -> bool:
@@ -139,11 +193,11 @@ class BFViewLock(Extension):
             "spectator_external_views": "spectator ext",
             "external_views": "external",
             "f10_awacs": "F10 AWACS",
+            "battle_damage_assessment": "BDA",
         }
-        if wanted:
-            value = " · ".join(
-                f"{labels.get(k, k)} {'on' if v else 'off'}" for k, v in sorted(wanted.items())
-            )
-        else:
-            value = "not enforcing anything"
+        parts = [f"{labels.get(k, k)} {'on' if v else 'off'}" for k, v in sorted(wanted.items())]
+        preset = self._preset()
+        if preset:
+            parts.insert(0, preset)
+        value = " · ".join(parts) if parts else "not enforcing anything"
         return {"name": self.name, "version": self.version, "value": value}
