@@ -1571,7 +1571,26 @@ fn on_hit(
                 .and_then(|oid| ctx.db.ephemeral.get_uid_by_object_id(&oid).copied());
             ctx.db.note_helo_hit(&uid, shooter, start_ts);
         }
-        if let Some(shooter) = e.initiator.and_then(|u| u.as_unit().ok()) {
+        // A cluster weapon's bomblets hit with no initiator: ask the weapon who
+        // launched it, and failing that credit the nearest recent release
+        // (`hit_unattributed`). Dropping the hit left the kill off the feed.
+        let shooter = match e.initiator.as_ref() {
+            Some(u) => u.as_unit().ok(),
+            None => e.weapon.as_ref().and_then(|w| w.get_launcher().ok()),
+        };
+        if shooter.is_none()
+            && e.initiator.is_none()
+            && let Err(err) = ctx.shots_out.hit_unattributed(
+                &ctx.db,
+                start_ts,
+                dead,
+                &target,
+                e.weapon_name.clone(),
+            )
+        {
+            error!("error processing an unattributed hit {:?}", err)
+        }
+        if let Some(shooter) = shooter {
             if let Err(e) = ctx.shots_out.hit(
                 &ctx.db,
                 start_ts,
