@@ -197,6 +197,9 @@ pub(crate) struct Stored {
     /// The pilots (ucids) the co-op bonus has been paid to for this flight.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) coop_paid: Vec<String>,
+    /// The generated ATO period this flight was drafted for (`ato_gen`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) cycle: Option<DateTime<Utc>>,
 }
 
 /// What the ATO tab shows about an attached cartridge. The file itself is in
@@ -804,6 +807,7 @@ mod tests {
             dtc: None,
             drafted_by: None,
             coop_paid: vec![],
+            cycle: None,
         }
     }
 

@@ -47,6 +47,9 @@ export interface FlightLike {
   by_name: string
   /** Seats still open for anyone on the side to claim. */
   seats?: number
+  /** The generated ATO period this flight was drafted for, if the Air
+   *  Tasking Cell drafted it. */
+  cycle?: string | null
   position?: number | null
   sortie: {
     callsign: string
@@ -103,6 +106,23 @@ export function packageOf<F extends FlightLike>(taskId: string, flights: F[]): F
  *  takes its open seats with it. */
 export function openSeatsUnder<F extends FlightLike>(taskId: string, flights: F[], now = new Date()): F[] {
   return packageOf(taskId, flights).filter(f => (f.seats ?? 0) > 0 && new Date(f.sortie.end) > now)
+}
+
+/** Who drafts the generated ATO (bfdb `ato_gen::BY_NAME`). */
+export const CELL_NAME = 'Air Tasking Cell'
+
+/** Package letters by task id: A, B, ... in the order the packages first
+ *  fly. Only tasks with two flights or more make a package. */
+export function packageLetters(flights: FlightLike[]): Map<string, string> {
+  const sorted = [...flights].sort(
+    (a, b) => +new Date(a.sortie.start) - +new Date(b.sortie.start) || a.sortie.number - b.sortie.number,
+  )
+  const pkg = new Map<string, string>()
+  for (const f of sorted) {
+    const t = f.sortie.link?.task_id
+    if (t && !pkg.has(t) && packageOf(t, sorted).length > 1) pkg.set(t, String.fromCharCode(65 + (pkg.size % 26)))
+  }
+  return pkg
 }
 
 // ── Teleprinter ────────────────────────────────────────────────────────────
@@ -178,12 +198,7 @@ export function teletype(
   const sorted = [...flights].sort(
     (a, b) => +new Date(a.sortie.start) - +new Date(b.sortie.start) || a.sortie.number - b.sortie.number,
   )
-  // Package letters, in the order the packages first fly.
-  const pkg = new Map<string, string>()
-  for (const f of sorted) {
-    const t = f.sortie.link?.task_id
-    if (t && !pkg.has(t) && packageOf(t, sorted).length > 1) pkg.set(t, String.fromCharCode(65 + pkg.size))
-  }
+  const pkg = packageLetters(sorted)
   const serial = String(opts.serial ?? (now.getUTCDate() * 100 + now.getUTCHours())).padStart(4, '0')
   const out: TtyLine[] = [
     { text: `ZCZC ATO${serial}` },

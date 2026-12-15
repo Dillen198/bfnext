@@ -5,8 +5,9 @@ import { api, type PilotName } from '../api'
 import Panel from '../components/Panel'
 import { download } from '../planner/exports'
 import type { StoredPlan } from '../planner/types'
-import { ROLES, teletype, type TaskLink } from '@shared/ato/ato'
+import { CELL_NAME, ROLES, teletype, type TaskLink } from '@shared/ato/ato'
 import Teletype from '@shared/ato/Teletype'
+import AtoTable from '@shared/ato/AtoTable'
 import {
   addMember, compactJson, dtcLabel, dtcProblem, flightCallsign, fromLocalInput, MAX_MEMBERS, memberCallsign, moveMember, newSortie,
   normaliseCallsign, removeMember, searchPilots, sortieProblem, spokenCallsign, toLocalInput,
@@ -28,7 +29,7 @@ interface Props {
   defaultView?: View
 }
 
-export type View = 'list' | 'tty'
+export type View = 'list' | 'table' | 'tty'
 const VIEW_KEY = 'ato-view'
 
 interface Editing {
@@ -67,7 +68,7 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const [view, setView] = useState<View>(() => {
     const v = localStorage.getItem(VIEW_KEY)
-    return v === 'tty' || v === 'list' ? v : defaultView
+    return v === 'tty' || v === 'list' || v === 'table' ? v : defaultView
   })
   const pickView = (v: View) => {
     setView(v)
@@ -168,6 +169,8 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
       setEd({ id: s.id, sortie: s.sortie, mine: s.mine, dirty: false })
       setMsg({ kind: 'ok', text: `You are ${s.position != null ? memberCallsign(s.sortie, s.position) : flightCallsign(s.sortie)}.` })
       refresh()
+      // a drafted flight's route came with it
+      qc.invalidateQueries({ queryKey: ['plans', side] })
     },
     onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
   })
@@ -220,16 +223,20 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
         <Panel title={`${side} ATO`} size="sm" count={sorties.length}
           right={
             <div style={{ display: 'flex', gap: 4 }} role="group" aria-label="ATO view">
-              {(['list', 'tty'] as const).map(v => (
+              {(['list', 'table', 'tty'] as const).map(v => (
                 <button key={v} type="button" className={view === v ? 'vs-btn' : 'vs-btn-ghost'} style={input}
                   aria-pressed={view === v} onClick={() => pickView(v)}>
-                  {v === 'list' ? 'List' : 'Teleprinter'}
+                  {v === 'list' ? 'List' : v === 'table' ? 'Table' : 'Teleprinter'}
                 </button>
               ))}
             </div>
           }>
           {listError ? (
             <div style={{ padding: 10, ...dim, color: '#e06060' }}>{(listError as Error).message}</div>
+          ) : view === 'table' ? (
+            <AtoTable flights={sorties} selected={ed.id} busy={claim.isPending}
+              onPick={id => { const s = sorties.find(x => x.id === id); if (s) open(s) }}
+              onClaim={id => claim.mutate(id)} />
           ) : view === 'tty' ? (
             <div style={{ padding: 8 }}>
               <Teletype lines={teletype(sorties, { side })} selected={ed.id}
@@ -252,6 +259,9 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                       <span style={{ ...mono, color: STATE_COLOR[st] }}>{windowLabel(s.sortie)}</span>
                       {st === 'active' && <span style={{ fontSize: '0.58rem', color: 'var(--accent)', fontWeight: 700 }}>UP</span>}
                       {s.position != null && <span style={{ fontSize: '0.58rem', fontWeight: 700 }}>YOU: {memberCallsign(s.sortie, s.position)}</span>}
+                      {s.cycle && s.by_name === CELL_NAME && (
+                        <span title="Drafted by the Air Tasking Cell: claim a seat to fly it" style={{ ...mono, fontSize: '0.55rem', color: 'var(--text-dim)' }}>ATC</span>
+                      )}
                     </div>
                     {(s.sortie.task || s.sortie.role) && (
                       <div style={{ fontSize: '0.68rem' }}>
@@ -356,6 +366,12 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
               </div>
             )}
             {current?.drafted_by && <div style={dim}>Drafted by {current.drafted_by}.</div>}
+            {current?.cycle && current.by_name === CELL_NAME && (
+              <div style={dim}>
+                The Air Tasking Cell drafted this flight and its route. Claim a seat: the first pilot in becomes its
+                lead, and the flight and the route are theirs to change.
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <Field name="From (your time)">
                 <input className="vs-input" style={{ ...input, ...mono }} disabled={readOnly} type="datetime-local"

@@ -55,6 +55,7 @@ struct SiteAssets;
 mod admin;
 mod atc;
 mod ato;
+mod ato_gen;
 mod botlink;
 mod cockpit_dash;
 mod cockpit_wiki;
@@ -1497,6 +1498,7 @@ async fn main() -> Result<()> {
                 ));
                 tokio::spawn(command::pusher(db.clone(), inst.clone()));
                 tokio::spawn(routes::ato::coop_poller(db.clone(), inst.clone()));
+                tokio::spawn(routes::ato::ato_cell(db.clone(), inst.clone()));
                 tokio::spawn(unitdb_refresher(db.clone(), inst.clone()));
                 let diary = if external {
                     worker::DiarySource::Worker

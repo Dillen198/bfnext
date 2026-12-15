@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  dtg, latLonDm, openSeatsUnder, packageOf, rolesFor, taskLine, taskLink, teletype, type FlightLike,
+  dtg, latLonDm, openSeatsUnder, packageLetters, packageOf, rolesFor, taskLine, taskLink, teletype, type FlightLike,
 } from '@shared/ato/ato'
 import { sortieProblem, newSortie } from './model'
 
@@ -50,6 +50,19 @@ describe('ATO packages', () => {
     ]
     expect(packageOf(task.id, all).map(f => f.id)).toEqual(['a', 'b', 'd'])
     expect(openSeatsUnder(task.id, all, now).map(f => f.id)).toEqual(['b'])
+  })
+
+  it('letters packages in the order they fly', () => {
+    const other = { ...taskLink(task), task_id: 'strike-Sukhumi' }
+    const all = [
+      flight('s1', { link: other, start: '2026-12-15T17:00:00Z' }),
+      flight('a'),
+      flight('s2', { link: other, callsign: 'Colt', start: '2026-12-15T17:00:00Z' }),
+      flight('b', { callsign: 'Colt' }),
+      flight('lone', { link: { ...other, task_id: 'recon-Hatay' } }),
+    ]
+    const l = packageLetters(all)
+    expect([l.get('strike-Sukhumi'), l.get(task.id), l.get('recon-Hatay')]).toEqual(['A', 'B', undefined])
   })
 
   it('lets an open flight be saved with nobody in it', () => {

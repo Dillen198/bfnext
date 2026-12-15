@@ -62,6 +62,9 @@ export interface StoredSortie {
   coop_paid?: number
   /** Free seats anyone on the side may claim (0 unless open). */
   seats?: number
+  /** The generated ATO period this flight was drafted for (by the Air
+   *  Tasking Cell). */
+  cycle?: string | null
 }
 
 /** What the list says about a flight's cartridge; the file is fetched apart. */

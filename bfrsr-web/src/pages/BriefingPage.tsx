@@ -93,6 +93,7 @@ export default function BriefingPage() {
       qc.setQueryData<AtoList>(['ato', side], old =>
         old && { ...old, sorties: old.sorties.map(x => (x.id === s.id ? s : x)) })
       qc.invalidateQueries({ queryKey: ['ato', side] })
+      qc.invalidateQueries({ queryKey: ['plans', side] })
       toAto({ open: s.id })
     },
     onError: (e: Error) => window.alert(e.message),

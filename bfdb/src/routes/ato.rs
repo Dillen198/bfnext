@@ -39,6 +39,7 @@ pub(crate) fn sortie_json(s: &ato::Stored, c: &Caller) -> serde_json::Value {
         "sortie":   s.sortie,
         "dtc":      s.dtc,
         "drafted_by": s.drafted_by,
+        "cycle":    s.cycle,
         "coop_paid": s.coop_paid.len(),
         "seats":    if s.sortie.open {
             ato::MAX_MEMBERS.saturating_sub(s.sortie.members.len())
@@ -276,6 +277,7 @@ pub(crate) async fn api_ato_save(
                     dtc: None,
                     drafted_by: None,
                     coop_paid: vec![],
+                    cycle: None,
                 }
             }
         };
@@ -368,11 +370,26 @@ pub(crate) async fn api_ato_claim(
         let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
         let mut s = sortie_for_caller(&db, &inst, &c, &body.id)?;
         let now = chrono::Utc::now();
+        let drafted = s.by == crate::ato_gen::BY;
         ato::claim(&mut s, &me, &name, &c.session.discord_id, &name, now)
             .map_err(|e| websec::bad_request(e.to_string()))?;
         let all = db.ato().list(&inst.id, None)?;
         if let Some(why) = ato::conflict(&s, &all) {
             return Err(websec::bad_request(why).into());
+        }
+        // Taking over a flight the cell drafted takes its route too, so the
+        // new lead can change it in the Planner.
+        if let (true, Some(pid)) =
+            (drafted && s.by != crate::ato_gen::BY, s.sortie.plan_id)
+        {
+            if let Some(mut p) = db.flight_plans().get(&inst.id, &pid)? {
+                if p.by == crate::ato_gen::BY {
+                    p.by = s.by.clone();
+                    p.by_name = s.by_name.clone();
+                    p.updated = now;
+                    db.flight_plans().put(&inst.id, &p)?;
+                }
+            }
         }
         db.ato().put(&inst.id, &s)?;
         Ok(s)
@@ -498,6 +515,143 @@ pub(crate) async fn coop_poller(db: StatsDb, inst: Inst) {
                         inst.id,
                         e.0
                     ),
+                }
+            }
+        }
+    }
+}
+
+/// The Air Tasking Cell (`crate::ato_gen`): every five minutes, draft each
+/// side's ATO for the periods due from the engine's situation report, and
+/// take away the drafted flights nobody claimed once they lapse.
+pub(crate) async fn ato_cell(db: StatsDb, inst: Inst) {
+    use crate::ato_gen;
+    use netidx::publisher::Value;
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(300));
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    // (side, period) drafted this run, so a flight deleted by hand stays gone
+    let mut drafted: std::collections::HashSet<(
+        &'static str,
+        chrono::DateTime<chrono::Utc>,
+    )> = Default::default();
+    loop {
+        tick.tick().await;
+        for (side, arg) in [("Blue", "blue"), ("Red", "red")] {
+            let now = chrono::Utc::now();
+            let raw = match tokio::time::timeout(
+                std::time::Duration::from_secs(15),
+                call_engine_rpc_str(
+                    &db,
+                    &inst,
+                    "query-situation",
+                    vec![("side", Value::from(arg))],
+                ),
+            )
+            .await
+            {
+                Ok(Ok(raw)) => raw,
+                // engine down or between missions: try again next tick
+                _ => continue,
+            };
+            let rep: bfprotocols::situation::SituationReport =
+                match serde_json::from_str(&raw) {
+                    Ok(r) => r,
+                    Err(e) => {
+                        log::warn!("[{}] ato cell: situation for {side}: {e}", inst.id);
+                        continue;
+                    }
+                };
+            if rep.map.is_empty() {
+                continue;
+            }
+            // what lapsed
+            let res = task::block_in_place(|| -> anyhow::Result<usize> {
+                let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
+                let all = db.ato().list(&inst.id, Some(side))?;
+                let gone = ato_gen::lapsed(&all, side, &rep.tasking, now);
+                for (id, plan) in &gone {
+                    db.ato().delete(&inst.id, id)?;
+                    if let Some(pid) = plan {
+                        if db
+                            .flight_plans()
+                            .get(&inst.id, pid)?
+                            .is_some_and(|p| p.by == ato_gen::BY)
+                        {
+                            db.flight_plans().delete(&inst.id, pid)?;
+                        }
+                    }
+                }
+                Ok(gone.len())
+            });
+            match res {
+                Ok(0) => (),
+                Ok(n) => log::info!(
+                    "[{}] ato cell: {n} unclaimed {side} flight(s) lapsed",
+                    inst.id
+                ),
+                Err(e) => {
+                    log::warn!("[{}] ato cell: lapsing {side} flights: {e:#}", inst.id)
+                }
+            }
+            for period in ato_gen::periods_due(now) {
+                if drafted.contains(&(side, period)) {
+                    continue;
+                }
+                let all = match task::block_in_place(|| db.ato().list(&inst.id, None)) {
+                    Ok(all) => all,
+                    Err(e) => {
+                        log::warn!("[{}] ato cell: reading sorties: {e:#}", inst.id);
+                        continue;
+                    }
+                };
+                if all.iter().any(|s| s.side == side && s.cycle == Some(period)) {
+                    drafted.insert((side, period));
+                    continue;
+                }
+                let usage = task::block_in_place(|| {
+                    let rounds = db.latest_rounds_for(&inst.id).ok()?;
+                    let (_, rid, _) = rounds.iter().find(|(_, _, r)| r.end.is_none())?;
+                    db.aircraft_usage(*rid).ok()
+                })
+                .unwrap_or_default();
+                let mut out = ato_gen::draft(&rep, side, period, now, &all, &usage);
+                if out.is_empty() {
+                    // nothing to task yet: look again next tick
+                    continue;
+                }
+                {
+                    let mut plans: Vec<_> =
+                        out.iter_mut().map(|d| &mut d.plan.plan).collect();
+                    ato_gen::fill_ground(&mut plans).await;
+                }
+                let res = task::block_in_place(|| -> anyhow::Result<bool> {
+                    let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
+                    let all = db.ato().list(&inst.id, Some(side))?;
+                    if all.iter().any(|s| s.cycle == Some(period)) {
+                        return Ok(false);
+                    }
+                    let plans = db.flight_plans().list(&inst.id, Some(side))?;
+                    if all.len() + out.len() > ato::MAX_PER_SIDE
+                        || plans.len() + out.len() > crate::flightplans::MAX_PER_SIDE
+                    {
+                        anyhow::bail!("the side's ATO or plan list is full")
+                    }
+                    for d in &out {
+                        db.flight_plans().put(&inst.id, &d.plan)?;
+                        db.ato().put(&inst.id, &d.sortie)?;
+                    }
+                    Ok(true)
+                });
+                drafted.insert((side, period));
+                match res {
+                    Ok(true) => log::info!(
+                        "[{}] ato cell: ATO {} for {side}: {} flight(s)",
+                        inst.id,
+                        ato_gen::serial(period),
+                        out.len()
+                    ),
+                    Ok(false) => (),
+                    Err(e) => log::warn!("[{}] ato cell: ATO for {side}: {e:#}", inst.id),
                 }
             }
         }
