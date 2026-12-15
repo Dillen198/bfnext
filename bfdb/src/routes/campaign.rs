@@ -781,6 +781,10 @@ pub(crate) async fn api_kills(
                 })
             })
             .collect();
+        // DCS's own kill events (from the bot) name the killer of a cluster
+        // bomblet kill the engine could not attribute, and add a player kill
+        // it never recorded at all.
+        let entries = crate::dcs_kills::merge(entries, &db.dcs_kills(rid)?, limit);
         Ok(serde_json::to_string(&entries)?)
     })
     .await?;
