@@ -1571,13 +1571,16 @@ fn on_hit(
                 .and_then(|oid| ctx.db.ephemeral.get_uid_by_object_id(&oid).copied());
             ctx.db.note_helo_hit(&uid, shooter, start_ts);
         }
-        // A cluster weapon's bomblets hit with no initiator: ask the weapon who
-        // launched it, and failing that credit the nearest recent release
-        // (`hit_unattributed`). Dropping the hit left the kill off the feed.
-        let shooter = match e.initiator.as_ref() {
-            Some(u) => u.as_unit().ok(),
-            None => e.weapon.as_ref().and_then(|w| w.get_launcher().ok()),
-        };
+        // A cluster weapon's bomblets hit with no initiator: credit the
+        // nearest recent release (`hit_unattributed`). Dropping the hit left
+        // the kill off the feed.
+        //
+        // Never call into `e.weapon` here (getLauncher and friends): in a Kill
+        // event the weapon is often already gone, and on 2026-12-15 a 30mm
+        // round's getLauncher took the server down with an access violation
+        // inside DCS's own error path. Only the event's fields and what the
+        // Shot events recorded.
+        let shooter = e.initiator.as_ref().and_then(|u| u.as_unit().ok());
         if shooter.is_none()
             && e.initiator.is_none()
             && let Err(err) = ctx.shots_out.hit_unattributed(

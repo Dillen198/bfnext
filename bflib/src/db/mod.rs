@@ -322,10 +322,15 @@ impl Db {
     fn load_persisted(path: &Path) -> Result<Persisted> {
         let file = File::open(path)
             .map_err(|e| anyhow!("failed to open save file {:?}, {:?}", path, e))?;
-        let file = zstd::stream::Decoder::new(file)
+        let mut file = zstd::stream::Decoder::new(file)
             .map_err(|e| anyhow!("failed to read save file {:?}, {:?}", path, e))?;
-        serde_json::from_reader(file)
-            .map_err(|e| anyhow!("failed to decode save file {:?}, {:?}", path, e))
+        let mut text = vec![];
+        std::io::Read::read_to_end(&mut file, &mut text)
+            .map_err(|e| anyhow!("failed to read save file {:?}, {:?}", path, e))?;
+        decode_repairing_nan(&mut text, |at| {
+            log::error!("save file {path:?}: a number was NaN, loaded as 0, after: {at}")
+        })
+        .map_err(|e| anyhow!("failed to decode save file {:?}, {:?}", path, e))
     }
 
     /// every file we could fall back to if the live save is unreadable,
@@ -777,5 +782,104 @@ impl Db {
                     },
                 }
             }))
+    }
+}
+
+/// Most numbers a save repair will patch, so a file that is nothing but
+/// nulls fails instead of reparsing for ever.
+const MAX_NAN_REPAIRS: usize = 10_000;
+
+/// Decode JSON, loading a float that was saved as `null` as 0.
+///
+/// serde_json writes a NaN or infinite f64 as `null` (the same as `None`, so
+/// the save side can't tell them apart) and then refuses to read it back. One
+/// NaN anywhere in the campaign made the save unreadable, and since every
+/// backup after it carried the same NaN, vs1 on 2026-12-09 fell back to a
+/// save hours old. Each repair replaces the one `null` the decoder stopped
+/// at and decodes again; `found` is told the JSON just before it, which names
+/// the field.
+pub(crate) fn decode_repairing_nan<T: serde::de::DeserializeOwned>(
+    text: &mut Vec<u8>,
+    mut found: impl FnMut(&str),
+) -> serde_json::Result<T> {
+    let mut repairs = 0;
+    loop {
+        match serde_json::from_slice(text) {
+            Ok(v) => return Ok(v),
+            Err(e) if repairs < MAX_NAN_REPAIRS => match null_float_at(text, &e) {
+                Some(i) => {
+                    let from = i.saturating_sub(120);
+                    found(&String::from_utf8_lossy(&text[from..i]));
+                    text.splice(i..i + 4, *b"0");
+                    repairs += 1;
+                }
+                None => return Err(e),
+            },
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// Where the `null` a "null, expected f64" error stopped at starts.
+fn null_float_at(text: &[u8], e: &serde_json::Error) -> Option<usize> {
+    let msg = e.to_string();
+    if !(msg.starts_with("invalid type: null, expected f64")
+        || msg.starts_with("invalid type: null, expected f32"))
+    {
+        return None;
+    }
+    // line and column are 1-based, the column counted in bytes
+    let mut line_start = 0;
+    for _ in 1..e.line() {
+        line_start += text[line_start..].iter().position(|b| *b == b'\n')? + 1;
+    }
+    let at = line_start + e.column();
+    let lo = at.saturating_sub(8);
+    let hi = (at + 4).min(text.len());
+    text[lo..hi].windows(4).rposition(|w| w == b"null").map(|i| lo + i)
+}
+
+#[cfg(test)]
+mod save_repair_tests {
+    use super::decode_repairing_nan;
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct S {
+        name: Option<String>,
+        a: f64,
+        list: Vec<f64>,
+        b: f32,
+    }
+
+    #[test]
+    fn a_nan_saved_as_null_loads_as_zero() {
+        let saved =
+            S { name: None, a: f64::NAN, list: vec![1., f64::INFINITY, 2.], b: f32::NAN };
+        let mut text = serde_json::to_vec(&saved).unwrap();
+        assert!(
+            serde_json::from_slice::<S>(&text).is_err(),
+            "serde_json still refuses it"
+        );
+        let mut seen = vec![];
+        let s: S =
+            decode_repairing_nan(&mut text, |at| seen.push(at.to_string())).unwrap();
+        assert_eq!(s, S { name: None, a: 0., list: vec![1., 0., 2.], b: 0. });
+        assert_eq!(seen.len(), 3);
+        assert!(seen[0].ends_with("\"a\":"), "{seen:?}");
+    }
+
+    #[test]
+    fn pretty_printed_and_other_errors() {
+        let saved = S { name: Some("null".into()), a: 1., list: vec![f64::NAN], b: 2. };
+        let mut text = serde_json::to_vec_pretty(&saved).unwrap();
+        let s: S = decode_repairing_nan(&mut text, |_| ()).unwrap();
+        assert_eq!(s.list, vec![0.]);
+        assert_eq!(s.name.as_deref(), Some("null"));
+        // anything else is still an error
+        let mut bad = br#"{"name":null,"a":"x","list":[],"b":1}"#.to_vec();
+        assert!(decode_repairing_nan::<S>(&mut bad, |_| ()).is_err());
+        let mut bad = br#"{"name":3,"a":1,"list":[],"b":1}"#.to_vec();
+        assert!(decode_repairing_nan::<S>(&mut bad, |_| ()).is_err());
     }
 }
