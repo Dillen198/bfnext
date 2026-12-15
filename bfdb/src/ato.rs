@@ -40,8 +40,14 @@ pub(crate) const GRACE_AFTER_MIN: i64 = 60;
 pub(crate) const KEEP_AFTER_HOURS: i64 = 24;
 pub(crate) const MAX_PER_AUTHOR: usize = 10;
 pub(crate) const MAX_PER_SIDE: usize = 100;
-/// A full F-16 cartridge, pretty-printed, is well under 200 KB.
+/// The largest cartridge kept, once its whitespace is gone (`compact_json`).
+/// A full Hornet cartridge with its whole RWR and CMDS threat tables is
+/// about 230 KB that way.
 pub(crate) const MAX_DTC_BYTES: usize = 512 * 1024;
+/// The largest file taken before that. DCS saves a cartridge indented, and
+/// the indentation alone is most of it: a 1.9 MB Hornet file (15 Dec) was
+/// 227 KB of JSON.
+pub(crate) const MAX_DTC_UPLOAD_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub(crate) struct Member {
@@ -138,16 +144,61 @@ pub(crate) struct DtcMeta {
     pub(crate) at: DateTime<Utc>,
 }
 
+/// `text` (JSON) without the whitespace between its tokens, and without a
+/// BOM. Everything else is kept byte for byte: strings, numbers as written,
+/// key order.
+pub(crate) fn compact_json(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() / 2);
+    let (mut in_str, mut esc) = (false, false);
+    for c in text.trim_start_matches('\u{feff}').chars() {
+        if in_str {
+            out.push(c);
+            if esc {
+                esc = false;
+            } else if c == '\\' {
+                esc = true;
+            } else if c == '"' {
+                in_str = false;
+            }
+        } else if c == '"' {
+            in_str = true;
+            out.push(c);
+        } else if !c.is_whitespace() {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// A cartridge file a pilot uploads, as it is kept.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct CheckedDtc {
+    /// The name to save it as.
+    pub(crate) filename: String,
+    pub(crate) aircraft: String,
+    pub(crate) terrain: String,
+    /// The file, compacted (`compact_json`).
+    pub(crate) text: String,
+}
+
 /// Check a cartridge file a pilot uploads: a DCS `.dtc` is JSON,
 /// `{name, type, data}`. Only its size and shape are checked; what is in
-/// `data` is DCS's business. Returns the name to save it as, its type and
-/// its map.
-pub(crate) fn check_dtc(filename: &str, text: &str) -> Result<(String, String, String)> {
-    if text.len() > MAX_DTC_BYTES {
-        bail!("a cartridge file is at most {} KB", MAX_DTC_BYTES / 1024)
+/// `data` is DCS's business. The size limit is on the file compacted, which
+/// is what is kept: DCS reads it the same.
+pub(crate) fn check_dtc(filename: &str, text: &str) -> Result<CheckedDtc> {
+    if text.len() > MAX_DTC_UPLOAD_BYTES {
+        bail!("a cartridge file is at most {} MB", MAX_DTC_UPLOAD_BYTES / (1024 * 1024))
     }
     let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
         .map_err(|_| anyhow::anyhow!("that isn't a DCS cartridge (.dtc) file"))?;
+    let text = compact_json(text);
+    if text.len() > MAX_DTC_BYTES {
+        bail!(
+            "that cartridge is {} KB without its spacing; the most is {} KB",
+            text.len() / 1024,
+            MAX_DTC_BYTES / 1024
+        )
+    }
     let Some(o) = v.as_object() else { bail!("that isn't a DCS cartridge (.dtc) file") };
     let word = |s: Option<&str>| -> String {
         s.unwrap_or("")
@@ -174,7 +225,7 @@ pub(crate) fn check_dtc(filename: &str, text: &str) -> Result<(String, String, S
         .trim()
         .to_string();
     let stem = if stem.is_empty() { "cartridge".to_string() } else { stem };
-    Ok((format!("{stem}.dtc"), aircraft, terrain))
+    Ok(CheckedDtc { filename: format!("{stem}.dtc"), aircraft, terrain, text })
 }
 
 fn clean(s: &str, max: usize, what: &str) -> Result<String> {
@@ -548,19 +599,39 @@ mod tests {
     fn cartridge_files_are_checked() {
         let dtc =
             r#"{"name":"CAP","type":"F-16C_50","data":{"terrain":"Caucasus","MPD":{}}}"#;
-        let (name, aircraft, terrain) = check_dtc("Viper 1 <CAP>.dtc", dtc).unwrap();
+        let c = check_dtc("Viper 1 <CAP>.dtc", dtc).unwrap();
         assert_eq!(
-            (name.as_str(), aircraft.as_str(), terrain.as_str()),
+            (c.filename.as_str(), c.aircraft.as_str(), c.terrain.as_str()),
             ("Viper 1 CAP.dtc", "F-16C_50", "Caucasus")
         );
+        assert_eq!(c.text, dtc);
         // a BOM in front, as some editors save it, is fine
         assert!(check_dtc("a.dtc", &format!("\u{feff}{dtc}")).is_ok());
-        assert_eq!(check_dtc("", dtc).unwrap().0, "cartridge.dtc");
+        assert_eq!(check_dtc("", dtc).unwrap().filename, "cartridge.dtc");
         assert!(check_dtc("a.dtc", "not json").is_err());
         assert!(check_dtc("a.dtc", "[1, 2]").is_err());
         assert!(check_dtc("a.dtc", r#"{"type":"F-16C_50"}"#).is_err());
         let big = format!(r#"{{"data":{{"x":"{}"}}}}"#, "a".repeat(MAX_DTC_BYTES));
         assert!(check_dtc("a.dtc", &big).is_err());
+        // DCS's indentation doesn't count (15 Dec: a 1.9 MB Hornet cartridge
+        // that is 227 KB of JSON)
+        let indented = format!(
+            "{{\n{pad}\"name\": \"SEAD\",\n{pad}\"data\": {{\"x\": \"{a}\"}}\n}}",
+            pad = " ".repeat(400 * 1024),
+            a = "a".repeat(300 * 1024),
+        );
+        assert!(indented.len() > MAX_DTC_BYTES);
+        let c = check_dtc("a.dtc", &indented).unwrap();
+        assert!(c.text.len() < MAX_DTC_BYTES);
+        assert!(c.text.starts_with(r#"{"name":"SEAD","data":{"x":"aaa"#));
+    }
+
+    #[test]
+    fn compacting_keeps_everything_but_the_spacing() {
+        let pretty = "\u{feff}{\n  \"a b\": \"x  \\\" y\",\n  \"n\": [1.0, -2e5,\ttrue, null]\r\n}";
+        assert_eq!(compact_json(pretty), r#"{"a b":"x  \" y","n":[1.0,-2e5,true,null]}"#);
+        let v: serde_json::Value = serde_json::from_str(&compact_json(pretty)).unwrap();
+        assert_eq!(v["a b"], "x  \" y");
     }
 
     #[test]

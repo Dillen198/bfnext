@@ -6,7 +6,7 @@ import Panel from '../components/Panel'
 import { download } from '../planner/exports'
 import type { StoredPlan } from '../planner/types'
 import {
-  addMember, dtcLabel, dtcProblem, flightCallsign, fromLocalInput, MAX_MEMBERS, memberCallsign, moveMember, newSortie,
+  addMember, compactJson, dtcLabel, dtcProblem, flightCallsign, fromLocalInput, MAX_MEMBERS, memberCallsign, moveMember, newSortie,
   normaliseCallsign, removeMember, searchPilots, sortieProblem, spokenCallsign, toLocalInput,
   windowLabel, windowState, type AtoList, type Sortie, type StoredSortie,
 } from './model'
@@ -117,7 +117,8 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   const dtcPut = useMutation({
     mutationFn: async (f: File) => {
-      const text = await f.text()
+      // sent without DCS's indentation, which is most of the file
+      const text = compactJson(await f.text())
       const bad = dtcProblem(text)
       if (bad) throw new Error(bad)
       return api.ato.dtc.put({ id: ed.id!, filename: f.name, text }, apiSide)

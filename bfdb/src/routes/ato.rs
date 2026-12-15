@@ -71,7 +71,7 @@ pub(crate) async fn api_ato_dtc_put(
     if !c.session.is_admin && !ATO_WRITES.hit(&c.session.discord_id) {
         return Err(websec::too_many("too many uploads; wait a few minutes").into());
     }
-    let (filename, aircraft, terrain) = ato::check_dtc(&body.filename, &body.text)
+    let checked = ato::check_dtc(&body.filename, &body.text)
         .map_err(|e| websec::bad_request(e.to_string()))?;
     let s = task::block_in_place(|| -> std::result::Result<ato::Stored, Error> {
         let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
@@ -88,15 +88,15 @@ pub(crate) async fn api_ato_dtc_put(
             .unwrap_or_else(|| c.session.username.clone());
         let now = chrono::Utc::now();
         s.dtc = Some(ato::DtcMeta {
-            filename,
-            aircraft,
-            terrain,
-            bytes: body.text.len(),
+            filename: checked.filename.clone(),
+            aircraft: checked.aircraft.clone(),
+            terrain: checked.terrain.clone(),
+            bytes: checked.text.len(),
             by_name,
             at: now,
         });
         s.updated = now;
-        db.ato().put_dtc(&inst.id, &s.id, &body.text)?;
+        db.ato().put_dtc(&inst.id, &s.id, &checked.text)?;
         db.ato().put(&inst.id, &s)?;
         Ok(s)
     })?;
@@ -388,7 +388,8 @@ pub(crate) fn routes(
         .and(warp::post())
         .and(extract_session_cookie())
         .and(warp::query::<Q>())
-        .and(warp::body::content_length_limit(ato::MAX_DTC_BYTES as u64 + 64 * 1024))
+        // JSON-escaped (every newline is two bytes), so room for that too
+        .and(warp::body::content_length_limit(ato::MAX_DTC_UPLOAD_BYTES as u64 * 2))
         .and(warp::body::json::<DtcPutBody>())
         .and(with_db(db.clone()))
         .and(with_bot_link_cfg(bot_cfg.clone()))

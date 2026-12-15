@@ -59,13 +59,26 @@ export interface DtcMeta {
   at: string
 }
 
-/** The largest cartridge the server takes, as it checks it. */
+/** The largest cartridge the server takes once its spacing is gone
+ *  (`compactJson`), as it checks it. */
 export const MAX_DTC_BYTES = 512 * 1024
+
+/** `text` (JSON) without the whitespace between its tokens, or a BOM.
+ *  Strings and numbers stay exactly as written. DCS saves a cartridge
+ *  indented, and the indentation is most of it: a 1.9 MB Hornet file is
+ *  about 230 KB this way. */
+export function compactJson(text: string): string {
+  return text
+    .replace(/^\uFEFF/, '')
+    .replace(/("(?:[^"\\]|\\.)*")|\s+/g, (_m, str: string | undefined) => str ?? '')
+}
 
 /** A quick check of a file before it is uploaded, so a wrong pick is caught
  *  here; the server checks again. null when it looks like a cartridge. */
 export function dtcProblem(text: string): string | null {
-  if (new TextEncoder().encode(text).length > MAX_DTC_BYTES) return `A cartridge file is at most ${MAX_DTC_BYTES / 1024} KB.`
+  const bytes = new TextEncoder().encode(compactJson(text)).length
+  if (bytes > MAX_DTC_BYTES)
+    return `That cartridge is ${Math.round(bytes / 1024)} KB without its spacing; the most is ${MAX_DTC_BYTES / 1024} KB.`
   let v: unknown
   try {
     v = JSON.parse(text.replace(/^\uFEFF/, ''))
