@@ -2,7 +2,12 @@
  * The ATO tab's data: sorties that put pilots into a flight with a flight
  * callsign the voice GCI calls them by ("Viper 1-2"). Mirrors bfdb's
  * `ato.rs`; the checks here only save a round trip -- bfdb makes them again.
+ * The parts both dashboards share (mission types, packages, the teleprinter
+ * print) are in `shared/ato`.
  */
+
+import type { TaskLink } from '@shared/ato/ato'
+export type { TaskLink } from '@shared/ato/ato'
 
 export const MAX_MEMBERS = 4
 export const MAX_WINDOW_HOURS = 12
@@ -29,6 +34,12 @@ export interface Sortie {
   plan_id?: string | null
   notes: string
   members: SortieMember[]
+  /** One of `ROLES` (shared/ato), or ''. */
+  role?: string
+  /** The Tasking item the flight is part of. */
+  link?: TaskLink | null
+  /** Anyone on the side may claim a free seat; may have nobody in it yet. */
+  open?: boolean
 }
 
 /** A sortie as `/api/ato` returns it. */
@@ -45,6 +56,12 @@ export interface StoredSortie {
   sortie: Sortie
   /** The flight's shared cartridge, when one is attached. */
   dtc?: DtcMeta | null
+  /** Who drafted an open flight before a claiming pilot took it over. */
+  drafted_by?: string | null
+  /** Pilots paid the package co-op bonus in this flight. */
+  coop_paid?: number
+  /** Free seats anyone on the side may claim (0 unless open). */
+  seats?: number
 }
 
 /** What the list says about a flight's cartridge; the file is fetched apart. */
@@ -140,6 +157,7 @@ export function newSortie(now = new Date()): Sortie {
   return {
     callsign: '', number: 1, task: '', notes: '', plan_id: null,
     start: start.toISOString(), end: end.toISOString(), members: [],
+    role: '', link: null, open: false,
   }
 }
 
@@ -181,7 +199,7 @@ export function sortieProblem(s: Sortie, now = new Date()): string | null {
   if (end - start > MAX_WINDOW_HOURS * 3600_000) return `A sortie holds its callsign for at most ${MAX_WINDOW_HOURS} hours.`
   if (end <= now.getTime()) return 'That window is already over.'
   if (start > now.getTime() + MAX_LEAD_DAYS * 86_400_000) return `Plan at most ${MAX_LEAD_DAYS} days ahead.`
-  if (s.members.length === 0) return 'Add at least one pilot.'
+  if (s.members.length === 0 && !s.open) return 'Add at least one pilot, or leave the seats open for others to claim.'
   if (s.members.length > MAX_MEMBERS) return `A flight has at most ${MAX_MEMBERS} pilots.`
   return null
 }

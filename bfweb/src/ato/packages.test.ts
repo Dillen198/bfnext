@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest'
+import {
+  dtg, latLonDm, openSeatsUnder, packageOf, rolesFor, taskLine, taskLink, teletype, type FlightLike,
+} from '@shared/ato/ato'
+import { sortieProblem, newSortie } from './model'
+
+const task = {
+  id: 'cas-Al Safira Military Base', kind: 'cas', title: 'CAS Al Safira Military Base',
+  objective: 'Al Safira Military Base', lat: 36.0667, lon: 37.25, roles: ['CAS'],
+}
+
+const flight = (id: string, over: Partial<FlightLike['sortie']> = {}, more: Partial<FlightLike> = {}): FlightLike => ({
+  id,
+  by_name: 'Shamansky',
+  seats: 0,
+  position: null,
+  sortie: {
+    callsign: 'Hawg', number: 1, task: 'CAS Al Safira', notes: '',
+    start: '2026-12-15T18:00:00Z', end: '2026-12-15T21:00:00Z',
+    role: 'CAS', open: false, link: taskLink(task),
+    members: [{ name: 'Shamansky', position: 1 }],
+    ...over,
+  },
+  ...more,
+})
+
+describe('ATO packages', () => {
+  it('copies the task into the flight', () => {
+    expect(taskLink(task)).toEqual({
+      task_id: 'cas-Al Safira Military Base', kind: 'cas', objective: 'Al Safira Military Base',
+      title: 'CAS Al Safira Military Base', lat: 36.0667, lon: 37.25,
+    })
+    expect(taskLine('ESCORT', task)).toBe('ESCORT Al Safira Military Base')
+    expect(taskLine('CAS', { title: 'RECON Hatay', objective: null })).toBe('CAS Hatay')
+  })
+
+  it('offers what the task wants, then its support', () => {
+    expect(rolesFor(task)).toEqual(['CAS', 'ESCORT', 'SEAD', 'CAP'])
+    expect(rolesFor({ kind: 'intercept', roles: [] })).toEqual(['INTERCEPT', 'CAP'])
+    expect(rolesFor({ kind: 'defend', roles: ['cap', 'bogus'] })).toEqual(['CAP', 'ESCORT', 'SEAD'])
+  })
+
+  it('groups a task\'s flights and finds its open seats', () => {
+    const now = new Date('2026-12-15T19:00:00Z')
+    const all = [
+      flight('a'),
+      flight('b', { callsign: 'Colt', role: 'ESCORT', open: true, members: [] }, { seats: 4 }),
+      flight('c', { link: { ...taskLink(task), task_id: 'recon-Hatay' } }),
+      flight('d', { open: true, end: '2026-12-15T18:30:00Z' }, { seats: 2 }),
+    ]
+    expect(packageOf(task.id, all).map(f => f.id)).toEqual(['a', 'b', 'd'])
+    expect(openSeatsUnder(task.id, all, now).map(f => f.id)).toEqual(['b'])
+  })
+
+  it('lets an open flight be saved with nobody in it', () => {
+    const s = { ...newSortie(new Date('2026-12-15T17:00:00Z')), callsign: 'Colt' }
+    const now = new Date('2026-12-15T17:00:00Z')
+    expect(sortieProblem(s, now)).toMatch(/at least one pilot/)
+    expect(sortieProblem({ ...s, open: true }, now)).toBeNull()
+  })
+})
+
+describe('ATO teleprinter', () => {
+  it('writes date-time groups and positions', () => {
+    expect(dtg('2026-12-15T18:05:00Z')).toBe('151805ZDEC')
+    expect(latLonDm(36.0667, 37.25)).toBe('3604N03715E')
+    expect(latLonDm(-0.5, -120.9999)).toBe('0030S12100W')
+  })
+
+  it('prints the side\'s flights as an ATO message', () => {
+    const all = [
+      flight('b', { callsign: 'Colt', role: 'ESCORT', open: true, members: [], start: '2026-12-15T18:15:00Z' }, { seats: 4 }),
+      flight('a', { notes: 'Push at 1830, tanker Texaco on 251.0/ch 40' }),
+    ]
+    const lines = teletype(all, { side: 'Blue', serial: 42, now: new Date('2026-12-15T17:00:00Z') })
+    const text = lines.map(l => l.text).join('\n')
+    expect(lines[0].text).toBe('ZCZC ATO0042')
+    expect(text).toContain('PERIOD/151800ZDEC/152100ZDEC//')
+    // Hawg flies first, so it is 01; both share package A
+    expect(text).toContain('01. MSN/HAWG 1/MSNTYPE:CAS/PKG:A//')
+    expect(text).toContain('02. MSN/COLT 1/MSNTYPE:ESCORT/PKG:A//')
+    expect(text).toContain('TGT/AL SAFIRA MILITARY BASE/3604N03715E//')
+    expect(text).toContain('AIRCREW/1-1 SHAMANSKY//')
+    expect(text).toContain('AIRCREW/1-1 OPEN 1-2 OPEN 1-3 OPEN 1-4 OPEN//')
+    expect(text).toContain('PKGWITH/COLT 1 ESCORT//')
+    expect(text).toContain('SEATS/4 OPEN')
+    // a slash in the notes would break the line's fields
+    expect(text).toContain('RMKS/PUSH AT 1830, TANKER TEXACO ON 251.0-CH 40//')
+    expect(lines.at(-1)!.text).toBe('NNNN')
+    // every flight line can open its flight
+    expect(lines.filter(l => l.id === 'a').length).toBeGreaterThan(3)
+    expect(lines.every(l => l.text.length <= 64)).toBe(true)
+    // a flight's lines sit under its MSN line, wrapped ones included
+    expect(lines.filter(l => l.id && !l.head).every(l => l.text.startsWith('    '))).toBe(true)
+  })
+
+  it('says so when there is nothing on it', () => {
+    expect(teletype([], { side: 'Red' }).map(l => l.text)).toContain('NIL TASKING. NO FLIGHTS ORDERED.')
+  })
+})

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import QueryState from '../components/QueryState'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Briefing, type SituationReport } from '../api'
 import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
@@ -9,6 +9,8 @@ import { mockBriefing, mockSituation } from './briefingMocks'
 import SituationTab from './SituationTab'
 import PlannerTab from '../planner/PlannerTab'
 import AtoTab from '../ato/AtoTab'
+import type { AtoList } from '../ato/model'
+import { taskLine, taskLink } from '@shared/ato/ato'
 import {
   Briefing as BriefingIcon,
   Download,
@@ -74,11 +76,38 @@ export default function BriefingPage() {
   })
   const briefing = MOCK ? mockBriefing(side) : fetchedBrief
 
+  // The side's ATO, joined to the Tasking list: a task's flights and open
+  // seats show under it, and "Plan a flight" starts one in the ATO tab.
+  const qc = useQueryClient()
+  const { data: ato } = useQuery<AtoList>({
+    queryKey: ['ato', side],
+    queryFn: () => api.ato.list(canSwitch ? side : undefined),
+    refetchInterval: 60_000,
+    enabled: !MOCK && !!user,
+  })
+  const [atoDraft, setAtoDraft] = useState<React.ComponentProps<typeof AtoTab>['draft']>()
+  const toAto = (d: Omit<NonNullable<typeof atoDraft>, 'n'>) => {
+    setAtoDraft(o => ({ ...d, n: (o?.n ?? 0) + 1 }))
+    setTab('ato')
+  }
+  const claim = useMutation({
+    mutationFn: (id: string) => api.ato.claim(id, canSwitch ? side : undefined),
+    onSuccess: s => {
+      // the reply is the flight as it now is: the editor opens it from the
+      // list, so put it there before the list is fetched again
+      qc.setQueryData<AtoList>(['ato', side], old =>
+        old && { ...old, sorties: old.sorties.map(x => (x.id === s.id ? s : x)) })
+      qc.invalidateQueries({ queryKey: ['ato', side] })
+      toAto({ open: s.id })
+    },
+    onError: (e: Error) => window.alert(e.message),
+  })
+
   const tabBtn = (id: Tab, label: string, badge?: string) => (
     <button
       key={id}
       // A tab picked by hand opens as it was, not on a plan the ATO asked for.
-      onClick={() => { setTab(id); setOpenPlan(null) }}
+      onClick={() => { setTab(id); setOpenPlan(null); setAtoDraft(undefined) }}
       style={{
         padding: '5px 14px', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.08em',
         border: 'none', cursor: 'pointer', textTransform: 'uppercase',
@@ -181,7 +210,18 @@ export default function BriefingPage() {
               onRetry={() => refetchSit()}
               hint="The engine may be unreachable, no round is active, or the running bflib.dll predates this feature. The Kneeboard tab still works."
             />
-            {situation && <SituationTab report={situation} />}
+            {situation && (
+              <SituationTab
+                report={situation}
+                ato={ato && {
+                  flights: ato.sorties,
+                  claiming: claim.isPending,
+                  onPlan: (t, role) => toAto({ link: taskLink(t), role, task: taskLine(role, t) }),
+                  onClaim: id => claim.mutate(id),
+                  onOpen: id => toAto({ open: id }),
+                }}
+              />
+            )}
           </>
         )}
 
@@ -197,7 +237,7 @@ export default function BriefingPage() {
 
         {tab === 'planner' && <PlannerTab side={side} adminSide={canSwitch} report={situation} briefing={briefing} open={openPlan} />}
 
-        {tab === 'ato' && <AtoTab side={side} adminSide={canSwitch} onOpenPlan={showPlan} />}
+        {tab === 'ato' && <AtoTab side={side} adminSide={canSwitch} onOpenPlan={showPlan} draft={atoDraft} />}
       </div>
     </div>
   )

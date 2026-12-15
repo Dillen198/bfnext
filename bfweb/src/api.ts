@@ -2764,6 +2764,9 @@ export const api = {
     /** Take yourself out of a sortie. */
     leave: (id: string, side?: 'Blue' | 'Red') =>
       post<{ ok: boolean }>(side ? `/ato/leave?side=${side}` : '/ato/leave', { id }),
+    /** Take the first free seat in an open flight. */
+    claim: (id: string, side?: 'Blue' | 'Red') =>
+      post<StoredSortie>(side ? `/ato/claim?side=${side}` : '/ato/claim', { id }),
     /** The flight's shared cartridge: attach or replace, fetch, remove. */
     dtc: {
       put: (body: { id: string; filename: string; text: string }, side?: 'Blue' | 'Red') =>

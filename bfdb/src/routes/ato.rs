@@ -38,6 +38,13 @@ pub(crate) fn sortie_json(s: &ato::Stored, c: &Caller) -> serde_json::Value {
         "position": position,
         "sortie":   s.sortie,
         "dtc":      s.dtc,
+        "drafted_by": s.drafted_by,
+        "coop_paid": s.coop_paid.len(),
+        "seats":    if s.sortie.open {
+            ato::MAX_MEMBERS.saturating_sub(s.sortie.members.len())
+        } else {
+            0
+        },
     })
 }
 
@@ -267,6 +274,8 @@ pub(crate) async fn api_ato_save(
                     updated: now,
                     sortie,
                     dtc: None,
+                    drafted_by: None,
+                    coop_paid: vec![],
                 }
             }
         };
@@ -323,7 +332,8 @@ pub(crate) async fn api_ato_leave(
         if s.sortie.members.len() == before {
             return Err(websec::bad_request("you aren't in that sortie").into());
         }
-        if s.sortie.members.is_empty() {
+        // an open flight stays up for someone else to claim
+        if s.sortie.members.is_empty() && !s.sortie.open {
             db.ato().delete(&inst.id, &s.id)?;
         } else {
             s.updated = chrono::Utc::now();
@@ -332,6 +342,166 @@ pub(crate) async fn api_ato_leave(
         Ok(())
     })?;
     Ok(warp::reply::json(&serde_json::json!({"ok": true})))
+}
+
+/// POST /api/ato/claim {id} -- take the first free seat in an open flight on
+/// your side. Claiming one nobody is in yet makes it yours to change.
+pub(crate) async fn api_ato_claim(
+    session_id: Option<Uuid>,
+    query: std::collections::HashMap<std::string::String, std::string::String>,
+    body: IntelDeleteBody,
+    db: StatsDb,
+    bot_cfg: Arc<Option<BotLinkConfig>>,
+    inst: Inst,
+) -> std::result::Result<impl warp::Reply, Error> {
+    let c = require_coalition(&query, session_id, &db, &bot_cfg, &inst).await?;
+    if !c.session.is_admin && !ATO_WRITES.hit(&c.session.discord_id) {
+        return Err(websec::too_many("too many changes; wait a few minutes").into());
+    }
+    let ucid = c.ucid().ok_or_else(|| {
+        websec::bad_request("link your DCS pilot to your Discord account to claim a seat")
+    })?;
+    let name = task::block_in_place(|| db.pilot_name(ucid))
+        .ok_or_else(|| websec::bad_request("you haven't flown on this server yet"))?;
+    let me = ucid.to_string();
+    let s = task::block_in_place(|| -> std::result::Result<ato::Stored, Error> {
+        let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = sortie_for_caller(&db, &inst, &c, &body.id)?;
+        let now = chrono::Utc::now();
+        ato::claim(&mut s, &me, &name, &c.session.discord_id, &name, now)
+            .map_err(|e| websec::bad_request(e.to_string()))?;
+        let all = db.ato().list(&inst.id, None)?;
+        if let Some(why) = ato::conflict(&s, &all) {
+            return Err(websec::bad_request(why).into());
+        }
+        db.ato().put(&inst.id, &s)?;
+        Ok(s)
+    })?;
+    Ok(warp::reply::json(&sortie_json(&s, &c)))
+}
+
+/// Pay the co-op bonus ([`ato::coop_due`]) on `inst`, once a minute: where
+/// each package's pilots are comes from the engine (`query-player`), the
+/// target from `query-objective`, and the points go through `add-points`.
+pub(crate) async fn coop_poller(db: StatsDb, inst: Inst) {
+    use netidx::publisher::Value;
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(60));
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    // When each pilot was last paid; lost on a restart, which only shortens
+    // one cooldown.
+    let mut last_paid: std::collections::HashMap<
+        std::string::String,
+        chrono::DateTime<chrono::Utc>,
+    > = Default::default();
+    let cooldown = chrono::Duration::minutes(ato::COOP_COOLDOWN_MIN);
+    loop {
+        tick.tick().await;
+        let now = chrono::Utc::now();
+        last_paid.retain(|_, at| now - *at < cooldown);
+        let all = match task::block_in_place(|| db.ato().list(&inst.id, None)) {
+            Ok(all) => all,
+            Err(e) => {
+                log::warn!("[{}] ato co-op: reading sorties: {e:#}", inst.id);
+                continue;
+            }
+        };
+        let packages = ato::live_packages(&all, now);
+        if packages.is_empty() {
+            continue;
+        }
+        let mut fixes: std::collections::HashMap<std::string::String, ato::Fix> =
+            Default::default();
+        for (_, _, flights) in &packages {
+            for m in flights.iter().flat_map(|s| s.sortie.members.iter()) {
+                if fixes.contains_key(&m.ucid) {
+                    continue;
+                }
+                let args = vec![("player", Value::from(m.ucid.clone()))];
+                let Ok(json) =
+                    call_engine_rpc_str(&db, &inst, "query-player", args).await
+                else {
+                    continue;
+                };
+                let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else {
+                    continue;
+                };
+                let pos = v["position"]
+                    .as_array()
+                    .and_then(|a| Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?)));
+                let in_air = v["in_air"].as_bool().unwrap_or(false);
+                fixes.insert(m.ucid.clone(), ato::Fix { in_air, pos });
+            }
+        }
+        for ((side, task_id), objective, flights) in &packages {
+            if objective.is_empty() {
+                continue;
+            }
+            let args = vec![("name", Value::from(objective.clone()))];
+            let Ok(json) = call_engine_rpc_str(&db, &inst, "query-objective", args).await
+            else {
+                continue;
+            };
+            let target =
+                serde_json::from_str::<serde_json::Value>(&json).ok().and_then(|v| {
+                    let a = v["pos"].as_array()?;
+                    Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
+                });
+            let Some(target) = target else { continue };
+            for (id, ucid) in ato::coop_due(flights, &fixes, target) {
+                if last_paid.contains_key(&ucid) {
+                    continue;
+                }
+                // marked paid first: a lost reply costs a pilot the bonus,
+                // never pays it twice
+                let marked = task::block_in_place(
+                    || -> anyhow::Result<Option<std::string::String>> {
+                        let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
+                        let Some(mut s) = db.ato().get(&inst.id, &id)? else {
+                            return Ok(None);
+                        };
+                        if s.coop_paid.contains(&ucid) {
+                            return Ok(None);
+                        }
+                        s.coop_paid.push(ucid.clone());
+                        db.ato().put(&inst.id, &s)?;
+                        let what = s
+                            .sortie
+                            .link
+                            .as_ref()
+                            .map(|l| l.title.clone())
+                            .unwrap_or_else(|| task_id.clone());
+                        Ok(Some(format!("package co-op, {} ({what})", s.sortie.flight())))
+                    },
+                );
+                let reason = match marked {
+                    Ok(Some(r)) => r,
+                    Ok(None) => continue,
+                    Err(e) => {
+                        log::warn!("[{}] ato co-op: marking {id} paid: {e:#}", inst.id);
+                        continue;
+                    }
+                };
+                let args = vec![
+                    ("player", Value::from(ucid.clone())),
+                    ("amount", Value::I32(ato::COOP_BONUS_POINTS)),
+                    ("reason", Value::from(reason.clone())),
+                ];
+                last_paid.insert(ucid.clone(), now);
+                match call_engine_rpc_str(&db, &inst, "add-points", args).await {
+                    Ok(_) => log::info!(
+                        "[{}] ato co-op: {ucid} ({side}) +{} for {reason}",
+                        inst.id,
+                        ato::COOP_BONUS_POINTS
+                    ),
+                    Err(e) => log::warn!(
+                        "[{}] ato co-op: add-points for {ucid} failed: {}",
+                        inst.id,
+                        e.0
+                    ),
+                }
+            }
+        }
+    }
 }
 
 /// The ATO's routes, boxed: built here rather than in `build_routes`.
@@ -384,6 +554,17 @@ pub(crate) fn routes(
         .and(with_instance(db.clone()))
         .then(api_ato_leave)
         .map(warp::Reply::into_response);
+    let claim = warp::path!("api" / "ato" / "claim")
+        .and(warp::post())
+        .and(extract_session_cookie())
+        .and(warp::query::<Q>())
+        .and(warp::body::content_length_limit(JSON_BODY_LIMIT))
+        .and(warp::body::json::<IntelDeleteBody>())
+        .and(with_db(db.clone()))
+        .and(with_bot_link_cfg(bot_cfg.clone()))
+        .and(with_instance(db.clone()))
+        .then(api_ato_claim)
+        .map(warp::Reply::into_response);
     let dtc_put = warp::path!("api" / "ato" / "dtc")
         .and(warp::post())
         .and(extract_session_cookie())
@@ -422,6 +603,8 @@ pub(crate) fn routes(
         .or(delete)
         .unify()
         .or(leave)
+        .unify()
+        .or(claim)
         .unify()
         .or(cartridge)
         .unify()

@@ -5,6 +5,8 @@ import { api, type PilotName } from '../api'
 import Panel from '../components/Panel'
 import { download } from '../planner/exports'
 import type { StoredPlan } from '../planner/types'
+import { ROLES, teletype, type TaskLink } from '@shared/ato/ato'
+import Teletype from '@shared/ato/Teletype'
 import {
   addMember, compactJson, dtcLabel, dtcProblem, flightCallsign, fromLocalInput, MAX_MEMBERS, memberCallsign, moveMember, newSortie,
   normaliseCallsign, removeMember, searchPilots, sortieProblem, spokenCallsign, toLocalInput,
@@ -19,7 +21,15 @@ interface Props {
   adminSide: boolean
   /** Show a flight plan in the Planner tab. */
   onOpenPlan?: (id: string) => void
+  /** A flight to start from (the Tasking list's "Plan flight"), or one to
+   *  open; `n` changes each time it is asked for. */
+  draft?: { n: number; link?: TaskLink; role?: string; task?: string; open?: string }
+  /** The view before the pilot has picked one. */
+  defaultView?: View
 }
+
+export type View = 'list' | 'tty'
+const VIEW_KEY = 'ato-view'
 
 interface Editing {
   id?: string
@@ -49,12 +59,20 @@ const STATE_COLOR = { active: 'var(--accent)', upcoming: 'var(--text-dim)', done
  * is open the AI AWACS calls each of you by it ("Viper 1-2, Magic, ...")
  * instead of your pilot name, and knows who is calling when you say it.
  */
-export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
+export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView = 'list' }: Props) {
   const qc = useQueryClient()
   const apiSide = adminSide ? side : undefined
   const [ed, setEd] = useState<Editing>(fresh)
   const [query, setQuery] = useState('')
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const [view, setView] = useState<View>(() => {
+    const v = localStorage.getItem(VIEW_KEY)
+    return v === 'tty' || v === 'list' ? v : defaultView
+  })
+  const pickView = (v: View) => {
+    setView(v)
+    localStorage.setItem(VIEW_KEY, v)
+  }
 
   const { data, error: listError } = useQuery<AtoList>({
     queryKey: ['ato', side],
@@ -144,11 +162,41 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
     onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
   })
 
+  const claim = useMutation({
+    mutationFn: (id: string) => api.ato.claim(id, apiSide),
+    onSuccess: s => {
+      setEd({ id: s.id, sortie: s.sortie, mine: s.mine, dirty: false })
+      setMsg({ kind: 'ok', text: `You are ${s.position != null ? memberCallsign(s.sortie, s.position) : flightCallsign(s.sortie)}.` })
+      refresh()
+    },
+    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+  })
+
   const open = (s: StoredSortie) => {
     setEd({ id: s.id, sortie: s.sortie, mine: s.mine, dirty: false })
     setMsg(null)
   }
   const sorties = data?.sorties ?? []
+
+  // The Tasking list sent us here: a new flight on that task, or one to open
+  // (once the list has it). State set while rendering, as React suggests
+  // for following a prop.
+  const [seen, setSeen] = useState(0)
+  if (draft && draft.n !== seen) {
+    const s = draft.open ? sorties.find(x => x.id === draft.open) : undefined
+    if (s) {
+      setSeen(draft.n)
+      open(s)
+    } else if (!draft.open) {
+      setSeen(draft.n)
+      setEd({
+        sortie: { ...newSortie(), role: draft.role ?? '', task: draft.task ?? '', link: draft.link ?? null, open: true },
+        mine: true,
+        dirty: true,
+      })
+      setMsg({ kind: 'ok', text: 'Pick a callsign, add your flight or leave the seats open, then save.' })
+    }
+  }
   const planName = (id?: string | null) => plans.find(p => p.id === id)?.plan.name
   const current = ed.id ? sorties.find(s => s.id === ed.id) : undefined
   const mayShare = !!current && (current.mine || current.position != null)
@@ -169,9 +217,24 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
             )}
           </div>
         </Panel>
-        <Panel title={`${side} ATO`} size="sm" count={sorties.length}>
+        <Panel title={`${side} ATO`} size="sm" count={sorties.length}
+          right={
+            <div style={{ display: 'flex', gap: 4 }} role="group" aria-label="ATO view">
+              {(['list', 'tty'] as const).map(v => (
+                <button key={v} type="button" className={view === v ? 'vs-btn' : 'vs-btn-ghost'} style={input}
+                  aria-pressed={view === v} onClick={() => pickView(v)}>
+                  {v === 'list' ? 'List' : 'Teleprinter'}
+                </button>
+              ))}
+            </div>
+          }>
           {listError ? (
             <div style={{ padding: 10, ...dim, color: '#e06060' }}>{(listError as Error).message}</div>
+          ) : view === 'tty' ? (
+            <div style={{ padding: 8 }}>
+              <Teletype lines={teletype(sorties, { side })} selected={ed.id}
+                onPick={id => { const s = sorties.find(x => x.id === id); if (s) open(s) }} />
+            </div>
           ) : sorties.length === 0 ? (
             <div style={{ padding: 10, ...dim }}>No sorties planned. Make one and add your flight.</div>
           ) : (
@@ -190,7 +253,18 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
                       {st === 'active' && <span style={{ fontSize: '0.58rem', color: 'var(--accent)', fontWeight: 700 }}>UP</span>}
                       {s.position != null && <span style={{ fontSize: '0.58rem', fontWeight: 700 }}>YOU: {memberCallsign(s.sortie, s.position)}</span>}
                     </div>
-                    {s.sortie.task && <div style={{ fontSize: '0.68rem' }}>{s.sortie.task}</div>}
+                    {(s.sortie.task || s.sortie.role) && (
+                      <div style={{ fontSize: '0.68rem' }}>
+                        {s.sortie.role && <b style={{ ...mono, marginRight: 6 }}>{s.sortie.role}</b>}
+                        {s.sortie.task}
+                      </div>
+                    )}
+                    {s.sortie.link && <div style={dim}>Task: {s.sortie.link.title}</div>}
+                    {!!s.seats && (
+                      <div style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--accent)' }}>
+                        {s.seats} SEAT{s.seats > 1 ? 'S' : ''} OPEN
+                      </div>
+                    )}
                     {(planName(s.sortie.plan_id) || s.dtc) && (
                       <div style={dim}>
                         {[planName(s.sortie.plan_id) && `Plan: ${planName(s.sortie.plan_id)}`, s.dtc && `DTC: ${s.dtc.filename}`]
@@ -219,6 +293,11 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
                 onClick={() => { setEd(fresh()); setMsg(null) }}>
                 <Plus size={11} /> New
               </button>
+              {current && current.position == null && !!current.seats && (
+                <button type="button" className="vs-btn" style={input} disabled={claim.isPending}
+                  title="Take the first free seat in this flight"
+                  onClick={() => claim.mutate(current.id)}>{claim.isPending ? 'Claiming…' : 'Claim a seat'}</button>
+              )}
               {ed.id && data?.sorties.find(s => s.id === ed.id)?.position != null && (
                 <button type="button" className="vs-btn-ghost" style={input} disabled={leave.isPending}
                   onClick={() => ed.id && leave.mutate(ed.id)}>Leave</button>
@@ -256,7 +335,27 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
                 <input className="vs-input" style={input} disabled={readOnly} maxLength={40} placeholder="e.g. CAP north"
                   value={sortie.task} onChange={e => edit(s => ({ ...s, task: e.target.value }))} />
               </Field>
+              <Field name="Mission">
+                <select className="vs-input" style={{ ...input, ...mono }} disabled={readOnly} value={sortie.role ?? ''}
+                  onChange={e => edit(s => ({ ...s, role: e.target.value }))}>
+                  <option value="">—</option>
+                  {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                </select>
+              </Field>
             </div>
+            {sortie.link && (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '0.7rem' }}>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  Part of the package on <b>{sortie.link.title}</b>
+                  <span style={dim}> · pilots of two flights over it together get +50 points each</span>
+                </span>
+                {!readOnly && (
+                  <button type="button" className="vs-btn-ghost" style={input} title="Take this flight off the task"
+                    onClick={() => edit(s => ({ ...s, link: null }))}><X size={11} /></button>
+                )}
+              </div>
+            )}
+            {current?.drafted_by && <div style={dim}>Drafted by {current.drafted_by}.</div>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <Field name="From (your time)">
                 <input className="vs-input" style={{ ...input, ...mono }} disabled={readOnly} type="datetime-local"
@@ -298,7 +397,18 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
 
         <Panel title="Flight" size="sm" count={`${sortie.members.length}/${MAX_MEMBERS}`}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 10 }}>
-            {sortie.members.length === 0 && <div style={dim}>Find your pilots below and add them; the first is the lead.</div>}
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: '0.7rem' }}>
+              <input type="checkbox" disabled={readOnly} checked={!!sortie.open}
+                onChange={e => edit(s => ({ ...s, open: e.target.checked }))} />
+              Leave the free seats open: anyone on {side} can claim one
+            </label>
+            {sortie.members.length === 0 && (
+              <div style={dim}>
+                {sortie.open
+                  ? 'Nobody in it yet: the first pilot to claim a seat takes the flight over and can change it.'
+                  : 'Find your pilots below and add them; the first is the lead.'}
+              </div>
+            )}
             {sortie.members.map(m => (
               <div key={m.ucid} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <select className="vs-input" style={{ ...input, ...mono, width: 64 }} disabled={readOnly} value={m.position}

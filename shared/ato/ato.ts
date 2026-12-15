@@ -1,0 +1,236 @@
+/**
+ * The ATO's shared pieces, used by both dashboards (bfweb and bfrsr-web):
+ * mission types, flights planned against a Tasking item ("packages"), the
+ * seats a flight leaves open for anyone on the side to claim, and the ATO
+ * printed as a teleprinter message.
+ *
+ * Mirrors bfdb's `ato.rs`; the checks here only save a round trip.
+ */
+
+/** What a flight is for: the MSNTYPE line. bfdb takes these or nothing. */
+export const ROLES = [
+  'CAP', 'CAS', 'SEAD', 'STRIKE', 'ESCORT', 'SWEEP', 'INTERCEPT', 'RECON', 'CSAR', 'LOGISTICS', 'TANKER', 'AWACS',
+] as const
+export type Role = (typeof ROLES)[number]
+
+/** Paid once to each pilot of a package flight who gets to the target with
+ *  another flight of the package up beside them (bfdb `coop_due`). */
+export const COOP_BONUS_POINTS = 50
+export const COOP_NEAR_NM = 20
+export const COOP_SUPPORT_NM = 40
+
+/** The Tasking item a flight was planned against, copied in when it is made. */
+export interface TaskLink {
+  /** The situation report's task id: "cas-Al Safira Military Base". */
+  task_id: string
+  kind: string
+  objective: string
+  title: string
+  lat: number
+  lon: number
+}
+
+/** What these helpers need of a situation-report task. */
+export interface TaskLike {
+  id: string
+  kind: string
+  title: string
+  objective?: string | null
+  lat: number
+  lon: number
+  roles: string[]
+}
+
+/** What these helpers need of a stored sortie. */
+export interface FlightLike {
+  id: string
+  by_name: string
+  /** Seats still open for anyone on the side to claim. */
+  seats?: number
+  position?: number | null
+  sortie: {
+    callsign: string
+    number: number
+    task: string
+    start: string
+    end: string
+    notes: string
+    role?: string
+    open?: boolean
+    link?: TaskLink | null
+    members: { name: string; position: number }[]
+  }
+}
+
+export function taskLink(t: TaskLike): TaskLink {
+  return {
+    task_id: t.id,
+    kind: t.kind,
+    objective: t.objective ?? '',
+    title: t.title,
+    lat: t.lat,
+    lon: t.lon,
+  }
+}
+
+/** The mission types to offer for a task: what it asks for, then the
+ *  support a package over it usually wants. */
+export function rolesFor(t: Pick<TaskLike, 'kind' | 'roles'>): Role[] {
+  const asked = t.roles
+    .map(r => r.trim().toUpperCase())
+    .filter((r): r is Role => (ROLES as readonly string[]).includes(r))
+  const own = (ROLES as readonly string[]).includes(t.kind.toUpperCase()) ? [t.kind.toUpperCase() as Role] : []
+  const support: Role[] =
+    t.kind === 'intercept' ? ['CAP'] : t.kind === 'logistics' || t.kind === 'csar' ? ['ESCORT', 'CAP'] : ['ESCORT', 'SEAD', 'CAP']
+  const out: Role[] = []
+  for (const r of [...asked, ...own, ...support]) if (!out.includes(r)) out.push(r)
+  return out
+}
+
+/** "CAS Al Safira Military Base", cut to the 40 characters the task line holds. */
+export function taskLine(role: string, t: Pick<TaskLike, 'title' | 'objective'>): string {
+  const where = t.objective || t.title.replace(/^[A-Z]+\s+/, '')
+  return `${role} ${where}`.slice(0, 40)
+}
+
+/** The flights planned against `taskId`. */
+export function packageOf<F extends FlightLike>(taskId: string, flights: F[]): F[] {
+  return flights.filter(f => f.sortie.link?.task_id === taskId)
+}
+
+/** Open seats under a task that is still on the Tasking list: one row each
+ *  in the list, under the task they hang off. A task that has dropped off
+ *  takes its open seats with it. */
+export function openSeatsUnder<F extends FlightLike>(taskId: string, flights: F[], now = new Date()): F[] {
+  return packageOf(taskId, flights).filter(f => (f.seats ?? 0) > 0 && new Date(f.sortie.end) > now)
+}
+
+// ── Teleprinter ────────────────────────────────────────────────────────────
+
+/** One printed line; a flight's lines carry its id so the view can open it. */
+export interface TtyLine {
+  text: string
+  id?: string
+  /** A heading line, printed heavier. */
+  head?: boolean
+}
+
+const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+const p2 = (n: number) => String(n).padStart(2, '0')
+
+/** "151330ZDEC": day, hour and minute in Zulu, then the month. */
+export function dtg(iso: string | Date): string {
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  return `${p2(d.getUTCDate())}${p2(d.getUTCHours())}${p2(d.getUTCMinutes())}Z${MON[d.getUTCMonth()]}`
+}
+
+/** "3604N03715E": degrees and minutes, as a TGTLOC. */
+export function latLonDm(lat: number, lon: number): string {
+  const dm = (v: number, w: number) => {
+    const a = Math.abs(v)
+    let deg = Math.floor(a)
+    let min = Math.round((a - deg) * 60)
+    if (min === 60) {
+      deg += 1
+      min = 0
+    }
+    return `${String(deg).padStart(w, '0')}${p2(min)}`
+  }
+  return `${dm(lat, 2)}${lat < 0 ? 'S' : 'N'}${dm(lon, 3)}${lon < 0 ? 'W' : 'E'}`
+}
+
+/** Upper case, and nothing a teleprinter can't print. */
+const tty = (s: string) =>
+  s
+    .toUpperCase()
+    .replace(/[^\x20-\x7E]/g, '')
+    .replace(/\//g, '-')
+    .trim()
+
+/** Wrap `text` at `width`, indenting the follow-on lines. */
+function wrap(text: string, width: number, indent: string): string[] {
+  const out: string[] = []
+  const lead = /^\s*/.exec(text)![0]
+  let line = ''
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    if (line && line.length + 1 + word.length > width) {
+      out.push(line)
+      line = indent + word
+    } else {
+      line = line ? `${line} ${word}` : lead + word
+    }
+  }
+  if (line) out.push(line)
+  return out
+}
+
+/**
+ * The side's flights as an ATO message off the teleprinter: a header, the
+ * period it covers, then each flight's mission block. Flights on the same
+ * task share a package letter and name each other.
+ */
+export function teletype(
+  flights: FlightLike[],
+  opts: { side: string; serial?: number; now?: Date; width?: number },
+): TtyLine[] {
+  const now = opts.now ?? new Date()
+  const width = opts.width ?? 64
+  const sorted = [...flights].sort(
+    (a, b) => +new Date(a.sortie.start) - +new Date(b.sortie.start) || a.sortie.number - b.sortie.number,
+  )
+  // Package letters, in the order the packages first fly.
+  const pkg = new Map<string, string>()
+  for (const f of sorted) {
+    const t = f.sortie.link?.task_id
+    if (t && !pkg.has(t) && packageOf(t, sorted).length > 1) pkg.set(t, String.fromCharCode(65 + pkg.size))
+  }
+  const serial = String(opts.serial ?? (now.getUTCDate() * 100 + now.getUTCHours())).padStart(4, '0')
+  const out: TtyLine[] = [
+    { text: `ZCZC ATO${serial}` },
+    { text: 'SECRET', head: true },
+    { text: `FM AIR TASKING CELL ${tty(opts.side)}` },
+    { text: `TO ALL FLYING UNITS ${tty(opts.side)}` },
+    { text: `MSGID/ATO/${serial}/${MON[now.getUTCMonth()]}//` },
+  ]
+  if (sorted.length) {
+    out.push({ text: `PERIOD/${dtg(sorted[0].sortie.start)}/${dtg(sorted.reduce((m, f) => (f.sortie.end > m ? f.sortie.end : m), sorted[0].sortie.end))}//` })
+  }
+  out.push({ text: '=' })
+  if (!sorted.length) {
+    out.push({ text: 'NIL TASKING. NO FLIGHTS ORDERED.' })
+  }
+  sorted.forEach((f, i) => {
+    const s = f.sortie
+    const id = f.id
+    const flight = tty(`${s.callsign} ${s.number}`)
+    const type = tty(s.role || s.link?.kind || 'MSN')
+    const letter = s.link ? pkg.get(s.link.task_id) : undefined
+    out.push({ text: `${String(i + 1).padStart(2, '0')}. MSN/${flight}/MSNTYPE:${type}${letter ? `/PKG:${letter}` : ''}//`, id, head: true })
+    if (s.task) out.push({ text: `    TASK/${tty(s.task)}//`, id })
+    if (s.link) {
+      out.push({ text: `    TGT/${tty(s.link.objective || s.link.title)}/${latLonDm(s.link.lat, s.link.lon)}//`, id })
+    }
+    out.push({ text: `    TOT/${dtg(s.start)}/${dtg(s.end)}//`, id })
+    const seats = [1, 2, 3, 4]
+      .map(p => {
+        const m = s.members.find(x => x.position === p)
+        if (m) return `${s.number}-${p} ${tty(m.name)}`
+        return s.open && p <= s.members.length + (f.seats ?? 0) ? `${s.number}-${p} OPEN` : null
+      })
+      .filter(Boolean)
+      .join(' ')
+    if (seats) for (const l of wrap(`    AIRCREW/${seats}//`, width, '            ')) out.push({ text: l, id })
+    if (letter && s.link) {
+      const others = packageOf(s.link.task_id, sorted)
+        .filter(o => o.id !== f.id)
+        .map(o => `${tty(`${o.sortie.callsign} ${o.sortie.number}`)} ${tty(o.sortie.role || '')}`.trim())
+      if (others.length) for (const l of wrap(`    PKGWITH/${others.join(', ')}//`, width, '            ')) out.push({ text: l, id })
+    }
+    if (f.seats) out.push({ text: `    SEATS/${f.seats} OPEN - CLAIM ON THE DASHBOARD//`, id })
+    if (s.notes) for (const l of wrap(`    RMKS/${tty(s.notes)}//`, width, '         ')) out.push({ text: l, id })
+    out.push({ text: `    ORIG/${tty(f.by_name)}//`, id })
+  })
+  out.push({ text: '=' })
+  out.push({ text: 'NNNN' })
+  return out
+}

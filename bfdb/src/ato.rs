@@ -49,6 +49,35 @@ pub(crate) const MAX_DTC_BYTES: usize = 512 * 1024;
 /// 227 KB of JSON.
 pub(crate) const MAX_DTC_UPLOAD_BYTES: usize = 4 * 1024 * 1024;
 
+/// What a flight is for, on the ATO's MSNTYPE line. Empty is allowed: the
+/// free-text `task` still says it.
+pub(crate) const ROLES: &[&str] = &[
+    "CAP",
+    "CAS",
+    "SEAD",
+    "STRIKE",
+    "ESCORT",
+    "SWEEP",
+    "INTERCEPT",
+    "RECON",
+    "CSAR",
+    "LOGISTICS",
+    "TANKER",
+    "AWACS",
+];
+
+/// The co-op bonus, paid once to each pilot of a package flight
+/// ([`coop_due`]).
+pub(crate) const COOP_BONUS_POINTS: i32 = 50;
+/// The least time between two co-op bonuses to one pilot, so a flight
+/// deleted and made again doesn't pay again straight away.
+pub(crate) const COOP_COOLDOWN_MIN: i64 = 90;
+/// How near the task's objective a pilot has to be, airborne: 20 nm.
+pub(crate) const COOP_NEAR_M: f64 = 37_040.;
+/// How near it another flight of the package has to be at the same moment
+/// (an escort or a CAP holds off the target): 40 nm.
+pub(crate) const COOP_SUPPORT_M: f64 = 74_080.;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub(crate) struct Member {
     pub(crate) ucid: String,
@@ -58,6 +87,25 @@ pub(crate) struct Member {
     pub(crate) name: String,
     /// 1 to 4: "Viper 1-2" is position 2.
     pub(crate) position: u8,
+}
+
+/// The dashboard's Tasking item a flight was planned against. Copied in
+/// when the flight is made: the situation report rebuilds its tasks every
+/// time, so this is what the ATO still shows once the task drops off.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub(crate) struct TaskLink {
+    /// The report's task id, `"<kind>-<objective>"`: "cas-Al Safira Military
+    /// Base". Flights with the same one on a side are a package.
+    pub(crate) task_id: String,
+    /// "cas", "recon", ...
+    pub(crate) kind: String,
+    /// The objective's name, empty for a task that has none.
+    #[serde(default)]
+    pub(crate) objective: String,
+    /// "CAS Al Safira Military Base".
+    pub(crate) title: String,
+    pub(crate) lat: f64,
+    pub(crate) lon: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -77,9 +125,25 @@ pub(crate) struct Sortie {
     #[serde(default)]
     pub(crate) notes: String,
     pub(crate) members: Vec<Member>,
+    /// One of [`ROLES`], or empty.
+    #[serde(default)]
+    pub(crate) role: String,
+    /// The Tasking item this flight is part of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) link: Option<TaskLink>,
+    /// Seats anyone on the side may claim (`claim`). An open flight may be
+    /// drafted with nobody in it yet.
+    #[serde(default)]
+    pub(crate) open: bool,
 }
 
 impl Sortie {
+    /// Is the flight in the air window at `now`, grace included? What the
+    /// co-op check flies against.
+    pub(crate) fn is_live(&self, now: DateTime<Utc>) -> bool {
+        self.live_at(now)
+    }
+
     /// "Viper 1".
     pub(crate) fn flight(&self) -> String {
         format!("{} {}", self.callsign, self.number)
@@ -127,6 +191,12 @@ pub(crate) struct Stored {
     /// apart from `sortie`, which is what the edit form sends back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) dtc: Option<DtcMeta>,
+    /// Who drafted an open flight that a claiming pilot then took over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) drafted_by: Option<String>,
+    /// The pilots (ucids) the co-op bonus has been paid to for this flight.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) coop_paid: Vec<String>,
 }
 
 /// What the ATO tab shows about an attached cartridge. The file itself is in
@@ -276,9 +346,39 @@ pub(crate) fn validate(s: Sortie, now: DateTime<Utc>) -> Result<Sortie> {
     if s.start > now + Duration::days(MAX_LEAD_DAYS) {
         bail!("a sortie can be planned at most {MAX_LEAD_DAYS} days ahead")
     }
-    if s.members.is_empty() || s.members.len() > MAX_MEMBERS {
-        bail!("a flight has 1 to {MAX_MEMBERS} pilots")
+    if (s.members.is_empty() && !s.open) || s.members.len() > MAX_MEMBERS {
+        bail!(
+            "a flight has 1 to {MAX_MEMBERS} pilots, or is left open for others to claim"
+        )
     }
+    let role = s.role.trim().to_ascii_uppercase();
+    if !role.is_empty() && !ROLES.contains(&role.as_str()) {
+        bail!("{role} isn't a mission type here")
+    }
+    let link = match s.link {
+        None => None,
+        Some(l) => {
+            if !(l.lat.is_finite()
+                && l.lon.is_finite()
+                && (-90. ..=90.).contains(&l.lat)
+                && (-180. ..=180.).contains(&l.lon))
+            {
+                bail!("that task's position is off the map")
+            }
+            let task_id = clean(&l.task_id, 120, "the task id")?;
+            if task_id.is_empty() {
+                bail!("the task id is missing")
+            }
+            Some(TaskLink {
+                task_id,
+                kind: clean(&l.kind, 20, "the task kind")?.to_ascii_lowercase(),
+                objective: clean(&l.objective, 80, "the objective")?,
+                title: clean(&l.title, 120, "the task title")?,
+                lat: l.lat,
+                lon: l.lon,
+            })
+        }
+    };
     let mut members = Vec::with_capacity(s.members.len());
     for m in s.members {
         if !(1..=MAX_MEMBERS as u8).contains(&m.position) {
@@ -309,7 +409,114 @@ pub(crate) fn validate(s: Sortie, now: DateTime<Utc>) -> Result<Sortie> {
         plan_id: s.plan_id,
         notes: clean(&s.notes, 500, "the notes")?,
         members,
+        role,
+        link,
+        open: s.open,
     })
+}
+
+/// Put `ucid` in the first free seat of an open flight. Claiming a flight
+/// nobody is in yet takes it over: the claimer may then change it as their
+/// own, and the drafter is kept as `drafted_by`. Returns the seat.
+pub(crate) fn claim(
+    s: &mut Stored,
+    ucid: &str,
+    name: &str,
+    by: &str,
+    by_name: &str,
+    now: DateTime<Utc>,
+) -> Result<u8> {
+    if !s.sortie.open {
+        bail!("that flight isn't taking volunteers")
+    }
+    if s.sortie.end <= now {
+        bail!("that flight's window is over")
+    }
+    if s.sortie.members.iter().any(|m| m.ucid == ucid) {
+        bail!("you are already in {}", s.sortie.flight())
+    }
+    let Some(position) = (1..=MAX_MEMBERS as u8)
+        .find(|p| !s.sortie.members.iter().any(|m| m.position == *p))
+    else {
+        bail!("{} is full", s.sortie.flight())
+    };
+    if s.sortie.members.is_empty() && s.by != by {
+        s.drafted_by.get_or_insert_with(|| s.by_name.clone());
+        s.by = by.to_string();
+        s.by_name = by_name.to_string();
+    }
+    s.sortie.members.push(Member {
+        ucid: ucid.to_string(),
+        name: name.to_string(),
+        position,
+    });
+    s.sortie.members.sort_by_key(|m| m.position);
+    s.updated = now;
+    Ok(position)
+}
+
+/// Where a pilot is, from the engine's `query-player`: airborne, and the
+/// jet's DCS (x, z) in metres.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Fix {
+    pub(crate) in_air: bool,
+    pub(crate) pos: Option<(f64, f64)>,
+}
+
+/// The packages live at `now`: a side's flights that share a task, where at
+/// least two of them have a pilot. Keyed (side, task id); each with the
+/// task's objective name.
+pub(crate) fn live_packages(
+    all: &[Stored],
+    now: DateTime<Utc>,
+) -> Vec<((String, String), String, Vec<&Stored>)> {
+    let mut by: Vec<((String, String), String, Vec<&Stored>)> = vec![];
+    for s in all.iter().filter(|s| s.sortie.is_live(now) && !s.sortie.members.is_empty())
+    {
+        let Some(l) = &s.sortie.link else { continue };
+        let k = (s.side.clone(), l.task_id.clone());
+        match by.iter_mut().find(|(key, _, _)| *key == k) {
+            Some((_, _, v)) => v.push(s),
+            None => by.push((k, l.objective.clone(), vec![s])),
+        }
+    }
+    by.retain(|(_, _, v)| v.len() >= 2);
+    by
+}
+
+/// Who in `package` has earned the co-op bonus now and has not been paid it
+/// for that flight: airborne within [`COOP_NEAR_M`] of the objective while a
+/// pilot of another flight in the package is airborne within
+/// [`COOP_SUPPORT_M`] of it. Each as (flight id, ucid).
+pub(crate) fn coop_due(
+    package: &[&Stored],
+    fixes: &HashMap<String, Fix>,
+    target: (f64, f64),
+) -> Vec<(Uuid, String)> {
+    let within = |ucid: &str, r: f64| {
+        fixes.get(ucid).is_some_and(|f| {
+            f.in_air
+                && f.pos.is_some_and(|(x, z)| {
+                    ((x - target.0).powi(2) + (z - target.1).powi(2)).sqrt() <= r
+                })
+        })
+    };
+    let mut due = vec![];
+    for s in package {
+        let supported = package
+            .iter()
+            .filter(|o| o.id != s.id)
+            .any(|o| o.sortie.members.iter().any(|m| within(&m.ucid, COOP_SUPPORT_M)));
+        if !supported {
+            continue;
+        }
+        for m in &s.sortie.members {
+            if !s.coop_paid.contains(&m.ucid) && within(&m.ucid, COOP_NEAR_M) {
+                due.push((s.id, m.ucid.clone()));
+            }
+        }
+    }
+    due
 }
 
 /// Why `s` can't sit beside the sorties already in `others` (the same
@@ -579,6 +786,9 @@ mod tests {
             plan_id: None,
             notes: String::new(),
             members: vec![member(B, 2), member(A, 1)],
+            role: String::new(),
+            link: None,
+            open: false,
         }
     }
 
@@ -592,7 +802,116 @@ mod tests {
             updated: t(0),
             sortie: validate(s, t(0)).unwrap(),
             dtc: None,
+            drafted_by: None,
+            coop_paid: vec![],
         }
+    }
+
+    fn link(task: &str) -> TaskLink {
+        TaskLink {
+            task_id: task.into(),
+            kind: "cas".into(),
+            objective: "Al Safira".into(),
+            title: "CAS Al Safira".into(),
+            lat: 36.0,
+            lon: 37.0,
+        }
+    }
+
+    #[test]
+    fn roles_links_and_open_flights() {
+        let mut s = sortie();
+        s.role = " escort ".into();
+        s.link = Some(link("cas-Al Safira"));
+        let v = validate(s.clone(), t(0)).unwrap();
+        assert_eq!(v.role, "ESCORT");
+        assert_eq!(v.link.unwrap().task_id, "cas-Al Safira");
+        s.role = "BOMBING".into();
+        assert!(validate(s.clone(), t(0)).is_err());
+        s.role = String::new();
+        // nobody in it is fine only for an open flight
+        s.members.clear();
+        assert!(validate(s.clone(), t(0)).is_err());
+        s.open = true;
+        assert!(validate(s.clone(), t(0)).is_ok());
+        let mut bad = s.clone();
+        bad.link.as_mut().unwrap().lat = f64::NAN;
+        assert!(validate(bad, t(0)).is_err());
+        let mut bad = s;
+        bad.link.as_mut().unwrap().task_id = " ".into();
+        assert!(validate(bad, t(0)).is_err());
+    }
+
+    #[test]
+    fn claiming_seats() {
+        let mut s = sortie();
+        s.members = vec![];
+        s.open = true;
+        let mut st = stored("Blue", s);
+        // the first claimer takes over a flight with nobody in it
+        assert_eq!(claim(&mut st, A, "alpha", "9", "Alpha", t(0)).unwrap(), 1);
+        assert_eq!((st.by.as_str(), st.drafted_by.as_deref()), ("9", Some("lead")));
+        assert!(claim(&mut st, A, "alpha", "9", "Alpha", t(0)).is_err());
+        // the next ones only fill seats
+        assert_eq!(claim(&mut st, B, "bravo", "8", "Bravo", t(0)).unwrap(), 2);
+        assert_eq!(st.by, "9");
+        claim(&mut st, C, "c", "7", "C", t(0)).unwrap();
+        claim(&mut st, &format!("{:032x}", 4), "d", "6", "D", t(0)).unwrap();
+        assert!(claim(&mut st, &format!("{:032x}", 5), "e", "5", "E", t(0)).is_err());
+        // a closed flight or a finished one takes nobody
+        let mut closed = stored("Blue", sortie());
+        assert!(claim(&mut closed, C, "c", "7", "C", t(0)).is_err());
+        closed.sortie.open = true;
+        assert!(claim(&mut closed, C, "c", "7", "C", t(4)).is_err());
+        assert_eq!(claim(&mut closed, C, "c", "7", "C", t(0)).unwrap(), 3);
+        assert_eq!(closed.by, "1", "a flight with pilots in it keeps its maker");
+    }
+
+    #[test]
+    fn coop_bonus_needs_the_package_together_over_the_target() {
+        let mut cas = sortie();
+        cas.link = Some(link("cas-Al Safira"));
+        cas.members = vec![member(A, 1)];
+        let cas = stored("Blue", cas);
+        let mut esc = sortie();
+        esc.callsign = "Colt".into();
+        esc.link = Some(link("cas-Al Safira"));
+        esc.members = vec![member(B, 1)];
+        let esc = stored("Blue", esc);
+        // another task's flight, and a red one on the same task, aren't in it
+        let mut other = sortie();
+        other.callsign = "Hawg".into();
+        other.link = Some(link("sead-Hatay"));
+        other.members = vec![member(C, 1)];
+        let all = vec![cas.clone(), esc.clone(), stored("Blue", other)];
+        let packages = live_packages(&all, t(2));
+        assert_eq!(packages.len(), 1);
+        assert_eq!(packages[0].1, "Al Safira");
+        assert!(live_packages(&all, t(0) - Duration::hours(1)).is_empty());
+        let pkg = &packages[0].2;
+        let at = |x: f64| Fix { in_air: true, pos: Some((x, 0.)) };
+        let target = (0., 0.);
+        // the CAS over the target, the escort 30 nm off: both paid
+        let mut fixes = HashMap::new();
+        fixes.insert(A.to_string(), at(5_000.));
+        fixes.insert(B.to_string(), at(55_000.));
+        let due = coop_due(pkg, &fixes, target);
+        assert_eq!(due, vec![(cas.id, A.to_string())]);
+        // the escort comes in too
+        fixes.insert(B.to_string(), at(30_000.));
+        assert_eq!(coop_due(pkg, &fixes, target).len(), 2);
+        // alone over the target is no package
+        fixes.insert(B.to_string(), at(200_000.));
+        assert!(coop_due(pkg, &fixes, target).is_empty());
+        // on the ground doesn't count
+        fixes.insert(B.to_string(), Fix { in_air: false, pos: Some((0., 0.)) });
+        assert!(coop_due(pkg, &fixes, target).is_empty());
+        // paid once per flight
+        fixes.insert(B.to_string(), at(0.));
+        let mut paid = cas.clone();
+        paid.coop_paid.push(A.into());
+        let pkg2 = vec![&paid, &esc];
+        assert_eq!(coop_due(&pkg2, &fixes, target), vec![(esc.id, B.to_string())]);
     }
 
     #[test]
