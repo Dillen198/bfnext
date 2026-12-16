@@ -152,4 +152,18 @@ describe('ATO mission status', () => {
     })
     expect(flightStatus(f)).toMatchObject({ text: 'NOT FLOWN', tone: 'bad' })
   })
+
+  it('shows the HQ\'s AI flights and judges reports', () => {
+    const now = new Date('2026-12-15T19:00:00Z')
+    expect(flightStatus(flight('ai', { members: [] }, { ai: true, ai_status: 'active' }), now)?.text).toBe('AI · AIRBORNE')
+    expect(flightStatus(flight('ai', { members: [] }, { ai: true, ai_status: 'failed' }), now)).toMatchObject({ tone: 'bad' })
+    const tty = teletype([flight('ai', { members: [] }, { ai: true, ai_status: 'active' })], { side: 'Blue', serial: 1, now }).map(l => l.text)
+    expect(tty).toContain('    AIRCREW/AI - ACTIVE//')
+    const judged = flight('1', crew, {
+      report: { at: 'x', air_kills: 0, ground_kills: 2, verdict: 'success', why: '2 ground kill(s)', on_target: '2026-12-15T18:40:00Z', on_time: true,
+        crew: [{ ucid: 'a', name: 'Shamansky', outcome: 'landed' }, { ucid: 'b', name: 'Dill', outcome: 'landed' }] },
+    })
+    expect(flightStatus(judged)).toMatchObject({ text: 'SUCCESS · 2/2 RTB', tone: 'good' })
+    expect(reportLines(judged)[0]).toBe('SUCCESS: 2 ground kill(s)')
+  })
 })

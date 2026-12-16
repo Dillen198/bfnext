@@ -1642,6 +1642,13 @@ impl Db {
         if rotary {
             return Some(self.clear_helo_spot(obj.zone.pos()));
         }
+        if let Some(until) = self.ephemeral.runway_closed_until(oid) {
+            info!(
+                "[LAUNCH] {}'s runway is cratered until {until}, not launching fixed wing there",
+                obj.name
+            );
+            return None;
+        }
         if self.ephemeral.ramp_blocked(oid) {
             info!(
                 "[LAUNCH] {} had a flight stuck on its ramp, not launching fixed wing there",

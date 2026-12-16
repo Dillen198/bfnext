@@ -70,6 +70,9 @@ export interface StoredSortie {
   log?: Record<string, MemberLog>
   /** Filed once the window has closed. */
   report?: MissionReport | null
+  /** One of the HQ's AI air ops on the frag: read only, never stored. */
+  ai?: boolean
+  ai_status?: string
 }
 
 /** What the list says about a flight's cartridge; the file is fetched apart. */

@@ -55,9 +55,11 @@ export default function TaskPackage({
               {callsign}
             </button>
             <span style={dim}>
-              {s.members.length
-                ? s.members.map(m => m.name).join(', ')
-                : `drafted by ${f.by_name}`}
+              {f.ai
+                ? 'AI flight'
+                : s.members.length
+                  ? s.members.map(m => m.name).join(', ')
+                  : `drafted by ${f.by_name}`}
             </span>
             <StatusBadge flight={f} />
             {!!f.seats && (

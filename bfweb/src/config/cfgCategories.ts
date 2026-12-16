@@ -34,7 +34,7 @@ export const CFG_CATEGORIES: CfgCategory[] = [
     fields: [
       'cargo', 'c130_cargo', 'c130_cargo_template', 'helo_cargo', 'helo_cargo_template',
       'crate_template', 'crate_load_distance', 'crate_spread', 'max_crates', 'ground_vehicle_cargo',
-      'warehouse', 'logi_from_scenery', 'helo_insertion', 'logistics_exclusion', 'supply_alert_threshold', 'supply_auto_convoy_delay_secs',
+      'warehouse', 'logi_from_scenery', 'runway_damage', 'helo_insertion', 'logistics_exclusion', 'supply_alert_threshold', 'supply_auto_convoy_delay_secs',
       'factory', 'repair_crate', 'emergency_repair', 'repair_time', 'repair_supply_cost', 'deploy_supply_cost',
     ],
   },

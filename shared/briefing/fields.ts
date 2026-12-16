@@ -20,6 +20,8 @@ export interface FieldObjective {
   primary: boolean
   unlimited_supply?: boolean
   unlimited_aircraft?: boolean
+  /** The runway is cratered until then (ISO): no fixed-wing departures. */
+  runway_closed_until?: string
 }
 
 export interface FieldThreat {
@@ -104,6 +106,11 @@ export function fieldStatus(rep: FieldsReport): FieldStatus[] {
       n.push({ text: 'UNDER ATTACK', level: 'bad' })
     }
     if (o.captureable && !cap) n.push({ text: 'OPEN TO CAPTURE: DEFENCES DOWN', level: 'bad' })
+    if (o.runway_closed_until) {
+      const until = new Date(o.runway_closed_until)
+      const z = `${String(until.getUTCHours()).padStart(2, '0')}${String(until.getUTCMinutes()).padStart(2, '0')}Z`
+      n.push({ text: `RWY CLOSED, CRATERED: NO FIXED-WING DEPARTURES UNTIL ${z}`, level: 'bad' })
+    }
     if (o.health < 50) n.push({ text: `DEFENCES ${o.health}%`, level: 'warn' })
     if (o.logi < 50) n.push({ text: `LOGISTICS ${o.logi}%: SLOW REPAIRS AND REARM`, level: 'warn' })
     if (o.fuel != null && !o.unlimited_supply && o.fuel < LOW_PCT) n.push({ text: `FUEL ${o.fuel}%`, level: o.fuel < 5 ? 'bad' : 'warn' })

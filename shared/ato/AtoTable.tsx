@@ -62,6 +62,11 @@ export default function AtoTable({
                 <td style={{ ...cell, ...mono }}>{String(i + 1).padStart(2, '0')}</td>
                 <td style={{ ...cell, fontWeight: 700 }}>
                   {s.callsign} {s.number}
+                  {f.ai && (
+                    <span title="One of the HQ's AI flights" style={{ ...mono, marginLeft: 5, fontSize: '0.55rem', color: 'var(--text-dim)' }}>
+                      AI
+                    </span>
+                  )}
                   {f.by_name === CELL_NAME && f.cycle && (
                     <span title="Drafted by the Air Tasking Cell" style={{ ...mono, marginLeft: 5, fontSize: '0.55rem', color: 'var(--text-dim)' }}>
                       ATC
@@ -72,7 +77,7 @@ export default function AtoTable({
                 <td style={{ ...cell, ...mono }}>{hm(s.start)}–{hm(s.end)}</td>
                 <td style={{ ...cell, whiteSpace: 'normal', minWidth: 110 }}>{s.link?.objective || s.link?.title || s.task || '–'}</td>
                 <td style={{ ...cell, whiteSpace: 'normal', minWidth: 90, color: s.members.length ? undefined : 'var(--text-dim)' }}>
-                  {s.members.length ? s.members.map(m => `${s.number}-${m.position} ${m.name}`).join(', ') : '—'}
+                  {f.ai ? 'AI' : s.members.length ? s.members.map(m => `${s.number}-${m.position} ${m.name}`).join(', ') : '—'}
                 </td>
                 <td style={{ ...cell, ...mono, color: f.seats ? 'var(--accent)' : 'var(--text-dim)', fontWeight: f.seats ? 700 : undefined }}>
                   {f.seats ? f.seats : '0'}

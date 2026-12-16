@@ -1,12 +1,14 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Comms, Download, ExternalLink, Plus, Save, Search, Trash2 as Trash, Upload, X } from '@icons'
-import { api, type PilotName } from '../api'
+import { api, type PilotName, type SituationReport } from '../api'
 import Panel from '../components/Panel'
 import { download } from '../planner/exports'
 import type { StoredPlan } from '../planner/types'
 import { CELL_NAME, reportLines, ROLES, teletype, type TaskLink } from '@shared/ato/ato'
 import StatusBadge from '@shared/ato/StatusBadge'
+import { buildPack } from '@shared/ato/pack'
+import { buildPackPdf, packFileName } from './briefingPack'
 import Teletype from '@shared/ato/Teletype'
 import AtoTable from '@shared/ato/AtoTable'
 import {
@@ -28,6 +30,8 @@ interface Props {
   draft?: { n: number; link?: TaskLink; role?: string; task?: string; open?: string }
   /** The view before the pilot has picked one. */
   defaultView?: View
+  /** The side's situation report, for the briefing pack. */
+  situation?: SituationReport
 }
 
 export type View = 'list' | 'table' | 'tty'
@@ -61,7 +65,7 @@ const STATE_COLOR = { active: 'var(--accent)', upcoming: 'var(--text-dim)', done
  * is open the AI AWACS calls each of you by it ("Viper 1-2, Magic, ...")
  * instead of your pilot name, and knows who is calling when you say it.
  */
-export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView = 'list' }: Props) {
+export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView = 'list', situation }: Props) {
   const qc = useQueryClient()
   const apiSide = adminSide ? side : undefined
   const [ed, setEd] = useState<Editing>(fresh)
@@ -272,6 +276,7 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                       {s.cycle && s.by_name === CELL_NAME && (
                         <span title="Drafted by the Air Tasking Cell: claim a seat to fly it" style={{ ...mono, fontSize: '0.55rem', color: 'var(--text-dim)' }}>ATC</span>
                       )}
+                      {s.ai && <span title="One of the HQ's AI flights" style={{ ...mono, fontSize: '0.55rem', color: 'var(--text-dim)' }}>AI</span>}
                       <StatusBadge flight={s} />
                     </div>
                     {(s.sortie.task || s.sortie.role) && (
@@ -318,6 +323,21 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                 <button type="button" className="vs-btn" style={input} disabled={claim.isPending}
                   title="Take the first free seat in this flight"
                   onClick={() => claim.mutate(current.id)}>{claim.isPending ? 'Claiming…' : 'Claim a seat'}</button>
+              )}
+              {current && (
+                <button type="button" className="vs-btn-ghost" style={{ ...input, display: 'flex', gap: 4, alignItems: 'center' }}
+                  title="A kneeboard briefing for this flight: package, timing worked back from the TOT, steerpoints, threats, fields, comms, weather"
+                  onClick={() => {
+                    const pack = buildPack({
+                      flight: current,
+                      flights: sorties,
+                      plan: plans.find(p => p.id === current.sortie.plan_id)?.plan ?? null,
+                      situation: situation ?? null,
+                    })
+                    buildPackPdf(pack).save(packFileName(pack))
+                  }}>
+                  <Download size={11} /> Briefing pack
+                </button>
               )}
               {current && current.position != null && !current.report && windowState(current.sortie) !== 'done'
                 && !Object.entries(current.log ?? {}).some(([u, l]) => l.checked_in && current.sortie.members.some(m => m.ucid === u && m.position === current.position)) && (
@@ -392,6 +412,35 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
               </div>
             )}
             {current && !current.report && <StatusBadge flight={current} style={{ alignSelf: 'flex-start' }} />}
+            {current?.ai && (
+              <div style={{ border: '1px solid var(--border)', padding: '6px 8px', fontSize: '0.7rem' }}>
+                <div>
+                  Flown by the HQ&apos;s AI{current.sortie.notes ? ` (${current.sortie.notes})` : ''}. Fly with this package:
+                </div>
+                <div style={{ display: 'flex', gap: 6, marginTop: 5, flexWrap: 'wrap' }}>
+                  {(current.sortie.role === 'CAP' || current.sortie.role === 'AWACS' || current.sortie.role === 'TANKER'
+                    ? ['CAP', 'SWEEP']
+                    : ['ESCORT', 'SEAD', current.sortie.role ?? 'STRIKE']
+                  ).filter((r, i, a) => r && a.indexOf(r) === i).map(r => (
+                    <button key={r} type="button" className="vs-btn" style={input}
+                      onClick={() => {
+                        setEd({
+                          sortie: {
+                            ...newSortie(), role: r, task: `${r} with ${flightCallsign(current.sortie)}`,
+                            link: current.sortie.link ?? null, open: true,
+                            start: current.sortie.start, end: current.sortie.end,
+                          },
+                          mine: true,
+                          dirty: true,
+                        })
+                        setMsg({ kind: 'ok', text: 'Pick a callsign, add your flight or leave the seats open, then save.' })
+                      }}>
+                      + {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {current?.drafted_by && <div style={dim}>Drafted by {current.drafted_by}.</div>}
             {current?.cycle && current.by_name === CELL_NAME && (
               <div style={dim}>

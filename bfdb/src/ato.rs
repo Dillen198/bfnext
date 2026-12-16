@@ -256,6 +256,13 @@ pub(crate) struct Report {
     pub(crate) air_kills: u32,
     pub(crate) ground_kills: u32,
     pub(crate) crew: Vec<CrewResult>,
+    /// Judged against the mission type ([`verdict`]): "success" | "partial"
+    /// | "failed". Empty on a report from before verdicts.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) verdict: String,
+    /// Why, in a few words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) why: String,
 }
 
 /// What the ATO tab shows about an attached cartridge. The file itself is in
@@ -690,7 +697,94 @@ pub(crate) fn report(
             .max_by_key(|(t, _, _)| *t)
             .map(|(_, _, side)| side.clone())
     };
-    Report { at: now, on_target, on_time, captured_by, air_kills, ground_kills, crew }
+    let mut r = Report {
+        at: now,
+        on_target,
+        on_time,
+        captured_by,
+        air_kills,
+        ground_kills,
+        crew,
+        verdict: String::new(),
+        why: String::new(),
+    };
+    let (v, why) = verdict(s, &r);
+    r.verdict = v.to_string();
+    r.why = why;
+    r
+}
+
+/// Did the flight do its job? Judged the way a Falcon BMS debrief does, by
+/// mission type, from what bfdb can see: whether it got over the target,
+/// whether the objective changed hands, and what it killed.
+pub(crate) fn verdict(s: &Stored, r: &Report) -> (&'static str, String) {
+    if r.crew.iter().all(|c| c.outcome == "no_show") {
+        return ("failed", "nobody flew it".into());
+    }
+    let kind = s.sortie.link.as_ref().map(|l| l.kind.as_str()).unwrap_or("");
+    let role = if s.sortie.role.is_empty() {
+        kind.to_uppercase()
+    } else {
+        s.sortie.role.clone()
+    };
+    let has_target = s.sortie.link.as_ref().is_some_and(|l| !l.objective.is_empty());
+    let ours = r.captured_by.as_deref() == Some(s.side.as_str());
+    let theirs = r.captured_by.as_deref().is_some_and(|c| c != s.side);
+    let objective =
+        s.sortie.link.as_ref().map(|l| l.objective.clone()).unwrap_or_default();
+    let over = r.on_target.is_some();
+    if kind == "defend" {
+        return if theirs {
+            ("failed", format!("{objective} was lost"))
+        } else if over {
+            ("success", format!("{objective} held"))
+        } else {
+            ("partial", format!("{objective} held, but the flight never got there"))
+        };
+    }
+    if kind == "capture" && ours {
+        return ("success", format!("{objective} taken"));
+    }
+    match role.as_str() {
+        "CAS" | "STRIKE" | "SEAD" => {
+            if ours {
+                ("success", format!("{objective} taken"))
+            } else if has_target && !over {
+                ("failed", "never reached the target".into())
+            } else if r.ground_kills > 0 {
+                ("success", format!("{} ground kill(s)", r.ground_kills))
+            } else if theirs {
+                ("failed", format!("{objective} was lost"))
+            } else {
+                ("partial", "over the target, nothing destroyed".into())
+            }
+        }
+        "RECON" => {
+            if over || !has_target {
+                ("success", "target photographed".into())
+            } else {
+                ("failed", "never reached the target".into())
+            }
+        }
+        "CAP" | "ESCORT" | "SWEEP" | "INTERCEPT" => {
+            if theirs {
+                ("partial", format!("{objective} fell while we were up"))
+            } else if r.air_kills > 0 {
+                ("success", format!("{} air kill(s)", r.air_kills))
+            } else if over || !has_target {
+                ("success", "on station, no losses to the enemy".into())
+            } else {
+                ("partial", "never reached the station".into())
+            }
+        }
+        _ => {
+            if over || !has_target {
+                ("success", "flown as tasked".into())
+            } else {
+                ("partial", "never reached the target".into())
+            }
+        }
+    }
 }
 
 /// Why `s` can't sit beside the sorties already in `others` (the same
@@ -1415,6 +1509,7 @@ mod tests {
             |u: &str| r.crew.iter().find(|c| c.ucid == u).unwrap().outcome.clone();
         assert_eq!(outcome(A), "landed");
         assert_eq!(outcome(B), "no_show");
+        assert_eq!((r.verdict.as_str(), r.why.as_str()), ("success", "Al Safira taken"));
         st.report = Some(r);
         assert!(!report_due(&st, after));
         // an empty open flight never gets one
@@ -1422,5 +1517,50 @@ mod tests {
         open.open = true;
         open.members = vec![];
         assert!(!report_due(&stored("Blue", open), after));
+    }
+
+    #[test]
+    fn verdicts_by_mission_type() {
+        let rep = |on: bool, captured: Option<&str>, air: u32, ground: u32| Report {
+            at: t(5),
+            on_target: on.then(|| t(2)),
+            on_time: on.then_some(true),
+            captured_by: captured.map(String::from),
+            air_kills: air,
+            ground_kills: ground,
+            crew: vec![CrewResult {
+                ucid: A.into(),
+                name: "pilot1".into(),
+                outcome: "landed".into(),
+                aircraft: String::new(),
+            }],
+            verdict: String::new(),
+            why: String::new(),
+        };
+        let flight = |role: &str, kind: &str| {
+            let mut s = sortie();
+            s.role = role.into();
+            let mut l = link("x");
+            l.kind = kind.into();
+            s.link = Some(l);
+            stored("Blue", s)
+        };
+        let v = |s: &Stored, r: &Report| verdict(s, r).0;
+        let cas = flight("CAS", "cas");
+        assert_eq!(v(&cas, &rep(false, None, 0, 0)), "failed");
+        assert_eq!(v(&cas, &rep(true, None, 0, 3)), "success");
+        assert_eq!(v(&cas, &rep(true, None, 0, 0)), "partial");
+        assert_eq!(v(&cas, &rep(true, Some("Red"), 0, 0)), "failed");
+        let def = flight("CAS", "defend");
+        assert_eq!(v(&def, &rep(true, None, 0, 0)), "success");
+        assert_eq!(v(&def, &rep(true, Some("Red"), 0, 5)), "failed");
+        let cap = flight("CAP", "cas");
+        assert_eq!(v(&cap, &rep(false, None, 2, 0)), "success");
+        assert_eq!(v(&cap, &rep(false, None, 0, 0)), "partial");
+        let recon = flight("RECON", "recon");
+        assert_eq!(v(&recon, &rep(true, None, 0, 0)), "success");
+        let mut none = rep(true, None, 0, 0);
+        none.crew[0].outcome = "no_show".into();
+        assert_eq!(verdict(&cas, &none), ("failed", "nobody flew it".to_string()));
     }
 }

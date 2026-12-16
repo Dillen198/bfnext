@@ -66,12 +66,19 @@ export interface MissionReport {
   air_kills: number
   ground_kills: number
   crew: CrewResult[]
+  /** Judged against the mission type: success, partial or failed. */
+  verdict?: string
+  why?: string
 }
 
 export interface FlightLike {
   id: string
   by_name: string
   side?: string
+  /** One of the HQ's AI air ops, flying in the same frag. Read only. */
+  ai?: boolean
+  /** The AI op's state: active, succeeded, failed, cancelled. */
+  ai_status?: string
   /** Per pilot (ucid): checked in, airborne, over the target. */
   log?: Record<string, MemberLog>
   report?: MissionReport | null
@@ -115,9 +122,28 @@ const OUTCOME: Record<string, string> = {
 /** A crew outcome in teleprinter words. */
 export const outcomeWord = (o: string) => OUTCOME[o] ?? o.toUpperCase()
 
+const VERDICT_TONE: Record<string, FlightStatus['tone']> = { success: 'good', partial: 'live', failed: 'bad' }
+
 export function flightStatus(f: FlightLike, now: Date = new Date()): FlightStatus | null {
   const s = f.sortie
   const r = f.report
+  if (f.ai) {
+    const st = f.ai_status ?? 'active'
+    if (st === 'succeeded') return { text: 'AI · SUCCESS', tone: 'good', title: 'The HQ reports this AI mission a success' }
+    if (st === 'failed') return { text: 'AI · FAILED', tone: 'bad', title: 'The HQ reports this AI mission failed' }
+    if (st !== 'active') return { text: `AI · ${st.toUpperCase()}`, tone: 'dim', title: `The HQ ${st} this AI mission` }
+    const t = +now
+    if (t < +new Date(s.start)) return { text: 'AI · PLANNED', tone: 'dim', title: 'An AI flight the HQ has tasked' }
+    return { text: 'AI · AIRBORNE', tone: 'live', title: 'An AI flight the HQ has up now' }
+  }
+  if (r?.verdict) {
+    const home = r.crew.filter(c => c.outcome === 'landed').length
+    return {
+      text: `${r.verdict.toUpperCase()} · ${home}/${r.crew.length} RTB`,
+      tone: VERDICT_TONE[r.verdict] ?? 'dim',
+      title: reportLines(f).join('\n'),
+    }
+  }
   if (r) {
     const home = r.crew.filter(c => c.outcome === 'landed').length
     const down = r.crew.filter(c => c.outcome === 'killed' || c.outcome === 'lost').length
@@ -151,6 +177,7 @@ export function reportLines(f: FlightLike): string[] {
   if (!r) return []
   const s = f.sortie
   const out: string[] = []
+  if (r.verdict) out.push(`${r.verdict.toUpperCase()}${r.why ? `: ${r.why}` : ''}`)
   out.push(r.on_target ? `Over the target ${hhmm(r.on_target)}${r.on_time ? ', inside the window' : ', outside the window'}` : s.link?.objective ? 'Nobody reached the target' : 'No target to reach')
   if (r.captured_by) out.push(`${s.link?.objective || 'The target'} captured by ${r.captured_by}`)
   if (r.air_kills || r.ground_kills) out.push(`Kills: ${r.air_kills} air, ${r.ground_kills} ground`)
@@ -330,7 +357,8 @@ export function teletype(
       })
       .filter(Boolean)
       .join(' ')
-    if (seats) for (const l of wrap(`    AIRCREW/${seats}//`, width, '            ')) out.push({ text: l, id })
+    if (f.ai) out.push({ text: `    AIRCREW/AI - ${tty(f.ai_status ?? 'active')}//`, id })
+    else if (seats) for (const l of wrap(`    AIRCREW/${seats}//`, width, '            ')) out.push({ text: l, id })
     if (letter && s.link) {
       const others = packageOf(s.link.task_id, sorted)
         .filter(o => o.id !== f.id)
@@ -343,7 +371,7 @@ export function teletype(
     const r = f.report
     if (r) {
       const tgt = r.on_target ? `TOT ${dtg(r.on_target)}${r.on_time ? '' : ' LATE'}` : 'TGT NOT REACHED'
-      const bits = [tgt]
+      const bits = r.verdict ? [`RESULT ${tty(r.verdict)}`, tgt] : [tgt]
       if (r.captured_by) bits.push(`TGT CAPTURED ${tty(r.captured_by)}`)
       bits.push(`KILLS AIR ${r.air_kills} GND ${r.ground_kills}`)
       const crew = r.crew.map(c => {

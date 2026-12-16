@@ -377,6 +377,10 @@ pub struct MapObjective {
     pub unlimited_supply: bool,
     #[serde(default)]
     pub unlimited_aircraft: bool,
+    /// The runway is cratered (`Cfg::runway_damage`) until then: no fixed
+    /// wing departures.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runway_closed_until: Option<DateTime<Utc>>,
 }
 
 /// The whole picture for one coalition.

@@ -49,6 +49,12 @@ describe('field status', () => {
     expect(f.notams.some(n => n.text.startsWith('INSIDE A KNOWN SA-6 RING'))).toBe(true)
   })
 
+  it('posts a cratered runway as a NOTAM', () => {
+    const [f] = fieldStatus(rep([obj('Kutaisi', { runway_closed_until: '2026-12-16T18:45:00Z' })]))
+    expect(f.notams[0]).toEqual({ text: 'RWY CLOSED, CRATERED: NO FIXED-WING DEPARTURES UNTIL 1845Z', level: 'bad' })
+    expect(f.level).toBe('bad')
+  })
+
   it('splits a warehouse into airframes and weapons', () => {
     const eq = {
       'F-16C_50': { stored: 4, capacity: 10 },

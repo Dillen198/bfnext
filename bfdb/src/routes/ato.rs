@@ -176,6 +176,42 @@ fn sortie_for_caller(
     Ok(s)
 }
 
+/// The engine's HQ view for `side` ("blue"/"red"), at most 30 s old: the
+/// ATO list asks on every refresh, so viewers share one engine call. None
+/// when the engine doesn't answer (or has no HQ).
+async fn hq_view(db: &StatsDb, inst: &Inst, side: &str) -> Option<serde_json::Value> {
+    use netidx::publisher::Value;
+    type Cache = std::collections::HashMap<
+        (std::string::String, std::string::String),
+        (std::time::Instant, serde_json::Value),
+    >;
+    static CACHE: std::sync::LazyLock<std::sync::Mutex<Cache>> =
+        std::sync::LazyLock::new(Default::default);
+    let key = (inst.id.to_string(), side.to_string());
+    if let Some((at, v)) = CACHE.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        if at.elapsed() < std::time::Duration::from_secs(30) {
+            return Some(v.clone());
+        }
+    }
+    let args = vec![
+        ("side", Value::from(side.to_string())),
+        ("ucid", Value::from(std::string::String::new())),
+    ];
+    let raw = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        call_engine_rpc_str(db, inst, "query-hq", args),
+    )
+    .await
+    .ok()?
+    .ok()?;
+    let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    CACHE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, (std::time::Instant::now(), v.clone()));
+    Some(v)
+}
+
 /// GET /api/ato -- the caller's coalition's sorties by start time, and the
 /// callsign the GCI calls the caller by right now, if any.
 pub(crate) async fn api_ato_list(
@@ -190,12 +226,17 @@ pub(crate) async fn api_ato_list(
     let now = chrono::Utc::now();
     let all = task::block_in_place(|| db.ato().list(&inst.id, Some(side)))?;
     let callsign = c.ucid().and_then(|u| ato::live_callsigns(&all, side, now).remove(u));
-    let sorties: Vec<_> = all
+    let mut sorties: Vec<_> = all
         .iter()
         // finished ones stay listed for a few hours, then drop off the tab
         .filter(|s| s.sortie.end + chrono::Duration::hours(6) > now)
         .map(|s| sortie_json(s, &c))
         .collect();
+    // the HQ's AI air ops fly in the same frag
+    let arg = if side == "Red" { "red" } else { "blue" };
+    if let Some(hq) = hq_view(&db, &inst, arg).await {
+        sorties.extend(crate::ato_ai::ai_flights(&hq, side, now));
+    }
     Ok(warp::reply::json(&serde_json::json!({
         "side": side,
         "ucid": caller_ucid(&c),
@@ -691,7 +732,7 @@ pub(crate) async fn ato_cell(db: StatsDb, inst: Inst) {
                 // engine down or between missions: try again next tick
                 _ => continue,
             };
-            let rep: bfprotocols::situation::SituationReport =
+            let mut rep: bfprotocols::situation::SituationReport =
                 match serde_json::from_str(&raw) {
                     Ok(r) => r,
                     Err(e) => {
@@ -701,6 +742,26 @@ pub(crate) async fn ato_cell(db: StatsDb, inst: Inst) {
                 };
             if rep.map.is_empty() {
                 continue;
+            }
+            // The HQ's strategy decides what the Cell drafts first: its main
+            // effort, then what it defends; nothing on what it avoids.
+            let hq = hq_view(&db, &inst, arg).await;
+            if let Some(hq) = &hq {
+                let d = crate::ato_ai::directive(hq);
+                let keys: Vec<(std::string::String, std::string::String)> = rep
+                    .tasking
+                    .iter()
+                    .map(|t| {
+                        let kind = serde_json::to_value(t.kind)
+                            .ok()
+                            .and_then(|v| v.as_str().map(std::string::String::from))
+                            .unwrap_or_default();
+                        (kind, t.objective.clone().unwrap_or_default())
+                    })
+                    .collect();
+                let order = crate::ato_ai::order_tasks(&keys, &d);
+                let tasks = std::mem::take(&mut rep.tasking);
+                rep.tasking = order.into_iter().map(|i| tasks[i].clone()).collect();
             }
             // what lapsed
             let res = task::block_in_place(|| -> anyhow::Result<usize> {

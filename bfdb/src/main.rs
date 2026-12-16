@@ -55,6 +55,7 @@ struct SiteAssets;
 mod admin;
 mod atc;
 mod ato;
+mod ato_ai;
 mod ato_gen;
 mod botlink;
 mod cockpit_dash;

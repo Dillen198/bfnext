@@ -216,6 +216,43 @@ fn default_ewr_threat_max_nm() -> u32 {
     40
 }
 
+/// `Cfg::runway_damage`.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema, PartialEq)]
+pub struct RunwayDamageCfg {
+    /// Bomb hits on the runway, within `window_mins`, that close it.
+    #[serde(default = "RunwayDamageCfg::default_hits")]
+    pub hits_to_close: u32,
+    /// How long hits count towards a closure.
+    #[serde(default = "RunwayDamageCfg::default_window")]
+    pub window_mins: u32,
+    /// How long a closed runway takes to repair with full logistics; up to
+    /// half as long again as the field's logistics fall.
+    #[serde(default = "RunwayDamageCfg::default_closed")]
+    pub closed_mins: u32,
+}
+
+impl RunwayDamageCfg {
+    fn default_hits() -> u32 {
+        3
+    }
+    fn default_window() -> u32 {
+        20
+    }
+    fn default_closed() -> u32 {
+        45
+    }
+}
+
+impl Default for RunwayDamageCfg {
+    fn default() -> Self {
+        Self {
+            hits_to_close: Self::default_hits(),
+            window_mins: Self::default_window(),
+            closed_mins: Self::default_closed(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 // #[serde(deny_unknown_fields)]
 pub struct Cfg {
@@ -736,6 +773,11 @@ pub struct Cfg {
     /// logi groups).
     #[serde(default)]
     pub logi_from_scenery: Option<LogiFromSceneryCfg>,
+    /// Bombs on a runway close it, Falcon BMS style: enough hits on an
+    /// airfield's runway in a short time and no fixed wing (AI or player)
+    /// starts there until it is repaired. Absent = off.
+    #[serde(default)]
+    pub runway_damage: Option<RunwayDamageCfg>,
     /// AI helicopter missions callable from the F10 menu: insert fresh troops
     /// at a capturable objective, or fly a batch of surplus supply from the
     /// nearest friendly hub to any objective. Both cold-start from the

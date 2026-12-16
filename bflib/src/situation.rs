@@ -173,7 +173,7 @@ pub(crate) fn build(
             .filter(|(_, o)| {
                 !o.kind().is_special_sam_site() && objective_visible_to(o, side)
             })
-            .map(|(_, o)| {
+            .map(|(id, o)| {
                 // A carrier group's position is withheld the same way
                 // /api/objectives withholds it -- mobile and sensitive.
                 let hide = o.kind().is_carrier_group();
@@ -196,6 +196,7 @@ pub(crate) fn build(
                     primary: is_primary(o.kind()),
                     unlimited_supply: o.unlimited_supply(),
                     unlimited_aircraft: o.unlimited_aircraft(),
+                    runway_closed_until: db.ephemeral.runway_closed_until(id),
                 }
             })
             .collect()
