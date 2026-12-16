@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Download, Plus, Save, Trash2 as Trash, X } from '@i
 import { api, type Briefing, type SituationReport } from '../api'
 import Panel from '../components/Panel'
 import PlannerMap from './PlannerMap'
+import RouteThreats from '@shared/briefing/RouteThreats'
 import { fmtClock, fmtDuration, legs, parseClock, terrainAt } from './nav'
 import { combatFliteXml, download, safeName } from './exports'
 import { groundsM, M_TO_FT } from './elevation'
@@ -461,6 +462,14 @@ export default function PlannerTab({ side, adminSide, report, briefing }: Props)
               </tbody>
             </table>
           )}
+        </Panel>
+
+        <Panel title="Threats on route" size="sm">
+          <RouteThreats
+            route={plan.waypoints}
+            rings={report?.threats ?? []}
+            air={report?.air.nearest ? [report.air.nearest] : []}
+          />
         </Panel>
 
         <Panel

@@ -75,6 +75,9 @@ const OPS_NAV: NavItem[] = [
   { to: '/objectives',  icon: Objective,       label: 'OBJECTIVES' },
   // Public on purpose: one paper both coalitions read, no fog of war.
   { to: '/news',        icon: Briefing,        label: 'WAR DIARY'  },
+  // Public: losses are reported to all; each side's stock is classified by
+  // bfdb, not by the menu.
+  { to: '/oob',         icon: Aircraft,        label: 'ORDER OF BATTLE' },
 ]
 const COALITION_NAV: NavItem[] = [
   { to: '/briefing', icon: Briefing,   label: 'BRIEFING'     },

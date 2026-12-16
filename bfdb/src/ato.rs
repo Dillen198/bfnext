@@ -21,7 +21,7 @@ use anyhow::{bail, Result};
 use chrono::{DateTime, Duration, Utc};
 use dcso3::net::Ucid;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
 use yats::{Db, RawTree as Tree};
 
@@ -77,6 +77,8 @@ pub(crate) const COOP_NEAR_M: f64 = 37_040.;
 /// How near it another flight of the package has to be at the same moment
 /// (an escort or a CAP holds off the target): 40 nm.
 pub(crate) const COOP_SUPPORT_M: f64 = 74_080.;
+/// Over the target, for the flight's log and report: 10 nm.
+pub(crate) const ON_TARGET_M: f64 = 18_520.;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub(crate) struct Member {
@@ -200,6 +202,60 @@ pub(crate) struct Stored {
     /// The generated ATO period this flight was drafted for (`ato_gen`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) cycle: Option<DateTime<Utc>>,
+    /// What each pilot (by ucid) has done in the window so far: checked in
+    /// on the dashboard, got airborne, reached the target ([`track`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) log: BTreeMap<String, MemberLog>,
+    /// The mission report, written once the window has closed ([`report`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) report: Option<Report>,
+}
+
+/// One pilot's progress through a flight's window. Each time is the first
+/// time it happened; later fixes don't move it.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub(crate) struct MemberLog {
+    /// Pressed "Check in" on the dashboard: on their way to a slot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) checked_in: Option<DateTime<Utc>>,
+    /// The engine saw them in the air.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) airborne: Option<DateTime<Utc>>,
+    /// Airborne within [`ON_TARGET_M`] of the flight's objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) on_target: Option<DateTime<Utc>>,
+}
+
+/// How a pilot's sortie in the window ended.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub(crate) struct CrewResult {
+    pub(crate) ucid: String,
+    pub(crate) name: String,
+    /// "landed" | "killed" | "lost" | "no_landing" (from the pilot's sortie
+    /// record), or "no_show" when they never took off in the window.
+    pub(crate) outcome: String,
+    #[serde(default)]
+    pub(crate) aircraft: String,
+}
+
+/// The flight's mission report: written by bfdb after the window, from the
+/// tracked log, the pilots' sortie records and the capture history.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub(crate) struct Report {
+    pub(crate) at: DateTime<Utc>,
+    /// The first pilot over the target; None if nobody got there (or the
+    /// flight has no objective).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) on_target: Option<DateTime<Utc>>,
+    /// Reached the target inside the window proper (None: never did).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) on_time: Option<bool>,
+    /// The objective changed hands in the window: to whom ("Blue"/"Red").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) captured_by: Option<String>,
+    pub(crate) air_kills: u32,
+    pub(crate) ground_kills: u32,
+    pub(crate) crew: Vec<CrewResult>,
 }
 
 /// What the ATO tab shows about an attached cartridge. The file itself is in
@@ -522,6 +578,121 @@ pub(crate) fn coop_due(
     due
 }
 
+/// Mark `ucid` checked in on `s`. Only a pilot in the flight, and only
+/// before its window (grace included) has closed.
+pub(crate) fn check_in(s: &mut Stored, ucid: &str, now: DateTime<Utc>) -> Result<()> {
+    if !s.sortie.members.iter().any(|m| m.ucid == ucid) {
+        bail!("you aren't in {}", s.sortie.flight())
+    }
+    if now > s.sortie.end + Duration::minutes(GRACE_AFTER_MIN) {
+        bail!("{}'s window is over", s.sortie.flight())
+    }
+    let e = s.log.entry(ucid.to_string()).or_default();
+    if e.checked_in.is_none() {
+        e.checked_in = Some(now);
+    }
+    s.updated = now;
+    Ok(())
+}
+
+/// Bring `s`'s log up to date from where its pilots are (`fixes`) and where
+/// its objective is (`target`, DCS x/z), at `now`. True if anything changed.
+pub(crate) fn track(
+    s: &mut Stored,
+    fixes: &HashMap<String, Fix>,
+    target: Option<(f64, f64)>,
+    now: DateTime<Utc>,
+) -> bool {
+    let mut changed = false;
+    for m in &s.sortie.members {
+        let Some(f) = fixes.get(&m.ucid) else { continue };
+        if !f.in_air {
+            continue;
+        }
+        let e = s.log.entry(m.ucid.clone()).or_default();
+        if e.airborne.is_none() {
+            e.airborne = Some(now);
+            changed = true;
+        }
+        let over = match (f.pos, target) {
+            (Some((x, z)), Some((tx, tz))) => {
+                ((x - tx).powi(2) + (z - tz).powi(2)).sqrt() <= ON_TARGET_M
+            }
+            _ => false,
+        };
+        if over && e.on_target.is_none() {
+            e.on_target = Some(now);
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// Is `s` waiting for its mission report: manned, window and grace over,
+/// none written yet.
+pub(crate) fn report_due(s: &Stored, now: DateTime<Utc>) -> bool {
+    s.report.is_none()
+        && !s.sortie.members.is_empty()
+        && now > s.sortie.end + Duration::minutes(GRACE_AFTER_MIN)
+}
+
+/// A pilot's sortie, as [`report`] needs it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Flown {
+    pub(crate) takeoff: DateTime<Utc>,
+    pub(crate) outcome: String,
+    pub(crate) aircraft: String,
+    pub(crate) air_kills: u32,
+    pub(crate) ground_kills: u32,
+}
+
+/// The mission report for `s`: `flown` holds each member's sorties (any
+/// time; only those that took off in the window, grace included, count),
+/// `captures` the (time, objective, side) changes of hands.
+pub(crate) fn report(
+    s: &Stored,
+    flown: &HashMap<String, Vec<Flown>>,
+    captures: &[(DateTime<Utc>, String, String)],
+    now: DateTime<Utc>,
+) -> Report {
+    let from = s.sortie.start - Duration::minutes(GRACE_BEFORE_MIN);
+    let to = s.sortie.end + Duration::minutes(GRACE_AFTER_MIN);
+    let mut air_kills = 0;
+    let mut ground_kills = 0;
+    let mut crew = vec![];
+    for m in &s.sortie.members {
+        let in_window: Vec<&Flown> = flown
+            .get(&m.ucid)
+            .map(|v| v.iter().filter(|f| f.takeoff >= from && f.takeoff <= to).collect())
+            .unwrap_or_default();
+        for f in &in_window {
+            air_kills += f.air_kills;
+            ground_kills += f.ground_kills;
+        }
+        // the last sortie in the window is how their mission ended
+        let last = in_window.iter().max_by_key(|f| f.takeoff);
+        crew.push(CrewResult {
+            ucid: m.ucid.clone(),
+            name: m.name.clone(),
+            outcome: last.map(|f| f.outcome.clone()).unwrap_or_else(|| "no_show".into()),
+            aircraft: last.map(|f| f.aircraft.clone()).unwrap_or_default(),
+        });
+    }
+    let on_target = s.log.values().filter_map(|l| l.on_target).min();
+    let on_time = on_target.map(|t| t >= s.sortie.start && t <= s.sortie.end);
+    let objective = s.sortie.link.as_ref().map(|l| l.objective.as_str()).unwrap_or("");
+    let captured_by = if objective.is_empty() {
+        None
+    } else {
+        captures
+            .iter()
+            .filter(|(t, o, _)| o == objective && *t >= from && *t <= to)
+            .max_by_key(|(t, _, _)| *t)
+            .map(|(_, _, side)| side.clone())
+    };
+    Report { at: now, on_target, on_time, captured_by, air_kills, ground_kills, crew }
+}
+
 /// Why `s` can't sit beside the sorties already in `others` (the same
 /// instance, any side): a pilot already flying in one at that time, or the
 /// same callsign twice on one side at once.
@@ -808,6 +979,8 @@ mod tests {
             drafted_by: None,
             coop_paid: vec![],
             cycle: None,
+            log: BTreeMap::new(),
+            report: None,
         }
     }
 
@@ -1173,5 +1346,81 @@ mod tests {
         assert_eq!(out["flights"][0]["ato_callsign"], "Viper 1-2");
         assert_eq!(annotate_gci(&ato, "main", "red", pic.clone()), pic);
         assert_eq!(annotate_gci(&ato, "other", "blue", pic.clone()), pic);
+    }
+
+    #[test]
+    fn check_in_track_and_report() {
+        let mut s = sortie();
+        s.link = Some(link("cas-Al Safira"));
+        let mut st = stored("Blue", s);
+        // only a pilot in the flight checks in, and not after the window
+        assert!(check_in(&mut st, C, t(0)).is_err());
+        check_in(&mut st, A, t(0)).unwrap();
+        check_in(&mut st, A, t(1)).unwrap();
+        assert_eq!(st.log[A].checked_in, Some(t(0)));
+        assert!(check_in(&mut st, B, t(5)).is_err());
+        // airborne, then over the target; first times stick
+        let mut fixes = HashMap::new();
+        fixes.insert(A.to_string(), Fix { in_air: true, pos: Some((50_000., 0.)) });
+        fixes.insert(B.to_string(), Fix { in_air: false, pos: Some((0., 0.)) });
+        assert!(track(&mut st, &fixes, Some((0., 0.)), t(1)));
+        assert_eq!(st.log[A].airborne, Some(t(1)));
+        assert_eq!(st.log[A].on_target, None);
+        assert!(!st.log.contains_key(B));
+        assert!(!track(&mut st, &fixes, Some((0., 0.)), t(1)));
+        let later = t(1) + Duration::minutes(30);
+        fixes.insert(A.to_string(), Fix { in_air: true, pos: Some((10_000., 0.)) });
+        assert!(track(&mut st, &fixes, Some((0., 0.)), later));
+        assert_eq!(st.log[A].on_target, Some(later));
+        // no target known: airborne only
+        let mut other = stored("Blue", sortie());
+        assert!(track(&mut other, &fixes, None, t(1)));
+        assert_eq!(other.log[A].on_target, None);
+        // the report waits for the window and its grace
+        assert!(!report_due(&st, t(3)));
+        let after = t(3) + Duration::minutes(GRACE_AFTER_MIN + 1);
+        assert!(report_due(&st, after));
+        let mut flown = HashMap::new();
+        flown.insert(
+            A.to_string(),
+            vec![
+                // a sortie the day before doesn't count
+                Flown {
+                    takeoff: t(-24),
+                    outcome: "killed".into(),
+                    aircraft: "F-16C_50".into(),
+                    air_kills: 5,
+                    ground_kills: 5,
+                },
+                Flown {
+                    takeoff: t(1),
+                    outcome: "landed".into(),
+                    aircraft: "F-16C_50".into(),
+                    air_kills: 1,
+                    ground_kills: 3,
+                },
+            ],
+        );
+        let captures = vec![
+            (t(2), "Al Safira".to_string(), "Blue".to_string()),
+            (t(2), "Hatay".to_string(), "Red".to_string()),
+            (t(-5), "Al Safira".to_string(), "Red".to_string()),
+        ];
+        let r = report(&st, &flown, &captures, after);
+        assert_eq!(r.on_target, Some(later));
+        assert_eq!(r.on_time, Some(true));
+        assert_eq!(r.captured_by.as_deref(), Some("Blue"));
+        assert_eq!((r.air_kills, r.ground_kills), (1, 3));
+        let outcome =
+            |u: &str| r.crew.iter().find(|c| c.ucid == u).unwrap().outcome.clone();
+        assert_eq!(outcome(A), "landed");
+        assert_eq!(outcome(B), "no_show");
+        st.report = Some(r);
+        assert!(!report_due(&st, after));
+        // an empty open flight never gets one
+        let mut open = sortie();
+        open.open = true;
+        open.members = vec![];
+        assert!(!report_due(&stored("Blue", open), after));
     }
 }

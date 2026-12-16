@@ -5,7 +5,8 @@ import { api, type PilotName } from '../api'
 import Panel from '../components/Panel'
 import { download } from '../planner/exports'
 import type { StoredPlan } from '../planner/types'
-import { CELL_NAME, ROLES, teletype, type TaskLink } from '@shared/ato/ato'
+import { CELL_NAME, reportLines, ROLES, teletype, type TaskLink } from '@shared/ato/ato'
+import StatusBadge from '@shared/ato/StatusBadge'
 import Teletype from '@shared/ato/Teletype'
 import AtoTable from '@shared/ato/AtoTable'
 import {
@@ -175,6 +176,15 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
     onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
   })
 
+  const checkIn = useMutation({
+    mutationFn: (id: string) => api.ato.checkin(id, apiSide),
+    onSuccess: s => {
+      setMsg({ kind: 'ok', text: `Checked in on ${flightCallsign(s.sortie)}: your package can see you are coming.` })
+      refresh()
+    },
+    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+  })
+
   const open = (s: StoredSortie) => {
     setEd({ id: s.id, sortie: s.sortie, mine: s.mine, dirty: false })
     setMsg(null)
@@ -262,6 +272,7 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                       {s.cycle && s.by_name === CELL_NAME && (
                         <span title="Drafted by the Air Tasking Cell: claim a seat to fly it" style={{ ...mono, fontSize: '0.55rem', color: 'var(--text-dim)' }}>ATC</span>
                       )}
+                      <StatusBadge flight={s} />
                     </div>
                     {(s.sortie.task || s.sortie.role) && (
                       <div style={{ fontSize: '0.68rem' }}>
@@ -307,6 +318,12 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                 <button type="button" className="vs-btn" style={input} disabled={claim.isPending}
                   title="Take the first free seat in this flight"
                   onClick={() => claim.mutate(current.id)}>{claim.isPending ? 'Claiming…' : 'Claim a seat'}</button>
+              )}
+              {current && current.position != null && !current.report && windowState(current.sortie) !== 'done'
+                && !Object.entries(current.log ?? {}).some(([u, l]) => l.checked_in && current.sortie.members.some(m => m.ucid === u && m.position === current.position)) && (
+                <button type="button" className="vs-btn" style={input} disabled={checkIn.isPending}
+                  title="Tell your package you are on your way to a slot"
+                  onClick={() => checkIn.mutate(current.id)}>{checkIn.isPending ? 'Checking in…' : 'Check in'}</button>
               )}
               {ed.id && data?.sorties.find(s => s.id === ed.id)?.position != null && (
                 <button type="button" className="vs-btn-ghost" style={input} disabled={leave.isPending}
@@ -365,6 +382,16 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                 )}
               </div>
             )}
+            {current?.report && (
+              <div style={{ border: '1px solid var(--border)', padding: '6px 8px', fontSize: '0.7rem' }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 3 }}>
+                  <b style={{ ...mono, fontSize: '0.62rem', letterSpacing: '0.08em' }}>MISSION REPORT</b>
+                  <StatusBadge flight={current} />
+                </div>
+                {reportLines(current).map((l, i) => <div key={i}>{l}</div>)}
+              </div>
+            )}
+            {current && !current.report && <StatusBadge flight={current} style={{ alignSelf: 'flex-start' }} />}
             {current?.drafted_by && <div style={dim}>Drafted by {current.drafted_by}.</div>}
             {current?.cycle && current.by_name === CELL_NAME && (
               <div style={dim}>

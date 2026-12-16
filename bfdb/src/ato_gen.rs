@@ -463,6 +463,8 @@ pub(crate) fn draft(
                 dtc: None,
                 drafted_by: None,
                 coop_paid: vec![],
+                log: Default::default(),
+                report: None,
                 cycle: Some(period),
             };
             taken.push(sortie.clone());
@@ -508,6 +510,8 @@ fn free_callsign(
                 dtc: None,
                 drafted_by: None,
                 coop_paid: vec![],
+                log: Default::default(),
+                report: None,
                 cycle: None,
             };
             if ato::conflict(&s, taken).is_none() {

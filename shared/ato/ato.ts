@@ -42,9 +42,39 @@ export interface TaskLike {
 }
 
 /** What these helpers need of a stored sortie. */
+/** One pilot's progress through a flight's window (bfdb's `MemberLog`). */
+export interface MemberLog {
+  checked_in?: string | null
+  airborne?: string | null
+  on_target?: string | null
+}
+
+/** How a pilot's mission ended: landed, killed, lost, no_landing, no_show. */
+export interface CrewResult {
+  ucid: string
+  name: string
+  outcome: string
+  aircraft?: string
+}
+
+/** The mission report bfdb files once a flight's window has closed. */
+export interface MissionReport {
+  at: string
+  on_target?: string | null
+  on_time?: boolean | null
+  captured_by?: string | null
+  air_kills: number
+  ground_kills: number
+  crew: CrewResult[]
+}
+
 export interface FlightLike {
   id: string
   by_name: string
+  side?: string
+  /** Per pilot (ucid): checked in, airborne, over the target. */
+  log?: Record<string, MemberLog>
+  report?: MissionReport | null
   /** Seats still open for anyone on the side to claim. */
   seats?: number
   /** The generated ATO period this flight was drafted for, if the Air
@@ -61,8 +91,74 @@ export interface FlightLike {
     role?: string
     open?: boolean
     link?: TaskLink | null
-    members: { name: string; position: number }[]
+    members: { ucid?: string; name: string; position: number }[]
   }
+}
+
+const hhmm = (iso: string) => {
+  const d = new Date(iso)
+  return `${String(d.getUTCHours()).padStart(2, '0')}${String(d.getUTCMinutes()).padStart(2, '0')}Z`
+}
+
+/** Where a flight is in its mission, in a few words, for a badge. */
+export interface FlightStatus {
+  text: string
+  tone: 'dim' | 'live' | 'good' | 'bad'
+  /** The longer version, for a tooltip. */
+  title: string
+}
+
+const OUTCOME: Record<string, string> = {
+  landed: 'RTB', killed: 'SHOT DOWN', lost: 'LOST', no_landing: 'NO LANDING', no_show: 'NO SHOW',
+}
+
+/** A crew outcome in teleprinter words. */
+export const outcomeWord = (o: string) => OUTCOME[o] ?? o.toUpperCase()
+
+export function flightStatus(f: FlightLike, now: Date = new Date()): FlightStatus | null {
+  const s = f.sortie
+  const r = f.report
+  if (r) {
+    const home = r.crew.filter(c => c.outcome === 'landed').length
+    const down = r.crew.filter(c => c.outcome === 'killed' || c.outcome === 'lost').length
+    const shown = r.crew.filter(c => c.outcome !== 'no_show').length
+    const parts = [
+      r.on_target ? (r.on_time ? 'ON TGT' : 'LATE') : shown ? 'NO TGT' : 'NOT FLOWN',
+      shown ? `${home}/${r.crew.length} RTB` : '',
+    ].filter(Boolean)
+    return {
+      text: parts.join(' · '),
+      tone: !shown || down > 0 ? 'bad' : r.on_target ? 'good' : 'dim',
+      title: reportLines(f).join('\n'),
+    }
+  }
+  const log = Object.values(f.log ?? {})
+  const n = s.members.length
+  if (!n) return null
+  const over = log.filter(l => l.on_target).length
+  const up = log.filter(l => l.airborne).length
+  const ready = log.filter(l => l.checked_in).length
+  if (over) return { text: `${over}/${n} ON TGT`, tone: 'good', title: `${over} of ${n} over the target` }
+  if (up) return { text: `${up}/${n} AIRBORNE`, tone: 'live', title: `${up} of ${n} airborne` }
+  if (ready) return { text: `${ready}/${n} CHECKED IN`, tone: 'live', title: `${ready} of ${n} checked in on the dashboard` }
+  if (+new Date(s.end) < +now) return { text: 'AWAITING REPORT', tone: 'dim', title: 'The window has closed; the mission report follows' }
+  return null
+}
+
+/** The mission report as plain lines, for a tooltip or the editor. */
+export function reportLines(f: FlightLike): string[] {
+  const r = f.report
+  if (!r) return []
+  const s = f.sortie
+  const out: string[] = []
+  out.push(r.on_target ? `Over the target ${hhmm(r.on_target)}${r.on_time ? ', inside the window' : ', outside the window'}` : s.link?.objective ? 'Nobody reached the target' : 'No target to reach')
+  if (r.captured_by) out.push(`${s.link?.objective || 'The target'} captured by ${r.captured_by}`)
+  if (r.air_kills || r.ground_kills) out.push(`Kills: ${r.air_kills} air, ${r.ground_kills} ground`)
+  for (const c of r.crew) {
+    const m = s.members.find(x => x.ucid === c.ucid)
+    out.push(`${m ? `${s.callsign} ${s.number}-${m.position} ` : ''}${c.name}: ${outcomeWord(c.outcome)}${c.aircraft ? ` (${c.aircraft})` : ''}`)
+  }
+  return out
 }
 
 export function taskLink(t: TaskLike): TaskLink {
@@ -244,6 +340,19 @@ export function teletype(
     if (f.seats) out.push({ text: `    SEATS/${f.seats} OPEN - CLAIM ON THE DASHBOARD//`, id })
     if (s.notes) for (const l of wrap(`    RMKS/${tty(s.notes)}//`, width, '         ')) out.push({ text: l, id })
     out.push({ text: `    ORIG/${tty(f.by_name)}//`, id })
+    const r = f.report
+    if (r) {
+      const tgt = r.on_target ? `TOT ${dtg(r.on_target)}${r.on_time ? '' : ' LATE'}` : 'TGT NOT REACHED'
+      const bits = [tgt]
+      if (r.captured_by) bits.push(`TGT CAPTURED ${tty(r.captured_by)}`)
+      bits.push(`KILLS AIR ${r.air_kills} GND ${r.ground_kills}`)
+      const crew = r.crew.map(c => {
+        const m = s.members.find(x => x.ucid === c.ucid)
+        return `${m ? `${s.number}-${m.position}` : tty(c.name)} ${outcomeWord(c.outcome)}`
+      })
+      if (crew.length) bits.push(crew.join(' '))
+      for (const l of wrap(`    MSNRPT/${bits.join('/')}//`, width, '           ')) out.push({ text: l, id, head: true })
+    }
   })
   out.push({ text: '=' })
   out.push({ text: 'NNNN' })

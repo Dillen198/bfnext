@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  dtg, latLonDm, openSeatsUnder, packageLetters, packageOf, rolesFor, taskLine, taskLink, teletype, type FlightLike,
+  dtg, flightStatus, latLonDm, openSeatsUnder, reportLines, packageLetters, packageOf, rolesFor, taskLine, taskLink, teletype, type FlightLike,
 } from '@shared/ato/ato'
 import { sortieProblem, newSortie } from './model'
 
@@ -109,5 +109,47 @@ describe('ATO teleprinter', () => {
 
   it('says so when there is nothing on it', () => {
     expect(teletype([], { side: 'Red' }).map(l => l.text)).toContain('NIL TASKING. NO FLIGHTS ORDERED.')
+  })
+
+})
+
+describe('ATO mission status', () => {
+  const crew = { members: [{ ucid: 'a', name: 'Shamansky', position: 1 }, { ucid: 'b', name: 'Dill', position: 2 }] }
+  it('follows the flight through its window', () => {
+    const now = new Date('2026-12-15T19:00:00Z')
+    expect(flightStatus(flight('1', crew), now)).toBeNull()
+    expect(flightStatus(flight('1', crew, { log: { a: { checked_in: '2026-12-15T17:50:00Z' } } }), now)?.text).toBe('1/2 CHECKED IN')
+    const up = { log: { a: { airborne: '2026-12-15T18:05:00Z' }, b: { checked_in: '2026-12-15T18:00:00Z' } } }
+    expect(flightStatus(flight('1', crew, up), now)?.text).toBe('1/2 AIRBORNE')
+    const over = { log: { a: { airborne: 'x', on_target: '2026-12-15T18:40:00Z' } } }
+    expect(flightStatus(flight('1', crew, over), now)).toMatchObject({ text: '1/2 ON TGT', tone: 'good' })
+    expect(flightStatus(flight('1', crew), new Date('2026-12-15T22:00:00Z'))?.text).toBe('AWAITING REPORT')
+  })
+
+  it('prints the mission report', () => {
+    const f = flight('1', crew, {
+      report: {
+        at: '2026-12-15T22:01:00Z', on_target: '2026-12-15T18:40:00Z', on_time: true, captured_by: 'Blue',
+        air_kills: 0, ground_kills: 4,
+        crew: [
+          { ucid: 'a', name: 'Shamansky', outcome: 'landed', aircraft: 'A-10C_2' },
+          { ucid: 'b', name: 'Dill', outcome: 'killed', aircraft: 'A-10C_2' },
+        ],
+      },
+    })
+    expect(flightStatus(f)).toMatchObject({ text: 'ON TGT · 1/2 RTB', tone: 'bad' })
+    const lines = reportLines(f)
+    expect(lines[0]).toBe('Over the target 1840Z, inside the window')
+    expect(lines).toContain('Al Safira Military Base captured by Blue')
+    expect(lines).toContain('Hawg 1-2 Dill: SHOT DOWN (A-10C_2)')
+    const tty = teletype([f], { side: 'Blue', serial: 1, now: new Date('2026-12-15T22:05:00Z'), width: 200 }).map(l => l.text)
+    expect(tty.find(l => l.includes('MSNRPT'))).toBe('    MSNRPT/TOT 151840ZDEC/TGT CAPTURED BLUE/KILLS AIR 0 GND 4/1-1 RTB 1-2 SHOT DOWN//')
+  })
+
+  it('says when nobody flew it', () => {
+    const f = flight('1', crew, {
+      report: { at: 'x', air_kills: 0, ground_kills: 0, crew: [{ ucid: 'a', name: 'Shamansky', outcome: 'no_show' }, { ucid: 'b', name: 'Dill', outcome: 'no_show' }] },
+    })
+    expect(flightStatus(f)).toMatchObject({ text: 'NOT FLOWN', tone: 'bad' })
   })
 })

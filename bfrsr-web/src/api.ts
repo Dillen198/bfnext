@@ -706,7 +706,71 @@ export interface CommandPicture {
    *  when the server doesn't sell them; what can be bought is in `orders`
    *  under "formation:<deployable>", priced per copy. */
   buy_formation?: FormationPurchase | null
+  /** How this server prices things (the price list). Absent from an engine
+   *  that does not itemise. */
+  prices?: PriceSheet | null
 }
+/** `command.prices` as configured (`bfprotocols::cfg::PricesCfg`). */
+export interface PricesCfg {
+  enabled: boolean
+  follow_income: boolean
+  reference_income_per_hour: number
+  baseline: number
+  classes: Record<string, number>
+  /** Exact prices by DCS type, before the scale. */
+  units: Record<string, number>
+  deploy_fee: number
+  formation_fee: number
+  action_factor: number
+}
+
+/** The price list for one side (`bfprotocols::command::PriceSheet`). */
+export interface PriceSheet {
+  enabled: boolean
+  /** What every price is multiplied by. */
+  scale: number
+  /** The HQ's own cost scale (1 without an HQ); `scale` is never below it. */
+  cost_scale: number
+  /** The regular treasury income per hour, before underdog pay. */
+  income_per_hour: number | null
+  /** What a class multiple of 1 costs, after the scale. */
+  baseline_each: number
+  deploy_fee: number
+  formation_fee: number
+  classes: PriceClassRow[]
+  vehicles: VehiclePrice[]
+  settings: PricesCfg
+}
+
+export interface PriceClassRow {
+  /** The `command.prices.classes` key. */
+  key: string
+  label: string
+  multiple: number
+  each: number
+}
+
+export interface VehiclePrice {
+  typ: string
+  class: string
+  /** Empty for a type with a fixed price. */
+  class_key: string
+  each: number
+  fixed: boolean
+  used_in: string[]
+}
+
+/** POST /api/admin/prices: what happened to the new prices. */
+export interface PricesSaveReply {
+  ok: boolean
+  /** In force in the running mission. */
+  live: boolean
+  live_error: string | null
+  /** Written into the engine config file, so a restart keeps them. */
+  saved: boolean
+  saved_error: string | null
+}
+
 
 export interface FormationPurchase {
   min_count: number
@@ -749,6 +813,22 @@ export interface OrderOption {
   detail: string
   /** Empty when it can be ordered now. */
   why_not: string
+  /** How `cost` is made up; for a formation, one copy's lines plus the fee
+   *  (`per_order`). Absent from an engine that does not itemise. */
+  breakdown?: PriceLine[]
+}
+
+/** One line of an order's price (`bfprotocols::command::PriceLine`). */
+export interface PriceLine {
+  /** A DCS unit type, "deployment fee", an action's name. */
+  label: string
+  /** How it was priced: "MBT", "fixed", "the HQ's CAP", "150 x 2". */
+  basis: string
+  count: number
+  /** Treasury points each, after every scale. */
+  each: number
+  /** Paid once per order, not once per copy (a formation's fee). */
+  per_order: boolean
 }
 
 /** POST /api/command/order (externally tagged, as the engine parses it). */
@@ -1439,6 +1519,51 @@ export function connectGciTranscript(
   return reconnectingSocket('/ws/gci', (d) => {
     try { onCall(JSON.parse(d) as GciCall) } catch { /* ignore */ }
   }, onStatus, onReset)
+}
+
+// ── Campaign ATC (coalition-locked: /api/atc, /api/atc/audio, /api/atc/live) ──
+/** One ATC frequency: a field's position, or a theatre-wide controller. */
+export interface AtcStation {
+  id: string
+  /** The field ("Incirlik"); a theatre-wide controller's area. */
+  field: string
+  /** "atis" | "clearance" | "ground" | "tower" | "departure" | "approach" | "final" | "control" | ... */
+  position: string
+  /** What the controller calls itself: "Incirlik Tower". */
+  name: string
+  /** The tab's name ("Tower"). */
+  label?: string
+  freq: string
+}
+
+/** One transmission, as transcribed. */
+export interface AtcLine {
+  /** Unix ms. */
+  t: number
+  station: string
+  who: string
+  text: string
+  pilot: boolean
+  ai: boolean
+  /** The aircraft it is from or to ("F-16C"). */
+  aircraft?: string
+  /** Its kept audio (`api.atc.audioUrl`), while bfdb still has it. */
+  audio?: number
+}
+
+export interface AtcTranscript {
+  /** Whose controllers these are: always the caller's own, unless an admin picked. */
+  side: 'blue' | 'red'
+  /** A dashboard admin may pick the side. */
+  can_switch: boolean
+  stations: AtcStation[]
+  lines: AtcLine[]
+}
+
+/** The WebSocket URL of the caller's side's live ATC feed. `station` is a
+ *  station id, several comma-separated, or `all`. */
+export function atcLiveUrl(station: string, side?: 'blue' | 'red'): string {
+  return wsUrl(`/api/atc/live?station=${encodeURIComponent(station)}${side ? `&side=${side}` : ''}`)
 }
 
 /** Connect to the live unit WebSocket.
@@ -2491,6 +2616,9 @@ export const api = {
     /** Take the first free seat in an open flight. */
     claim: (id: string, side?: 'Blue' | 'Red') =>
       post<StoredSortie>(side ? `/ato/claim?side=${side}` : '/ato/claim', { id }),
+    /** Say you are on your way to fly it: the package sees it on the ATO. */
+    checkin: (id: string, side?: 'Blue' | 'Red') =>
+      post<StoredSortie>(side ? `/ato/checkin?side=${side}` : '/ato/checkin', { id }),
     /** The flight's shared cartridge: attach or replace, fetch, remove. */
     dtc: {
       put: (body: { id: string; filename: string; text: string }, side?: 'Blue' | 'Red') =>
@@ -2615,6 +2743,8 @@ export const api = {
     cfg:         () => get<Record<string, unknown>>('/admin/cfg'),
     cfgSchema:   () => get<JsonSchema>('/admin/cfg/schema'),
     cfgSave:     (cfg: Record<string, unknown>) => post<{ ok: boolean }>('/admin/cfg', { cfg }),
+    /** New treasury prices: in force at once, and saved to the config. */
+    pricesSave:  (prices: PricesCfg) => post<PricesSaveReply>('/admin/prices', { prices }),
     /** Name a round (null or blank goes back to its scenario). */
     renameRound: (id: number, name: string | null) =>
                    post<{ ok: boolean; name: string | null }>(`/admin/rounds/${id}/rename`, { name }),
@@ -2716,6 +2846,14 @@ export const api = {
     pluginDownloadUrl: () => `${BASE}/cockpit/plugin/download`,
     /** The installer for that version (a redirect to its GitHub release). */
     pluginInstallerUrl: () => `${BASE}/cockpit/plugin/installer`,
+  },
+  /** The campaign's military ATC for the caller's coalition. `side` is
+   *  admin-only; a pilot always gets their own side's controllers. */
+  atc: {
+    transcript: (since: number, side?: 'blue' | 'red') =>
+      get<AtcTranscript>(`/atc?since=${since}${side ? `&side=${side}` : ''}`),
+    audioUrl: (id: number, side?: 'blue' | 'red') =>
+      `${BASE}${withInstance(`/atc/audio/${id}${side ? `?side=${side}` : ''}`)}`,
   },
   intel: {
     /** Recon captures visible to the caller's coalition in the active round.

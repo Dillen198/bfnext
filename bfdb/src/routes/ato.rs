@@ -41,6 +41,8 @@ pub(crate) fn sortie_json(s: &ato::Stored, c: &Caller) -> serde_json::Value {
         "drafted_by": s.drafted_by,
         "cycle":    s.cycle,
         "coop_paid": s.coop_paid.len(),
+        "log":      s.log,
+        "report":   s.report,
         "seats":    if s.sortie.open {
             ato::MAX_MEMBERS.saturating_sub(s.sortie.members.len())
         } else {
@@ -277,6 +279,8 @@ pub(crate) async fn api_ato_save(
                     dtc: None,
                     drafted_by: None,
                     coop_paid: vec![],
+                    log: Default::default(),
+                    report: None,
                     cycle: None,
                 }
             }
@@ -397,9 +401,39 @@ pub(crate) async fn api_ato_claim(
     Ok(warp::reply::json(&sortie_json(&s, &c)))
 }
 
-/// Pay the co-op bonus ([`ato::coop_due`]) on `inst`, once a minute: where
-/// each package's pilots are comes from the engine (`query-player`), the
-/// target from `query-objective`, and the points go through `add-points`.
+/// POST /api/ato/checkin {id} -- a pilot in the flight says they are on
+/// their way: the package sees it on the ATO.
+pub(crate) async fn api_ato_checkin(
+    session_id: Option<Uuid>,
+    query: std::collections::HashMap<std::string::String, std::string::String>,
+    body: IntelDeleteBody,
+    db: StatsDb,
+    bot_cfg: Arc<Option<BotLinkConfig>>,
+    inst: Inst,
+) -> std::result::Result<impl warp::Reply, Error> {
+    let c = require_coalition(&query, session_id, &db, &bot_cfg, &inst).await?;
+    if !c.session.is_admin && !ATO_WRITES.hit(&c.session.discord_id) {
+        return Err(websec::too_many("too many changes; wait a few minutes").into());
+    }
+    let me = caller_ucid(&c).ok_or_else(|| {
+        websec::bad_request("link your DCS pilot to your Discord account to check in")
+    })?;
+    let s = task::block_in_place(|| -> std::result::Result<ato::Stored, Error> {
+        let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = sortie_for_caller(&db, &inst, &c, &body.id)?;
+        ato::check_in(&mut s, &me, chrono::Utc::now())
+            .map_err(|e| websec::bad_request(e.to_string()))?;
+        db.ato().put(&inst.id, &s)?;
+        Ok(s)
+    })?;
+    Ok(warp::reply::json(&sortie_json(&s, &c)))
+}
+
+/// Follow every live flight on `inst`, once a minute: where its pilots are
+/// comes from the engine (`query-player`), its objective from
+/// `query-objective`. That keeps each flight's log ([`ato::track`]), pays
+/// the co-op bonus ([`ato::coop_due`], through `add-points`) and, once a
+/// window has closed, files the flight's mission report ([`ato::report`]).
 pub(crate) async fn coop_poller(db: StatsDb, inst: Inst) {
     use netidx::publisher::Value;
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(60));
@@ -418,53 +452,91 @@ pub(crate) async fn coop_poller(db: StatsDb, inst: Inst) {
         let all = match task::block_in_place(|| db.ato().list(&inst.id, None)) {
             Ok(all) => all,
             Err(e) => {
-                log::warn!("[{}] ato co-op: reading sorties: {e:#}", inst.id);
+                log::warn!("[{}] ato tracker: reading sorties: {e:#}", inst.id);
                 continue;
             }
         };
-        let packages = ato::live_packages(&all, now);
-        if packages.is_empty() {
+        file_reports(&db, &inst, &all, now);
+        let live: Vec<&ato::Stored> = all
+            .iter()
+            .filter(|s| s.sortie.is_live(now) && !s.sortie.members.is_empty())
+            .collect();
+        if live.is_empty() {
             continue;
         }
         let mut fixes: std::collections::HashMap<std::string::String, ato::Fix> =
             Default::default();
-        for (_, _, flights) in &packages {
-            for m in flights.iter().flat_map(|s| s.sortie.members.iter()) {
-                if fixes.contains_key(&m.ucid) {
-                    continue;
-                }
-                let args = vec![("player", Value::from(m.ucid.clone()))];
-                let Ok(json) =
-                    call_engine_rpc_str(&db, &inst, "query-player", args).await
-                else {
-                    continue;
-                };
-                let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else {
-                    continue;
-                };
-                let pos = v["position"]
-                    .as_array()
-                    .and_then(|a| Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?)));
-                let in_air = v["in_air"].as_bool().unwrap_or(false);
-                fixes.insert(m.ucid.clone(), ato::Fix { in_air, pos });
-            }
-        }
-        for ((side, task_id), objective, flights) in &packages {
-            if objective.is_empty() {
+        for m in live.iter().flat_map(|s| s.sortie.members.iter()) {
+            if fixes.contains_key(&m.ucid) {
                 continue;
             }
-            let args = vec![("name", Value::from(objective.clone()))];
-            let Ok(json) = call_engine_rpc_str(&db, &inst, "query-objective", args).await
+            let args = vec![("player", Value::from(m.ucid.clone()))];
+            let Ok(json) = call_engine_rpc_str(&db, &inst, "query-player", args).await
             else {
                 continue;
             };
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else {
+                continue;
+            };
+            let pos = v["position"]
+                .as_array()
+                .and_then(|a| Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?)));
+            let in_air = v["in_air"].as_bool().unwrap_or(false);
+            fixes.insert(m.ucid.clone(), ato::Fix { in_air, pos });
+        }
+        // each objective once a tick
+        let mut targets: std::collections::HashMap<
+            std::string::String,
+            Option<(f64, f64)>,
+        > = Default::default();
+        for s in &live {
+            let Some(l) = &s.sortie.link else { continue };
+            if l.objective.is_empty() || targets.contains_key(&l.objective) {
+                continue;
+            }
+            let args = vec![("name", Value::from(l.objective.clone()))];
             let target =
-                serde_json::from_str::<serde_json::Value>(&json).ok().and_then(|v| {
-                    let a = v["pos"].as_array()?;
-                    Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
-                });
-            let Some(target) = target else { continue };
-            for (id, ucid) in ato::coop_due(flights, &fixes, target) {
+                match call_engine_rpc_str(&db, &inst, "query-objective", args).await {
+                    Ok(json) => serde_json::from_str::<serde_json::Value>(&json)
+                        .ok()
+                        .and_then(|v| {
+                            let a = v["pos"].as_array()?;
+                            Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
+                        }),
+                    Err(_) => None,
+                };
+            targets.insert(l.objective.clone(), target);
+        }
+        let target_of = |s: &ato::Stored| {
+            s.sortie
+                .link
+                .as_ref()
+                .and_then(|l| targets.get(&l.objective).copied().flatten())
+        };
+        for s in &live {
+            let mut probe = (*s).clone();
+            if !ato::track(&mut probe, &fixes, target_of(s), now) {
+                continue;
+            }
+            let r = task::block_in_place(|| -> anyhow::Result<()> {
+                let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
+                let Some(mut fresh) = db.ato().get(&inst.id, &s.id)? else {
+                    return Ok(());
+                };
+                if ato::track(&mut fresh, &fixes, target_of(s), now) {
+                    db.ato().put(&inst.id, &fresh)?;
+                }
+                Ok(())
+            });
+            if let Err(e) = r {
+                log::warn!("[{}] ato tracker: logging {}: {e:#}", inst.id, s.id);
+            }
+        }
+        for ((side, task_id), objective, flights) in ato::live_packages(&all, now) {
+            let Some(target) = targets.get(&objective).copied().flatten() else {
+                continue;
+            };
+            for (id, ucid) in ato::coop_due(&flights, &fixes, target) {
                 if last_paid.contains_key(&ucid) {
                     continue;
                 }
@@ -518,6 +590,72 @@ pub(crate) async fn coop_poller(db: StatsDb, inst: Inst) {
                 }
             }
         }
+    }
+}
+
+/// Write the mission report of every flight in `all` whose window has
+/// closed ([`ato::report_due`]).
+fn file_reports(
+    db: &StatsDb,
+    inst: &Inst,
+    all: &[ato::Stored],
+    now: chrono::DateTime<chrono::Utc>,
+) {
+    let due: Vec<&ato::Stored> = all.iter().filter(|s| ato::report_due(s, now)).collect();
+    if due.is_empty() {
+        return;
+    }
+    let r = task::block_in_place(|| -> anyhow::Result<usize> {
+        // the instance's captures this round and last
+        let mut captures = vec![];
+        for (_, rid, _) in db.latest_rounds_for(&inst.id)?.iter().take(2) {
+            for c in db.recent_captures(*rid, 2_000)? {
+                captures.push((
+                    c.time,
+                    c.objective_name,
+                    http::side_name(c.side).to_string(),
+                ));
+            }
+        }
+        let mut flown: std::collections::HashMap<std::string::String, Vec<ato::Flown>> =
+            Default::default();
+        for m in due.iter().flat_map(|s| s.sortie.members.iter()) {
+            if flown.contains_key(&m.ucid) {
+                continue;
+            }
+            let Ok(u) = m.ucid.parse::<dcso3::net::Ucid>() else {
+                continue;
+            };
+            let v = db
+                .pilot_sortie_stats(&u)?
+                .into_iter()
+                .map(|f| ato::Flown {
+                    takeoff: f.takeoff,
+                    outcome: f.outcome.to_string(),
+                    aircraft: f.aircraft,
+                    air_kills: f.air_kills,
+                    ground_kills: f.ground_kills,
+                })
+                .collect();
+            flown.insert(m.ucid.clone(), v);
+        }
+        let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut n = 0;
+        for s in &due {
+            let Some(mut fresh) = db.ato().get(&inst.id, &s.id)? else { continue };
+            if !ato::report_due(&fresh, now) {
+                continue;
+            }
+            fresh.report = Some(ato::report(&fresh, &flown, &captures, now));
+            db.ato().put(&inst.id, &fresh)?;
+            n += 1;
+        }
+        Ok(n)
+    });
+    match r {
+        Ok(0) => (),
+        Ok(n) => log::info!("[{}] ato: filed {n} mission report(s)", inst.id),
+        Err(e) => log::warn!("[{}] ato: filing mission reports: {e:#}", inst.id),
     }
 }
 
@@ -719,6 +857,17 @@ pub(crate) fn routes(
         .and(with_instance(db.clone()))
         .then(api_ato_claim)
         .map(warp::Reply::into_response);
+    let checkin = warp::path!("api" / "ato" / "checkin")
+        .and(warp::post())
+        .and(extract_session_cookie())
+        .and(warp::query::<Q>())
+        .and(warp::body::content_length_limit(JSON_BODY_LIMIT))
+        .and(warp::body::json::<IntelDeleteBody>())
+        .and(with_db(db.clone()))
+        .and(with_bot_link_cfg(bot_cfg.clone()))
+        .and(with_instance(db.clone()))
+        .then(api_ato_checkin)
+        .map(warp::Reply::into_response);
     let dtc_put = warp::path!("api" / "ato" / "dtc")
         .and(warp::post())
         .and(extract_session_cookie())
@@ -759,6 +908,8 @@ pub(crate) fn routes(
         .or(leave)
         .unify()
         .or(claim)
+        .unify()
+        .or(checkin)
         .unify()
         .or(cartridge)
         .unify()

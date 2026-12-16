@@ -7,6 +7,7 @@
  */
 
 import type { TaskLink } from '@shared/ato/ato'
+import type { MemberLog, MissionReport } from '@shared/ato/ato'
 export type { TaskLink } from '@shared/ato/ato'
 
 export const MAX_MEMBERS = 4
@@ -65,6 +66,10 @@ export interface StoredSortie {
   /** The generated ATO period this flight was drafted for (by the Air
    *  Tasking Cell). */
   cycle?: string | null
+  /** Per pilot (ucid): checked in, airborne, over the target. */
+  log?: Record<string, MemberLog>
+  /** Filed once the window has closed. */
+  report?: MissionReport | null
 }
 
 /** What the list says about a flight's cartridge; the file is fetched apart. */

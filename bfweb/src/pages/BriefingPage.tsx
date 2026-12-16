@@ -9,6 +9,8 @@ import { mockBriefing, mockSituation } from './briefingMocks'
 import SituationTab from './SituationTab'
 import PlannerTab from '../planner/PlannerTab'
 import AtoTab from '../ato/AtoTab'
+import FieldsTab from '@shared/briefing/FieldsTab'
+import { stockName } from '../lib/format'
 import type { AtoList } from '../ato/model'
 import { taskLine, taskLink } from '@shared/ato/ato'
 import {
@@ -18,7 +20,7 @@ import {
 } from '@icons'
 
 type Side = 'Blue' | 'Red'
-type Tab = 'situation' | 'kneeboard' | 'planner' | 'ato'
+type Tab = 'situation' | 'fields' | 'kneeboard' | 'planner' | 'ato'
 
 const MOCK = import.meta.env.DEV && new URLSearchParams(location.search).has('mock')
 
@@ -75,6 +77,15 @@ export default function BriefingPage() {
     enabled: !MOCK,
   })
   const briefing = MOCK ? mockBriefing(side) : fetchedBrief
+
+  // The Fields tab: the field picked for the loadout check, and its warehouse.
+  const [field, setField] = useState<string | null>(null)
+  const stock = useQuery({
+    queryKey: ['warehouse', field],
+    queryFn: () => api.warehouse(field!),
+    enabled: tab === 'fields' && !!field,
+    refetchInterval: 60_000,
+  })
 
   // The side's ATO, joined to the Tasking list: a task's flights and open
   // seats show under it, and "Plan a flight" starts one in the ATO tab.
@@ -139,6 +150,8 @@ export default function BriefingPage() {
               : 'live situation'
             : tab === 'planner'
               ? 'plan a route, share it with your side, load it with DCS-DTC or a DCS cartridge'
+              : tab === 'fields'
+                ? 'your airfields, FARPs and carriers: what to watch for, and what each warehouse holds'
               : tab === 'ato'
                 ? 'put your flight together under one callsign; the AWACS calls you by it'
               : briefing
@@ -149,6 +162,7 @@ export default function BriefingPage() {
           <div className="briefing-header-controls" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <div className="briefing-tabgroup" style={{ display: 'flex', border: '1px solid var(--border)', borderRadius: 4, overflow: 'hidden' }}>
               {tabBtn('situation', 'Situation', critical > 0 ? `${critical}!` : undefined)}
+              {tabBtn('fields', 'Fields')}
               {tabBtn('kneeboard', 'Kneeboard')}
               {tabBtn('planner', 'Planner')}
               {tabBtn('ato', 'ATO')}
@@ -226,6 +240,15 @@ export default function BriefingPage() {
           </>
         )}
 
+        {tab === 'fields' && (
+          <FieldsTab
+            report={situation}
+            selected={field}
+            onSelect={setField}
+            warehouse={{ data: stock.data, loading: stock.isLoading, error: stock.error ? (stock.error as Error).message : null }}
+            nameOf={stockName}
+          />
+        )}
         {tab === 'kneeboard' && (
           <>
             <QueryState

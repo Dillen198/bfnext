@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { CELL_NAME, packageLetters, type FlightLike } from './ato'
+import StatusBadge from './StatusBadge'
 
 const cell: CSSProperties = { padding: '5px 7px', borderTop: '1px solid var(--border)', whiteSpace: 'nowrap' }
 const head: CSSProperties = {
@@ -15,7 +16,7 @@ const hm = (iso: string) => {
 
 /**
  * The ATO as a tasking table, one row per flight: package, mission number,
- * callsign, mission type, window, target, crew and open seats. Rows sort by
+ * callsign, mission type, window, target, crew, open seats and status. Rows sort by
  * window, then package; a row opens its flight, Claim takes a seat.
  */
 export default function AtoTable({
@@ -44,7 +45,7 @@ export default function AtoTable({
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.68rem' }}>
         <thead>
           <tr>
-            {['Pkg', 'Msn', 'Callsign', 'Type', 'Window Z', 'Target', 'Aircrew', 'Seats', ''].map(h => (
+            {['Pkg', 'Msn', 'Callsign', 'Type', 'Window Z', 'Target', 'Aircrew', 'Seats', 'Status', ''].map(h => (
               <th key={h} style={head}>{h}</th>
             ))}
           </tr>
@@ -76,6 +77,7 @@ export default function AtoTable({
                 <td style={{ ...cell, ...mono, color: f.seats ? 'var(--accent)' : 'var(--text-dim)', fontWeight: f.seats ? 700 : undefined }}>
                   {f.seats ? f.seats : '0'}
                 </td>
+                <td style={cell}><StatusBadge flight={f} /></td>
                 <td style={cell}>
                   {f.position != null ? (
                     <span style={{ fontSize: '0.6rem', fontWeight: 700 }}>YOU {s.number}-{f.position}</span>

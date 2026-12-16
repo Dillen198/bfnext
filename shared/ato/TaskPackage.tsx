@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { COOP_BONUS_POINTS, packageOf, rolesFor, type FlightLike, type TaskLike } from './ato'
+import StatusBadge from './StatusBadge'
 
 const small: CSSProperties = { padding: '3px 7px', fontSize: '0.64rem' }
 const dim: CSSProperties = { fontSize: '0.64rem', color: 'var(--text-dim)' }
@@ -58,6 +59,7 @@ export default function TaskPackage({
                 ? s.members.map(m => m.name).join(', ')
                 : `drafted by ${f.by_name}`}
             </span>
+            <StatusBadge flight={f} />
             {!!f.seats && (
               <span style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--accent)' }}>
                 {f.seats} seat{f.seats > 1 ? 's' : ''} open

@@ -1203,6 +1203,27 @@ export interface Stats {
   red_online: number
 }
 
+/** One aircraft type in a side's order of battle (`/api/oob`, ENGINE.md 3.1, E6). */
+export interface OobEntry {
+  /** DCS type name, e.g. "Tu-22M3". */
+  type: string
+  /** Airframes in the side's warehouses; null when the caller may not see
+   *  this side's stock (not their coalition, not logged in). */
+  stock: number | null
+  /** Lost this round: player aircraft and AI aircraft drawn from stock. */
+  lost: number
+  /** An unlimited-aircraft base of the side holds it (never runs out). */
+  unlimited: boolean
+}
+
+/** Both sides' air orders of battle for a round (`ai_air_stock`). Empty
+ *  lists while the engine has sent none. */
+export interface OrderOfBattle {
+  round: number | null
+  blue: OobEntry[]
+  red: OobEntry[]
+}
+
 export interface MapUnit {
   id: string
   owner: 'Red' | 'Blue' | 'Neutral'
@@ -2767,6 +2788,9 @@ export const api = {
     /** Take the first free seat in an open flight. */
     claim: (id: string, side?: 'Blue' | 'Red') =>
       post<StoredSortie>(side ? `/ato/claim?side=${side}` : '/ato/claim', { id }),
+    /** Say you are on your way to fly it: the package sees it on the ATO. */
+    checkin: (id: string, side?: 'Blue' | 'Red') =>
+      post<StoredSortie>(side ? `/ato/checkin?side=${side}` : '/ato/checkin', { id }),
     /** The flight's shared cartridge: attach or replace, fetch, remove. */
     dtc: {
       put: (body: { id: string; filename: string; text: string }, side?: 'Blue' | 'Red') =>
@@ -2831,6 +2855,8 @@ export const api = {
   pilotKills: (ucid: string) => get<PilotKill[]>(`/pilot/${ucid}/kills`),
   pilotDeploys: (ucid: string) => get<PilotDeploy[]>(`/pilot/${ucid}/deploys`),
   stats: () => get<Stats>('/stats'),
+  /** Each side's airframes by type and losses this round (`ai_air_stock`). */
+  oob: (round?: number) => get<OrderOfBattle>('/oob' + (round != null ? '?round=' + round : '')),
   /** Build identity of the bfdb serving this dashboard. Not instance-scoped. */
   version: () => get<BuildInfo>('/version'),
   /** Probes the engine, so it is slower than most calls -- poll it, do not

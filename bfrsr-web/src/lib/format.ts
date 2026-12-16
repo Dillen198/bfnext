@@ -8,6 +8,16 @@
  * `format.test.ts` can cover the arithmetic that silently produces wrong
  * numbers on screen.
  */
+import { unitName, weaponName } from '@shared/web/names'
+
+/** A warehouse line's readable name. The keys are DCS's: an airframe by its
+ *  type, a weapon as `weapons.<family>.<code>`, a vehicle or fortification
+ *  behind its category. */
+export function stockName(key: string): string {
+  if (key.startsWith('weapons.')) return weaponName(key.slice(key.lastIndexOf('.') + 1))
+  const m = /^(?:vehicles|Fortifications)\.(.+)$/.exec(key)
+  return unitName(m ? m[1] : key)
+}
 
 /** Kill/death ratio. Infinite when a pilot has kills and no deaths, which is
  *  a real state on a fresh campaign and must not read as 0.00. */
