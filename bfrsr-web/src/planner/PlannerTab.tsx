@@ -4,6 +4,8 @@ import { ArrowDown, ArrowUp, Download, Plus, Save, Trash2 as Trash, X } from '@i
 import { api, type Briefing, type SituationReport } from '../api'
 import Panel from '../components/Panel'
 import PlannerMap from './PlannerMap'
+import type { AcoFlight } from '@shared/briefing/aco'
+import RouteThreats from '@shared/briefing/RouteThreats'
 import { fmtClock, fmtDuration, legs, parseClock, terrainAt } from './nav'
 import { combatFliteXml, download, safeName } from './exports'
 import { groundsM, M_TO_FT } from './elevation'
@@ -44,6 +46,8 @@ interface Props {
   report?: SituationReport
   /** Navaids for the cartridges' "from the mission" fills. */
   briefing?: Briefing
+  /** The side's ATO, for the CAP stations on the airspace overlay. */
+  flights?: AcoFlight[]
 }
 
 interface Editing {
@@ -82,8 +86,9 @@ function Field({ name, children, grow = 1 }: { name: string; children: ReactNode
  * its aircraft), a native DCS cartridge for the F-16C and F/A-18C, and a
  * kneeboard route card.
  */
-export default function PlannerTab({ side, adminSide, report, briefing }: Props) {
+export default function PlannerTab({ side, adminSide, report, briefing, flights }: Props) {
   const qc = useQueryClient()
+  const [airspace, setAirspace] = useState(false)
   const apiSide = adminSide ? side : undefined
   const [ed, setEd] = useState<Editing>(fresh)
   const [sel, setSel] = useState<number | null>(null)
@@ -316,7 +321,22 @@ export default function PlannerTab({ side, adminSide, report, briefing }: Props)
           onAdd={addWpt}
           onMove={(i, lat, lon) => editWpt(i, { lat, lon, elev_ft: 0 })}
           onSelect={setSel}
+          airspace={airspace}
+          flights={flights}
         />
+        <button
+          type="button"
+          onClick={() => setAirspace(a => !a)}
+          title="Kill boxes, tanker and AWACS tracks, and the ATO's CAP stations"
+          style={{
+            position: 'absolute', top: 8, right: 8, padding: '4px 9px', borderRadius: 4, cursor: 'pointer',
+            fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.04em',
+            background: airspace ? 'var(--accent)' : 'var(--bg-card)', color: airspace ? '#0b0f08' : 'var(--text-dim)',
+            border: '1px solid var(--border)',
+          }}
+        >
+          AIRSPACE
+        </button>
         <div style={{
           position: 'absolute', bottom: 8, left: 8, padding: '6px 9px', borderRadius: 4,
           background: 'var(--bg-card)', border: '1px solid var(--border)',
@@ -326,6 +346,12 @@ export default function PlannerTab({ side, adminSide, report, briefing }: Props)
             ? <div>{ed.by ? `${ed.by}'s plan` : 'Read only'} · copy it to make changes</div>
             : <div>click map: add waypoint{sel != null ? ` after ${sel + 1}` : ''} · click objective: add on it · drag to move</div>}
           <div><span style={{ color: '#facc15' }}>●</span> route · <span style={{ color: '#f04747' }}>■</span> target · <span style={{ color: '#f04747' }}>◌</span> known SAM ring</div>
+          {airspace && (
+            <div>
+              kill box <span style={{ color: '#22c55e' }}>open</span> · <span style={{ color: '#facc15' }}>restricted</span> · <span style={{ color: '#f04747' }}>closed</span>
+              {' '}· <span style={{ color: '#38bdf8' }}>tanker</span> · <span style={{ color: '#a78bfa' }}>AWACS</span> · <span style={{ color: '#4ade80' }}>CAP</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -461,6 +487,14 @@ export default function PlannerTab({ side, adminSide, report, briefing }: Props)
               </tbody>
             </table>
           )}
+        </Panel>
+
+        <Panel title="Threats on route" size="sm">
+          <RouteThreats
+            route={plan.waypoints}
+            rings={report?.threats ?? []}
+            air={report?.air.nearest ? [report.air.nearest] : []}
+          />
         </Panel>
 
         <Panel

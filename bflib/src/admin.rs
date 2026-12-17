@@ -436,6 +436,9 @@ pub enum AdminCommand {
     /// The active round's coalition recon markup, pushed in from bfdb as JSON
     /// (see `intel_marks`) -- drawn on the F10 map for the owning side.
     SetIntelMarks(std::string::String),
+    /// The ATO's F10 picture, pushed in from bfdb as JSON in the same shape
+    /// as the recon markup (see `intel_marks`), drawn for the owning side.
+    SetAtoMarks(std::string::String),
 }
 
 impl AdminCommand {
@@ -3297,6 +3300,7 @@ impl AdminCommand {
                 | Self::SetCommanders { .. }
                 | Self::QueryCommand { .. }
                 | Self::SetIntelMarks(_)
+                | Self::SetAtoMarks(_)
         )
     }
 }
@@ -4275,6 +4279,13 @@ fn run_admin_command(
             match crate::intel_marks::reconcile(marks, msgs, lua, &json) {
                 Ok(()) => reply_ok!("intel marks updated"),
                 Err(e) => reply_err!("intel marks: {e:?}"),
+            }
+        }
+        AdminCommand::SetAtoMarks(json) => {
+            let (marks, msgs) = ctx.db.ephemeral.ato_marks_and_msgs();
+            match crate::intel_marks::reconcile(marks, msgs, lua, &json) {
+                Ok(()) => reply_ok!("ato marks updated"),
+                Err(e) => reply_err!("ato marks: {e:?}"),
             }
         }
         AdminCommand::Broadcast { text } => {

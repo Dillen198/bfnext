@@ -106,6 +106,9 @@ pub enum SlotAuth {
     /// can tell the player how long, rather than the bare "is capturable" the
     /// overloaded `captureable()` check used to produce.
     Consolidating(i64),
+    /// A fixed-wing slot on a field whose runway is cratered
+    /// (`Cfg::runway_damage`), and the minutes until it is repaired.
+    RunwayClosed(i64),
 }
 
 pub enum RegErr {
@@ -1471,6 +1474,15 @@ impl Db {
         }
         if objective.captureable() {
             return SlotAuth::ObjectiveHasNoLogistics;
+        }
+        if let Some(until) = self.ephemeral.runway_closed_until(&sifo.objective) {
+            let tags = self.ephemeral.cfg.unit_classification.get(&sifo.typ).copied();
+            let fixed_wing = tags.is_some_and(|t| {
+                t.contains(UnitTag::Aircraft) && !t.contains(UnitTag::Helicopter)
+            });
+            if fixed_wing {
+                return SlotAuth::RunwayClosed((until - time).num_minutes().max(1));
+            }
         }
         let life_type = self.ephemeral.cfg.life_types[&sifo.typ];
         macro_rules! yes {

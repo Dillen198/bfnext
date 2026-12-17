@@ -238,19 +238,19 @@
     "RWR": {
       "HIGH": {
         "A-50": {
-          "PRI": 66,
+          "PRI": 67,
           "display": true,
           "search": false,
           "unknown": false
         },
         "AAA SON-9 - Fire Can": {
-          "PRI": 84,
+          "PRI": 85,
           "display": true,
           "search": false,
           "unknown": false
         },
         "AH-64": {
-          "PRI": 91,
+          "PRI": 92,
           "display": true,
           "search": false,
           "unknown": false
@@ -268,13 +268,13 @@
           "unknown": false
         },
         "AJS37": {
-          "PRI": 44,
+          "PRI": 45,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Admiral Kuznetsov heavy aircraft cruiser": {
-          "PRI": 57,
+          "PRI": 58,
           "display": true,
           "search": false,
           "unknown": false
@@ -286,39 +286,45 @@
           "unknown": false
         },
         "Condell frigate": {
-          "PRI": 86,
+          "PRI": 87,
           "display": true,
           "search": false,
           "unknown": false
         },
         "E-2": {
-          "PRI": 69,
+          "PRI": 70,
           "display": true,
           "search": false,
           "unknown": false
         },
         "E-3": {
-          "PRI": 68,
+          "PRI": 69,
           "display": true,
           "search": false,
           "unknown": false
         },
         "EWR 1L13": {
-          "PRI": 94,
+          "PRI": 95,
           "display": true,
           "search": true,
           "unknown": false
         },
         "EWR 55G6": {
-          "PRI": 93,
+          "PRI": 94,
           "display": true,
           "search": true,
           "unknown": false
         },
         "EWR AN/FPS-117": {
-          "PRI": 95,
+          "PRI": 96,
           "display": true,
           "search": true,
+          "unknown": false
+        },
+        "F-104": {
+          "PRI": 44,
+          "display": true,
+          "search": false,
           "unknown": false
         },
         "F-14": {
@@ -358,31 +364,31 @@
           "unknown": false
         },
         "FAC La Combattante IIa": {
-          "PRI": 87,
-          "display": true,
-          "search": false,
-          "unknown": false
-        },
-        "Forrestal aircraft carrier": {
-          "PRI": 64,
-          "display": true,
-          "search": false,
-          "unknown": false
-        },
-        "Grisha anti-submarine corvette": {
-          "PRI": 59,
-          "display": true,
-          "search": false,
-          "unknown": false
-        },
-        "Huangfeng missile boat": {
           "PRI": 88,
           "display": true,
           "search": false,
           "unknown": false
         },
-        "Invincible light aircraft carrier": {
+        "Forrestal aircraft carrier": {
           "PRI": 65,
+          "display": true,
+          "search": false,
+          "unknown": false
+        },
+        "Grisha anti-submarine corvette": {
+          "PRI": 60,
+          "display": true,
+          "search": false,
+          "unknown": false
+        },
+        "Huangfeng missile boat": {
+          "PRI": 89,
+          "display": true,
+          "search": false,
+          "unknown": false
+        },
+        "Invincible light aircraft carrier": {
+          "PRI": 66,
           "display": true,
           "search": false,
           "unknown": false
@@ -400,7 +406,7 @@
           "unknown": false
         },
         "KJ-2000": {
-          "PRI": 67,
+          "PRI": 68,
           "display": true,
           "search": false,
           "unknown": false
@@ -412,19 +418,19 @@
           "unknown": false
         },
         "Krivak II frigate/guard ship": {
-          "PRI": 60,
+          "PRI": 61,
           "display": true,
           "search": false,
           "unknown": false
         },
         "LPWS C-RAM": {
-          "PRI": 82,
+          "PRI": 83,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Leander frigate": {
-          "PRI": 61,
+          "PRI": 62,
           "display": true,
           "search": false,
           "unknown": false
@@ -442,7 +448,7 @@
           "unknown": false
         },
         "MCC Sborka - Dog Ear": {
-          "PRI": 92,
+          "PRI": 93,
           "display": true,
           "search": true,
           "unknown": false
@@ -454,7 +460,7 @@
           "unknown": false
         },
         "MiG-19": {
-          "PRI": 45,
+          "PRI": 46,
           "display": true,
           "search": false,
           "unknown": false
@@ -502,19 +508,19 @@
           "unknown": false
         },
         "Neustrashimy guided missile frigate": {
-          "PRI": 56,
+          "PRI": 57,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Nimitz aircraft carrier": {
-          "PRI": 63,
+          "PRI": 64,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Oliver Hazard Perry guided missile frigate": {
-          "PRI": 51,
+          "PRI": 52,
           "display": true,
           "search": false,
           "unknown": false
@@ -526,19 +532,19 @@
           "unknown": false
         },
         "Ropucha I large landing ship": {
-          "PRI": 89,
+          "PRI": 90,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM HQ-7": {
-          "PRI": 71,
+          "PRI": 72,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM HQ-7 - ACU": {
-          "PRI": 72,
+          "PRI": 73,
           "display": true,
           "search": true,
           "unknown": false
@@ -562,13 +568,13 @@
           "unknown": false
         },
         "SAM IRIS-T - TRML-4D": {
-          "PRI": 54,
+          "PRI": 55,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM NASAMS - MPQ-64": {
-          "PRI": 53,
+          "PRI": 54,
           "display": true,
           "search": false,
           "unknown": false
@@ -580,25 +586,25 @@
           "unknown": false
         },
         "SAM Rapier": {
-          "PRI": 78,
+          "PRI": 79,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM Rapier - Blindfire": {
-          "PRI": 77,
+          "PRI": 78,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM Roland": {
-          "PRI": 75,
+          "PRI": 76,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM Roland - EWR": {
-          "PRI": 76,
+          "PRI": 77,
           "display": true,
           "search": true,
           "unknown": false
@@ -634,49 +640,49 @@
           "unknown": false
         },
         "SAM SA-13 'Gopher'": {
-          "PRI": 73,
-          "display": true,
-          "search": false,
-          "unknown": false
-        },
-        "SAM SA-15 'Gauntlet'": {
-          "PRI": 52,
-          "display": true,
-          "search": false,
-          "unknown": false
-        },
-        "SAM SA-19 'Grison'": {
           "PRI": 74,
           "display": true,
           "search": false,
           "unknown": false
         },
+        "SAM SA-15 'Gauntlet'": {
+          "PRI": 53,
+          "display": true,
+          "search": false,
+          "unknown": false
+        },
+        "SAM SA-19 'Grison'": {
+          "PRI": 75,
+          "display": true,
+          "search": false,
+          "unknown": false
+        },
         "SAM SA-2 'Guideline' - Fan Song": {
-          "PRI": 47,
+          "PRI": 48,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM SA-2 'Guideline' - RD-75": {
-          "PRI": 49,
+          "PRI": 50,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM SA-2/3/5 - Flat Face": {
-          "PRI": 50,
+          "PRI": 51,
           "display": true,
           "search": true,
           "unknown": false
         },
         "SAM SA-22 'Greyhound'": {
-          "PRI": 70,
+          "PRI": 71,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM SA-3 'Goa' - Low Blow": {
-          "PRI": 48,
+          "PRI": 49,
           "display": true,
           "search": false,
           "unknown": false
@@ -700,13 +706,13 @@
           "unknown": false
         },
         "SAM SA-6 'Gainful'": {
-          "PRI": 46,
+          "PRI": 47,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM SA-8 'Gecko'": {
-          "PRI": 58,
+          "PRI": 59,
           "display": true,
           "search": false,
           "unknown": false
@@ -718,25 +724,25 @@
           "unknown": false
         },
         "SPAAA Gepard": {
-          "PRI": 80,
+          "PRI": 81,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SPAAA PGZ-09": {
-          "PRI": 79,
+          "PRI": 80,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SPAAA Vulcan": {
-          "PRI": 83,
+          "PRI": 84,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SPAAA ZSU-23-4 - Gun Dish": {
-          "PRI": 81,
+          "PRI": 82,
           "display": true,
           "search": false,
           "unknown": false
@@ -766,13 +772,13 @@
           "unknown": false
         },
         "Tarantul III missile corvette": {
-          "PRI": 85,
+          "PRI": 86,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Tarawa amphibious assault ship": {
-          "PRI": 62,
+          "PRI": 63,
           "display": true,
           "search": false,
           "unknown": false
@@ -796,13 +802,13 @@
           "unknown": true
         },
         "Vasily Bykov patrol ship": {
-          "PRI": 55,
+          "PRI": 56,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Yuzhao amphibious transport dock": {
-          "PRI": 90,
+          "PRI": 91,
           "display": true,
           "search": false,
           "unknown": false
@@ -810,7 +816,7 @@
       },
       "LOW": {
         "A-50": {
-          "PRI": 64,
+          "PRI": 65,
           "display": true,
           "search": false,
           "unknown": false
@@ -822,7 +828,7 @@
           "unknown": false
         },
         "AH-64": {
-          "PRI": 92,
+          "PRI": 93,
           "display": true,
           "search": false,
           "unknown": false
@@ -840,57 +846,63 @@
           "unknown": false
         },
         "AJS37": {
-          "PRI": 54,
+          "PRI": 55,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Admiral Kuznetsov heavy aircraft cruiser": {
-          "PRI": 78,
+          "PRI": 79,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Arleigh Burke guided missile destroyer": {
-          "PRI": 71,
+          "PRI": 72,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Condell frigate": {
-          "PRI": 87,
+          "PRI": 88,
           "display": true,
           "search": false,
           "unknown": false
         },
         "E-2": {
-          "PRI": 67,
+          "PRI": 68,
           "display": true,
           "search": false,
           "unknown": false
         },
         "E-3": {
-          "PRI": 66,
+          "PRI": 67,
           "display": true,
           "search": false,
           "unknown": false
         },
         "EWR 1L13": {
-          "PRI": 94,
+          "PRI": 95,
           "display": true,
           "search": true,
           "unknown": false
         },
         "EWR 55G6": {
-          "PRI": 93,
+          "PRI": 94,
           "display": true,
           "search": true,
           "unknown": false
         },
         "EWR AN/FPS-117": {
-          "PRI": 95,
+          "PRI": 96,
           "display": true,
           "search": true,
+          "unknown": false
+        },
+        "F-104": {
+          "PRI": 54,
+          "display": true,
+          "search": false,
           "unknown": false
         },
         "F-14": {
@@ -930,31 +942,31 @@
           "unknown": false
         },
         "FAC La Combattante IIa": {
-          "PRI": 88,
-          "display": true,
-          "search": false,
-          "unknown": false
-        },
-        "Forrestal aircraft carrier": {
-          "PRI": 84,
-          "display": true,
-          "search": false,
-          "unknown": false
-        },
-        "Grisha anti-submarine corvette": {
-          "PRI": 79,
-          "display": true,
-          "search": false,
-          "unknown": false
-        },
-        "Huangfeng missile boat": {
           "PRI": 89,
           "display": true,
           "search": false,
           "unknown": false
         },
-        "Invincible light aircraft carrier": {
+        "Forrestal aircraft carrier": {
           "PRI": 85,
+          "display": true,
+          "search": false,
+          "unknown": false
+        },
+        "Grisha anti-submarine corvette": {
+          "PRI": 80,
+          "display": true,
+          "search": false,
+          "unknown": false
+        },
+        "Huangfeng missile boat": {
+          "PRI": 90,
+          "display": true,
+          "search": false,
+          "unknown": false
+        },
+        "Invincible light aircraft carrier": {
+          "PRI": 86,
           "display": true,
           "search": false,
           "unknown": false
@@ -966,25 +978,25 @@
           "unknown": false
         },
         "Jiangkai II guided missile frigate": {
-          "PRI": 73,
+          "PRI": 74,
           "display": true,
           "search": false,
           "unknown": false
         },
         "KJ-2000": {
-          "PRI": 65,
+          "PRI": 66,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Kirov guided missile cruiser": {
-          "PRI": 68,
+          "PRI": 69,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Krivak II frigate/guard ship": {
-          "PRI": 80,
+          "PRI": 81,
           "display": true,
           "search": false,
           "unknown": false
@@ -996,25 +1008,25 @@
           "unknown": false
         },
         "Leander frigate": {
-          "PRI": 81,
+          "PRI": 82,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Luyang I guided missile destroyer": {
-          "PRI": 74,
+          "PRI": 75,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Luyang II guided missile destroyer": {
-          "PRI": 69,
+          "PRI": 70,
           "display": true,
           "search": false,
           "unknown": false
         },
         "MCC Sborka - Dog Ear": {
-          "PRI": 63,
+          "PRI": 64,
           "display": true,
           "search": true,
           "unknown": false
@@ -1026,7 +1038,7 @@
           "unknown": false
         },
         "MiG-19": {
-          "PRI": 55,
+          "PRI": 56,
           "display": true,
           "search": false,
           "unknown": false
@@ -1074,19 +1086,19 @@
           "unknown": false
         },
         "Neustrashimy guided missile frigate": {
-          "PRI": 77,
+          "PRI": 78,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Nimitz aircraft carrier": {
-          "PRI": 83,
+          "PRI": 84,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Oliver Hazard Perry guided missile frigate": {
-          "PRI": 75,
+          "PRI": 76,
           "display": true,
           "search": false,
           "unknown": false
@@ -1098,7 +1110,7 @@
           "unknown": false
         },
         "Ropucha I large landing ship": {
-          "PRI": 90,
+          "PRI": 91,
           "display": true,
           "search": false,
           "unknown": false
@@ -1224,19 +1236,19 @@
           "unknown": false
         },
         "SAM SA-2 'Guideline' - Fan Song": {
-          "PRI": 58,
-          "display": true,
-          "search": false,
-          "unknown": false
-        },
-        "SAM SA-2 'Guideline' - RD-75": {
           "PRI": 59,
           "display": true,
           "search": false,
           "unknown": false
         },
-        "SAM SA-2/3/5 - Flat Face": {
+        "SAM SA-2 'Guideline' - RD-75": {
           "PRI": 60,
+          "display": true,
+          "search": false,
+          "unknown": false
+        },
+        "SAM SA-2/3/5 - Flat Face": {
+          "PRI": 61,
           "display": true,
           "search": true,
           "unknown": false
@@ -1248,19 +1260,19 @@
           "unknown": false
         },
         "SAM SA-3 'Goa' - Low Blow": {
-          "PRI": 57,
+          "PRI": 58,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM SA-5 'Gammon' - Square Pair": {
-          "PRI": 61,
+          "PRI": 62,
           "display": true,
           "search": false,
           "unknown": false
         },
         "SAM SA-5 'Gammon' - Tall King": {
-          "PRI": 62,
+          "PRI": 63,
           "display": true,
           "search": true,
           "unknown": false
@@ -1272,7 +1284,7 @@
           "unknown": false
         },
         "SAM SA-6 'Gainful'": {
-          "PRI": 56,
+          "PRI": 57,
           "display": true,
           "search": false,
           "unknown": false
@@ -1314,7 +1326,7 @@
           "unknown": false
         },
         "Slava guided missile cruiser": {
-          "PRI": 70,
+          "PRI": 71,
           "display": true,
           "search": false,
           "unknown": false
@@ -1338,19 +1350,19 @@
           "unknown": false
         },
         "Tarantul III missile corvette": {
-          "PRI": 86,
+          "PRI": 87,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Tarawa amphibious assault ship": {
-          "PRI": 82,
+          "PRI": 83,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Ticonderoga guided missile cruiser": {
-          "PRI": 72,
+          "PRI": 73,
           "display": true,
           "search": false,
           "unknown": false
@@ -1368,13 +1380,13 @@
           "unknown": true
         },
         "Vasily Bykov patrol ship": {
-          "PRI": 76,
+          "PRI": 77,
           "display": true,
           "search": false,
           "unknown": false
         },
         "Yuzhao amphibious transport dock": {
-          "PRI": 91,
+          "PRI": 92,
           "display": true,
           "search": false,
           "unknown": false
@@ -2525,6 +2537,21 @@
           {
             "PRI": 44,
             "display": true,
+            "group_name": "F-104",
+            "hint": "F-104G",
+            "search": false,
+            "threats": [
+              {
+                "displayName": "",
+                "unit_type": "F-104G",
+                "wstype": []
+              }
+            ],
+            "unknown": false
+          },
+          {
+            "PRI": 45,
+            "display": true,
             "group_name": "AJS37",
             "hint": "AJS37",
             "search": false,
@@ -2538,7 +2565,7 @@
             "unknown": false
           },
           {
-            "PRI": 45,
+            "PRI": 46,
             "display": true,
             "group_name": "MiG-19",
             "hint": "MiG-19P",
@@ -2553,7 +2580,7 @@
             "unknown": false
           },
           {
-            "PRI": 46,
+            "PRI": 47,
             "display": true,
             "group_name": "SAM SA-6 'Gainful'",
             "hint": "SAM SA-6 Kub Straight Flush STR",
@@ -2573,7 +2600,7 @@
             "unknown": false
           },
           {
-            "PRI": 47,
+            "PRI": 48,
             "display": true,
             "group_name": "SAM SA-2 'Guideline' - Fan Song",
             "hint": "SAM SA-2 S-75 Fan Song TR",
@@ -2588,7 +2615,7 @@
             "unknown": false
           },
           {
-            "PRI": 48,
+            "PRI": 49,
             "display": true,
             "group_name": "SAM SA-3 'Goa' - Low Blow",
             "hint": "SAM SA-3 S-125 Low Blow TR",
@@ -2608,7 +2635,7 @@
             "unknown": false
           },
           {
-            "PRI": 49,
+            "PRI": 50,
             "display": true,
             "group_name": "SAM SA-2 'Guideline' - RD-75",
             "hint": "SAM SA-2 S-75 RD-75 Amanzoka RF",
@@ -2623,7 +2650,7 @@
             "unknown": false
           },
           {
-            "PRI": 50,
+            "PRI": 51,
             "display": true,
             "group_name": "SAM SA-2/3/5 - Flat Face",
             "hint": "SAM SA-2/3/5 P19 Flat Face SR",
@@ -2643,7 +2670,7 @@
             "unknown": false
           },
           {
-            "PRI": 51,
+            "PRI": 52,
             "display": true,
             "group_name": "Oliver Hazard Perry guided missile frigate",
             "hint": "FFG Oliver Hazard Perry",
@@ -2663,7 +2690,7 @@
             "unknown": false
           },
           {
-            "PRI": 52,
+            "PRI": 53,
             "display": true,
             "group_name": "SAM SA-15 'Gauntlet'",
             "hint": "SAM SA-15 Tor Gauntlet\nSAM SA-15 Tor M2 Gauntlet [CH]",
@@ -2688,7 +2715,7 @@
             "unknown": false
           },
           {
-            "PRI": 53,
+            "PRI": 54,
             "display": true,
             "group_name": "SAM NASAMS - MPQ-64",
             "hint": "SAM NASAMS SR MPQ64F1",
@@ -2703,7 +2730,7 @@
             "unknown": false
           },
           {
-            "PRI": 54,
+            "PRI": 55,
             "display": true,
             "group_name": "SAM IRIS-T - TRML-4D",
             "hint": "SAM IRIS-T - TRML-4D SLM STR [CH]",
@@ -2718,7 +2745,7 @@
             "unknown": false
           },
           {
-            "PRI": 55,
+            "PRI": 56,
             "display": true,
             "group_name": "Vasily Bykov patrol ship",
             "hint": "Vasily Bykov patrol ship [CH]\nVasily Bykov patrol ship with Tor M2KM [CH]",
@@ -2738,7 +2765,7 @@
             "unknown": false
           },
           {
-            "PRI": 56,
+            "PRI": 57,
             "display": true,
             "group_name": "Neustrashimy guided missile frigate",
             "hint": "Frigate 11540 Neustrashimy",
@@ -2758,7 +2785,7 @@
             "unknown": false
           },
           {
-            "PRI": 57,
+            "PRI": 58,
             "display": true,
             "group_name": "Admiral Kuznetsov heavy aircraft cruiser",
             "hint": "CV 1143.5 Admiral Kuznetsov\nCV 1143.5 Admiral Kuznetsov (2017)",
@@ -2783,7 +2810,7 @@
             "unknown": false
           },
           {
-            "PRI": 58,
+            "PRI": 59,
             "display": true,
             "group_name": "SAM SA-8 'Gecko'",
             "hint": "SAM SA-8 Osa Gecko TEL",
@@ -2803,7 +2830,7 @@
             "unknown": false
           },
           {
-            "PRI": 59,
+            "PRI": 60,
             "display": true,
             "group_name": "Grisha anti-submarine corvette",
             "hint": "Corvette 1124.4 Grisha",
@@ -2828,7 +2855,7 @@
             "unknown": false
           },
           {
-            "PRI": 60,
+            "PRI": 61,
             "display": true,
             "group_name": "Krivak II frigate/guard ship",
             "hint": "Frigate 1135M Rezky",
@@ -2848,7 +2875,7 @@
             "unknown": false
           },
           {
-            "PRI": 61,
+            "PRI": 62,
             "display": true,
             "group_name": "Leander frigate",
             "hint": "HMS Achilles (F12)\nHMS Andromeda (F57)\nHMS Ariadne (F72)",
@@ -2868,7 +2895,7 @@
             "unknown": false
           },
           {
-            "PRI": 62,
+            "PRI": 63,
             "display": true,
             "group_name": "Tarawa amphibious assault ship",
             "hint": "LHA-1 Tarawa",
@@ -2883,7 +2910,7 @@
             "unknown": false
           },
           {
-            "PRI": 63,
+            "PRI": 64,
             "display": true,
             "group_name": "Nimitz aircraft carrier",
             "hint": "CVN-71 Theodore Roosevelt\nCVN-72 Abraham Lincoln\nCVN-73 George Washington\nCVN-74 John C. Stennis\nCVN-75 Harry S. Truman",
@@ -2918,7 +2945,7 @@
             "unknown": false
           },
           {
-            "PRI": 64,
+            "PRI": 65,
             "display": true,
             "group_name": "Forrestal aircraft carrier",
             "hint": "CV-59 Forrestal",
@@ -2933,7 +2960,7 @@
             "unknown": false
           },
           {
-            "PRI": 65,
+            "PRI": 66,
             "display": true,
             "group_name": "Invincible light aircraft carrier",
             "hint": "HMS Invincible (R05)",
@@ -2948,7 +2975,7 @@
             "unknown": false
           },
           {
-            "PRI": 66,
+            "PRI": 67,
             "display": true,
             "group_name": "A-50",
             "hint": "A-50",
@@ -2968,7 +2995,7 @@
             "unknown": false
           },
           {
-            "PRI": 67,
+            "PRI": 68,
             "display": true,
             "group_name": "KJ-2000",
             "hint": "KJ-2000",
@@ -2983,7 +3010,7 @@
             "unknown": false
           },
           {
-            "PRI": 68,
+            "PRI": 69,
             "display": true,
             "group_name": "E-3",
             "hint": "E-3A",
@@ -3003,7 +3030,7 @@
             "unknown": false
           },
           {
-            "PRI": 69,
+            "PRI": 70,
             "display": true,
             "group_name": "E-2",
             "hint": "E-2D",
@@ -3023,7 +3050,7 @@
             "unknown": false
           },
           {
-            "PRI": 70,
+            "PRI": 71,
             "display": true,
             "group_name": "SAM SA-22 'Greyhound'",
             "hint": "SAM SA-22 Pantsir-S1 Greyhound [CH]",
@@ -3038,7 +3065,7 @@
             "unknown": false
           },
           {
-            "PRI": 71,
+            "PRI": 72,
             "display": true,
             "group_name": "SAM HQ-7",
             "hint": "HQ-7 Self-Propelled LN",
@@ -3053,7 +3080,7 @@
             "unknown": false
           },
           {
-            "PRI": 72,
+            "PRI": 73,
             "display": true,
             "group_name": "SAM HQ-7 - ACU",
             "hint": "HQ-7 Self-Propelled STR",
@@ -3068,7 +3095,7 @@
             "unknown": false
           },
           {
-            "PRI": 73,
+            "PRI": 74,
             "display": true,
             "group_name": "SAM SA-13 'Gopher'",
             "hint": "SAM SA-13 Strela 10M3 Gopher TEL",
@@ -3088,7 +3115,7 @@
             "unknown": false
           },
           {
-            "PRI": 74,
+            "PRI": 75,
             "display": true,
             "group_name": "SAM SA-19 'Grison'",
             "hint": "SAM SA-19 Tunguska Grison",
@@ -3108,7 +3135,7 @@
             "unknown": false
           },
           {
-            "PRI": 75,
+            "PRI": 76,
             "display": true,
             "group_name": "SAM Roland",
             "hint": "SAM Roland ADS",
@@ -3128,7 +3155,7 @@
             "unknown": false
           },
           {
-            "PRI": 76,
+            "PRI": 77,
             "display": true,
             "group_name": "SAM Roland - EWR",
             "hint": "SAM Roland EWR",
@@ -3148,7 +3175,7 @@
             "unknown": false
           },
           {
-            "PRI": 77,
+            "PRI": 78,
             "display": true,
             "group_name": "SAM Rapier - Blindfire",
             "hint": "SAM Rapier Blindfire TR",
@@ -3163,7 +3190,7 @@
             "unknown": false
           },
           {
-            "PRI": 78,
+            "PRI": 79,
             "display": true,
             "group_name": "SAM Rapier",
             "hint": "SAM Rapier LN",
@@ -3178,7 +3205,7 @@
             "unknown": false
           },
           {
-            "PRI": 79,
+            "PRI": 80,
             "display": true,
             "group_name": "SPAAA PGZ-09",
             "hint": "SPAAG PGZ-09 [CH]",
@@ -3193,7 +3220,7 @@
             "unknown": false
           },
           {
-            "PRI": 80,
+            "PRI": 81,
             "display": true,
             "group_name": "SPAAA Gepard",
             "hint": "SPAAA Gepard",
@@ -3213,7 +3240,7 @@
             "unknown": false
           },
           {
-            "PRI": 81,
+            "PRI": 82,
             "display": true,
             "group_name": "SPAAA ZSU-23-4 - Gun Dish",
             "hint": "SPAAA ZSU-23-4 Shilka Gun Dish",
@@ -3233,7 +3260,7 @@
             "unknown": false
           },
           {
-            "PRI": 82,
+            "PRI": 83,
             "display": true,
             "group_name": "LPWS C-RAM",
             "hint": "LPWS C-RAM",
@@ -3248,7 +3275,7 @@
             "unknown": false
           },
           {
-            "PRI": 83,
+            "PRI": 84,
             "display": true,
             "group_name": "SPAAA Vulcan",
             "hint": "SPAAA Vulcan M163",
@@ -3268,7 +3295,7 @@
             "unknown": false
           },
           {
-            "PRI": 84,
+            "PRI": 85,
             "display": true,
             "group_name": "AAA SON-9 - Fire Can",
             "hint": "AAA Fire Can SON-9",
@@ -3283,7 +3310,7 @@
             "unknown": false
           },
           {
-            "PRI": 85,
+            "PRI": 86,
             "display": true,
             "group_name": "Tarantul III missile corvette",
             "hint": "Corvette 1241.1 Molniya",
@@ -3303,7 +3330,7 @@
             "unknown": false
           },
           {
-            "PRI": 86,
+            "PRI": 87,
             "display": true,
             "group_name": "Condell frigate",
             "hint": "CNS Almirante Condell (PFG-06)\nCNS Almirante Lynch (PFG-07)",
@@ -3323,7 +3350,7 @@
             "unknown": false
           },
           {
-            "PRI": 87,
+            "PRI": 88,
             "display": true,
             "group_name": "FAC La Combattante IIa",
             "hint": "FAC La Combattante IIa",
@@ -3338,7 +3365,7 @@
             "unknown": false
           },
           {
-            "PRI": 88,
+            "PRI": 89,
             "display": true,
             "group_name": "Huangfeng missile boat",
             "hint": "Type 021-1 Missile Boat",
@@ -3353,7 +3380,7 @@
             "unknown": false
           },
           {
-            "PRI": 89,
+            "PRI": 90,
             "display": true,
             "group_name": "Ropucha I large landing ship",
             "hint": "LS Ropucha",
@@ -3368,7 +3395,7 @@
             "unknown": false
           },
           {
-            "PRI": 90,
+            "PRI": 91,
             "display": true,
             "group_name": "Yuzhao amphibious transport dock",
             "hint": "Type 071 Amphibious Transport Dock",
@@ -3383,7 +3410,7 @@
             "unknown": false
           },
           {
-            "PRI": 91,
+            "PRI": 92,
             "display": true,
             "group_name": "AH-64",
             "hint": "AH-64D BLK.II\nAH-64D",
@@ -3403,7 +3430,7 @@
             "unknown": false
           },
           {
-            "PRI": 92,
+            "PRI": 93,
             "display": true,
             "group_name": "MCC Sborka - Dog Ear",
             "hint": "MCC-SR Sborka Dog Ear SR",
@@ -3423,7 +3450,7 @@
             "unknown": false
           },
           {
-            "PRI": 93,
+            "PRI": 94,
             "display": true,
             "group_name": "EWR 55G6",
             "hint": "EWR 55G6",
@@ -3443,7 +3470,7 @@
             "unknown": false
           },
           {
-            "PRI": 94,
+            "PRI": 95,
             "display": true,
             "group_name": "EWR 1L13",
             "hint": "EWR 1L13",
@@ -3463,7 +3490,7 @@
             "unknown": false
           },
           {
-            "PRI": 95,
+            "PRI": 96,
             "display": true,
             "group_name": "EWR AN/FPS-117",
             "hint": "EWR AN/FPS-117 Radar\nEWR AN/FPS-117 Radar (domed)",
@@ -4812,6 +4839,21 @@
           {
             "PRI": 54,
             "display": true,
+            "group_name": "F-104",
+            "hint": "F-104G",
+            "search": false,
+            "threats": [
+              {
+                "displayName": "",
+                "unit_type": "F-104G",
+                "wstype": []
+              }
+            ],
+            "unknown": false
+          },
+          {
+            "PRI": 55,
+            "display": true,
             "group_name": "AJS37",
             "hint": "AJS37",
             "search": false,
@@ -4825,7 +4867,7 @@
             "unknown": false
           },
           {
-            "PRI": 55,
+            "PRI": 56,
             "display": true,
             "group_name": "MiG-19",
             "hint": "MiG-19P",
@@ -4840,7 +4882,7 @@
             "unknown": false
           },
           {
-            "PRI": 56,
+            "PRI": 57,
             "display": true,
             "group_name": "SAM SA-6 'Gainful'",
             "hint": "SAM SA-6 Kub Straight Flush STR",
@@ -4860,7 +4902,7 @@
             "unknown": false
           },
           {
-            "PRI": 57,
+            "PRI": 58,
             "display": true,
             "group_name": "SAM SA-3 'Goa' - Low Blow",
             "hint": "SAM SA-3 S-125 Low Blow TR",
@@ -4880,7 +4922,7 @@
             "unknown": false
           },
           {
-            "PRI": 58,
+            "PRI": 59,
             "display": true,
             "group_name": "SAM SA-2 'Guideline' - Fan Song",
             "hint": "SAM SA-2 S-75 Fan Song TR",
@@ -4895,7 +4937,7 @@
             "unknown": false
           },
           {
-            "PRI": 59,
+            "PRI": 60,
             "display": true,
             "group_name": "SAM SA-2 'Guideline' - RD-75",
             "hint": "SAM SA-2 S-75 RD-75 Amanzoka RF",
@@ -4910,7 +4952,7 @@
             "unknown": false
           },
           {
-            "PRI": 60,
+            "PRI": 61,
             "display": true,
             "group_name": "SAM SA-2/3/5 - Flat Face",
             "hint": "SAM SA-2/3/5 P19 Flat Face SR",
@@ -4930,7 +4972,7 @@
             "unknown": false
           },
           {
-            "PRI": 61,
+            "PRI": 62,
             "display": true,
             "group_name": "SAM SA-5 'Gammon' - Square Pair",
             "hint": "SAM SA-5 S-200 Square Pair TR",
@@ -4945,7 +4987,7 @@
             "unknown": false
           },
           {
-            "PRI": 62,
+            "PRI": 63,
             "display": true,
             "group_name": "SAM SA-5 'Gammon' - Tall King",
             "hint": "SAM SA-5 S-200 P-14 Tall King SR",
@@ -4960,7 +5002,7 @@
             "unknown": false
           },
           {
-            "PRI": 63,
+            "PRI": 64,
             "display": true,
             "group_name": "MCC Sborka - Dog Ear",
             "hint": "MCC-SR Sborka Dog Ear SR",
@@ -4980,7 +5022,7 @@
             "unknown": false
           },
           {
-            "PRI": 64,
+            "PRI": 65,
             "display": true,
             "group_name": "A-50",
             "hint": "A-50",
@@ -5000,7 +5042,7 @@
             "unknown": false
           },
           {
-            "PRI": 65,
+            "PRI": 66,
             "display": true,
             "group_name": "KJ-2000",
             "hint": "KJ-2000",
@@ -5015,7 +5057,7 @@
             "unknown": false
           },
           {
-            "PRI": 66,
+            "PRI": 67,
             "display": true,
             "group_name": "E-3",
             "hint": "E-3A",
@@ -5035,7 +5077,7 @@
             "unknown": false
           },
           {
-            "PRI": 67,
+            "PRI": 68,
             "display": true,
             "group_name": "E-2",
             "hint": "E-2D",
@@ -5055,7 +5097,7 @@
             "unknown": false
           },
           {
-            "PRI": 68,
+            "PRI": 69,
             "display": true,
             "group_name": "Kirov guided missile cruiser",
             "hint": "Battlecruiser 1144.2 Pyotr Velikiy",
@@ -5075,7 +5117,7 @@
             "unknown": false
           },
           {
-            "PRI": 69,
+            "PRI": 70,
             "display": true,
             "group_name": "Luyang II guided missile destroyer",
             "hint": "Type 052C Destroyer",
@@ -5090,7 +5132,7 @@
             "unknown": false
           },
           {
-            "PRI": 70,
+            "PRI": 71,
             "display": true,
             "group_name": "Slava guided missile cruiser",
             "hint": "Cruiser 1164 Moskva",
@@ -5110,7 +5152,7 @@
             "unknown": false
           },
           {
-            "PRI": 71,
+            "PRI": 72,
             "display": true,
             "group_name": "Arleigh Burke guided missile destroyer",
             "hint": "DDG Arleigh Burke Iia",
@@ -5125,7 +5167,7 @@
             "unknown": false
           },
           {
-            "PRI": 72,
+            "PRI": 73,
             "display": true,
             "group_name": "Ticonderoga guided missile cruiser",
             "hint": "CG Ticonderoga",
@@ -5145,7 +5187,7 @@
             "unknown": false
           },
           {
-            "PRI": 73,
+            "PRI": 74,
             "display": true,
             "group_name": "Jiangkai II guided missile frigate",
             "hint": "Type 054A Frigate",
@@ -5160,7 +5202,7 @@
             "unknown": false
           },
           {
-            "PRI": 74,
+            "PRI": 75,
             "display": true,
             "group_name": "Luyang I guided missile destroyer",
             "hint": "Type 052B Destroyer",
@@ -5175,7 +5217,7 @@
             "unknown": false
           },
           {
-            "PRI": 75,
+            "PRI": 76,
             "display": true,
             "group_name": "Oliver Hazard Perry guided missile frigate",
             "hint": "FFG Oliver Hazard Perry",
@@ -5195,7 +5237,7 @@
             "unknown": false
           },
           {
-            "PRI": 76,
+            "PRI": 77,
             "display": true,
             "group_name": "Vasily Bykov patrol ship",
             "hint": "Vasily Bykov patrol ship [CH]\nVasily Bykov patrol ship with Tor M2KM [CH]",
@@ -5215,7 +5257,7 @@
             "unknown": false
           },
           {
-            "PRI": 77,
+            "PRI": 78,
             "display": true,
             "group_name": "Neustrashimy guided missile frigate",
             "hint": "Frigate 11540 Neustrashimy",
@@ -5235,7 +5277,7 @@
             "unknown": false
           },
           {
-            "PRI": 78,
+            "PRI": 79,
             "display": true,
             "group_name": "Admiral Kuznetsov heavy aircraft cruiser",
             "hint": "CV 1143.5 Admiral Kuznetsov\nCV 1143.5 Admiral Kuznetsov (2017)",
@@ -5260,7 +5302,7 @@
             "unknown": false
           },
           {
-            "PRI": 79,
+            "PRI": 80,
             "display": true,
             "group_name": "Grisha anti-submarine corvette",
             "hint": "Corvette 1124.4 Grisha",
@@ -5285,7 +5327,7 @@
             "unknown": false
           },
           {
-            "PRI": 80,
+            "PRI": 81,
             "display": true,
             "group_name": "Krivak II frigate/guard ship",
             "hint": "Frigate 1135M Rezky",
@@ -5305,7 +5347,7 @@
             "unknown": false
           },
           {
-            "PRI": 81,
+            "PRI": 82,
             "display": true,
             "group_name": "Leander frigate",
             "hint": "HMS Achilles (F12)\nHMS Andromeda (F57)\nHMS Ariadne (F72)",
@@ -5325,7 +5367,7 @@
             "unknown": false
           },
           {
-            "PRI": 82,
+            "PRI": 83,
             "display": true,
             "group_name": "Tarawa amphibious assault ship",
             "hint": "LHA-1 Tarawa",
@@ -5340,7 +5382,7 @@
             "unknown": false
           },
           {
-            "PRI": 83,
+            "PRI": 84,
             "display": true,
             "group_name": "Nimitz aircraft carrier",
             "hint": "CVN-71 Theodore Roosevelt\nCVN-72 Abraham Lincoln\nCVN-73 George Washington\nCVN-74 John C. Stennis\nCVN-75 Harry S. Truman",
@@ -5375,7 +5417,7 @@
             "unknown": false
           },
           {
-            "PRI": 84,
+            "PRI": 85,
             "display": true,
             "group_name": "Forrestal aircraft carrier",
             "hint": "CV-59 Forrestal",
@@ -5390,7 +5432,7 @@
             "unknown": false
           },
           {
-            "PRI": 85,
+            "PRI": 86,
             "display": true,
             "group_name": "Invincible light aircraft carrier",
             "hint": "HMS Invincible (R05)",
@@ -5405,7 +5447,7 @@
             "unknown": false
           },
           {
-            "PRI": 86,
+            "PRI": 87,
             "display": true,
             "group_name": "Tarantul III missile corvette",
             "hint": "Corvette 1241.1 Molniya",
@@ -5425,7 +5467,7 @@
             "unknown": false
           },
           {
-            "PRI": 87,
+            "PRI": 88,
             "display": true,
             "group_name": "Condell frigate",
             "hint": "CNS Almirante Condell (PFG-06)\nCNS Almirante Lynch (PFG-07)",
@@ -5445,7 +5487,7 @@
             "unknown": false
           },
           {
-            "PRI": 88,
+            "PRI": 89,
             "display": true,
             "group_name": "FAC La Combattante IIa",
             "hint": "FAC La Combattante IIa",
@@ -5460,7 +5502,7 @@
             "unknown": false
           },
           {
-            "PRI": 89,
+            "PRI": 90,
             "display": true,
             "group_name": "Huangfeng missile boat",
             "hint": "Type 021-1 Missile Boat",
@@ -5475,7 +5517,7 @@
             "unknown": false
           },
           {
-            "PRI": 90,
+            "PRI": 91,
             "display": true,
             "group_name": "Ropucha I large landing ship",
             "hint": "LS Ropucha",
@@ -5490,7 +5532,7 @@
             "unknown": false
           },
           {
-            "PRI": 91,
+            "PRI": 92,
             "display": true,
             "group_name": "Yuzhao amphibious transport dock",
             "hint": "Type 071 Amphibious Transport Dock",
@@ -5505,7 +5547,7 @@
             "unknown": false
           },
           {
-            "PRI": 92,
+            "PRI": 93,
             "display": true,
             "group_name": "AH-64",
             "hint": "AH-64D BLK.II\nAH-64D",
@@ -5525,7 +5567,7 @@
             "unknown": false
           },
           {
-            "PRI": 93,
+            "PRI": 94,
             "display": true,
             "group_name": "EWR 55G6",
             "hint": "EWR 55G6",
@@ -5545,7 +5587,7 @@
             "unknown": false
           },
           {
-            "PRI": 94,
+            "PRI": 95,
             "display": true,
             "group_name": "EWR 1L13",
             "hint": "EWR 1L13",
@@ -5565,7 +5607,7 @@
             "unknown": false
           },
           {
-            "PRI": 95,
+            "PRI": 96,
             "display": true,
             "group_name": "EWR AN/FPS-117",
             "hint": "EWR AN/FPS-117 Radar\nEWR AN/FPS-117 Radar (domed)",
@@ -5925,6 +5967,23 @@
               {
                 "index": 1,
                 "label": "SEARCH"
+              }
+            ]
+          },
+          "F-104": {
+            "default_threshold": {
+              "index": 2,
+              "label": "TRACK"
+            },
+            "program": 3,
+            "thresholds": [
+              {
+                "index": 1,
+                "label": "SEARCH"
+              },
+              {
+                "index": 2,
+                "label": "TRACK"
               }
             ]
           },
@@ -6528,6 +6587,32 @@
               {
                 "displayName": "",
                 "unit_type": "F-5E-3_FC",
+                "wstype": []
+              }
+            ],
+            "thresholds": [
+              {
+                "index": 1,
+                "label": "SEARCH"
+              },
+              {
+                "index": 2,
+                "label": "TRACK"
+              }
+            ]
+          },
+          {
+            "default_threshold": {
+              "index": 2,
+              "label": "TRACK"
+            },
+            "group_name": "F-104",
+            "hint": "F-104G",
+            "program": 3,
+            "threats": [
+              {
+                "displayName": "",
+                "unit_type": "F-104G",
                 "wstype": []
               }
             ],
@@ -11696,6 +11781,18 @@
             {
               "displayName": "",
               "unit_type": "F-5E-3_FC",
+              "wstype": []
+            }
+          ]
+        },
+        {
+          "group_name": "F-104",
+          "hint": "F-104G",
+          "sovereignty": 3,
+          "threats": [
+            {
+              "displayName": "",
+              "unit_type": "F-104G",
               "wstype": []
             }
           ]

@@ -2,7 +2,11 @@
 // same corner of Georgia as `groundwarMock`, so the command layer can be
 // built and checked with `?mock` and no server. Assets move: the tanker
 // orbits, the convoy drives, ordered units go where they are sent.
-import type { Asset, AssetUnit, CommandOrder, CommandPicture, CommandReply, LatLon, LaunchOption, OrderOption } from '../api'
+import type { Asset, AssetUnit, CommandOrder, CommandPicture, CommandReply, LatLon, LaunchOption, OrderOption, PriceLine } from '../api'
+import { CLASS_LABEL, DEFAULT_PRICES, orderTotal } from '../lib/price'
+
+/** An order priced as one HQ operation. */
+const op = (label: string, basis: string, each: number): PriceLine => ({ label, basis, count: 1, each, per_order: true })
 
 export interface CommandMock {
   picture(): CommandPicture
@@ -68,7 +72,7 @@ export function createCommandMock(ground?: FormationSink): CommandMock {
   add({ id: 506, name: 'Infantry squad (Viper)', kind: 'troops', role: 'Standard Squad', typ: 'Soldier M4', pos: troops, heading: 120, alt_m: 500, speed_kts: 0, task: null, dest: null, base: null, range_m: null, orders: ['move'] },
     [0, 1, 2, 3, 4].map((i) => unit('Soldier M4', offset(troops, 0.03 * i, 0.02 * (i % 2)), 120, 500)))
   const sam: LatLon = [42.16, 42.9]
-  add({ id: 507, name: 'Hawk site (Rook)', kind: 'deployed', role: 'Hawk', typ: 'Hawk ln', pos: sam, heading: 80, alt_m: 200, speed_kts: 0, task: null, dest: null, base: null, range_m: null, orders: ['move'] },
+  add({ id: 507, name: 'Hawk site (Rook)', kind: 'deployed', role: 'Hawk', typ: 'Hawk ln', pos: sam, heading: 80, alt_m: 200, speed_kts: 0, task: null, dest: null, base: null, range_m: null, orders: ['move'], kills: 3 },
     [unit('Hawk ln', sam, 80), unit('Hawk sr', offset(sam, 0.2, 0.1), 80), unit('Hawk tr', offset(sam, -0.15, 0.12), 80)])
   const dismounts: LatLon = [42.27, 43.46]
   add({ id: 509, name: 'Dismounts (M-2 Bradley)', kind: 'troops', role: 'Dismounts', typ: 'Soldier M4', pos: dismounts, heading: 60, alt_m: 520, speed_kts: 0, task: null, dest: null, base: null, range_m: null, orders: ['disband'] },
@@ -78,19 +82,22 @@ export function createCommandMock(ground?: FormationSink): CommandMock {
     [unit('Stennis', cvn, 300, 0, 18), unit('TICONDEROG', offset(cvn, 1.5, 0.8), 300, 0, 18)], 0.005)
 
   const orders: OrderOption[] = [
-    { key: 'action:E-3A AWACS', label: 'E-3A AWACS', category: 'Air', target: 'point', cost: 100, detail: 'an AWACS flies out and orbits over the point', why_not: '' },
-    { key: 'action:KC-135 Boom', label: 'KC-135 Boom', category: 'Air', target: 'point', cost: 50, detail: 'a tanker flies out and holds over the point', why_not: '' },
-    { key: 'action:B-1B Attack', label: 'B-1B Attack', category: 'Air', target: 'point', cost: 100, detail: 'heavy bombers on the JTAC target nearest the point', why_not: '' },
-    { key: 'op:missile', label: 'Missile strike', category: 'Fires', target: 'point', cost: 225, detail: 'our deployed missile launchers in range fire on the point', why_not: 'we have no missile launchers deployed' },
-    { key: 'deploy:Artillery / M109', label: 'M109', category: 'Artillery', target: 'land', cost: 80, detail: 'drives out from our nearest base, by road, to the point (within 25 km of a base)', why_not: '' },
-    { key: 'op:ambush', label: 'Ambush convoy', category: 'Ground', target: 'point', cost: 100, detail: 'a force drives out from our nearest base to cut off the enemy convoy nearest the point', why_not: '' },
-    { key: 'action:Reinforcements', label: 'Reinforcements', category: 'Ground', target: 'own_base', cost: 75, detail: "a transporter convoy rebuilds the base's lost units", why_not: '' },
-    { key: 'action:Naval Strike', label: 'Naval Strike', category: 'Naval', target: 'enemy_base', cost: 50, detail: 'our ships launch cruise missiles at the base', why_not: '' },
-    { key: 'op:hunt', label: 'Surface action group', category: 'Naval', target: 'sea', cost: 300, detail: 'USS_Arleigh_Burke_IIa sail out and attack the enemy ships they find there', why_not: '' },
-    ...['MBT / M1A2C Abrams', 'IFV / M2A2 Bradley', 'APC / MRAP MaxxPro', 'AAA / Flakpanzergepard'].map((name, i): OrderOption => ({
-      key: `formation:${name}`, label: name.split(' / ')[1], category: 'Formations', target: 'land', cost: [60, 40, 20, 50][i],
-      detail: '2-8 of them set out together from our nearest base, as one formation, along the route you draw', why_not: '',
-    })),
+    { key: 'action:E-3A AWACS', label: 'E-3A AWACS', category: 'Air', target: 'point', cost: 200, detail: 'an AWACS flies out and orbits over the point', why_not: '', breakdown: [op('E-3A AWACS', "the HQ's AWACS", 200)] },
+    { key: 'action:KC-135 Boom', label: 'KC-135 Boom', category: 'Air', target: 'point', cost: 150, detail: 'a tanker flies out and holds over the point', why_not: '', breakdown: [op('KC-135 Boom', "the HQ's tanker", 150)] },
+    { key: 'action:B-1B Attack', label: 'B-1B Attack', category: 'Air', target: 'point', cost: 350, detail: 'heavy bombers on the JTAC target nearest the point', why_not: '', breakdown: [op('B-1B Attack', "the HQ's bomber", 350)] },
+    { key: 'op:missile', label: 'Missile strike', category: 'Fires', target: 'point', cost: 225, detail: 'our deployed missile launchers in range fire on the point', why_not: 'we have no missile launchers deployed', breakdown: [op('Missile strike', "the HQ's missile strike", 225)] },
+    { key: 'deploy:Artillery / M109', label: 'M109', category: 'Artillery', target: 'land', cost: 525, detail: 'drives out from our nearest base, by road, to the point (within 25 km of a base)', why_not: '',
+      breakdown: [{ label: 'M-109', basis: 'artillery', count: 4, each: 125, per_order: false }, { label: 'deployment fee', basis: 'per order', count: 1, each: 25, per_order: true }] },
+    { key: 'op:ambush', label: 'Ambush convoy', category: 'Ground', target: 'point', cost: 100, detail: 'a force drives out from our nearest base to cut off the enemy convoy nearest the point', why_not: '', breakdown: [op('Ambush convoy', "the HQ's ambush", 100)] },
+    { key: 'action:Reinforcements', label: 'Reinforcements', category: 'Ground', target: 'own_base', cost: 250, detail: "a transporter convoy rebuilds the base's lost units", why_not: '', breakdown: [op('Reinforcements', "the HQ's reinforcement", 250)] },
+    { key: 'action:Naval Strike', label: 'Naval Strike', category: 'Naval', target: 'enemy_base', cost: 250, detail: 'our ships launch cruise missiles at the base', why_not: '', breakdown: [op('Naval Strike', "the HQ's naval strike", 250)] },
+    { key: 'op:hunt', label: 'Surface action group', category: 'Naval', target: 'sea', cost: 300, detail: 'USS_Arleigh_Burke_IIa sail out and attack the enemy ships they find there', why_not: '', breakdown: [op('Surface action group (USS_Arleigh_Burke_IIa)', '300 x 1', 300)] },
+    ...([['MBT / M1A2C Abrams', 'M1A2C_SEP_V3', 'MBT', 150], ['IFV / M2A2 Bradley', 'M-2 Bradley', 'IFV / ATGM', 100], ['APC / MRAP MaxxPro', 'MaxxPro_MRAP', 'APC', 75], ['AAA / Flakpanzergepard', 'Gepard', 'AAA', 50]] as const)
+      .map(([name, typ, basis, each]): OrderOption => ({
+        key: `formation:${name}`, label: name.split(' / ')[1], category: 'Formations', target: 'land', cost: each,
+        detail: '2-8 of them set out together from our nearest base, as one formation, along the route you draw', why_not: '',
+        breakdown: [{ label: typ, basis, count: 1, each, per_order: false }, { label: 'formation fee', basis: 'per order', count: 1, each: 100, per_order: true }],
+      })),
   ]
   let inField = 5
   const launch: LaunchOption[] = [
@@ -131,6 +138,19 @@ export function createCommandMock(ground?: FormationSink): CommandMock {
           { name: 'Khashuri ZSU', pos: [41.99, 43.6], range_m: 3000, kind: 'aaa', live: true },
         ],
         can_command: true,
+        prices: {
+          enabled: true, scale: 1, cost_scale: 1, income_per_hour: 6000, baseline_each: 50, deploy_fee: 25, formation_fee: 100,
+          classes: Object.entries(DEFAULT_PRICES.classes).map(([key, multiple]) => ({ key, label: CLASS_LABEL[key], multiple, each: Math.round(50 * multiple) })),
+          vehicles: ([
+            ['Hawk ln', 'sam_medium', ['Air Defence / Hawk Battery']], ['M1A2C_SEP_V3', 'armor', ['MBT / M1A2C Abrams']],
+            ['M-109', 'artillery', ['Artillery / M109']], ['M-2 Bradley', 'atgm', ['IFV / M2A2 Bradley']],
+            ['MaxxPro_MRAP', 'apc', ['APC / MRAP MaxxPro']], ['Gepard', 'aaa', ['AAA / Flakpanzergepard']],
+            ['M 818', 'logistics', ['Logistics / Supply Truck']], ['Soldier M4', 'infantry', ['Troops / Standard Squad']],
+          ] as const).map(([typ, key, used]) => ({
+            typ, class: CLASS_LABEL[key], class_key: key, each: Math.round(50 * DEFAULT_PRICES.classes[key]), fixed: false, used_in: [...used],
+          })),
+          settings: DEFAULT_PRICES,
+        },
         god_mode: false,
         commander: null,
         buy_formation: { min_count: 2, max_count: 8, in_field: inField, max_in_field: 8, range_m: 25000 },
@@ -224,7 +244,7 @@ export function createCommandMock(ground?: FormationSink): CommandMock {
         if (!opt) return { ok: false, message: 'no such formation' }
         if (b.count < 2 || b.count > 8) return { ok: false, message: 'a formation is 2 to 8 of them' }
         if (inField >= 8) return { ok: false, message: 'Blue already has 8 formations in the field, the most it can have' }
-        const cost = opt.cost * b.count
+        const cost = orderTotal(opt, b.count)
         if (cost > treasury) return { ok: false, message: `that costs ${cost} and the treasury has ${treasury}` }
         const r = ground ? ground.buy(opt.label, b.count, [...(b.via ?? []), b.to]) : { ok: true, message: `${b.count} x ${opt.label} bought` }
         if (!r.ok) return r

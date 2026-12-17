@@ -22,6 +22,7 @@ use bfprotocols::shots::{Dead, Shot, Who};
 use chrono::{Duration, prelude::*};
 use dcso3::{
     String,
+    coalition::Side,
     event::Shot as ShotEvent,
     net::Ucid,
     object::{DcsObject, DcsOid},
@@ -41,7 +42,47 @@ pub struct ShotDb {
     /// then), so a JSOW or CBU kill used to reach the kill feed with a blank
     /// weapon; the hit borrows this name instead.
     last_release: FxHashMap<DcsOid<ClassUnit>, (String, DateTime<Utc>)>,
+    /// The same releases with who made them and where, for a hit DCS gives
+    /// no shooter at all (see `hit_unattributed`).
+    releases: Vec<Release>,
     last_gc: DateTime<Utc>,
+}
+
+/// A weapon released, as the Shot event reported it.
+#[derive(Debug, Clone)]
+struct Release {
+    shooter: Who,
+    shooter_typ: Option<String>,
+    weapon: String,
+    /// Where the shooter was (x, z), metres.
+    at: (f64, f64),
+    time: DateTime<Utc>,
+}
+
+/// The farthest a released weapon is taken to travel: a JSOW tossed from
+/// altitude glides about 120 km.
+const MAX_STANDOFF_M: f64 = 150_000.;
+
+/// The release that most likely made a hit with no shooter on it: the one
+/// nearest the target, by an enemy of the target, recent enough and close
+/// enough to have got there.
+fn pick_release(
+    releases: &[Release],
+    target_side: Side,
+    target_at: (f64, f64),
+    now: DateTime<Utc>,
+) -> Option<&Release> {
+    releases
+        .iter()
+        .filter(|r| now - r.time <= RELEASE_WINDOW && now >= r.time)
+        .filter(|r| *r.shooter.side() != target_side)
+        .map(|r| {
+            let (dx, dz) = (r.at.0 - target_at.0, r.at.1 - target_at.1);
+            (r, dx * dx + dz * dz)
+        })
+        .filter(|(_, d2)| *d2 <= MAX_STANDOFF_M * MAX_STANDOFF_M)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(r, _)| r)
 }
 
 /// How long a released weapon can still be the one doing the hitting: a
@@ -216,7 +257,22 @@ impl ShotDb {
         if let (Some(name), Some(u)) = (e.weapon_name.as_ref(), e.initiator.as_ref())
             && let Ok(oid) = u.object_id()
         {
-            self.last_release.insert(oid, (name.clone(), now));
+            self.last_release.insert(oid.clone(), (name.clone(), now));
+            if let Some(who) = shooter(db, oid)
+                && let Ok(p) = u.get_point()
+            {
+                self.releases.retain(|r| now - r.time <= RELEASE_WINDOW);
+                self.releases.push(Release {
+                    shooter: who,
+                    shooter_typ: u
+                        .get_type_name()
+                        .ok()
+                        .map(|s| dcso3::String::from(s.as_str())),
+                    weapon: name.clone(),
+                    at: (p.0.x, p.0.z),
+                    time: now,
+                });
+            }
         }
         // A shot with no weapon name can't match an exclusion entry, so it
         // falls through to the normal path -- same as any unlisted weapon.
@@ -345,6 +401,48 @@ impl ShotDb {
         Ok(())
     }
 
+    /// A hit DCS reported with no shooter, and whose weapon could not name
+    /// its launcher either. Cluster bomblets (a JSOW-A's BLU-97s, CBUs) hit
+    /// like this: the dispenser that knew who dropped it is gone. Without
+    /// this the hit was dropped, and a target the bomblets killed never
+    /// reached the kill feed. Credit the nearest recent enemy release.
+    pub fn hit_unattributed(
+        &mut self,
+        db: &Db,
+        now: DateTime<Utc>,
+        dead: bool,
+        target: &Unit,
+        weapon_name: Option<String>,
+    ) -> Result<()> {
+        let target_oid = target.object_id()?;
+        if self.dead.contains_key(&target_oid)
+            || self.recently_dead.contains_key(&target_oid)
+        {
+            return Ok(());
+        }
+        let target_who = some!(who(db, target_oid.clone()));
+        let p = target.get_point()?;
+        let r =
+            some!(pick_release(&self.releases, *target_who.side(), (p.0.x, p.0.z), now))
+                .clone();
+        let target_typ = target.get_type_name()?;
+        self.by_target.entry(target_oid.clone()).or_default().push(Shot {
+            // the dispenser's name, not the bomblet's
+            weapon_name: Some(r.weapon).or(weapon_name),
+            weapon: None,
+            shooter: r.shooter,
+            shooter_typ: r.shooter_typ,
+            target: target_who,
+            target_typ,
+            time: now,
+            hit: true,
+        });
+        if dead {
+            self.dead.insert(target_oid, now);
+        }
+        Ok(())
+    }
+
     /// The weapon `shooter` released last, if it is recent enough to be what
     /// just hit.
     fn released_by(
@@ -375,11 +473,66 @@ impl ShotDb {
         if now - self.last_gc >= THIRTY_MIN {
             self.last_gc = now;
             self.last_release.retain(|_, (_, t)| now - *t <= RELEASE_WINDOW);
+            self.releases.retain(|r| now - r.time <= RELEASE_WINDOW);
             self.by_target.retain(|_, shots| {
                 shots.retain(|shot| now - shot.time <= THIRTY_MIN);
                 !shots.is_empty()
             });
         }
         dead
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bfprotocols::db::group::{GroupId, UnitId};
+    use std::marker::PhantomData;
+
+    fn t(secs: i64) -> DateTime<Utc> {
+        Utc.timestamp_opt(1_760_000_000 + secs, 0).unwrap()
+    }
+
+    fn release(id: u64, side: Side, at: (f64, f64), time: DateTime<Utc>) -> Release {
+        Release {
+            shooter: Who::AI {
+                unit: DcsOid { id, class: "Unit".into(), t: PhantomData },
+                side,
+                gid: GroupId::from(1),
+                uid: UnitId::from(1),
+                ucid: None,
+            },
+            shooter_typ: Some("FA-18C_hornet".into()),
+            weapon: format!("weapon {id}").into(),
+            at,
+            time,
+        }
+    }
+
+    fn picked(rs: &[Release], now: DateTime<Utc>) -> Option<u64> {
+        pick_release(rs, Side::Red, (0., 0.), now).map(|r| r.shooter.unit().id)
+    }
+
+    #[test]
+    fn the_nearest_enemy_release_gets_the_hit() {
+        let rs = vec![
+            release(1, Side::Blue, (90_000., 0.), t(0)),
+            release(2, Side::Blue, (30_000., 10_000.), t(10)),
+            release(3, Side::Blue, (60_000., 0.), t(20)),
+        ];
+        assert_eq!(picked(&rs, t(60)), Some(2));
+    }
+
+    #[test]
+    fn friendly_old_and_far_releases_do_not() {
+        let rs = vec![
+            // the target's own side
+            release(1, Side::Red, (1_000., 0.), t(50)),
+            // too long ago
+            release(2, Side::Blue, (2_000., 0.), t(0) - Duration::minutes(6)),
+            // too far away to have got there
+            release(3, Side::Blue, (200_000., 0.), t(50)),
+        ];
+        assert_eq!(picked(&rs, t(60)), None);
     }
 }

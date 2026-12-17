@@ -60,6 +60,7 @@ const NATIVE_TIPS: Record<NativeType, string> = {
   'AH-64D_BLK_II': 'On the DTU page press MASTER LOAD. Your route is route 1 of mission 1.',
   'F-14BU': 'The RIO picks flight plan 2 on the CDNU (MDL > FPLN). Plan 1 stays the mission\'s own route.',
   'MiG-29 Fulcrum': 'Your route is program 1, with its first three en-route points as steer points.',
+  'CH-47Fbl1': 'Your route is the ACP list and flight plan 1, already set active on the CDU (FPLN).',
 }
 
 export function NativeGuide({ type, map, fileName, onDownload, disabled, why }: {

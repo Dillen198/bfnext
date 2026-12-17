@@ -68,7 +68,7 @@
 -- copy it was built with to answer /api/cockpit/plugin/version, and the panel
 -- compares that with its own to tell the player when to update. Keep the
 -- format exactly as it is.
-local BFCOCKPIT_VERSION = "3.7.1"
+local BFCOCKPIT_VERSION = "3.8.0"
 
 local net = require('net')
 
@@ -1030,6 +1030,9 @@ local TABS = {
     { id = "ewr",    label = "EWR",    fetch = { "ewr" },           every = 5 },
     -- "status" for your own position, to put the JTACs in range order
     { id = "jtac",   label = "JTAC",   fetch = { "jtac", "status" }, every = 5 },
+    -- your line of the ATO rides on the context reply ("status"); the tab
+    -- is there only while you are on a flight (state.ato_tab)
+    { id = "ato",    label = "ATO",    fetch = { "status" },        every = 5, when = "ato_tab" },
     { id = "log",    label = "LOG",    fetch = {},                  every = 30 },
     -- the wiki fetches for itself (wiki_api.tick): it needs no key
     { id = "wiki",   label = "WIKI",   fetch = {},                  every = 60 },
@@ -1068,6 +1071,7 @@ local state = {
     update = nil,        -- newer plugin version, if the server has one
     checked_version = false,
     deck_tab = false,    -- on a carrier: the DECK tab shows
+    ato_tab = false,     -- on a flight in the ATO: the ATO tab shows
 }
 
 local window
@@ -1167,7 +1171,10 @@ end
 fetchers.status = function(done)
     api_call("GET", "/api/cockpit/context", nil, nil, true, function(data, err, status)
         on_auth_error(status)
-        if data then state.status = data end
+        if data then
+            state.status = data
+            state.ato_tab = type(data) == 'table' and type(data.ato) == 'table'
+        end
         done(err)
     end)
 end
@@ -2287,6 +2294,106 @@ renderers.jtac = function()
         if #extra > 0 then add_text(rows, table.concat(extra, "  ·  "), skins.label) end
         jtac_controls(rows, j, width)
     end
+    return rows
+end
+
+-- The ATO tab: the flight you are on (from the dashboard's ATO), its task,
+-- window, target, package, radios and steerpoints, so nobody has to
+-- alt-tab to the briefing. The server adds it to the context as `ato`.
+renderers.ato = function()
+    local rows = {}
+    rows[#rows + 1] = { text = "", h = px(4) }
+    local st = state.status
+    if type(st) ~= 'table' then
+        if state.errors.status then add_text(rows, state.errors.status, skins.bad)
+        else add_text(rows, "Asking for your flight...", skins.label) end
+        return rows
+    end
+    local a = st.ato
+    if st.ato == nil and not st.slot then
+        add_text(rows, "Pick a slot to see your flight.", skins.label)
+        return rows
+    end
+    if type(a) ~= 'table' then
+        add_text(rows, "You are not on a flight in the ATO. Claim one on the dashboard's Briefing > ATO page, or join a flight a friend made.", skins.label)
+        return rows
+    end
+    rows[#rows + 1] = { text = string.format("%s   %s", tostring(a.callsign or a.flight or ""):upper(), tostring(a.task or "")), skin = skins.head }
+    local mins = tonumber(a.minutes) or 0
+    local when, wskin
+    if a.state == "live" then when, wskin = string.format("IN WINDOW %s, %d min left", tostring(a.window or ""), mins), skins.good
+    elseif a.state == "upcoming" then
+        when, wskin = string.format("WINDOW %s, opens in %s", tostring(a.window or ""),
+            mins >= 90 and string.format("%dh %02dm", math.floor(mins / 60), mins % 60) or (mins .. " min")), skins.warn
+    else when, wskin = string.format("WINDOW %s closed", tostring(a.window or "")), skins.label end
+    add_text(rows, when, wskin)
+    if present(a.detail) and tostring(a.detail):upper() ~= tostring(a.task or ""):upper() then add_text(rows, tostring(a.detail), skins.text) end
+
+    local slot = type(st.slot) == 'table' and st.slot or nil
+    local mlat, mlon = slot and tonumber(slot.lat), slot and tonumber(slot.lon)
+    local t = a.target
+    if type(t) == 'table' then
+        rows[#rows + 1] = { text = "", h = px(4) }
+        add_text(rows, "TARGET " .. tostring(t.title or ""), skins.head)
+        if tonumber(t.lat) and tonumber(t.lon) then
+            local where = ddm(tonumber(t.lat), "N", "S", 2) .. " " .. ddm(tonumber(t.lon), "E", "W", 3)
+            if mlat and mlon then
+                local rng, brg = range_bearing(mlat, mlon, tonumber(t.lat), tonumber(t.lon))
+                where = where .. string.format("   %03d° %s from you", math.floor(brg + 0.5), nm(rng))
+            end
+            add_text(rows, where, skins.text)
+        end
+    end
+
+    local crew = {}
+    for _, m in ipairs(list(a.crew)) do
+        if type(m) == 'table' then crew[#crew + 1] = tostring(m.callsign or "") .. (present(m.name) and (" " .. tostring(m.name)) or "") end
+    end
+    if #crew > 0 then add_text(rows, "Crew: " .. table.concat(crew, ", "), skins.label) end
+    local pkg = {}
+    for _, p in ipairs(list(a.package)) do
+        if type(p) == 'table' then
+            pkg[#pkg + 1] = string.format("%s %s %s%s", tostring(p.flight or ""):upper(), tostring(p.task or ""),
+                tostring(p.window or ""), p.ai and " (AI)" or ((tonumber(p.crew) or 0) == 0 and " (open)" or ""))
+        end
+    end
+    if #pkg > 0 then
+        rows[#rows + 1] = { text = "", h = px(4) }
+        add_text(rows, "PACKAGE", skins.head)
+        for _, line in ipairs(pkg) do add_text(rows, line, skins.text) end
+    end
+
+    local radios = list(a.radios)
+    if #radios > 0 then
+        rows[#rows + 1] = { text = "", h = px(4) }
+        add_text(rows, "RADIOS", skins.head)
+        for _, c in ipairs(radios) do
+            if type(c) == 'table' then
+                add_text(rows, string.format("%s CH%-2s %7.3f %s  %s", tostring(c.radio or ""), tostring(c.preset or "?"),
+                    tonumber(c.freq_mhz) or 0, tostring(c.modulation or "AM"), tostring(c.label or "")), skins.text)
+            end
+        end
+    end
+
+    local points = list(a.points)
+    if #points > 0 then
+        rows[#rows + 1] = { text = "", h = px(4) }
+        add_text(rows, "STEERPOINTS" .. (present(a.aircraft) and ("  (" .. tostring(a.aircraft) .. ")") or ""), skins.head)
+        for _, w in ipairs(points) do
+            if type(w) == 'table' and tonumber(w.lat) and tonumber(w.lon) then
+                add_text(rows, string.format("%2d %-10s %s %s %6d ft%s", tonumber(w.n) or 0, tostring(w.name or ""):sub(1, 10),
+                    ddm(tonumber(w.lat), "N", "S", 2), ddm(tonumber(w.lon), "E", "W", 3), tonumber(w.alt_ft) or 0,
+                    w.target and "  TGT" or ""), w.target and skins.warn or skins.text)
+            end
+        end
+    end
+    rows[#rows + 1] = { text = "", h = px(4) }
+    if present(a.dtc) then
+        add_text(rows, "Cartridge: " .. tostring(a.dtc) .. " -- download it from the flight on the dashboard and load it on the DTC page before you start up.", skins.label)
+    else
+        add_text(rows, "No cartridge attached to the flight yet. Make one from the flight plan on the dashboard's ATO page.", skins.label)
+    end
+    if present(a.notes) then add_text(rows, "Notes: " .. tostring(a.notes), skins.label) end
     return rows
 end
 

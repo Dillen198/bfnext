@@ -286,6 +286,7 @@ dependencies = [
  "netidx-protocols",
  "nvml-wrapper",
  "paste",
+ "png",
  "regex",
  "reqwest",
  "resvg",

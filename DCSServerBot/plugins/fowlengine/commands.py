@@ -28,6 +28,7 @@ from . import netfail
 from .common import (ENGINE_LOG_RECONNECT_SECS, NO_PINGS, SHUTDOWN_REQUEST_FILE, STATUS_MAP_FILE, bfdb_admin_get,
                      bfdb_login, srv_params, srv_path)
 from .views import StagedApplyView
+from .listener import FowlEngineEventListener
 from .cog_events import EventsMixin
 from .cog_coalition import CoalitionMixin
 from .cog_player import PlayerCommandsMixin
@@ -66,7 +67,8 @@ class FowlEngine(EventsMixin, CoalitionMixin, PlayerCommandsMixin,
     """
 
     def __init__(self, bot: DCSServerBot):
-        super().__init__(bot)
+        # The listener passes DCS's own kill events to bfdb (dcskills.py).
+        super().__init__(bot, FowlEngineEventListener)
         # All of these are keyed by DCS server name. Every embed the plugin
         # keeps up to date is per server -- each instance has its own channels
         # (see the per-server sections in fowlengine.yaml) -- so a single

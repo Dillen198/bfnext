@@ -2094,6 +2094,7 @@ impl Db {
             .context("linking SAM sites to command centers")?;
         t.init_protected_statics(miz, lua).context("init_protected_statics failed")?;
         t.scan_objective_scenery(lua).context("scan_objective_scenery failed")?;
+        t.scan_bridges(lua).context("scan_bridges failed")?;
 
         // Now initialize slots - carrier objectives are available for slot association
         for side in Side::ALL {
@@ -2248,6 +2249,7 @@ impl Db {
         self.register_garrison_layout_templates();
         self.init_protected_statics(miz, lua).context("re-init protected statics")?;
         self.scan_objective_scenery(lua).context("scan_objective_scenery failed")?;
+        self.scan_bridges(lua).context("scan_bridges failed")?;
         // Before anything is queued for spawn: convert a save that predates
         // logi_from_scenery, so its carried-over LOGI/DEPOT/FUEL groups don't
         // respawn (and don't drop invisible FARP pads on runways).

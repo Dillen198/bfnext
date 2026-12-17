@@ -1118,9 +1118,15 @@ body {
   .briefing-tabgroup {
     flex: 1 0 100%;
   }
+  /* Five tabs share one row: size each to its word, with tighter padding,
+     so KNEEBOARD is not cut off on a phone. */
   .briefing-tabgroup > button {
-    flex: 1;
+    flex: 1 1 auto;
     justify-content: center;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    letter-spacing: 0.03em !important;
+    white-space: nowrap;
   }
   .briefing-header-controls > .briefing-pdf-btn {
     flex: 1;

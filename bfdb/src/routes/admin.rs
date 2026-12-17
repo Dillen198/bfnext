@@ -837,6 +837,38 @@ pub(crate) struct SavePricesBody {
 /// config file as well, with a backup, so a restart keeps them. Either half
 /// may fail on its own (the engine down, no `--engine-config`); the reply
 /// says which happened, and it is an error only when neither did.
+/// DCS's own kill events, from the fowlengine bot plugin: stored against
+/// the round in progress, for the kill feed (`crate::dcs_kills`).
+pub(crate) async fn api_admin_dcs_kills_post(
+    session_id: Option<Uuid>,
+    body: crate::dcs_kills::DcsKillsBody,
+    db: StatsDb,
+    inst: Inst,
+) -> std::result::Result<impl warp::Reply, Error> {
+    require_role(session_id, db.clone(), admin::Role::OPS).await?;
+    if body.kills.len() > crate::dcs_kills::MAX_PER_POST {
+        return Err(websec::bad_request(format!(
+            "at most {} kills a post",
+            crate::dcs_kills::MAX_PER_POST
+        ))
+        .into());
+    }
+    let now = chrono::Utc::now();
+    let kills: Vec<_> = body.kills.into_iter().filter_map(|k| k.check(now)).collect();
+    let stored = task::block_in_place(|| -> Result<Option<usize>> {
+        let rounds = db.latest_rounds_for(&inst.id)?;
+        match rounds.iter().find(|(_, _, r)| r.end.is_none()) {
+            None => Ok(None),
+            Some((_, rid, _)) => Ok(Some(db.add_dcs_kills(*rid, &kills)?)),
+        }
+    })?;
+    Ok(warp::reply::json(&serde_json::json!({
+        "ok": true,
+        "stored": stored.unwrap_or(0),
+        "round": stored.is_some(),
+    })))
+}
+
 pub(crate) async fn api_admin_prices_post(
     session_id: Option<Uuid>,
     body: SavePricesBody,

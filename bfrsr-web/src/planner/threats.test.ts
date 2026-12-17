@@ -39,9 +39,9 @@ describe('threat tables', () => {
   it('keeps the ranks 1..N with no gaps or repeats', () => {
     const rows = threatRows(rwr.HIGH as Json, undefined)
     const sams = rows.filter(r => r.kind === 'SAM').map(r => r.key)
-    for (const order of [moveTo(rows, rows[50].key, 0), moveTo(rows, rows[0].key, 94), liftToTop(rows, sams)]) {
-      expect(order).toHaveLength(95)
-      expect(new Set(order.map(String)).size).toBe(95)
+    for (const order of [moveTo(rows, rows[50].key, 0), moveTo(rows, rows[0].key, rows.length - 1), liftToTop(rows, sams)]) {
+      expect(order).toHaveLength(96)
+      expect(new Set(order.map(String)).size).toBe(96)
       const pri = new Map(rows.map(r => [String(r.key), r.pri]))
       for (const [k, n] of renumber(rows, order)) pri.set(String(k), n)
       expect([...pri.values()].sort((a, b) => a - b)).toEqual(rows.map((_, i) => i + 1))
@@ -49,7 +49,7 @@ describe('threat tables', () => {
     expect(liftToTop(rows, sams).slice(0, sams.length)).toEqual(sams)
   })
 
-  it('exports a reordered table whole, ranked 1..95', () => {
+  it('exports a reordered table whole, ranked 1..96 (the F-104 joined in DCS 2.9.34)', () => {
     const rows = threatRows(rwr.HIGH as Json, undefined)
     const sa10 = rows.find(r => r.name.includes('Flap Lid'))!
     let ov: Overrides = {}
@@ -61,8 +61,8 @@ describe('threat tables', () => {
     const plan = { ...newPlan('F-16C_50'), waypoints: [{ name: 'A', lat: 42, lon: 42, alt_ft: 20000, elev_ft: 0, target: false, note: '' }], systems: { 'native:F-16C_50': ov } }
     const out = JSON.parse(buildNative(plan, 'F-16C_50', f16 as Json, ov, () => null).text) as { data: { ELINT: { RWR: Obj } } }
     const high = out.data.ELINT.RWR.HIGH
-    expect(Object.keys(high)).toHaveLength(95)
-    expect(Object.keys(out.data.ELINT.RWR.LOW)).toHaveLength(95)
+    expect(Object.keys(high)).toHaveLength(96)
+    expect(Object.keys(out.data.ELINT.RWR.LOW)).toHaveLength(96)
     expect(Object.values(high).map(r => (r as JsonObject).PRI as number).sort((a, b) => a - b)).toEqual(rows.map((_, i) => i + 1))
     expect((high[String(sa10.key)] as JsonObject).PRI).toBe(1)
     expect((high['E-3'] as JsonObject).display).toBe(false)

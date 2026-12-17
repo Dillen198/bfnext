@@ -45,6 +45,7 @@ mod msgq;
 mod navaids;
 mod naval;
 mod rules;
+mod runway;
 mod shots;
 mod situation;
 mod spawnctx;
@@ -449,6 +450,8 @@ struct Context {
     connected: Connected,
     landcache: LandCache,
     ewr: Ewr,
+    /// Bombs followed to see if they crater a runway (`Cfg::runway_damage`).
+    runway: runway::RunwayDamage,
     jtac: Jtacs,
     frontline: Option<frontline::FrontLine>,
     last_frontline_update: DateTime<Utc>,
@@ -838,6 +841,12 @@ fn process_slot_rejection(ctx: &mut Context, id: PlayerId, ucid: Ucid, rej: Slot
             let msg = format_compact!(
                 "Objective is still consolidating ({}s left) -- hold it with troops, or land a logistics crate to speed it up",
                 secs
+            );
+            ctx.db.ephemeral.msgs().send(MsgTyp::Chat(Some(id)), msg);
+        }
+        SlotAuth::RunwayClosed(mins) => {
+            let msg = format_compact!(
+                "The runway here is cratered -- no fixed-wing departures for about {mins} more minutes. Helicopters can still fly."
             );
             ctx.db.ephemeral.msgs().send(MsgTyp::Chat(Some(id)), msg);
         }
@@ -1571,7 +1580,29 @@ fn on_hit(
                 .and_then(|oid| ctx.db.ephemeral.get_uid_by_object_id(&oid).copied());
             ctx.db.note_helo_hit(&uid, shooter, start_ts);
         }
-        if let Some(shooter) = e.initiator.and_then(|u| u.as_unit().ok()) {
+        // A cluster weapon's bomblets hit with no initiator: credit the
+        // nearest recent release (`hit_unattributed`). Dropping the hit left
+        // the kill off the feed.
+        //
+        // Never call into `e.weapon` here (getLauncher and friends): in a Kill
+        // event the weapon is often already gone, and on 2026-12-15 a 30mm
+        // round's getLauncher took the server down with an access violation
+        // inside DCS's own error path. Only the event's fields and what the
+        // Shot events recorded.
+        let shooter = e.initiator.as_ref().and_then(|u| u.as_unit().ok());
+        if shooter.is_none()
+            && e.initiator.is_none()
+            && let Err(err) = ctx.shots_out.hit_unattributed(
+                &ctx.db,
+                start_ts,
+                dead,
+                &target,
+                e.weapon_name.clone(),
+            )
+        {
+            error!("error processing an unattributed hit {:?}", err)
+        }
+        if let Some(shooter) = shooter {
             if let Err(e) = ctx.shots_out.hit(
                 &ctx.db,
                 start_ts,
@@ -2058,6 +2089,11 @@ fn handle_event(
                         );
                     }
                 }
+            }
+            // Runway damage: follow bombs to where they land.
+            {
+                let side = e.initiator.as_ref().and_then(|u| u.get_coalition().ok());
+                ctx.runway.shot(&ctx.db, &e.weapon, side, start_ts);
             }
             // (Counter-battery map cue removed -- it only ever drew an
             // "ARTY / COUNTER-BATTERY" text mark with no gameplay behind it,
@@ -6300,6 +6336,23 @@ fn slow_phase_4(
     step(lua, ctx, "modern war", |ctx| modern_war::tick(lua, ctx, perf, start_ts));
     step(lua, ctx, "hunters", |ctx| command::tick_hunters(lua, ctx, start_ts));
     step(lua, ctx, "ramp watch", |ctx| ctx.db.check_ramp_watch(lua, start_ts));
+    step(lua, ctx, "runway damage", |ctx| {
+        let now = ctx.now();
+        for m in ctx.runway.tick(lua, &mut ctx.db, now) {
+            ctx.db.ephemeral.msgs().panel_to_all(20, false, m);
+        }
+    });
+    // Downed bridges cut the supply routes across them (`Cfg::bridges`).
+    step(lua, ctx, "bridges", |ctx| {
+        let now = ctx.now();
+        let mut msgs = smallvec::SmallVec::new();
+        if let Err(e) = ctx.db.check_bridges(lua, now, &mut msgs) {
+            error!("could not check bridges {e:?}")
+        }
+        for m in msgs {
+            ctx.db.ephemeral.msgs().panel_to_all(20, false, m);
+        }
+    });
     step(lua, ctx, "air stations", |ctx| ctx.db.flush_pending_air_stations(lua));
     step(lua, ctx, "last defenders", |ctx| ctx.db.reveal_last_defenders(start_ts));
     step(lua, ctx, "contributions", |ctx| ctx.db.drain_contributions());

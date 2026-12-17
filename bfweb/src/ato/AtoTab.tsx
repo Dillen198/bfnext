@@ -1,12 +1,22 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Comms, Download, ExternalLink, Plus, Save, Search, Trash2 as Trash, Upload, X } from '@icons'
-import { api, type PilotName } from '../api'
+import { api, type PilotName, type SituationReport } from '../api'
 import Panel from '../components/Panel'
 import { download } from '../planner/exports'
-import type { StoredPlan } from '../planner/types'
+import { aircraftDef, type NativeType, type StoredPlan } from '../planner/types'
+import { buildNative } from '../planner/native'
+import { loadModel, targetsFor } from '../planner/targets'
+import type { Overrides } from '../planner/model'
+import { CELL_NAME, handoffText, missionType, reportLines, teletype, type TaskLink } from '@shared/ato/ato'
+import MissionPicker from '@shared/ato/MissionPicker'
+import StatusBadge from '@shared/ato/StatusBadge'
+import { buildPack } from '@shared/ato/pack'
+import { buildPackPdf, packFileName } from './briefingPack'
+import Teletype from '@shared/ato/Teletype'
+import AtoTable from '@shared/ato/AtoTable'
 import {
-  addMember, dtcLabel, dtcProblem, flightCallsign, fromLocalInput, MAX_MEMBERS, memberCallsign, moveMember, newSortie,
+  addMember, compactJson, dtcLabel, dtcProblem, flightCallsign, fromLocalInput, MAX_MEMBERS, memberCallsign, moveMember, newSortie,
   normaliseCallsign, removeMember, searchPilots, sortieProblem, spokenCallsign, toLocalInput,
   windowLabel, windowState, type AtoList, type Sortie, type StoredSortie,
 } from './model'
@@ -19,7 +29,17 @@ interface Props {
   adminSide: boolean
   /** Show a flight plan in the Planner tab. */
   onOpenPlan?: (id: string) => void
+  /** A flight to start from (the Tasking list's "Plan flight"), or one to
+   *  open; `n` changes each time it is asked for. */
+  draft?: { n: number; link?: TaskLink; role?: string; task?: string; open?: string }
+  /** The view before the pilot has picked one. */
+  defaultView?: View
+  /** The side's situation report, for the briefing pack. */
+  situation?: SituationReport
 }
+
+export type View = 'list' | 'table' | 'tty'
+const VIEW_KEY = 'ato-view'
 
 interface Editing {
   id?: string
@@ -38,8 +58,9 @@ const label: CSSProperties = {
 const mono: CSSProperties = { fontFamily: 'var(--font-mono)', fontSize: '0.68rem' }
 const dim: CSSProperties = { fontSize: '0.66rem', color: 'var(--text-dim)' }
 
-function Field({ name, children, grow = 1 }: { name: string; children: ReactNode; grow?: number }) {
-  return <label style={{ ...label, flex: `${grow} 1 0`, minWidth: 0 }}>{name}{children}</label>
+/** `min` is the narrowest the field gets before the row wraps it onto its own line. */
+function Field({ name, children, grow = 1, min = 0 }: { name: string; children: ReactNode; grow?: number; min?: number }) {
+  return <label style={{ ...label, flex: `${grow} 1 ${min}px`, minWidth: 0 }}>{name}{children}</label>
 }
 
 const STATE_COLOR = { active: 'var(--accent)', upcoming: 'var(--text-dim)', done: 'var(--text-dim)' } as const
@@ -49,12 +70,20 @@ const STATE_COLOR = { active: 'var(--accent)', upcoming: 'var(--text-dim)', done
  * is open the AI AWACS calls each of you by it ("Viper 1-2, Magic, ...")
  * instead of your pilot name, and knows who is calling when you say it.
  */
-export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
+export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView = 'list', situation }: Props) {
   const qc = useQueryClient()
   const apiSide = adminSide ? side : undefined
   const [ed, setEd] = useState<Editing>(fresh)
   const [query, setQuery] = useState('')
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const [view, setView] = useState<View>(() => {
+    const v = localStorage.getItem(VIEW_KEY)
+    return v === 'tty' || v === 'list' || v === 'table' ? v : defaultView
+  })
+  const pickView = (v: View) => {
+    setView(v)
+    localStorage.setItem(VIEW_KEY, v)
+  }
 
   const { data, error: listError } = useQuery<AtoList>({
     queryKey: ['ato', side],
@@ -117,13 +146,37 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   const dtcPut = useMutation({
     mutationFn: async (f: File) => {
-      const text = await f.text()
+      // sent without DCS's indentation, which is most of the file
+      const text = compactJson(await f.text())
       const bad = dtcProblem(text)
       if (bad) throw new Error(bad)
       return api.ato.dtc.put({ id: ed.id!, filename: f.name, text }, apiSide)
     },
     onSuccess: s => {
       setMsg({ kind: 'ok', text: `${s.dtc?.filename ?? 'Cartridge'} attached to ${flightCallsign(s.sortie)}.` })
+      refresh()
+    },
+    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+  })
+  // The cartridge made here from the flight's linked route: the Planner's own
+  // DCS built-in export, attached in one step.
+  const dtcMake = useMutation({
+    mutationFn: async () => {
+      const sp = plans.find(p => p.id === sortie.plan_id)
+      if (!sp) throw new Error('Link a flight plan to the flight first.')
+      const def = aircraftDef(sp.plan.aircraft)
+      const t = targetsFor(def).find(x => x.tool === 'native')
+      if (!t) throw new Error(`The ${def.label} has no DCS built-in cartridge; export a DCS-DTC preset from the Planner instead.`)
+      const model = await loadModel(t)
+      const out = buildNative(sp.plan, t.code as NativeType, model.defaults, (sp.plan.systems?.[t.key] ?? {}) as Overrides, () => null)
+      const text = compactJson(out.text)
+      const bad = dtcProblem(text)
+      if (bad) throw new Error(bad)
+      const s = await api.ato.dtc.put({ id: ed.id!, filename: out.filename, text }, apiSide)
+      return { s, warnings: out.warnings }
+    },
+    onSuccess: ({ s, warnings }) => {
+      setMsg({ kind: 'ok', text: [`${s.dtc?.filename ?? 'Cartridge'} made from the route and attached to ${flightCallsign(s.sortie)}.`, ...warnings].join(' ') })
       refresh()
     },
     onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
@@ -143,11 +196,52 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
     onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
   })
 
+  const claim = useMutation({
+    mutationFn: (id: string) => api.ato.claim(id, apiSide),
+    onSuccess: s => {
+      setEd({ id: s.id, sortie: s.sortie, mine: s.mine, dirty: false })
+      setMsg({ kind: 'ok', text: `You are ${s.position != null ? memberCallsign(s.sortie, s.position) : flightCallsign(s.sortie)}.` })
+      refresh()
+      // a drafted flight's route came with it
+      qc.invalidateQueries({ queryKey: ['plans', side] })
+    },
+    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+  })
+
+  const checkIn = useMutation({
+    mutationFn: (id: string) => api.ato.checkin(id, apiSide),
+    onSuccess: s => {
+      setMsg({ kind: 'ok', text: `Checked in on ${flightCallsign(s.sortie)}: your package can see you are coming.` })
+      refresh()
+    },
+    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+  })
+
   const open = (s: StoredSortie) => {
     setEd({ id: s.id, sortie: s.sortie, mine: s.mine, dirty: false })
     setMsg(null)
   }
   const sorties = data?.sorties ?? []
+
+  // The Tasking list sent us here: a new flight on that task, or one to open
+  // (once the list has it). State set while rendering, as React suggests
+  // for following a prop.
+  const [seen, setSeen] = useState(0)
+  if (draft && draft.n !== seen) {
+    const s = draft.open ? sorties.find(x => x.id === draft.open) : undefined
+    if (s) {
+      setSeen(draft.n)
+      open(s)
+    } else if (!draft.open) {
+      setSeen(draft.n)
+      setEd({
+        sortie: { ...newSortie(), role: draft.role ?? '', task: draft.task ?? '', link: draft.link ?? null, open: true },
+        mine: true,
+        dirty: true,
+      })
+      setMsg({ kind: 'ok', text: 'Pick a callsign, add your flight or leave the seats open, then save.' })
+    }
+  }
   const planName = (id?: string | null) => plans.find(p => p.id === id)?.plan.name
   const current = ed.id ? sorties.find(s => s.id === ed.id) : undefined
   const mayShare = !!current && (current.mine || current.position != null)
@@ -168,9 +262,28 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
             )}
           </div>
         </Panel>
-        <Panel title={`${side} ATO`} size="sm" count={sorties.length}>
+        <Panel title={`${side} ATO`} size="sm" count={sorties.length}
+          right={
+            <div style={{ display: 'flex', gap: 4 }} role="group" aria-label="ATO view">
+              {(['list', 'table', 'tty'] as const).map(v => (
+                <button key={v} type="button" className={view === v ? 'vs-btn' : 'vs-btn-ghost'} style={input}
+                  aria-pressed={view === v} onClick={() => pickView(v)}>
+                  {v === 'list' ? 'List' : v === 'table' ? 'Table' : 'Teleprinter'}
+                </button>
+              ))}
+            </div>
+          }>
           {listError ? (
             <div style={{ padding: 10, ...dim, color: '#e06060' }}>{(listError as Error).message}</div>
+          ) : view === 'table' ? (
+            <AtoTable flights={sorties} selected={ed.id} busy={claim.isPending}
+              onPick={id => { const s = sorties.find(x => x.id === id); if (s) open(s) }}
+              onClaim={id => claim.mutate(id)} />
+          ) : view === 'tty' ? (
+            <div style={{ padding: 8 }}>
+              <Teletype lines={teletype(sorties, { side })} selected={ed.id}
+                onPick={id => { const s = sorties.find(x => x.id === id); if (s) open(s) }} />
+            </div>
           ) : sorties.length === 0 ? (
             <div style={{ padding: 10, ...dim }}>No sorties planned. Make one and add your flight.</div>
           ) : (
@@ -188,8 +301,27 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
                       <span style={{ ...mono, color: STATE_COLOR[st] }}>{windowLabel(s.sortie)}</span>
                       {st === 'active' && <span style={{ fontSize: '0.58rem', color: 'var(--accent)', fontWeight: 700 }}>UP</span>}
                       {s.position != null && <span style={{ fontSize: '0.58rem', fontWeight: 700 }}>YOU: {memberCallsign(s.sortie, s.position)}</span>}
+                      {s.cycle && s.by_name === CELL_NAME && (
+                        <span title="Drafted by the Air Tasking Cell: claim a seat to fly it" style={{ ...mono, fontSize: '0.55rem', color: 'var(--text-dim)' }}>ATC</span>
+                      )}
+                      {s.ai && <span title="One of the HQ's AI flights" style={{ ...mono, fontSize: '0.55rem', color: 'var(--text-dim)' }}>AI</span>}
+                      <StatusBadge flight={s} />
                     </div>
-                    {s.sortie.task && <div style={{ fontSize: '0.68rem' }}>{s.sortie.task}</div>}
+                    {(s.sortie.task || missionType(s.sortie)) && (
+                      <div style={{ fontSize: '0.68rem' }}>
+                        {missionType(s.sortie) && <b style={{ ...mono, marginRight: 6 }}>{missionType(s.sortie)}</b>}
+                        {s.sortie.task}
+                      </div>
+                    )}
+                    {s.sortie.link && <div style={dim}>Task: {s.sortie.link.title}</div>}
+                    {s.handed_to_ai && (
+                      <div style={{ ...dim, color: s.handed_to_ai.ok ? 'var(--accent)' : undefined }}>{handoffText(s.handed_to_ai)}</div>
+                    )}
+                    {!!s.seats && (
+                      <div style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--accent)' }}>
+                        {s.seats} SEAT{s.seats > 1 ? 'S' : ''} OPEN
+                      </div>
+                    )}
                     {(planName(s.sortie.plan_id) || s.dtc) && (
                       <div style={dim}>
                         {[planName(s.sortie.plan_id) && `Plan: ${planName(s.sortie.plan_id)}`, s.dtc && `DTC: ${s.dtc.filename}`]
@@ -218,6 +350,32 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
                 onClick={() => { setEd(fresh()); setMsg(null) }}>
                 <Plus size={11} /> New
               </button>
+              {current && current.position == null && !!current.seats && (
+                <button type="button" className="vs-btn" style={input} disabled={claim.isPending}
+                  title="Take the first free seat in this flight"
+                  onClick={() => claim.mutate(current.id)}>{claim.isPending ? 'Claiming…' : 'Claim a seat'}</button>
+              )}
+              {current && (
+                <button type="button" className="vs-btn-ghost" style={{ ...input, display: 'flex', gap: 4, alignItems: 'center' }}
+                  title="A kneeboard briefing for this flight: package, timing worked back from the TOT, steerpoints, threats, fields, comms, weather"
+                  onClick={() => {
+                    const pack = buildPack({
+                      flight: current,
+                      flights: sorties,
+                      plan: plans.find(p => p.id === current.sortie.plan_id)?.plan ?? null,
+                      situation: situation ?? null,
+                    })
+                    buildPackPdf(pack).save(packFileName(pack))
+                  }}>
+                  <Download size={11} /> Briefing pack
+                </button>
+              )}
+              {current && current.position != null && !current.report && windowState(current.sortie) !== 'done'
+                && !Object.entries(current.log ?? {}).some(([u, l]) => l.checked_in && current.sortie.members.some(m => m.ucid === u && m.position === current.position)) && (
+                <button type="button" className="vs-btn" style={input} disabled={checkIn.isPending}
+                  title="Tell your package you are on your way to a slot"
+                  onClick={() => checkIn.mutate(current.id)}>{checkIn.isPending ? 'Checking in…' : 'Check in'}</button>
+              )}
               {ed.id && data?.sorties.find(s => s.id === ed.id)?.position != null && (
                 <button type="button" className="vs-btn-ghost" style={input} disabled={leave.isPending}
                   onClick={() => ed.id && leave.mutate(ed.id)}>Leave</button>
@@ -256,18 +414,89 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
                   value={sortie.task} onChange={e => edit(s => ({ ...s, task: e.target.value }))} />
               </Field>
             </div>
+            <MissionPicker value={sortie} disabled={readOnly} inputStyle={input}
+              onChange={m => edit(s => ({ ...s, ...m }))} />
+            {sortie.link && (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '0.7rem' }}>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  Part of the package on <b>{sortie.link.title}</b>
+                  <span style={dim}> · pilots of two flights over it together get +50 points each</span>
+                </span>
+                {!readOnly && (
+                  <button type="button" className="vs-btn-ghost" style={input} title="Take this flight off the task"
+                    onClick={() => edit(s => ({ ...s, link: null }))}><X size={11} /></button>
+                )}
+              </div>
+            )}
+            {current?.report && (
+              <div style={{ border: '1px solid var(--border)', padding: '6px 8px', fontSize: '0.7rem' }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 3 }}>
+                  <b style={{ ...mono, fontSize: '0.62rem', letterSpacing: '0.08em' }}>MISSION REPORT</b>
+                  <StatusBadge flight={current} />
+                </div>
+                {reportLines(current).map((l, i) => <div key={i}>{l}</div>)}
+                {!!current.report?.photos?.length && (
+                  <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                    {current.report.photos.map(p => (
+                      <a key={p.id} href={`/api/intel/images/${p.id}`} target="_blank" rel="noreferrer"
+                        title={`${p.by}, ${(p.range_m / 1852).toFixed(1)} NM from the target`}>
+                        <img src={`/api/intel/images/${p.id}`} alt={`Recon of the target by ${p.by}`} loading="lazy"
+                          style={{ width: 120, height: 72, objectFit: 'cover', border: '1px solid var(--border)' }} />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {current && !current.report && <StatusBadge flight={current} style={{ alignSelf: 'flex-start' }} />}
+            {current?.ai && (
+              <div style={{ border: '1px solid var(--border)', padding: '6px 8px', fontSize: '0.7rem' }}>
+                <div>
+                  Flown by the HQ&apos;s AI{current.sortie.notes ? ` (${current.sortie.notes})` : ''}. Fly with this package:
+                </div>
+                <div style={{ display: 'flex', gap: 6, marginTop: 5, flexWrap: 'wrap' }}>
+                  {(current.sortie.role === 'CAP' || current.sortie.role === 'AWACS' || current.sortie.role === 'TANKER'
+                    ? ['CAP', 'SWEEP']
+                    : ['ESCORT', 'SEAD', current.sortie.role ?? 'STRIKE']
+                  ).filter((r, i, a) => r && a.indexOf(r) === i).map(r => (
+                    <button key={r} type="button" className="vs-btn" style={input}
+                      onClick={() => {
+                        setEd({
+                          sortie: {
+                            ...newSortie(), role: r, task: `${r} with ${flightCallsign(current.sortie)}`,
+                            link: current.sortie.link ?? null, open: true,
+                            start: current.sortie.start, end: current.sortie.end,
+                          },
+                          mine: true,
+                          dirty: true,
+                        })
+                        setMsg({ kind: 'ok', text: 'Pick a callsign, add your flight or leave the seats open, then save.' })
+                      }}>
+                      + {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {current?.drafted_by && <div style={dim}>Drafted by {current.drafted_by}.</div>}
+            {current?.cycle && current.by_name === CELL_NAME && (
+              <div style={dim}>
+                The Air Tasking Cell drafted this flight and its route. Claim a seat: the first pilot in becomes its
+                lead, and the flight and the route are theirs to change.
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <Field name="From (your time)">
-                <input className="vs-input" style={{ ...input, ...mono }} disabled={readOnly} type="datetime-local"
+              <Field name="From (your time)" min={170}>
+                <input className="vs-input" style={{ ...input, ...mono, width: '100%', boxSizing: 'border-box' }} disabled={readOnly} type="datetime-local"
                   value={toLocalInput(sortie.start)}
                   onChange={e => { const v = fromLocalInput(e.target.value); if (v) edit(s => ({ ...s, start: v })) }} />
               </Field>
-              <Field name="To (your time)">
-                <input className="vs-input" style={{ ...input, ...mono }} disabled={readOnly} type="datetime-local"
+              <Field name="To (your time)" min={170}>
+                <input className="vs-input" style={{ ...input, ...mono, width: '100%', boxSizing: 'border-box' }} disabled={readOnly} type="datetime-local"
                   value={toLocalInput(sortie.end)}
                   onChange={e => { const v = fromLocalInput(e.target.value); if (v) edit(s => ({ ...s, end: v })) }} />
               </Field>
-              <Field name="Flight plan" grow={2}>
+              <Field name="Flight plan" grow={2} min={170}>
                 <select className="vs-input" style={input} disabled={readOnly} value={sortie.plan_id ?? ''}
                   onChange={e => edit(s => ({ ...s, plan_id: e.target.value || null }))}>
                   <option value="">None</option>
@@ -297,7 +526,18 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
 
         <Panel title="Flight" size="sm" count={`${sortie.members.length}/${MAX_MEMBERS}`}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 10 }}>
-            {sortie.members.length === 0 && <div style={dim}>Find your pilots below and add them; the first is the lead.</div>}
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: '0.7rem' }}>
+              <input type="checkbox" disabled={readOnly} checked={!!sortie.open}
+                onChange={e => edit(s => ({ ...s, open: e.target.checked }))} />
+              Leave the free seats open: anyone on {side} can claim one
+            </label>
+            {sortie.members.length === 0 && (
+              <div style={dim}>
+                {sortie.open
+                  ? 'Nobody in it yet: the first pilot to claim a seat takes the flight over and can change it.'
+                  : 'Find your pilots below and add them; the first is the lead.'}
+              </div>
+            )}
             {sortie.members.map(m => (
               <div key={m.ucid} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <select className="vs-input" style={{ ...input, ...mono, width: 64 }} disabled={readOnly} value={m.position}
@@ -379,6 +619,14 @@ export default function AtoTab({ side, adminSide, onOpenPlan }: Props) {
                     onClick={() => fileInput.current?.click()}>
                     <Upload size={11} /> {dtcPut.isPending ? 'Uploading…' : current.dtc ? 'Replace with a newer .dtc' : 'Attach a .dtc'}
                   </button>
+                  {linkedPlan && (
+                    <button type="button" className="vs-btn" disabled={dtcMake.isPending || ed.dirty}
+                      title={ed.dirty ? 'Save the flight first' : 'Build the DCS cartridge from the linked flight plan and attach it'}
+                      style={{ ...input, alignSelf: 'flex-start', display: 'flex', gap: 5, alignItems: 'center' }}
+                      onClick={() => (!current.dtc || window.confirm(`Replace ${current.dtc.filename} with a cartridge made from the route?`)) && dtcMake.mutate()}>
+                      <Download size={11} /> {dtcMake.isPending ? 'Building…' : 'Make it from the flight plan'}
+                    </button>
+                  )}
                   <div style={dim}>
                     Build it in the Planner or in DCS, change it in DCS if you like, then attach the
                     file from Saved Games\DCS\DTC. Attaching again replaces it; your flight downloads the latest.

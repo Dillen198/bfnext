@@ -2,7 +2,13 @@
  * The ATO tab's data: sorties that put pilots into a flight with a flight
  * callsign the voice GCI calls them by ("Viper 1-2"). Mirrors bfdb's
  * `ato.rs`; the checks here only save a round trip -- bfdb makes them again.
+ * The parts both dashboards share (mission types, packages, the teleprinter
+ * print) are in `shared/ato`.
  */
+
+import type { TaskLink } from '@shared/ato/ato'
+import type { MemberLog, MissionReport } from '@shared/ato/ato'
+export type { TaskLink } from '@shared/ato/ato'
 
 export const MAX_MEMBERS = 4
 export const MAX_WINDOW_HOURS = 12
@@ -29,6 +35,16 @@ export interface Sortie {
   plan_id?: string | null
   notes: string
   members: SortieMember[]
+  /** One of `ROLES` (shared/ato), or ''. */
+  role?: string
+  /** A second task, or ''. */
+  role2?: string
+  /** A kind of CAP (`CAP_MODIFIERS`), or ''. */
+  modifier?: string
+  /** The Tasking item the flight is part of. */
+  link?: TaskLink | null
+  /** Anyone on the side may claim a free seat; may have nobody in it yet. */
+  open?: boolean
 }
 
 /** A sortie as `/api/ato` returns it. */
@@ -45,6 +61,24 @@ export interface StoredSortie {
   sortie: Sortie
   /** The flight's shared cartridge, when one is attached. */
   dtc?: DtcMeta | null
+  /** Who drafted an open flight before a claiming pilot took it over. */
+  drafted_by?: string | null
+  /** Pilots paid the package co-op bonus in this flight. */
+  coop_paid?: number
+  /** Free seats anyone on the side may claim (0 unless open). */
+  seats?: number
+  /** The generated ATO period this flight was drafted for (by the Air
+   *  Tasking Cell). */
+  cycle?: string | null
+  /** Per pilot (ucid): checked in, airborne, over the target. */
+  log?: Record<string, MemberLog>
+  /** Filed once the window has closed. */
+  report?: MissionReport | null
+  /** One of the HQ's AI air ops on the frag: read only, never stored. */
+  ai?: boolean
+  ai_status?: string
+  /** Nobody claimed it by its window: the Cell asked the HQ's AI to fly it. */
+  handed_to_ai?: { at: string; ok: boolean; message: string } | null
 }
 
 /** What the list says about a flight's cartridge; the file is fetched apart. */
@@ -59,13 +93,26 @@ export interface DtcMeta {
   at: string
 }
 
-/** The largest cartridge the server takes, as it checks it. */
+/** The largest cartridge the server takes once its spacing is gone
+ *  (`compactJson`), as it checks it. */
 export const MAX_DTC_BYTES = 512 * 1024
+
+/** `text` (JSON) without the whitespace between its tokens, or a BOM.
+ *  Strings and numbers stay exactly as written. DCS saves a cartridge
+ *  indented, and the indentation is most of it: a 1.9 MB Hornet file is
+ *  about 230 KB this way. */
+export function compactJson(text: string): string {
+  return text
+    .replace(/^\uFEFF/, '')
+    .replace(/("(?:[^"\\]|\\.)*")|\s+/g, (_m, str: string | undefined) => str ?? '')
+}
 
 /** A quick check of a file before it is uploaded, so a wrong pick is caught
  *  here; the server checks again. null when it looks like a cartridge. */
 export function dtcProblem(text: string): string | null {
-  if (new TextEncoder().encode(text).length > MAX_DTC_BYTES) return `A cartridge file is at most ${MAX_DTC_BYTES / 1024} KB.`
+  const bytes = new TextEncoder().encode(compactJson(text)).length
+  if (bytes > MAX_DTC_BYTES)
+    return `That cartridge is ${Math.round(bytes / 1024)} KB without its spacing; the most is ${MAX_DTC_BYTES / 1024} KB.`
   let v: unknown
   try {
     v = JSON.parse(text.replace(/^\uFEFF/, ''))
@@ -127,6 +174,7 @@ export function newSortie(now = new Date()): Sortie {
   return {
     callsign: '', number: 1, task: '', notes: '', plan_id: null,
     start: start.toISOString(), end: end.toISOString(), members: [],
+    role: '', role2: '', modifier: '', link: null, open: false,
   }
 }
 
@@ -168,7 +216,7 @@ export function sortieProblem(s: Sortie, now = new Date()): string | null {
   if (end - start > MAX_WINDOW_HOURS * 3600_000) return `A sortie holds its callsign for at most ${MAX_WINDOW_HOURS} hours.`
   if (end <= now.getTime()) return 'That window is already over.'
   if (start > now.getTime() + MAX_LEAD_DAYS * 86_400_000) return `Plan at most ${MAX_LEAD_DAYS} days ahead.`
-  if (s.members.length === 0) return 'Add at least one pilot.'
+  if (s.members.length === 0 && !s.open) return 'Add at least one pilot, or leave the seats open for others to claim.'
   if (s.members.length > MAX_MEMBERS) return `A flight has at most ${MAX_MEMBERS} pilots.`
   return null
 }

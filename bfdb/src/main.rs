@@ -55,12 +55,15 @@ struct SiteAssets;
 mod admin;
 mod atc;
 mod ato;
+mod ato_ai;
+mod ato_gen;
 mod botlink;
 mod cockpit_dash;
 mod cockpit_wiki;
 mod command;
 mod db;
 mod db_id;
+mod dcs_kills;
 mod engine;
 mod flightplans;
 mod gci;
@@ -1495,6 +1498,8 @@ async fn main() -> Result<()> {
                     ground.clone(),
                 ));
                 tokio::spawn(command::pusher(db.clone(), inst.clone()));
+                tokio::spawn(routes::ato::coop_poller(db.clone(), inst.clone()));
+                tokio::spawn(routes::ato::ato_cell(db.clone(), inst.clone()));
                 tokio::spawn(unitdb_refresher(db.clone(), inst.clone()));
                 let diary = if external {
                     worker::DiarySource::Worker
@@ -1674,16 +1679,26 @@ type GciMap =
 /// build_routes, whose stack frame in a debug build is already most of a test
 /// thread's stack.
 fn admin_prices_routes(db: StatsDb) -> warp::filters::BoxedFilter<(Response,)> {
-    warp::path!("api" / "admin" / "prices")
+    let prices = warp::path!("api" / "admin" / "prices")
         .and(warp::post())
         .and(extract_session_cookie())
         .and(warp::body::content_length_limit(256 * 1024))
         .and(warp::body::json::<SavePricesBody>())
         .and(with_db(db.clone()))
-        .and(with_instance(db))
+        .and(with_instance(db.clone()))
         .then(api_admin_prices_post)
-        .map(warp::Reply::into_response)
-        .boxed()
+        .map(warp::Reply::into_response);
+    // DCS's own kill events, from the fowlengine bot plugin (dcs_kills.rs)
+    let dcs_kills = warp::path!("api" / "admin" / "dcs-kills")
+        .and(warp::post())
+        .and(extract_session_cookie())
+        .and(warp::body::content_length_limit(256 * 1024))
+        .and(warp::body::json::<crate::dcs_kills::DcsKillsBody>())
+        .and(with_db(db.clone()))
+        .and(with_instance(db))
+        .then(api_admin_dcs_kills_post)
+        .map(warp::Reply::into_response);
+    prices.or(dcs_kills).unify().boxed()
 }
 
 fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {

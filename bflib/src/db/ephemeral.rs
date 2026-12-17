@@ -356,6 +356,9 @@ pub struct Ephemeral {
     /// How many logistics-relevant scenery buildings were registered for an
     /// objective at scan time (the denominator for the ratio above).
     pub(super) scenery_total_by_objective: FxHashMap<ObjectiveId, u32>,
+    /// The map objects of `Cfg::bridges`, found at mission load and polled
+    /// for destruction (`crate::db::bridges`).
+    pub(super) bridges: super::bridges::BridgeTracker,
     pub(super) slot_by_miz_gid: FxHashMap<miz::GroupId, SlotId>,
     pub(super) airbase_by_oid: FxHashMap<ObjectiveId, DcsOid<ClassAirbase>>,
     /// Objectives whose DCS airbase was found gone (a sunk carrier), and when.
@@ -492,6 +495,11 @@ pub struct Ephemeral {
     /// after that, fixed wing don't ground-start there (`ramp_blocked`); a
     /// flight seen leaving it opens it again.
     pub(super) ramp_blocked: FxHashMap<ObjectiveId, DateTime<Utc>>,
+    /// Bomb hits on each airfield's runway, recent first counted
+    /// (`Cfg::runway_damage`, `crate::runway`).
+    pub(super) runway_hits: FxHashMap<ObjectiveId, Vec<DateTime<Utc>>>,
+    /// Airfields whose runway is cratered, and until when.
+    pub(super) runway_closed: FxHashMap<ObjectiveId, DateTime<Utc>>,
     /// Bases that just became threatened, and when: a minute later
     /// `Db::check_threatened_garrisons` makes sure their garrison is really
     /// in DCS (see there).
@@ -567,6 +575,11 @@ pub struct Ephemeral {
     /// RPC), keyed by the source markup id. Not persisted -- redrawn on the
     /// next push after a restart.
     pub(crate) intel_map_marks:
+        FxHashMap<std::string::String, SmallVec<[dcso3::trigger::MarkId; 4]>>,
+    /// F10 marks drawn from the ATO (bfdb `ato-marks` RPC): flight routes in
+    /// their window, CAP stations and kill boxes. Kept apart from the recon
+    /// markup so each feed only removes its own marks.
+    pub(crate) ato_map_marks:
         FxHashMap<std::string::String, SmallVec<[dcso3::trigger::MarkId; 4]>>,
     /// Ghost-unit reconciliation state (see `db::ghosts`). Session-scoped on
     /// purpose: every unit's DCS object is re-learned after a load anyway.
@@ -691,6 +704,7 @@ impl Default for Ephemeral {
             scenery_check_queue: VecDeque::default(),
             scenery_destroyed_by_objective: FxHashMap::default(),
             scenery_total_by_objective: FxHashMap::default(),
+            bridges: Default::default(),
             airbase_by_oid: FxHashMap::default(),
             airbase_gone: FxHashMap::default(),
             slot_info: FxHashMap::default(),
@@ -745,6 +759,8 @@ impl Default for Ephemeral {
             launch_requests: FxHashMap::default(),
             ramp_watch: FxHashMap::default(),
             ramp_blocked: FxHashMap::default(),
+            runway_hits: FxHashMap::default(),
+            runway_closed: FxHashMap::default(),
             threat_spawn_check: FxHashMap::default(),
             last_markup_flash: None,
             pending_air_station: FxHashMap::default(),
@@ -767,6 +783,7 @@ impl Default for Ephemeral {
             recon_sessions: FxHashMap::default(),
             recon_cooldown: FxHashMap::default(),
             intel_map_marks: FxHashMap::default(),
+            ato_map_marks: FxHashMap::default(),
             ghosts: GhostTracker::default(),
         }
     }
@@ -995,6 +1012,33 @@ impl Ephemeral {
             })
             .unwrap_or(0);
         Some((Vector2::new(p.0.x, p.0.z), n))
+    }
+
+    /// Until when `oid`'s runway is closed by bomb damage, if it is now.
+    pub(crate) fn runway_closed_until(&self, oid: &ObjectiveId) -> Option<DateTime<Utc>> {
+        self.runway_closed.get(oid).copied().filter(|t| *t > self.now())
+    }
+
+    /// A bomb hit `oid`'s runway at `now`; `logi` is the field's logistics.
+    /// Returns when it is closed until, if this hit closed it.
+    pub(crate) fn note_runway_hit(
+        &mut self,
+        oid: ObjectiveId,
+        now: DateTime<Utc>,
+        logi: u8,
+    ) -> Option<DateTime<Utc>> {
+        let cfg = self.cfg.runway_damage.clone()?;
+        if self.runway_closed_until(&oid).is_some() {
+            return None;
+        }
+        let hits = self.runway_hits.entry(oid).or_default();
+        if !crate::runway::record_hit(hits, now, &cfg) {
+            return None;
+        }
+        hits.clear();
+        let until = now + crate::runway::closed_for(&cfg, logi);
+        self.runway_closed.insert(oid, until);
+        Some(until)
     }
 
     /// Whether the ramp watch removed a stuck flight from `oid` within the
@@ -1653,6 +1697,15 @@ impl Ephemeral {
         &mut MsgQ,
     ) {
         (&mut self.intel_map_marks, &mut self.msgs)
+    }
+
+    pub fn ato_marks_and_msgs(
+        &mut self,
+    ) -> (
+        &mut FxHashMap<std::string::String, SmallVec<[dcso3::trigger::MarkId; 4]>>,
+        &mut MsgQ,
+    ) {
+        (&mut self.ato_map_marks, &mut self.msgs)
     }
 
     pub fn get_uid_by_object_id(&self, id: &DcsOid<ClassUnit>) -> Option<&UnitId> {
@@ -3144,7 +3197,11 @@ impl Ephemeral {
                                 && !launch_oid.is_some_and(|o| {
                                     self.ramp_rejected
                                         .contains(&(o, group.template_name.clone()))
-                                        || (!helicopter && self.ramp_blocked(&o))
+                                        || (!helicopter
+                                            && (self.ramp_blocked(&o)
+                                                || self
+                                                    .runway_closed_until(&o)
+                                                    .is_some()))
                                 }) =>
                         {
                             // The exact shape DCS itself uses when it spawns a

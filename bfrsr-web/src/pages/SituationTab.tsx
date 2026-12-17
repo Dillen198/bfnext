@@ -23,6 +23,18 @@ import {
 import type { SituationReport, Task, Hotspot, Urgency, Side } from '../api'
 import Panel from '../components/Panel'
 import BriefingMap from './BriefingMap'
+import TaskPackage from '@shared/ato/TaskPackage'
+import type { FlightLike } from '@shared/ato/ato'
+
+/** The ATO joined to the Tasking list (all optional: without them the
+ *  list is as it was). */
+export interface TaskingAto {
+  flights: FlightLike[]
+  claiming?: boolean
+  onPlan: (task: Task, role: string) => void
+  onClaim: (id: string) => void
+  onOpen: (id: string) => void
+}
 
 const URGENCY_COLOR = (u: Urgency) =>
   u === 'critical' ? 'var(--red)' : u === 'high' ? 'var(--orange)' : 'var(--green)'
@@ -177,7 +189,7 @@ function HotspotRow({ h, side: ourSide }: { h: Hotspot; side: Side }) {
 
 // ── Tab ────────────────────────────────────────────────────────────────────
 
-export default function SituationTab({ report }: { report: SituationReport }) {
+export default function SituationTab({ report, ato }: { report: SituationReport; ato?: TaskingAto }) {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
   // The map is supporting material; the tasking list is what the page is
   // for. Folded by default so the list gets the height, on every screen --
@@ -283,13 +295,25 @@ export default function SituationTab({ report }: { report: SituationReport }) {
               </div>
             ) : (
               report.tasking.map((t, i) => (
-                <TaskRow
-                  key={t.id}
-                  task={t}
-                  index={i + 1}
-                  selected={selectedTaskId === t.id}
-                  onSelect={() => setSelectedTaskId(selectedTaskId === t.id ? null : t.id)}
-                />
+                <div key={t.id}>
+                  <TaskRow
+                    task={t}
+                    index={i + 1}
+                    selected={selectedTaskId === t.id}
+                    onSelect={() => setSelectedTaskId(selectedTaskId === t.id ? null : t.id)}
+                  />
+                  {ato && (
+                    <TaskPackage
+                      task={t}
+                      flights={ato.flights}
+                      expanded={selectedTaskId === t.id}
+                      busy={ato.claiming}
+                      onPlan={role => ato.onPlan(t, role)}
+                      onClaim={ato.onClaim}
+                      onOpen={ato.onOpen}
+                    />
+                  )}
+                </div>
               ))
             )}
           </Panel>

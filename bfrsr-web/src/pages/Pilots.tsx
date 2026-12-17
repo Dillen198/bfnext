@@ -11,6 +11,7 @@ import { unitName, weaponName } from '@shared/web/names'
 import SortieDetail from './SortieDetail'
 import PilotCharts from './PilotCharts'
 import { RivalsCard, CompareCard } from './PilotRivals'
+import LogbookCard from '@shared/pilot/LogbookCard'
 import { OUTCOME, outcomeOf, replayFor } from '../lib/sortie'
 import { useAuth } from '../context/AuthContext'
 import { useRoundNo } from '../lib/rounds'
@@ -974,6 +975,7 @@ export default function Pilots() {
 
               {/* ── Flight log ── */}
               {/* Keyed by pilot: a different pilot starts on page one, nothing open. */}
+              <LogbookCard sorties={sorties} pilotName={pilot.name} nameOf={unitName} style={{ marginBottom: 12 }} />
               <FlightLog key={pilot.ucid} ucid={pilot.ucid} sorties={sorties} breakdown={breakdown} replays={replays} />
 
               {/* ── Kill log ── */}

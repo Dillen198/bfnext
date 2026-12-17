@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import QueryState from '../components/QueryState'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Briefing, type SituationReport } from '../api'
 import PageHeader from '../components/PageHeader'
 import { campaign } from '../config/campaign'
@@ -9,6 +9,11 @@ import KneeboardTab, { buildPdf } from './KneeboardTab'
 import { mockBriefing, mockSituation } from './briefingMocks'
 import SituationTab from './SituationTab'
 import PlannerTab from '../planner/PlannerTab'
+import AtoTab from '../ato/AtoTab'
+import FieldsTab from '@shared/briefing/FieldsTab'
+import { stockName } from '../lib/format'
+import type { AtoList } from '../ato/model'
+import { taskLine, taskLink } from '@shared/ato/ato'
 import {
   Briefing as BriefingIcon,
   Download,
@@ -16,7 +21,7 @@ import {
 } from '@icons'
 
 type Side = 'Blue' | 'Red'
-type Tab = 'situation' | 'kneeboard' | 'planner'
+type Tab = 'situation' | 'fields' | 'kneeboard' | 'planner' | 'ato'
 
 const MOCK = import.meta.env.DEV && new URLSearchParams(location.search).has('mock')
 
@@ -68,13 +73,50 @@ export default function BriefingPage() {
   })
   const briefing = MOCK ? mockBriefing(side) : fetchedBrief
 
+  // The Fields tab: the field picked for the loadout check, and its warehouse.
+  const [field, setField] = useState<string | null>(null)
+  const stock = useQuery({
+    queryKey: ['warehouse', field],
+    queryFn: () => api.warehouse(field!),
+    enabled: tab === 'fields' && !!field,
+    refetchInterval: 60_000,
+  })
+
+  // The side's ATO, joined to the Tasking list: a task's flights and open
+  // seats show under it, and "Plan a flight" starts one in the ATO tab.
+  const qc = useQueryClient()
+  const { data: ato } = useQuery<AtoList>({
+    queryKey: ['ato', side],
+    queryFn: () => api.ato.list(canSwitch ? side : undefined),
+    refetchInterval: 60_000,
+    enabled: !MOCK && !!user,
+  })
+  const [atoDraft, setAtoDraft] = useState<React.ComponentProps<typeof AtoTab>['draft']>()
+  const toAto = (d: Omit<NonNullable<typeof atoDraft>, 'n'>) => {
+    setAtoDraft(o => ({ ...d, n: (o?.n ?? 0) + 1 }))
+    setTab('ato')
+  }
+  const claim = useMutation({
+    mutationFn: (id: string) => api.ato.claim(id, canSwitch ? side : undefined),
+    onSuccess: s => {
+      // the reply is the flight as it now is: the editor opens it from the
+      // list, so put it there before the list is fetched again
+      qc.setQueryData<AtoList>(['ato', side], old =>
+        old && { ...old, sorties: old.sorties.map(x => (x.id === s.id ? s : x)) })
+      qc.invalidateQueries({ queryKey: ['ato', side] })
+      qc.invalidateQueries({ queryKey: ['plans', side] })
+      toAto({ open: s.id })
+    },
+    onError: (e: Error) => window.alert(e.message),
+  })
+
   const tabBtn = (id: Tab, label: string, badge?: string) => (
     <button
       key={id}
       type="button"
       className="rsr-key"
       aria-pressed={tab === id}
-      onClick={() => setTab(id)}
+      onClick={() => { setTab(id); setAtoDraft(undefined) }}
     >
       {label}
       {badge && (
@@ -100,6 +142,10 @@ export default function BriefingPage() {
               : 'live situation'
             : tab === 'planner'
               ? 'plan a route, share it with your side, load it with DCS-DTC or a DCS cartridge'
+              : tab === 'fields'
+                ? 'your airfields, FARPs and carriers: what to watch for, and what each warehouse holds'
+              : tab === 'ato'
+                ? 'air tasking order: put your flight under one callsign; the AWACS calls you by it'
               : briefing
                 ? `${briefing.navaids.length} navaids · ${briefing.radios.length} stations · ${briefing.threats.length} threat types`
                 : 'kneeboard data'
@@ -108,8 +154,10 @@ export default function BriefingPage() {
           <div className="briefing-header-controls" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <div className="briefing-tabgroup rsr-seg" role="group" aria-label="Briefing section">
               {tabBtn('situation', 'Situation', critical > 0 ? `${critical}!` : undefined)}
+              {tabBtn('fields', 'Fields')}
               {tabBtn('kneeboard', 'Kneeboard')}
               {tabBtn('planner', 'Planner')}
+              {tabBtn('ato', 'ATO')}
             </div>
             {canSwitch ? (
               <div className="rsr-seg" role="group" aria-label="Side">
@@ -164,10 +212,30 @@ export default function BriefingPage() {
               onRetry={() => refetchSit()}
               hint="The engine may be unreachable, no round is active, or the running bflib.dll predates this feature. The Kneeboard tab still works."
             />
-            {situation && <SituationTab report={situation} />}
+            {situation && (
+              <SituationTab
+                report={situation}
+                ato={ato && {
+                  flights: ato.sorties,
+                  claiming: claim.isPending,
+                  onPlan: (t, role) => toAto({ link: taskLink(t), role, task: taskLine(role, t) }),
+                  onClaim: id => claim.mutate(id),
+                  onOpen: id => toAto({ open: id }),
+                }}
+              />
+            )}
           </>
         )}
 
+        {tab === 'fields' && (
+          <FieldsTab
+            report={situation}
+            selected={field}
+            onSelect={setField}
+            warehouse={{ data: stock.data, loading: stock.isLoading, error: stock.error ? (stock.error as Error).message : null }}
+            nameOf={stockName}
+          />
+        )}
         {tab === 'kneeboard' && (
           <>
             <QueryState
@@ -178,7 +246,9 @@ export default function BriefingPage() {
           </>
         )}
 
-        {tab === 'planner' && <PlannerTab side={side} adminSide={canSwitch} report={situation} briefing={briefing} />}
+        {tab === 'planner' && <PlannerTab side={side} adminSide={canSwitch} report={situation} briefing={briefing} flights={ato?.sorties} />}
+
+        {tab === 'ato' && <AtoTab situation={situation} side={side} adminSide={canSwitch} draft={atoDraft} defaultView="tty" />}
       </div>
     </div>
   )

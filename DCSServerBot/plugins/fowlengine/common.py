@@ -17,6 +17,8 @@ STATUS_MAP_FILE = "campaign-map.png"
 # as dead code; `git log --diff-filter=D -- DCSServerBot/plugins/fowlengine/listener.py`
 # finds it, should the Lua side ever send real events. Everything it would have
 # posted is polled from bfdb instead (below).
+# listener.py is back with a different job: DCS's own `kill` game event, which
+# the mission plugin's Lua already sends, passed on to bfdb (dcskills.py).
 
 # ── Live engine log relay ───────────────────────────────────────────────────
 # Tails bfdb's /ws/engine-logs websocket (the raw bflib engine log, distinct

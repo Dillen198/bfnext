@@ -173,7 +173,7 @@ pub(crate) fn build(
             .filter(|(_, o)| {
                 !o.kind().is_special_sam_site() && objective_visible_to(o, side)
             })
-            .map(|(_, o)| {
+            .map(|(id, o)| {
                 // A carrier group's position is withheld the same way
                 // /api/objectives withholds it -- mobile and sensitive.
                 let hide = o.kind().is_carrier_group();
@@ -196,6 +196,7 @@ pub(crate) fn build(
                     primary: is_primary(o.kind()),
                     unlimited_supply: o.unlimited_supply(),
                     unlimited_aircraft: o.unlimited_aircraft(),
+                    runway_closed_until: db.ephemeral.runway_closed_until(id),
                 }
             })
             .collect()
@@ -220,7 +221,46 @@ pub(crate) fn build(
         flight_channels,
         recent: build_recent(ctx, side, now, &to_ll),
         map,
+        runway_damage: ctx.db.ephemeral.cfg.runway_damage.is_some(),
+        airframes: airframes(ctx, side),
+        bridges_down: ctx
+            .db
+            .bridges_down()
+            .into_iter()
+            .map(|(name, pos, until)| {
+                let (lat, lon) = to_ll(pos);
+                bfprotocols::situation::BridgeDown {
+                    name: name.to_string(),
+                    lat,
+                    lon,
+                    until,
+                }
+            })
+            .collect(),
     }
+}
+
+/// The side's airframes on hand, by type, across its objectives'
+/// warehouses: what its squadrons can still put up. A field that never runs
+/// out of aircraft makes the whole picture unlimited.
+fn airframes(ctx: &Context, side: Side) -> bfprotocols::situation::Airframes {
+    let mut out = bfprotocols::situation::Airframes::default();
+    for (_, o) in &ctx.db.persisted.objectives {
+        if o.owner() != side {
+            continue;
+        }
+        if o.unlimited_aircraft() {
+            out.unlimited = true;
+            continue;
+        }
+        for (item, inv) in o.warehouse().equipment() {
+            // a line at zero still counts: the type is flown here, and is out
+            if bfprotocols::situation::is_airframe(item) {
+                *out.stock.entry(item.to_string()).or_default() += inv.stored;
+            }
+        }
+    }
+    out
 }
 
 // ── posture ────────────────────────────────────────────────────────────────

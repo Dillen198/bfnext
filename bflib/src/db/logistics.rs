@@ -2217,6 +2217,10 @@ fn route_interdicted_inner(
     margin: f64,
     lenient_at_destination: bool,
 ) -> bool {
+    // A downed bridge (`Cfg::bridges`) on the leg cuts it for both sides.
+    if super::bridges::route_crosses_down_bridge(persisted, from, to) {
+        return true;
+    }
     for (_, obj) in &persisted.objectives {
         if obj.owner == side || obj.owner == Side::Neutral {
             continue;

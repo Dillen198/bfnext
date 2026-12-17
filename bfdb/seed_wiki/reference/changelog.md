@@ -1,12 +1,12 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.17**. Each update
+What changed for players, newest first. Current version: **v3.20**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
-## v3.17 — December 14, 2026
+## v3.20 — December 17, 2026
 
 **ATC Tower on the field's own frequencies**
 - A field's Tower answers on the field's DCS tower frequencies, VHF and UHF,
@@ -46,6 +46,100 @@ a linked page says otherwise, the later one is right.
 - One page on how the voice controllers work, setting up SRS (no renaming
   needed in the jet), your callsign, and how to call. See
   [Talking on the Radio](../getting-started/radio-and-voice.md).
+
+## v3.19 — December 17, 2026
+
+**Your flight in the cockpit**
+- The cockpit panel (3.8.0) gets an **ATO** tab while you are on a flight:
+  your callsign, task and window with a countdown, the target with bearing
+  and range from you, your crew, the rest of the package, your radio presets
+  and your steerpoints. No more alt-tabbing to the briefing.
+
+**The ATO on the F10 map**
+- Your side's flights are drawn on the F10 map from an hour before their
+  window until it closes: each route labelled with callsign, task and window
+  ("VIPER 1 CAS 1100-1300Z"), CAP stations as racetracks, and kill boxes
+  along the front marked open, closed or restricted. Each side sees only its
+  own.
+
+**Cartridge in one click**
+- On a flight that has a flight plan, **Make it from the flight plan** builds
+  the DCS cartridge from the route and attaches it to the flight, so the
+  whole flight downloads the same one.
+- Flights the Air Tasking Cell drafts now come with radios: the side's comms
+  card on COMM1/COMM2 and the package frequency, so their cartridges carry
+  them too.
+
+**DTC brought up to DCS 2.9.34**
+- The CH-47F gets a DCS built-in cartridge: your route loads as its ACPs and
+  flight plan 1, already active on the CDU, with UHF, VHF and FM presets.
+- F-16, Hornet and Apache cartridges carry the threat tables of the current
+  DCS (the F-104 joined the RWR and countermeasure programs, and the Apache's
+  threat symbols changed).
+- The ATO page fits a phone: the tabs no longer cut off, the date fields fit,
+  and the teleprinter wraps.
+
+## v3.18 — December 17, 2026
+
+**ATO the way the AOC writes it**
+- Pick the mission by category (Counter-Air, Counter-Land, Counter-Maritime,
+  ISR, EW, Air Mobility) and then the task, from the full NATO list: OCA,
+  DCA, DEAD, AI, SCAR, FAC(A), ASUW, ELINT, BDA, SOJ, SAR, MEDEVAC and more.
+- A flight can fly two tasks (CAS+SCAR), and CAP flights take a kind:
+  BARCAP, TARCAP, HAVCAP, MIGCAP, RESCAP or FORCAP.
+- The teleprinter prints a proper ATO number and USMTF-style lines, and the
+  report after the window is the MISREP.
+
+**The Air Tasking Cell builds real packages**
+- Strikes get a TARCAP and a BDA flight 30 minutes behind; SEAD tasks fly
+  SEAD+DEAD; a HAVCAP covers the AWACS and tankers; runway strikes (OCA) are
+  drafted where runway damage is on.
+- A flight nobody claims by its window is handed to the HQ's AI to fly, and
+  the ATO shows what the HQ answered.
+- The Cell only drafts aircraft the side still has on hand, and the Fields
+  tab lists the squadrons running low.
+
+**BDA, airspace and bridges**
+- The BDA or recon flight's look at the target goes into the strike's
+  mission report, and recon photos placed near the target after the strike
+  attach as imagery.
+- The planner's **AIRSPACE** toggle draws kill boxes, tanker tracks, AWACS
+  orbits and the ATO's CAP stations.
+- Where a server turns it on, dropping a bridge cuts the road supply over it
+  until it is repaired, and nearby fields show it as a NOTAM.
+
+## v3.17 — December 16, 2026
+
+**Packages and open seats**
+- Plan a flight against a Tasking item and the flights on it become a
+  package, each with open seats anyone on the side can claim.
+- Fly near another flight of your package over the target and you both get
+  a co-op bonus.
+- Every two hours the **Air Tasking Cell** drafts each side's ATO from the
+  top tasks nobody has picked up: open flights with callsigns, a time over
+  target and a route around the known SAM rings. Claim a seat and the
+  flight is yours.
+- The ATO tab gets a table view and a teleprinter view.
+
+**Briefing and debrief**
+- Every flight can print a briefing pack (PDF): package, step and takeoff
+  times worked back from the TOT, steerpoints with ETAs, threats, comms and
+  weather.
+- Check in on the dashboard; after the window your flight gets a mission
+  report with a verdict (success, partial or failed) and why.
+- The Briefing page gets a **Fields** tab with each airfield's NOTAMs and a
+  loadout check, the Planner lists the threats along each leg, and your
+  pilot page gets a logbook.
+- The HQ's own AI flights show on the ATO, and you can join their package
+  as escort, SEAD or CAP.
+
+**Runways and fixes**
+- Where a server turns it on, bombs on an enemy runway close it for a while:
+  no AI jets launch there and fixed-wing slots are locked until it reopens.
+- Cartridges are measured without DCS's indentation, so Hornet SEAD
+  cartridges are no longer refused as too big.
+- Fixed a crash when a 30 mm round killed something, and a save that one bad
+  number could make unreadable.
 
 ## v3.16 — December 14, 2026
 

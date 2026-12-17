@@ -1,15 +1,18 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import Map, { Layer, Marker, Source, type MapLayerMouseEvent } from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useTheme } from '@shared/web/theme'
 import { mapStyleFor } from '../lib/mapStyle'
 import type { SituationReport } from '../api'
 import type { PlanWaypoint } from './types'
+import { BOX_DEG, aco as buildAco, acoGeo, type AcoFlight } from '@shared/briefing/aco'
 import { campaign } from '../config/campaign'
 
 const OWNER_COLOR = (owner: string) =>
   owner === 'Blue' ? campaign.blueColor : owner === 'Red' ? campaign.redColor : '#ffffff'
 const ROUTE = '#facc15'
+/** Kill box names show from this zoom in. */
+const BOX_LABEL_ZOOM = 7
 const TARGET = '#f04747'
 
 function ringAround(lat: number, lon: number, radiusM: number, n = 48): number[][] {
@@ -32,6 +35,11 @@ interface Props {
   onAdd: (lat: number, lon: number, name?: string) => void
   onMove: (i: number, lat: number, lon: number) => void
   onSelect: (i: number | null) => void
+  /** Draw the airspace control order: kill boxes, tanker/AWACS tracks and
+   *  the ATO's CAP stations. */
+  airspace?: boolean
+  /** The ATO, for its CAP stations. */
+  flights?: AcoFlight[]
 }
 
 /**
@@ -40,7 +48,7 @@ interface Props {
  * The threat rings are this side's intel from the situation report, the same
  * rings the Situation tab draws.
  */
-export default function PlannerMap({ waypoints, selected, report, readOnly, onAdd, onMove, onSelect }: Props) {
+export default function PlannerMap({ waypoints, selected, report, readOnly, onAdd, onMove, onSelect, airspace, flights }: Props) {
   const { theme } = useTheme()
   const mapStyle = useMemo(() => mapStyleFor(theme), [theme])
 
@@ -82,6 +90,14 @@ export default function PlannerMap({ waypoints, selected, report, readOnly, onAd
       })),
   }), [report])
 
+  const acoData = useMemo(
+    () => (airspace && report ? buildAco(report, flights) : null),
+    [airspace, report, flights],
+  )
+  const aco = useMemo(() => (acoData ? acoGeo(acoData) : null), [acoData])
+  // kill box names only when there is room for them
+  const [near, setNear] = useState(false)
+
   const click = (e: MapLayerMouseEvent) => {
     if (readOnly) { onSelect(null); return }
     onAdd(e.lngLat.lat, e.lngLat.lng)
@@ -97,7 +113,65 @@ export default function PlannerMap({ waypoints, selected, report, readOnly, onAd
       attributionControl={false}
       cursor={readOnly ? 'grab' : 'crosshair'}
       onClick={click}
+      onMove={e => setNear(e.viewState.zoom >= BOX_LABEL_ZOOM)}
     >
+      {aco && (
+        <Source id="plan-aco-boxes" type="geojson" data={aco.boxes}>
+          <Layer
+            id="plan-aco-boxes-fill"
+            type="fill"
+            paint={{
+              'fill-color': ['match', ['get', 'status'], 'open', '#22c55e', 'closed', '#f04747', '#facc15'] as never,
+              'fill-opacity': 0.06,
+            }}
+          />
+          <Layer
+            id="plan-aco-boxes-line"
+            type="line"
+            paint={{
+              'line-color': ['match', ['get', 'status'], 'open', '#22c55e', 'closed', '#f04747', '#facc15'] as never,
+              'line-width': 1, 'line-opacity': 0.55,
+            }}
+          />
+        </Source>
+      )}
+      {aco && (
+        <Source id="plan-aco-tracks" type="geojson" data={aco.tracks}>
+          <Layer
+            id="plan-aco-tracks-line"
+            type="line"
+            paint={{
+              'line-color': ['match', ['get', 'kind'], 'tanker', '#38bdf8', 'awacs', '#a78bfa', '#4ade80'] as never,
+              'line-width': 1.6, 'line-dasharray': [4, 2],
+            }}
+          />
+        </Source>
+      )}
+
+      {/* labels as markers: the raster style carries no glyphs for text layers */}
+      {near && acoData?.boxes.map(b => (
+        <Marker key={`kb-${b.name}`} latitude={b.south + BOX_DEG / 2} longitude={b.west + BOX_DEG / 2}>
+          <div style={{
+            fontSize: 9, lineHeight: 1.1, textAlign: 'center', pointerEvents: 'none', whiteSpace: 'nowrap',
+            color: b.status === 'open' ? '#22c55e' : b.status === 'closed' ? '#f04747' : '#facc15',
+            textShadow: '0 0 2px #000, 0 0 2px #000', opacity: 0.85,
+          }}>
+            {b.name}<br />{b.status.toUpperCase()}
+          </div>
+        </Marker>
+      ))}
+      {acoData?.tracks.map(t => (
+        <Marker key={`trk-${t.name}`} latitude={t.lat} longitude={t.lon}>
+          <div style={{
+            fontSize: 10, fontWeight: 700, pointerEvents: 'none', whiteSpace: 'nowrap',
+            color: t.kind === 'tanker' ? '#38bdf8' : t.kind === 'awacs' ? '#a78bfa' : '#4ade80',
+            textShadow: '0 0 2px #000, 0 0 2px #000',
+          }}>
+            {t.name}
+          </div>
+        </Marker>
+      ))}
+
       <Source id="plan-threats" type="geojson" data={threatGeo}>
         <Layer id="plan-threats-fill" type="fill" paint={{ 'fill-color': TARGET, 'fill-opacity': 0.08 }} />
         <Layer

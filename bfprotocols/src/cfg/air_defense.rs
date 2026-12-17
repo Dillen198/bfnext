@@ -519,7 +519,7 @@ pub(super) fn default_show_confidence_on_map() -> bool {
 /// A plain 2-D position in DCS LO coordinates that serializes as `{"x":…,"y":…}`.
 /// Used instead of `nalgebra::Vector2` in config structs because nalgebra serializes
 /// as a matrix array, not a named-field map.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, schemars::JsonSchema, PartialEq)]
 pub struct Pos2d {
     /// North-south (DCS x)
     pub x: f64,

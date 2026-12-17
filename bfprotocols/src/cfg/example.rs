@@ -2537,6 +2537,8 @@ impl Default for Cfg {
             situation_briefing: None,
             comms_plan: None,
             logi_from_scenery: None,
+            runway_damage: Some(RunwayDamageCfg::default()),
+            bridges: vec![],
             helo_insertion: None,
             air_life: None,
             naval_patrols: None,

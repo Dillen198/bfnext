@@ -83,7 +83,7 @@ export const MAX_WAYPOINTS = 99
 export const MAX_CHANNELS = 20
 
 /** DCS types with a native Mission Editor cartridge this planner writes. */
-export type NativeType = 'F-16C_50' | 'FA-18C_hornet' | 'AH-64D_BLK_II' | 'F-14BU' | 'MiG-29 Fulcrum'
+export type NativeType = 'F-16C_50' | 'FA-18C_hornet' | 'AH-64D_BLK_II' | 'F-14BU' | 'MiG-29 Fulcrum' | 'CH-47Fbl1'
 
 /** Aircraft with a cartridge format of their own, outside the ME DTC. */
 export type OtherCartridge = 'M-2000C' | 'AJS37' | 'JF-17'
@@ -147,7 +147,7 @@ export const AIRCRAFT: AircraftDef[] = [
   { id: 'Su-25T', label: 'Su-25T (FC)', group: 'Attack' },
   { id: 'Su-25', label: 'Su-25 (FC)', group: 'Attack' },
   { id: 'AH-64D_BLK_II', label: 'AH-64D Apache', group: 'Helicopters', native: 'AH-64D_BLK_II', nativeMax: 50, dcsdtc: 'AH64D' },
-  { id: 'CH-47Fbl1', label: 'CH-47F Chinook', group: 'Helicopters', dcsdtc: 'CH47F' },
+  { id: 'CH-47Fbl1', label: 'CH-47F Chinook', group: 'Helicopters', native: 'CH-47Fbl1', nativeMax: 89, dcsdtc: 'CH47F' },
   { id: 'OH58D', label: 'OH-58D Kiowa Warrior', group: 'Helicopters', dcsdtc: 'OH58D' },
   { id: 'Ka-50_3', label: 'Ka-50 III', group: 'Helicopters' },
   { id: 'Ka-50', label: 'Ka-50', group: 'Helicopters' },

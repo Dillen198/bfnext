@@ -216,6 +216,82 @@ fn default_ewr_threat_max_nm() -> u32 {
     40
 }
 
+/// `Cfg::runway_damage`.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema, PartialEq)]
+pub struct RunwayDamageCfg {
+    /// Bomb hits on the runway, within `window_mins`, that close it.
+    #[serde(default = "RunwayDamageCfg::default_hits")]
+    pub hits_to_close: u32,
+    /// How long hits count towards a closure.
+    #[serde(default = "RunwayDamageCfg::default_window")]
+    pub window_mins: u32,
+    /// How long a closed runway takes to repair with full logistics; up to
+    /// half as long again as the field's logistics fall.
+    #[serde(default = "RunwayDamageCfg::default_closed")]
+    pub closed_mins: u32,
+}
+
+impl RunwayDamageCfg {
+    fn default_hits() -> u32 {
+        3
+    }
+    fn default_window() -> u32 {
+        20
+    }
+    fn default_closed() -> u32 {
+        45
+    }
+}
+
+impl Default for RunwayDamageCfg {
+    fn default() -> Self {
+        Self {
+            hits_to_close: Self::default_hits(),
+            window_mins: Self::default_window(),
+            closed_mins: Self::default_closed(),
+        }
+    }
+}
+
+/// One entry of `Cfg::bridges`: a map bridge whose loss cuts the supply
+/// routes that cross it, Falcon BMS style.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema, PartialEq)]
+pub struct BridgeCfg {
+    /// Shown to players ("The <name> bridge is down") and the key the
+    /// campaign save remembers a downed bridge by, so keep it stable.
+    pub name: String,
+    /// Where the bridge is, in DCS LO coordinates (metres; `x` north-south,
+    /// `y` east-west, as the mission editor and `special_sam_sites` use).
+    /// Put it on the middle of the span.
+    pub pos: Pos2d,
+    /// How far from `pos` to look for the bridge's map (scenery) object
+    /// when the mission loads. A bridge with no scenery object in reach is
+    /// logged and never counts as destroyed.
+    #[serde(default = "BridgeCfg::default_radius")]
+    pub radius_m: f64,
+    /// Supply legs are straight lines between bases, not roads, so a leg
+    /// that uses this crossing seldom runs exactly over it: a leg whose line
+    /// passes within this distance of the bridge is cut while it is down.
+    #[serde(default = "BridgeCfg::default_cut_radius")]
+    pub cut_radius_m: f64,
+    /// How long a downed bridge takes to repair. DCS cannot rebuild map
+    /// objects, so after this the campaign simply stops counting it as cut.
+    #[serde(default = "BridgeCfg::default_repair")]
+    pub repair_mins: u32,
+}
+
+impl BridgeCfg {
+    fn default_radius() -> f64 {
+        60.
+    }
+    fn default_cut_radius() -> f64 {
+        2000.
+    }
+    fn default_repair() -> u32 {
+        120
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 // #[serde(deny_unknown_fields)]
 pub struct Cfg {
@@ -736,6 +812,16 @@ pub struct Cfg {
     /// logi groups).
     #[serde(default)]
     pub logi_from_scenery: Option<LogiFromSceneryCfg>,
+    /// Bombs on a runway close it, Falcon BMS style: enough hits on an
+    /// airfield's runway in a short time and no fixed wing (AI or player)
+    /// starts there until it is repaired. Absent = off.
+    #[serde(default)]
+    pub runway_damage: Option<RunwayDamageCfg>,
+    /// Destructible bridges, Falcon BMS style: while a listed bridge is down
+    /// every supply route crossing it is cut, until it is repaired
+    /// (`repair_mins`). Empty = off.
+    #[serde(default)]
+    pub bridges: Vec<BridgeCfg>,
     /// AI helicopter missions callable from the F10 menu: insert fresh troops
     /// at a capturable objective, or fly a batch of surplus supply from the
     /// nearest friendly hub to any objective. Both cold-start from the
@@ -1789,5 +1875,31 @@ mod keep_unknown_tests {
         assert_eq!(back["setting_from_the_future"], json!({"on": true}));
         assert_eq!(back["max_msgs_per_second"], json!(7));
         let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod bridge_cfg_tests {
+    use super::*;
+
+    #[test]
+    fn bridge_defaults_fill_in() {
+        let b: BridgeCfg = serde_json::from_str(
+            r#"{"name": "Rioni", "pos": {"x": -281000.0, "y": 646000.0}}"#,
+        )
+        .unwrap();
+        assert_eq!(b.name.as_str(), "Rioni");
+        assert_eq!(b.pos, Pos2d { x: -281000., y: 646000. });
+        assert_eq!(b.radius_m, 60.);
+        assert_eq!(b.cut_radius_m, 2000.);
+        assert_eq!(b.repair_mins, 120);
+    }
+
+    #[test]
+    fn no_bridges_by_default() {
+        let c: Cfg =
+            serde_json::from_value(serde_json::to_value(Cfg::default()).unwrap())
+                .unwrap();
+        assert!(c.bridges.is_empty());
     }
 }

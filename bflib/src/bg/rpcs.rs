@@ -110,6 +110,7 @@ pub struct Rpcs {
     _cockpit_jtac: Proc,
     _set_server_info: Proc,
     _intel_marks: Proc,
+    _ato_marks: Proc,
 }
 
 /// Parse the JSON bfdb pushes on `set-server-info` into an `AdminCommand`.
@@ -1668,6 +1669,23 @@ impl Rpcs {
             Some(wait.clone()),
             data: Chars = Value::Null; "JSON {marks:[{id,side,kind,points,color,by_name}]}"
         )?;
+        let _q = Arc::clone(q);
+        let ato_marks = define_rpc!(
+            publisher,
+            base.append("ato-marks"),
+            "Push the ATO's picture (flight routes, CAP stations, kill boxes) onto the F10 map",
+            |mut c: RpcCall, data: Chars| {
+                let (tx, rx) = oneshot::channel();
+                if data.is_empty() {
+                    c.reply.send(Value::Error("empty ato-marks payload".into()));
+                    return None;
+                }
+                _q.push((AdminCommand::SetAtoMarks(data.as_ref().into()), tx));
+                Some((c, rx))
+            },
+            Some(wait.clone()),
+            data: Chars = Value::Null; "JSON {marks:[{id,side,kind,points,color,label,dash}]}"
+        )?;
         Ok(Self {
             _reduce_inventory: reduce_inventory,
             _transfer_supply: transfer_supply,
@@ -1749,6 +1767,7 @@ impl Rpcs {
             _cockpit_jtac: cockpit_jtac,
             _set_server_info: set_server_info,
             _intel_marks: intel_marks,
+            _ato_marks: ato_marks,
         })
     }
 }

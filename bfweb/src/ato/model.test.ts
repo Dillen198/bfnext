@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addMember, dtcLabel, dtcProblem, flightCallsign, freePosition, fromLocalInput, memberCallsign, moveMember, newSortie,
   normaliseCallsign, removeMember, searchPilots, sortieProblem, spokenCallsign, toLocalInput,
-  windowLabel, windowState, MAX_DTC_BYTES, MAX_MEMBERS, type Sortie,
+  compactJson, windowLabel, windowState, MAX_DTC_BYTES, MAX_MEMBERS, type Sortie,
 } from './model'
 
 const NOW = new Date('2026-12-10T19:07:00Z')
@@ -121,7 +121,18 @@ describe('flight cartridge', () => {
     expect(dtcProblem('hello')).toMatch(/isn't a DCS cartridge/)
     expect(dtcProblem('[1,2]')).toMatch(/isn't a DCS cartridge/)
     expect(dtcProblem('{"type":"F-16C_50"}')).toMatch(/no data/)
-    expect(dtcProblem(JSON.stringify({ data: { x: 'a'.repeat(MAX_DTC_BYTES) } }))).toMatch(/at most 512 KB/)
+    expect(dtcProblem(JSON.stringify({ data: { x: 'a'.repeat(MAX_DTC_BYTES) } }))).toMatch(/the most is 512 KB/)
+    // DCS's indentation doesn't count: a 1.9 MB Hornet cartridge is ~230 KB of JSON
+    const pad = ' '.repeat(400 * 1024)
+    const indented = `{\n${pad}"name": "SEAD",\n${pad}"data": {"x": "${'a'.repeat(300 * 1024)}"}\n}`
+    expect(indented.length).toBeGreaterThan(MAX_DTC_BYTES)
+    expect(dtcProblem(indented)).toBeNull()
+  })
+
+  it('compacts a cartridge without touching its strings or numbers', () => {
+    const pretty = '\uFEFF{\n  "a b": "x  \\" y",\n  "n": [1.0, -2e5,\ttrue, null]\r\n}'
+    expect(compactJson(pretty)).toBe('{"a b":"x  \\" y","n":[1.0,-2e5,true,null]}')
+    expect(JSON.parse(compactJson(pretty))['a b']).toBe('x  " y')
   })
 
   it('says what the file is', () => {

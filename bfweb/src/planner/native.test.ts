@@ -7,6 +7,7 @@ import hornet from './data/native/FA-18C_hornet.defaults.json'
 import apache from './data/native/AH-64D_BLK_II.defaults.json'
 import tomcat from './data/native/F-14BU.defaults.json'
 import fulcrum from './data/native/MiG-29_Fulcrum.defaults.json'
+import chinook from './data/native/CH-47Fbl1.defaults.json'
 import { lar } from './f14lar'
 
 // Each check below is an item from the exporter checklists, which were
@@ -196,5 +197,44 @@ describe('native MiG-29 cartridge', () => {
     expect(p.TargetPoint).toMatchObject({ name: 'PNT3' })
     expect(p.WeaponSettings).toEqual({ trainingMode: false })
     expect(clean(f.data)).toEqual([])
+  })
+})
+
+describe('native CH-47F cartridge', () => {
+  const comms = { include_comms: true, comm1: [{ preset: 1, freq_mhz: 251, label: 'Tower', modulation: 'AM' as const }], comm2: [{ preset: 2, freq_mhz: 40.5, label: 'Squad', modulation: 'FM' as const }, { preset: 3, freq_mhz: 10, label: 'Bad', modulation: 'AM' as const }] }
+  const out = buildNative(plan('CH-47Fbl1', comms), 'CH-47Fbl1', chinook as Json, {}, noTime)
+  const f = file(out.text)
+  const d = f.data as { ACPC: Obj; FPLN: Obj; COMM: Obj; type: string; terrain?: string }
+
+  it('writes the route as ACPs and flight plan 1, active, with no terrain key', () => {
+    expect(f.type).toBe('CH-47Fbl1')
+    expect(d.type).toBe('CH-47Fbl1')
+    expect(d.terrain).toBeUndefined()
+    const acps = d.ACPC.ACPS as Obj[]
+    expect(acps.map(a => a.ident)).toEqual(['BATUMI', 'IP', 'SA11'])
+    expect(acps[2]).toMatchObject({ number: 3, id: 'ACP3' })
+    expect(acps[2].elevation as number).toBeCloseTo(450 * 0.3048, 6)
+    expect(d.ACPC.do_not_upload_ACP_LIST).toBe(false)
+    const plans = d.FPLN.plans as Obj[]
+    expect(plans).toHaveLength(10)
+    expect(d.FPLN.active).toBe(1)
+    const fpps = plans[0].FPPs as Obj[]
+    expect(fpps.map(p => p.point_id)).toEqual([1, 2, 3])
+    expect(fpps[0]).toMatchObject({ point_type: 'ACP', altitude: 15000, altitude_mode: 'MSL', speed_mode: 'GS' })
+    expect((plans[1].FPPs as Obj[])).toHaveLength(0)
+    expect(clean(f.data)).toEqual([])
+  })
+
+  it('puts the presets on the radio of their band and uploads it', () => {
+    const c = d.COMM as Record<string, Record<string, Obj>> & Obj
+    expect(c.UHF.PRESET_1).toMatchObject({ freq: 251, callsign: 'TOWER' })
+    expect(c.FM.PRESET_2).toMatchObject({ freq: 40.5, callsign: 'SQUAD' })
+    expect(c.do_not_upload_UHF).toBe(false)
+    expect(out.warnings.join(' ')).toMatch(/1 radio preset outside/)
+  })
+
+  it('refuses more than 89 points', () => {
+    const many = Array.from({ length: 90 }, (_, i) => wp(`P${i}`, 42 + i * 0.001, 42))
+    expect(() => buildNative(plan('CH-47Fbl1', { waypoints: many }), 'CH-47Fbl1', chinook as Json, {}, noTime)).toThrow(/89/)
   })
 })

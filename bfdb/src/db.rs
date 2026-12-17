@@ -1214,6 +1214,9 @@ pub(crate) struct StatsDbInner {
     /// bfdb; it WILL grow fields. JSON costs a little space and makes a new
     /// field a non-event.
     news: Tree<(RoundId, std::string::String), std::string::String>,
+    /// DCS's own kill events from the bot (`crate::dcs_kills`), keyed (round,
+    /// unix micros). JSON for the same reason `news` is.
+    dcs_kills: Tree<(RoundId, i64), std::string::String>,
     /// War-diary pictures (`news_image.rs`), keyed (instance id, round, day).
     /// The state is JSON for the same reason `news` is; the bytes sit apart so
     /// listing a day's state never drags a few MB of PNG through the decoder.
@@ -2013,6 +2016,7 @@ impl StatsDb {
             // them is better than a decode error on every pass. The old tree is
             // left alone and ages out -- at most 120 days of small records.
             news: Tree::open(&db, "news_json")?,
+            dcs_kills: Tree::open(&db, "dcs_kills")?,
             news_image_meta: Tree::open(&db, "news_image_meta")?,
             news_image_data: Tree::open(&db, "news_image_data")?,
             news_image_count: Tree::open(&db, "news_image_count")?,
@@ -3600,6 +3604,46 @@ impl StatsDb {
         }
         out.sort_by(|a, b| b.day.cmp(&a.day));
         out.truncate(limit);
+        Ok(out)
+    }
+
+    /// Store DCS's kill events for `round`. A kill already stored (the bot
+    /// sending a batch again after a failed post) is not stored twice.
+    /// Returns how many were new.
+    pub(crate) fn add_dcs_kills(
+        &self,
+        round: RoundId,
+        kills: &[crate::dcs_kills::DcsKill],
+    ) -> Result<usize> {
+        let mut added = 0;
+        'kills: for k in kills {
+            let json = serde_json::to_string(k)?;
+            let mut key = k.time.timestamp_micros();
+            while let Some(old) = self.dcs_kills.get(&(round, key))? {
+                if old == json {
+                    continue 'kills;
+                }
+                key += 1;
+            }
+            self.dcs_kills.insert(&(round, key), &json)?;
+            added += 1;
+        }
+        Ok(added)
+    }
+
+    /// DCS's kill events for `round`, oldest first.
+    pub(crate) fn dcs_kills(
+        &self,
+        round: RoundId,
+    ) -> Result<Vec<crate::dcs_kills::DcsKill>> {
+        let mut out = Vec::new();
+        for r in self.dcs_kills.scan_prefix(&round)? {
+            let (_, json) = r?;
+            // a record a later build can't read is skipped, not an error
+            if let Ok(k) = serde_json::from_str(&json) {
+                out.push(k);
+            }
+        }
         Ok(out)
     }
 

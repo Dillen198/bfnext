@@ -169,6 +169,11 @@ pub struct Persisted {
     /// count.
     #[serde(default)]
     pub scenery_destroyed: MapS<ObjectiveId, u32>,
+    /// Bridges (`Cfg::bridges`) that are down, by name, until repaired.
+    /// DCS puts the bridge back standing on a restart, so this is what keeps
+    /// the supply routes across it cut. See `crate::db::bridges`.
+    #[serde(default)]
+    pub bridges_down: MapS<CompactString, super::bridges::BridgeDown>,
     /// The coalition tasking boards -- player posted CAP / CAS / LOGISTICS
     /// requests drawn on the F10 map. See `crate::db::tasks`.
     #[serde(default)]

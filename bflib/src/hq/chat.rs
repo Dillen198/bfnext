@@ -138,7 +138,7 @@ fn parse(ctx: &Context, request: bool, s: &str) -> Result<HqCommand, CompactStri
         } else {
             Some(find_objective(ctx, &rest)?.inner() as u64)
         };
-        return Ok(HqCommand::Request { request: kind, objective });
+        return Ok(HqCommand::Request { request: kind, objective, flight: None });
     }
     // Orders build on whatever human orders already stand (`merge`), so
     // `-hq effort X` after `-hq posture defensive` keeps the posture.
