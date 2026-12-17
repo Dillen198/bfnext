@@ -25,6 +25,9 @@ use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
 use yats::{Db, RawTree as Tree};
 
+pub(crate) mod card;
+pub(crate) mod map;
+
 /// A DCS flight is at most four aircraft.
 pub(crate) const MAX_MEMBERS: usize = 4;
 /// Longest window one sortie may hold a callsign for.

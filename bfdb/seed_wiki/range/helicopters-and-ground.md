@@ -16,8 +16,8 @@ ANDERSEN**, which runs from the base down to Andersen South and Mt Santa Rosa.
 | **H-1 Andersen - Confined Area LZ** | The Andersen South urban site | 5 m |
 | **H-1 Andersen - Pinnacle** | Mt Santa Rosa | 4 m |
 
-They are marked on the ground with tyres, a windsock and cones. **F10 > Range
-> Helicopter > Landing pads** lists them.
+They are marked on the ground with tyres, a windsock and cones.
+**F10 > Range > Helicopter > Landing pads** lists them.
 
 A landing is graded when you touch down within 60 m of a pad's mark after
 approaching it. The grade is your distance from the mark, against the pad's

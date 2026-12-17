@@ -613,7 +613,44 @@ pub(crate) async fn api_cockpit_context(
         vec![("ucid", Value::from(ucid.to_string()))],
     )
     .await?;
-    Ok(json_response(json))
+    Ok(json_response(with_ato_card(&db, &inst, &ucid.to_string(), json)))
+}
+
+/// The context with the caller's ATO line added as `ato` (`null` when they
+/// are on no flight), for the panel's ATO tab. Context that is not a JSON
+/// object, or a store that fails to read, goes back as it came.
+fn with_ato_card(
+    db: &StatsDb,
+    inst: &Inst,
+    ucid: &str,
+    json: std::string::String,
+) -> std::string::String {
+    let Ok(serde_json::Value::Object(mut ctx)) =
+        serde_json::from_str::<serde_json::Value>(&json)
+    else {
+        return json;
+    };
+    // a few sled reads: quick enough to do in place
+    let card = (|| -> anyhow::Result<Option<serde_json::Value>> {
+        let flights = db.ato().list(&inst.id, None)?;
+        if !flights.iter().any(|f| f.sortie.members.iter().any(|m| m.ucid == ucid)) {
+            return Ok(None);
+        }
+        let plans = db.flight_plans().list(&inst.id, None)?;
+        let by_id: std::collections::HashMap<_, _> =
+            plans.iter().map(|p| (p.id, &p.plan)).collect();
+        Ok(crate::ato::card::card(&flights, &by_id, ucid, chrono::Utc::now()))
+    })();
+    match card {
+        Ok(c) => {
+            ctx.insert("ato".into(), c.unwrap_or(serde_json::Value::Null));
+            serde_json::Value::Object(ctx).to_string()
+        }
+        Err(e) => {
+            log::warn!("[{}] cockpit ato card: {e:#}", inst.id);
+            json
+        }
+    }
 }
 
 /// Cues older than this are not handed out: the engine stopped sending

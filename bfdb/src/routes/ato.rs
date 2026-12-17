@@ -878,9 +878,67 @@ async fn hand_to_ai(
 /// The Air Tasking Cell (`crate::ato_gen`): every five minutes, draft each
 /// side's ATO for the periods due from the engine's situation report, and
 /// take away the drafted flights nobody claimed once they lapse.
+/// Each side's objective map from the Cell's last situation report, for the
+/// F10 picture's kill boxes and front axis (`ato::map`).
+static LAST_MAP: std::sync::LazyLock<
+    std::sync::Mutex<
+        std::collections::HashMap<
+            (std::string::String, &'static str),
+            Vec<bfprotocols::situation::MapObjective>,
+        >,
+    >,
+> = std::sync::LazyLock::new(Default::default);
+
+/// Push the ATO's picture onto the F10 map every minute: flight routes near
+/// their window, CAP stations and kill boxes, each for its own coalition.
+async fn ato_map_pusher(db: StatsDb, inst: Inst) {
+    use dcso3::coalition::Side;
+    use netidx::publisher::Value;
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(60));
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tick.tick().await;
+        let now = chrono::Utc::now();
+        let payload = task::block_in_place(|| -> anyhow::Result<std::string::String> {
+            let flights = db.ato().list(&inst.id, None)?;
+            let plans = db.flight_plans().list(&inst.id, None)?;
+            let by_id: std::collections::HashMap<_, _> =
+                plans.iter().map(|p| (p.id, &p.plan)).collect();
+            let maps = LAST_MAP.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let mut marks = Vec::new();
+            for (side, name) in [(Side::Blue, "Blue"), (Side::Red, "Red")] {
+                let map = maps
+                    .get(&(inst.id.to_string(), name))
+                    .map(Vec::as_slice)
+                    .unwrap_or_default();
+                marks.extend(ato::map::marks(side, &flights, &by_id, map, now));
+            }
+            Ok(serde_json::json!({ "marks": marks }).to_string())
+        });
+        let payload = match payload {
+            Ok(p) => p,
+            Err(e) => {
+                log::warn!("[{}] ato-marks: building the picture: {e:#}", inst.id);
+                continue;
+            }
+        };
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            call_engine_rpc_str(
+                &db,
+                &inst,
+                "ato-marks",
+                vec![("data", Value::from(payload))],
+            ),
+        )
+        .await;
+    }
+}
+
 pub(crate) async fn ato_cell(db: StatsDb, inst: Inst) {
     use crate::ato_gen;
     use netidx::publisher::Value;
+    tokio::spawn(ato_map_pusher(db.clone(), inst.clone()));
     let mut tick = tokio::time::interval(std::time::Duration::from_secs(300));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     // (side, period) drafted this run, so a flight deleted by hand stays gone
@@ -918,6 +976,10 @@ pub(crate) async fn ato_cell(db: StatsDb, inst: Inst) {
             if rep.map.is_empty() {
                 continue;
             }
+            LAST_MAP
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert((inst.id.to_string(), side), rep.map.clone());
             // The HQ's strategy decides what the Cell drafts first: its main
             // effort, then what it defends; nothing on what it avoids.
             let hq = hq_view(&db, &inst, arg).await;

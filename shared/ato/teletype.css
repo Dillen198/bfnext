@@ -77,3 +77,19 @@
     animation: none;
   }
 }
+
+/* On a phone the 64-column order does not fit: wrap the long lines instead
+   of hiding them off the right edge. */
+@media (max-width: 640px) {
+  .ato-tty-feed {
+    flex-basis: 10px;
+    background-size: 10px 22px;
+  }
+  .ato-tty-paper {
+    padding: 10px 8px;
+    font-size: 0.66rem;
+    letter-spacing: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

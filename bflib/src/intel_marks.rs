@@ -35,6 +35,13 @@ pub struct IntelMark {
     pub color: String,
     #[serde(default)]
     pub by_name: String,
+    /// Text drawn at the first point in place of the "recon · <author>"
+    /// tag (the ATO feed: "VIPER 1 CAP 1100-1300Z", a kill box's name).
+    #[serde(default)]
+    pub label: String,
+    /// Dashed outline instead of solid.
+    #[serde(default)]
+    pub dash: bool,
 }
 
 /// Most points drawn for one freehand line. A pencil stroke from the
@@ -117,6 +124,7 @@ pub fn reconcile(
         };
         let sf = side.into();
         let col = hex_color(&m.color, 0.9);
+        let line_type = if m.dash { LineType::Dashed } else { LineType::Solid };
         let mut ids: SmallVec<[MarkId; 4]> = smallvec![];
 
         // Convert every point before drawing anything. A `?` part way through
@@ -151,7 +159,7 @@ pub fn reconcile(
                         radius: dist(&c, &e).max(50.0),
                         color: col,
                         fill_color: clear,
-                        line_type: LineType::Solid,
+                        line_type,
                         read_only: true,
                     },
                     None,
@@ -169,7 +177,7 @@ pub fn reconcile(
                         end: b,
                         color: col,
                         fill_color: clear,
-                        line_type: LineType::Solid,
+                        line_type,
                         read_only: true,
                     },
                     None,
@@ -191,7 +199,7 @@ pub fn reconcile(
                                 start: w[0],
                                 end: w[1],
                                 color: col,
-                                line_type: LineType::Solid,
+                                line_type,
                                 read_only: true,
                             },
                             None,
@@ -202,8 +210,15 @@ pub fn reconcile(
             }
         }
 
-        // author label at the first point
-        if !m.by_name.is_empty()
+        // label (or the author's tag) at the first point
+        let text = if !m.label.is_empty() {
+            m.label.clone()
+        } else if !m.by_name.is_empty() {
+            format!("recon · {}", m.by_name)
+        } else {
+            String::new()
+        };
+        if !text.is_empty()
             && let Some(&anchor) = pts.first()
         {
             let id = MarkId::new();
@@ -216,7 +231,7 @@ pub fn reconcile(
                     fill_color: clear,
                     font_size: 10,
                     read_only: true,
-                    text: format!("recon · {}", m.by_name).into(),
+                    text: text.into(),
                 },
             );
             ids.push(id);

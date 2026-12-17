@@ -231,6 +231,23 @@
               }
             ]
           },
+          "F-104": {
+            "default_threshold": {
+              "index": 2,
+              "label": "TRACK"
+            },
+            "program": 8,
+            "thresholds": [
+              {
+                "index": 1,
+                "label": "SEARCH"
+              },
+              {
+                "index": 2,
+                "label": "TRACK"
+              }
+            ]
+          },
           "F-14": {
             "default_threshold": {
               "index": 2,
@@ -831,6 +848,32 @@
               {
                 "displayName": "",
                 "unit_type": "F-5E-3_FC",
+                "wstype": []
+              }
+            ],
+            "thresholds": [
+              {
+                "index": 1,
+                "label": "SEARCH"
+              },
+              {
+                "index": 2,
+                "label": "TRACK"
+              }
+            ]
+          },
+          {
+            "default_threshold": {
+              "index": 2,
+              "label": "TRACK"
+            },
+            "group_name": "F-104",
+            "hint": "F-104G",
+            "program": 8,
+            "threats": [
+              {
+                "displayName": "",
+                "unit_type": "F-104G",
                 "wstype": []
               }
             ],
@@ -5772,7 +5815,7 @@
     "RWR": {
       "AAA": {
         "A-50": {
-          "PRI": 63,
+          "PRI": 64,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -5784,7 +5827,7 @@
           "friend": false
         },
         "AH-64": {
-          "PRI": 91,
+          "PRI": 92,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -5802,56 +5845,62 @@
           "friend": false
         },
         "AJS37": {
-          "PRI": 53,
+          "PRI": 54,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "Admiral Kuznetsov heavy aircraft cruiser": {
-          "PRI": 77,
+          "PRI": 78,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Arleigh Burke guided missile destroyer": {
-          "PRI": 70,
+          "PRI": 71,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Condell frigate": {
-          "PRI": 86,
+          "PRI": 87,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "E-2": {
-          "PRI": 66,
+          "PRI": 67,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "E-3": {
-          "PRI": 65,
+          "PRI": 66,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR 1L13": {
-          "PRI": 93,
+          "PRI": 94,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR 55G6": {
-          "PRI": 92,
+          "PRI": 93,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR AN/FPS-117": {
-          "PRI": 94,
+          "PRI": 95,
           "aspj_xmit": false,
+          "display": true,
+          "friend": false
+        },
+        "F-104": {
+          "PRI": 53,
+          "aspj_xmit": true,
           "display": true,
           "friend": false
         },
@@ -5892,31 +5941,31 @@
           "friend": false
         },
         "FAC La Combattante IIa": {
-          "PRI": 87,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Forrestal aircraft carrier": {
-          "PRI": 83,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Grisha anti-submarine corvette": {
-          "PRI": 78,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Huangfeng missile boat": {
           "PRI": 88,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
-        "Invincible light aircraft carrier": {
+        "Forrestal aircraft carrier": {
           "PRI": 84,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Grisha anti-submarine corvette": {
+          "PRI": 79,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Huangfeng missile boat": {
+          "PRI": 89,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Invincible light aircraft carrier": {
+          "PRI": 85,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -5928,25 +5977,25 @@
           "friend": false
         },
         "Jiangkai II guided missile frigate": {
-          "PRI": 72,
+          "PRI": 73,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "KJ-2000": {
-          "PRI": 64,
+          "PRI": 65,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "Kirov guided missile cruiser": {
-          "PRI": 67,
+          "PRI": 68,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Krivak II frigate/guard ship": {
-          "PRI": 79,
+          "PRI": 80,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -5958,25 +6007,25 @@
           "friend": false
         },
         "Leander frigate": {
-          "PRI": 80,
+          "PRI": 81,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Luyang I guided missile destroyer": {
-          "PRI": 73,
+          "PRI": 74,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Luyang II guided missile destroyer": {
-          "PRI": 68,
+          "PRI": 69,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "MCC Sborka - Dog Ear": {
-          "PRI": 62,
+          "PRI": 63,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -5988,7 +6037,7 @@
           "friend": false
         },
         "MiG-19": {
-          "PRI": 54,
+          "PRI": 55,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6036,19 +6085,19 @@
           "friend": false
         },
         "Neustrashimy guided missile frigate": {
-          "PRI": 76,
+          "PRI": 77,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Nimitz aircraft carrier": {
-          "PRI": 82,
+          "PRI": 83,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Oliver Hazard Perry guided missile frigate": {
-          "PRI": 74,
+          "PRI": 75,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6060,7 +6109,7 @@
           "friend": false
         },
         "Ropucha I large landing ship": {
-          "PRI": 89,
+          "PRI": 90,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -6186,19 +6235,19 @@
           "friend": false
         },
         "SAM SA-2 'Guideline' - Fan Song": {
-          "PRI": 57,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-2 'Guideline' - RD-75": {
           "PRI": 58,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
-        "SAM SA-2/3/5 - Flat Face": {
+        "SAM SA-2 'Guideline' - RD-75": {
           "PRI": 59,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-2/3/5 - Flat Face": {
+          "PRI": 60,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -6210,19 +6259,19 @@
           "friend": false
         },
         "SAM SA-3 'Goa' - Low Blow": {
-          "PRI": 56,
+          "PRI": 57,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-5 'Gammon' - Square Pair": {
-          "PRI": 60,
+          "PRI": 61,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-5 'Gammon' - Tall King": {
-          "PRI": 61,
+          "PRI": 62,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -6234,7 +6283,7 @@
           "friend": false
         },
         "SAM SA-6 'Gainful'": {
-          "PRI": 55,
+          "PRI": 56,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6276,7 +6325,7 @@
           "friend": false
         },
         "Slava guided missile cruiser": {
-          "PRI": 69,
+          "PRI": 70,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6300,19 +6349,19 @@
           "friend": false
         },
         "Tarantul III missile corvette": {
-          "PRI": 85,
+          "PRI": 86,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "Tarawa amphibious assault ship": {
-          "PRI": 81,
+          "PRI": 82,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Ticonderoga guided missile cruiser": {
-          "PRI": 71,
+          "PRI": 72,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6324,19 +6373,19 @@
           "friend": false
         },
         "Unknown radar": {
-          "PRI": 95,
+          "PRI": 96,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Vasily Bykov patrol ship": {
-          "PRI": 75,
+          "PRI": 76,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Yuzhao amphibious transport dock": {
-          "PRI": 90,
+          "PRI": 91,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -6344,19 +6393,19 @@
       },
       "AI": {
         "A-50": {
-          "PRI": 26,
+          "PRI": 27,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "AAA SON-9 - Fire Can": {
-          "PRI": 83,
+          "PRI": 84,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "AH-64": {
-          "PRI": 90,
+          "PRI": 91,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -6374,56 +6423,62 @@
           "friend": false
         },
         "AJS37": {
-          "PRI": 24,
+          "PRI": 25,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "Admiral Kuznetsov heavy aircraft cruiser": {
-          "PRI": 60,
+          "PRI": 61,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Arleigh Burke guided missile destroyer": {
-          "PRI": 38,
+          "PRI": 39,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Condell frigate": {
-          "PRI": 85,
+          "PRI": 86,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "E-2": {
-          "PRI": 29,
+          "PRI": 30,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "E-3": {
-          "PRI": 28,
+          "PRI": 29,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR 1L13": {
-          "PRI": 93,
+          "PRI": 94,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR 55G6": {
-          "PRI": 92,
+          "PRI": 93,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR AN/FPS-117": {
-          "PRI": 94,
+          "PRI": 95,
           "aspj_xmit": false,
+          "display": true,
+          "friend": false
+        },
+        "F-104": {
+          "PRI": 24,
+          "aspj_xmit": true,
           "display": true,
           "friend": false
         },
@@ -6464,31 +6519,31 @@
           "friend": false
         },
         "FAC La Combattante IIa": {
-          "PRI": 86,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Forrestal aircraft carrier": {
-          "PRI": 67,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Grisha anti-submarine corvette": {
-          "PRI": 62,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Huangfeng missile boat": {
           "PRI": 87,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
-        "Invincible light aircraft carrier": {
+        "Forrestal aircraft carrier": {
           "PRI": 68,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Grisha anti-submarine corvette": {
+          "PRI": 63,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Huangfeng missile boat": {
+          "PRI": 88,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Invincible light aircraft carrier": {
+          "PRI": 69,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6500,55 +6555,55 @@
           "friend": false
         },
         "Jiangkai II guided missile frigate": {
-          "PRI": 47,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "KJ-2000": {
-          "PRI": 27,
-          "aspj_xmit": false,
-          "display": true,
-          "friend": false
-        },
-        "Kirov guided missile cruiser": {
-          "PRI": 35,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Krivak II frigate/guard ship": {
-          "PRI": 63,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "LPWS C-RAM": {
-          "PRI": 81,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Leander frigate": {
-          "PRI": 64,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Luyang I guided missile destroyer": {
           "PRI": 48,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
-        "Luyang II guided missile destroyer": {
+        "KJ-2000": {
+          "PRI": 28,
+          "aspj_xmit": false,
+          "display": true,
+          "friend": false
+        },
+        "Kirov guided missile cruiser": {
           "PRI": 36,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
+        "Krivak II frigate/guard ship": {
+          "PRI": 64,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "LPWS C-RAM": {
+          "PRI": 82,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Leander frigate": {
+          "PRI": 65,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Luyang I guided missile destroyer": {
+          "PRI": 49,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Luyang II guided missile destroyer": {
+          "PRI": 37,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
         "MCC Sborka - Dog Ear": {
-          "PRI": 91,
+          "PRI": 92,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -6560,7 +6615,7 @@
           "friend": false
         },
         "MiG-19": {
-          "PRI": 25,
+          "PRI": 26,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6608,19 +6663,19 @@
           "friend": false
         },
         "Neustrashimy guided missile frigate": {
-          "PRI": 59,
+          "PRI": 60,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Nimitz aircraft carrier": {
-          "PRI": 66,
+          "PRI": 67,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Oliver Hazard Perry guided missile frigate": {
-          "PRI": 54,
+          "PRI": 55,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6632,187 +6687,187 @@
           "friend": false
         },
         "Ropucha I large landing ship": {
-          "PRI": 88,
+          "PRI": 89,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM HQ-7": {
-          "PRI": 70,
+          "PRI": 71,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM HQ-7 - ACU": {
-          "PRI": 71,
+          "PRI": 72,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM Hawk - MPQ-46": {
-          "PRI": 42,
+          "PRI": 43,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM Hawk - MPQ-55": {
-          "PRI": 43,
-          "aspj_xmit": false,
-          "display": true,
-          "friend": false
-        },
-        "SAM Hawk – MPQ-50": {
           "PRI": 44,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
+        "SAM Hawk – MPQ-50": {
+          "PRI": 45,
+          "aspj_xmit": false,
+          "display": true,
+          "friend": false
+        },
         "SAM IRIS-T - TRML-4D": {
-          "PRI": 57,
+          "PRI": 58,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM NASAMS - MPQ-64": {
-          "PRI": 56,
+          "PRI": 57,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM Patriot - MPQ-53": {
-          "PRI": 34,
+          "PRI": 35,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM Rapier": {
-          "PRI": 77,
+          "PRI": 78,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM Rapier - Blindfire": {
-          "PRI": 76,
+          "PRI": 77,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM Roland": {
-          "PRI": 74,
+          "PRI": 75,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM Roland - EWR": {
-          "PRI": 75,
+          "PRI": 76,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM SA-10 'Grumble' - Big Bird": {
-          "PRI": 31,
-          "aspj_xmit": false,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-10 'Grumble' - Clam Shell": {
           "PRI": 32,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
-        "SAM SA-10 'Grumble' - Flap Lid": {
-          "PRI": 30,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-11 'Gadfly' - Fire Dome": {
-          "PRI": 40,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-11 'Gadfly' - Snow Drift": {
-          "PRI": 41,
-          "aspj_xmit": false,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-13 'Gopher'": {
-          "PRI": 72,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-15 'Gauntlet'": {
-          "PRI": 55,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-19 'Grison'": {
-          "PRI": 73,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-2 'Guideline' - Fan Song": {
-          "PRI": 50,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-2 'Guideline' - RD-75": {
-          "PRI": 52,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-2/3/5 - Flat Face": {
-          "PRI": 53,
-          "aspj_xmit": false,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-22 'Greyhound'": {
-          "PRI": 69,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-3 'Goa' - Low Blow": {
-          "PRI": 51,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-5 'Gammon' - Square Pair": {
-          "PRI": 45,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-5 'Gammon' - Tall King": {
-          "PRI": 46,
-          "aspj_xmit": false,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-5/10 - Tin Shield": {
+        "SAM SA-10 'Grumble' - Clam Shell": {
           "PRI": 33,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
+        "SAM SA-10 'Grumble' - Flap Lid": {
+          "PRI": 31,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-11 'Gadfly' - Fire Dome": {
+          "PRI": 41,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-11 'Gadfly' - Snow Drift": {
+          "PRI": 42,
+          "aspj_xmit": false,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-13 'Gopher'": {
+          "PRI": 73,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-15 'Gauntlet'": {
+          "PRI": 56,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-19 'Grison'": {
+          "PRI": 74,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-2 'Guideline' - Fan Song": {
+          "PRI": 51,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-2 'Guideline' - RD-75": {
+          "PRI": 53,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-2/3/5 - Flat Face": {
+          "PRI": 54,
+          "aspj_xmit": false,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-22 'Greyhound'": {
+          "PRI": 70,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-3 'Goa' - Low Blow": {
+          "PRI": 52,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-5 'Gammon' - Square Pair": {
+          "PRI": 46,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-5 'Gammon' - Tall King": {
+          "PRI": 47,
+          "aspj_xmit": false,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-5/10 - Tin Shield": {
+          "PRI": 34,
+          "aspj_xmit": false,
+          "display": true,
+          "friend": false
+        },
         "SAM SA-6 'Gainful'": {
-          "PRI": 49,
+          "PRI": 50,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-8 'Gecko'": {
-          "PRI": 61,
+          "PRI": 62,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6824,31 +6879,31 @@
           "friend": false
         },
         "SPAAA Gepard": {
-          "PRI": 79,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SPAAA PGZ-09": {
-          "PRI": 78,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SPAAA Vulcan": {
-          "PRI": 82,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SPAAA ZSU-23-4 - Gun Dish": {
           "PRI": 80,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
+        "SPAAA PGZ-09": {
+          "PRI": 79,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SPAAA Vulcan": {
+          "PRI": 83,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SPAAA ZSU-23-4 - Gun Dish": {
+          "PRI": 81,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
         "Slava guided missile cruiser": {
-          "PRI": 37,
+          "PRI": 38,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6872,19 +6927,19 @@
           "friend": false
         },
         "Tarantul III missile corvette": {
-          "PRI": 84,
+          "PRI": 85,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "Tarawa amphibious assault ship": {
-          "PRI": 65,
+          "PRI": 66,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Ticonderoga guided missile cruiser": {
-          "PRI": 39,
+          "PRI": 40,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6896,19 +6951,19 @@
           "friend": false
         },
         "Unknown radar": {
-          "PRI": 95,
+          "PRI": 96,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Vasily Bykov patrol ship": {
-          "PRI": 58,
+          "PRI": 59,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Yuzhao amphibious transport dock": {
-          "PRI": 89,
+          "PRI": 90,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -6916,19 +6971,19 @@
       },
       "FRND": {
         "A-50": {
-          "PRI": 65,
+          "PRI": 66,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "AAA SON-9 - Fire Can": {
-          "PRI": 83,
+          "PRI": 84,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "AH-64": {
-          "PRI": 90,
+          "PRI": 91,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -6946,13 +7001,13 @@
           "friend": false
         },
         "AJS37": {
-          "PRI": 43,
+          "PRI": 44,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "Admiral Kuznetsov heavy aircraft cruiser": {
-          "PRI": 56,
+          "PRI": 57,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -6964,38 +7019,44 @@
           "friend": false
         },
         "Condell frigate": {
-          "PRI": 85,
+          "PRI": 86,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "E-2": {
-          "PRI": 68,
+          "PRI": 69,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "E-3": {
-          "PRI": 67,
+          "PRI": 68,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR 1L13": {
-          "PRI": 93,
+          "PRI": 94,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR 55G6": {
-          "PRI": 92,
+          "PRI": 93,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR AN/FPS-117": {
-          "PRI": 94,
+          "PRI": 95,
           "aspj_xmit": false,
+          "display": true,
+          "friend": false
+        },
+        "F-104": {
+          "PRI": 43,
+          "aspj_xmit": true,
           "display": true,
           "friend": false
         },
@@ -7036,31 +7097,31 @@
           "friend": false
         },
         "FAC La Combattante IIa": {
-          "PRI": 86,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Forrestal aircraft carrier": {
-          "PRI": 63,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Grisha anti-submarine corvette": {
-          "PRI": 58,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Huangfeng missile boat": {
           "PRI": 87,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
-        "Invincible light aircraft carrier": {
+        "Forrestal aircraft carrier": {
           "PRI": 64,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Grisha anti-submarine corvette": {
+          "PRI": 59,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Huangfeng missile boat": {
+          "PRI": 88,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Invincible light aircraft carrier": {
+          "PRI": 65,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7078,7 +7139,7 @@
           "friend": false
         },
         "KJ-2000": {
-          "PRI": 66,
+          "PRI": 67,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7090,19 +7151,19 @@
           "friend": false
         },
         "Krivak II frigate/guard ship": {
-          "PRI": 59,
+          "PRI": 60,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "LPWS C-RAM": {
-          "PRI": 81,
+          "PRI": 82,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Leander frigate": {
-          "PRI": 60,
+          "PRI": 61,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7120,7 +7181,7 @@
           "friend": false
         },
         "MCC Sborka - Dog Ear": {
-          "PRI": 91,
+          "PRI": 92,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7132,7 +7193,7 @@
           "friend": false
         },
         "MiG-19": {
-          "PRI": 44,
+          "PRI": 45,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7180,19 +7241,19 @@
           "friend": false
         },
         "Neustrashimy guided missile frigate": {
-          "PRI": 55,
+          "PRI": 56,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Nimitz aircraft carrier": {
-          "PRI": 62,
+          "PRI": 63,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Oliver Hazard Perry guided missile frigate": {
-          "PRI": 50,
+          "PRI": 51,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7204,19 +7265,19 @@
           "friend": false
         },
         "Ropucha I large landing ship": {
-          "PRI": 88,
+          "PRI": 89,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM HQ-7": {
-          "PRI": 70,
+          "PRI": 71,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM HQ-7 - ACU": {
-          "PRI": 71,
+          "PRI": 72,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7240,13 +7301,13 @@
           "friend": false
         },
         "SAM IRIS-T - TRML-4D": {
-          "PRI": 53,
+          "PRI": 54,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM NASAMS - MPQ-64": {
-          "PRI": 52,
+          "PRI": 53,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7258,25 +7319,25 @@
           "friend": false
         },
         "SAM Rapier": {
-          "PRI": 77,
+          "PRI": 78,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM Rapier - Blindfire": {
-          "PRI": 76,
+          "PRI": 77,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM Roland": {
-          "PRI": 74,
+          "PRI": 75,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM Roland - EWR": {
-          "PRI": 75,
+          "PRI": 76,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7312,49 +7373,49 @@
           "friend": false
         },
         "SAM SA-13 'Gopher'": {
-          "PRI": 72,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-15 'Gauntlet'": {
-          "PRI": 51,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-19 'Grison'": {
           "PRI": 73,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
+        "SAM SA-15 'Gauntlet'": {
+          "PRI": 52,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-19 'Grison'": {
+          "PRI": 74,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
         "SAM SA-2 'Guideline' - Fan Song": {
-          "PRI": 46,
+          "PRI": 47,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-2 'Guideline' - RD-75": {
-          "PRI": 48,
+          "PRI": 49,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-2/3/5 - Flat Face": {
-          "PRI": 49,
+          "PRI": 50,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM SA-22 'Greyhound'": {
-          "PRI": 69,
+          "PRI": 70,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-3 'Goa' - Low Blow": {
-          "PRI": 47,
+          "PRI": 48,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7378,13 +7439,13 @@
           "friend": false
         },
         "SAM SA-6 'Gainful'": {
-          "PRI": 45,
+          "PRI": 46,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-8 'Gecko'": {
-          "PRI": 57,
+          "PRI": 58,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7396,25 +7457,25 @@
           "friend": false
         },
         "SPAAA Gepard": {
-          "PRI": 79,
+          "PRI": 80,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SPAAA PGZ-09": {
-          "PRI": 78,
+          "PRI": 79,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SPAAA Vulcan": {
-          "PRI": 82,
+          "PRI": 83,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SPAAA ZSU-23-4 - Gun Dish": {
-          "PRI": 80,
+          "PRI": 81,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7444,13 +7505,13 @@
           "friend": false
         },
         "Tarantul III missile corvette": {
-          "PRI": 84,
+          "PRI": 85,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "Tarawa amphibious assault ship": {
-          "PRI": 61,
+          "PRI": 62,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7468,19 +7529,19 @@
           "friend": false
         },
         "Unknown radar": {
-          "PRI": 95,
+          "PRI": 96,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Vasily Bykov patrol ship": {
-          "PRI": 54,
+          "PRI": 55,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Yuzhao amphibious transport dock": {
-          "PRI": 89,
+          "PRI": 90,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7488,19 +7549,19 @@
       },
       "NORM": {
         "A-50": {
-          "PRI": 65,
+          "PRI": 66,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "AAA SON-9 - Fire Can": {
-          "PRI": 83,
+          "PRI": 84,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "AH-64": {
-          "PRI": 90,
+          "PRI": 91,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7518,13 +7579,13 @@
           "friend": false
         },
         "AJS37": {
-          "PRI": 43,
+          "PRI": 44,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "Admiral Kuznetsov heavy aircraft cruiser": {
-          "PRI": 56,
+          "PRI": 57,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7536,38 +7597,44 @@
           "friend": false
         },
         "Condell frigate": {
-          "PRI": 85,
+          "PRI": 86,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "E-2": {
-          "PRI": 68,
+          "PRI": 69,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "E-3": {
-          "PRI": 67,
+          "PRI": 68,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR 1L13": {
-          "PRI": 93,
+          "PRI": 94,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR 55G6": {
-          "PRI": 92,
+          "PRI": 93,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR AN/FPS-117": {
-          "PRI": 94,
+          "PRI": 95,
           "aspj_xmit": false,
+          "display": true,
+          "friend": false
+        },
+        "F-104": {
+          "PRI": 43,
+          "aspj_xmit": true,
           "display": true,
           "friend": false
         },
@@ -7608,31 +7675,31 @@
           "friend": false
         },
         "FAC La Combattante IIa": {
-          "PRI": 86,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Forrestal aircraft carrier": {
-          "PRI": 63,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Grisha anti-submarine corvette": {
-          "PRI": 58,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Huangfeng missile boat": {
           "PRI": 87,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
-        "Invincible light aircraft carrier": {
+        "Forrestal aircraft carrier": {
           "PRI": 64,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Grisha anti-submarine corvette": {
+          "PRI": 59,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Huangfeng missile boat": {
+          "PRI": 88,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Invincible light aircraft carrier": {
+          "PRI": 65,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7650,7 +7717,7 @@
           "friend": false
         },
         "KJ-2000": {
-          "PRI": 66,
+          "PRI": 67,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7662,19 +7729,19 @@
           "friend": false
         },
         "Krivak II frigate/guard ship": {
-          "PRI": 59,
+          "PRI": 60,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "LPWS C-RAM": {
-          "PRI": 81,
+          "PRI": 82,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Leander frigate": {
-          "PRI": 60,
+          "PRI": 61,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7692,7 +7759,7 @@
           "friend": false
         },
         "MCC Sborka - Dog Ear": {
-          "PRI": 91,
+          "PRI": 92,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7704,7 +7771,7 @@
           "friend": false
         },
         "MiG-19": {
-          "PRI": 44,
+          "PRI": 45,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7752,19 +7819,19 @@
           "friend": false
         },
         "Neustrashimy guided missile frigate": {
-          "PRI": 55,
+          "PRI": 56,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Nimitz aircraft carrier": {
-          "PRI": 62,
+          "PRI": 63,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Oliver Hazard Perry guided missile frigate": {
-          "PRI": 50,
+          "PRI": 51,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7776,19 +7843,19 @@
           "friend": false
         },
         "Ropucha I large landing ship": {
-          "PRI": 88,
+          "PRI": 89,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM HQ-7": {
-          "PRI": 70,
+          "PRI": 71,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM HQ-7 - ACU": {
-          "PRI": 71,
+          "PRI": 72,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7812,13 +7879,13 @@
           "friend": false
         },
         "SAM IRIS-T - TRML-4D": {
-          "PRI": 53,
+          "PRI": 54,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM NASAMS - MPQ-64": {
-          "PRI": 52,
+          "PRI": 53,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7830,25 +7897,25 @@
           "friend": false
         },
         "SAM Rapier": {
-          "PRI": 77,
+          "PRI": 78,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM Rapier - Blindfire": {
-          "PRI": 76,
+          "PRI": 77,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM Roland": {
-          "PRI": 74,
+          "PRI": 75,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM Roland - EWR": {
-          "PRI": 75,
+          "PRI": 76,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -7884,49 +7951,49 @@
           "friend": false
         },
         "SAM SA-13 'Gopher'": {
-          "PRI": 72,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-15 'Gauntlet'": {
-          "PRI": 51,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-19 'Grison'": {
           "PRI": 73,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
+        "SAM SA-15 'Gauntlet'": {
+          "PRI": 52,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-19 'Grison'": {
+          "PRI": 74,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
         "SAM SA-2 'Guideline' - Fan Song": {
-          "PRI": 46,
+          "PRI": 47,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-2 'Guideline' - RD-75": {
-          "PRI": 48,
+          "PRI": 49,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-2/3/5 - Flat Face": {
-          "PRI": 49,
+          "PRI": 50,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM SA-22 'Greyhound'": {
-          "PRI": 69,
+          "PRI": 70,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-3 'Goa' - Low Blow": {
-          "PRI": 47,
+          "PRI": 48,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7950,13 +8017,13 @@
           "friend": false
         },
         "SAM SA-6 'Gainful'": {
-          "PRI": 45,
+          "PRI": 46,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-8 'Gecko'": {
-          "PRI": 57,
+          "PRI": 58,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -7968,25 +8035,25 @@
           "friend": false
         },
         "SPAAA Gepard": {
-          "PRI": 79,
+          "PRI": 80,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SPAAA PGZ-09": {
-          "PRI": 78,
+          "PRI": 79,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SPAAA Vulcan": {
-          "PRI": 82,
+          "PRI": 83,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SPAAA ZSU-23-4 - Gun Dish": {
-          "PRI": 80,
+          "PRI": 81,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -8016,13 +8083,13 @@
           "friend": false
         },
         "Tarantul III missile corvette": {
-          "PRI": 84,
+          "PRI": 85,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "Tarawa amphibious assault ship": {
-          "PRI": 61,
+          "PRI": 62,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -8040,19 +8107,19 @@
           "friend": false
         },
         "Unknown radar": {
-          "PRI": 95,
+          "PRI": 96,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Vasily Bykov patrol ship": {
-          "PRI": 54,
+          "PRI": 55,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Yuzhao amphibious transport dock": {
-          "PRI": 89,
+          "PRI": 90,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -9372,6 +9439,21 @@
           },
           {
             "PRI": 53,
+            "aspj_xmit": true,
+            "display": true,
+            "friend": false,
+            "group_name": "F-104",
+            "hint": "F-104G",
+            "threats": [
+              {
+                "displayName": "",
+                "unit_type": "F-104G",
+                "wstype": []
+              }
+            ]
+          },
+          {
+            "PRI": 54,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -9386,7 +9468,7 @@
             ]
           },
           {
-            "PRI": 54,
+            "PRI": 55,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9401,7 +9483,7 @@
             ]
           },
           {
-            "PRI": 55,
+            "PRI": 56,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9421,7 +9503,7 @@
             ]
           },
           {
-            "PRI": 56,
+            "PRI": 57,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9441,7 +9523,7 @@
             ]
           },
           {
-            "PRI": 57,
+            "PRI": 58,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9456,7 +9538,7 @@
             ]
           },
           {
-            "PRI": 58,
+            "PRI": 59,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9471,7 +9553,7 @@
             ]
           },
           {
-            "PRI": 59,
+            "PRI": 60,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -9491,7 +9573,7 @@
             ]
           },
           {
-            "PRI": 60,
+            "PRI": 61,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9506,7 +9588,7 @@
             ]
           },
           {
-            "PRI": 61,
+            "PRI": 62,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -9521,7 +9603,7 @@
             ]
           },
           {
-            "PRI": 62,
+            "PRI": 63,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -9541,7 +9623,7 @@
             ]
           },
           {
-            "PRI": 63,
+            "PRI": 64,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -9561,7 +9643,7 @@
             ]
           },
           {
-            "PRI": 64,
+            "PRI": 65,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -9576,7 +9658,7 @@
             ]
           },
           {
-            "PRI": 65,
+            "PRI": 66,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -9596,7 +9678,7 @@
             ]
           },
           {
-            "PRI": 66,
+            "PRI": 67,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -9616,7 +9698,7 @@
             ]
           },
           {
-            "PRI": 67,
+            "PRI": 68,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9636,7 +9718,7 @@
             ]
           },
           {
-            "PRI": 68,
+            "PRI": 69,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9651,7 +9733,7 @@
             ]
           },
           {
-            "PRI": 69,
+            "PRI": 70,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9671,7 +9753,7 @@
             ]
           },
           {
-            "PRI": 70,
+            "PRI": 71,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9686,7 +9768,7 @@
             ]
           },
           {
-            "PRI": 71,
+            "PRI": 72,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9706,7 +9788,7 @@
             ]
           },
           {
-            "PRI": 72,
+            "PRI": 73,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9721,7 +9803,7 @@
             ]
           },
           {
-            "PRI": 73,
+            "PRI": 74,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9736,7 +9818,7 @@
             ]
           },
           {
-            "PRI": 74,
+            "PRI": 75,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9756,7 +9838,7 @@
             ]
           },
           {
-            "PRI": 75,
+            "PRI": 76,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9776,7 +9858,7 @@
             ]
           },
           {
-            "PRI": 76,
+            "PRI": 77,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9796,7 +9878,7 @@
             ]
           },
           {
-            "PRI": 77,
+            "PRI": 78,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9821,7 +9903,7 @@
             ]
           },
           {
-            "PRI": 78,
+            "PRI": 79,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9846,7 +9928,7 @@
             ]
           },
           {
-            "PRI": 79,
+            "PRI": 80,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9866,7 +9948,7 @@
             ]
           },
           {
-            "PRI": 80,
+            "PRI": 81,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9886,7 +9968,7 @@
             ]
           },
           {
-            "PRI": 81,
+            "PRI": 82,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9901,7 +9983,7 @@
             ]
           },
           {
-            "PRI": 82,
+            "PRI": 83,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9936,7 +10018,7 @@
             ]
           },
           {
-            "PRI": 83,
+            "PRI": 84,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9951,7 +10033,7 @@
             ]
           },
           {
-            "PRI": 84,
+            "PRI": 85,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -9966,7 +10048,7 @@
             ]
           },
           {
-            "PRI": 85,
+            "PRI": 86,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -9986,7 +10068,7 @@
             ]
           },
           {
-            "PRI": 86,
+            "PRI": 87,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -10006,7 +10088,7 @@
             ]
           },
           {
-            "PRI": 87,
+            "PRI": 88,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -10021,7 +10103,7 @@
             ]
           },
           {
-            "PRI": 88,
+            "PRI": 89,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -10036,7 +10118,7 @@
             ]
           },
           {
-            "PRI": 89,
+            "PRI": 90,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -10051,7 +10133,7 @@
             ]
           },
           {
-            "PRI": 90,
+            "PRI": 91,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -10066,7 +10148,7 @@
             ]
           },
           {
-            "PRI": 91,
+            "PRI": 92,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -10086,7 +10168,7 @@
             ]
           },
           {
-            "PRI": 92,
+            "PRI": 93,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -10106,7 +10188,7 @@
             ]
           },
           {
-            "PRI": 93,
+            "PRI": 94,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -10126,7 +10208,7 @@
             ]
           },
           {
-            "PRI": 94,
+            "PRI": 95,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -10146,7 +10228,7 @@
             ]
           },
           {
-            "PRI": 95,
+            "PRI": 96,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -10934,6 +11016,21 @@
           },
           {
             "PRI": 24,
+            "aspj_xmit": true,
+            "display": true,
+            "friend": false,
+            "group_name": "F-104",
+            "hint": "F-104G",
+            "threats": [
+              {
+                "displayName": "",
+                "unit_type": "F-104G",
+                "wstype": []
+              }
+            ]
+          },
+          {
+            "PRI": 25,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -10948,7 +11045,7 @@
             ]
           },
           {
-            "PRI": 25,
+            "PRI": 26,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -10963,7 +11060,7 @@
             ]
           },
           {
-            "PRI": 26,
+            "PRI": 27,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -10983,7 +11080,7 @@
             ]
           },
           {
-            "PRI": 27,
+            "PRI": 28,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -10998,7 +11095,7 @@
             ]
           },
           {
-            "PRI": 28,
+            "PRI": 29,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11018,7 +11115,7 @@
             ]
           },
           {
-            "PRI": 29,
+            "PRI": 30,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11038,7 +11135,7 @@
             ]
           },
           {
-            "PRI": 30,
+            "PRI": 31,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11063,7 +11160,7 @@
             ]
           },
           {
-            "PRI": 31,
+            "PRI": 32,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11083,7 +11180,7 @@
             ]
           },
           {
-            "PRI": 32,
+            "PRI": 33,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11103,7 +11200,7 @@
             ]
           },
           {
-            "PRI": 33,
+            "PRI": 34,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11123,7 +11220,7 @@
             ]
           },
           {
-            "PRI": 34,
+            "PRI": 35,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11143,7 +11240,7 @@
             ]
           },
           {
-            "PRI": 35,
+            "PRI": 36,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11163,7 +11260,7 @@
             ]
           },
           {
-            "PRI": 36,
+            "PRI": 37,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11178,7 +11275,7 @@
             ]
           },
           {
-            "PRI": 37,
+            "PRI": 38,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11198,7 +11295,7 @@
             ]
           },
           {
-            "PRI": 38,
+            "PRI": 39,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11213,7 +11310,7 @@
             ]
           },
           {
-            "PRI": 39,
+            "PRI": 40,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11233,7 +11330,7 @@
             ]
           },
           {
-            "PRI": 40,
+            "PRI": 41,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11253,7 +11350,7 @@
             ]
           },
           {
-            "PRI": 41,
+            "PRI": 42,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11273,7 +11370,7 @@
             ]
           },
           {
-            "PRI": 42,
+            "PRI": 43,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11293,7 +11390,7 @@
             ]
           },
           {
-            "PRI": 43,
+            "PRI": 44,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11313,7 +11410,7 @@
             ]
           },
           {
-            "PRI": 44,
+            "PRI": 45,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11333,7 +11430,7 @@
             ]
           },
           {
-            "PRI": 45,
+            "PRI": 46,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11348,7 +11445,7 @@
             ]
           },
           {
-            "PRI": 46,
+            "PRI": 47,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11363,7 +11460,7 @@
             ]
           },
           {
-            "PRI": 47,
+            "PRI": 48,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11378,7 +11475,7 @@
             ]
           },
           {
-            "PRI": 48,
+            "PRI": 49,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11393,7 +11490,7 @@
             ]
           },
           {
-            "PRI": 49,
+            "PRI": 50,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11413,7 +11510,7 @@
             ]
           },
           {
-            "PRI": 50,
+            "PRI": 51,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11428,7 +11525,7 @@
             ]
           },
           {
-            "PRI": 51,
+            "PRI": 52,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11448,7 +11545,7 @@
             ]
           },
           {
-            "PRI": 52,
+            "PRI": 53,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11463,7 +11560,7 @@
             ]
           },
           {
-            "PRI": 53,
+            "PRI": 54,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11483,7 +11580,7 @@
             ]
           },
           {
-            "PRI": 54,
+            "PRI": 55,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11503,7 +11600,7 @@
             ]
           },
           {
-            "PRI": 55,
+            "PRI": 56,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11528,7 +11625,7 @@
             ]
           },
           {
-            "PRI": 56,
+            "PRI": 57,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11543,7 +11640,7 @@
             ]
           },
           {
-            "PRI": 57,
+            "PRI": 58,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11558,7 +11655,7 @@
             ]
           },
           {
-            "PRI": 58,
+            "PRI": 59,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11578,7 +11675,7 @@
             ]
           },
           {
-            "PRI": 59,
+            "PRI": 60,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11598,7 +11695,7 @@
             ]
           },
           {
-            "PRI": 60,
+            "PRI": 61,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11623,7 +11720,7 @@
             ]
           },
           {
-            "PRI": 61,
+            "PRI": 62,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11643,7 +11740,7 @@
             ]
           },
           {
-            "PRI": 62,
+            "PRI": 63,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11668,7 +11765,7 @@
             ]
           },
           {
-            "PRI": 63,
+            "PRI": 64,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11688,7 +11785,7 @@
             ]
           },
           {
-            "PRI": 64,
+            "PRI": 65,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11708,7 +11805,7 @@
             ]
           },
           {
-            "PRI": 65,
+            "PRI": 66,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11723,7 +11820,7 @@
             ]
           },
           {
-            "PRI": 66,
+            "PRI": 67,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11758,7 +11855,7 @@
             ]
           },
           {
-            "PRI": 67,
+            "PRI": 68,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11773,7 +11870,7 @@
             ]
           },
           {
-            "PRI": 68,
+            "PRI": 69,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11788,7 +11885,7 @@
             ]
           },
           {
-            "PRI": 69,
+            "PRI": 70,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11803,7 +11900,7 @@
             ]
           },
           {
-            "PRI": 70,
+            "PRI": 71,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11818,7 +11915,7 @@
             ]
           },
           {
-            "PRI": 71,
+            "PRI": 72,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11833,7 +11930,7 @@
             ]
           },
           {
-            "PRI": 72,
+            "PRI": 73,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11853,7 +11950,7 @@
             ]
           },
           {
-            "PRI": 73,
+            "PRI": 74,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11873,7 +11970,7 @@
             ]
           },
           {
-            "PRI": 74,
+            "PRI": 75,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11893,7 +11990,7 @@
             ]
           },
           {
-            "PRI": 75,
+            "PRI": 76,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11913,7 +12010,7 @@
             ]
           },
           {
-            "PRI": 76,
+            "PRI": 77,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11928,7 +12025,7 @@
             ]
           },
           {
-            "PRI": 77,
+            "PRI": 78,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -11943,7 +12040,7 @@
             ]
           },
           {
-            "PRI": 78,
+            "PRI": 79,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11958,7 +12055,7 @@
             ]
           },
           {
-            "PRI": 79,
+            "PRI": 80,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11978,7 +12075,7 @@
             ]
           },
           {
-            "PRI": 80,
+            "PRI": 81,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -11998,7 +12095,7 @@
             ]
           },
           {
-            "PRI": 81,
+            "PRI": 82,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -12013,7 +12110,7 @@
             ]
           },
           {
-            "PRI": 82,
+            "PRI": 83,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -12033,7 +12130,7 @@
             ]
           },
           {
-            "PRI": 83,
+            "PRI": 84,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -12048,7 +12145,7 @@
             ]
           },
           {
-            "PRI": 84,
+            "PRI": 85,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -12068,7 +12165,7 @@
             ]
           },
           {
-            "PRI": 85,
+            "PRI": 86,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -12088,7 +12185,7 @@
             ]
           },
           {
-            "PRI": 86,
+            "PRI": 87,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -12103,7 +12200,7 @@
             ]
           },
           {
-            "PRI": 87,
+            "PRI": 88,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -12118,7 +12215,7 @@
             ]
           },
           {
-            "PRI": 88,
+            "PRI": 89,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -12133,7 +12230,7 @@
             ]
           },
           {
-            "PRI": 89,
+            "PRI": 90,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -12148,7 +12245,7 @@
             ]
           },
           {
-            "PRI": 90,
+            "PRI": 91,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -12168,7 +12265,7 @@
             ]
           },
           {
-            "PRI": 91,
+            "PRI": 92,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -12188,7 +12285,7 @@
             ]
           },
           {
-            "PRI": 92,
+            "PRI": 93,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -12208,7 +12305,7 @@
             ]
           },
           {
-            "PRI": 93,
+            "PRI": 94,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -12228,7 +12325,7 @@
             ]
           },
           {
-            "PRI": 94,
+            "PRI": 95,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -12248,7 +12345,7 @@
             ]
           },
           {
-            "PRI": 95,
+            "PRI": 96,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13391,6 +13488,21 @@
           },
           {
             "PRI": 43,
+            "aspj_xmit": true,
+            "display": true,
+            "friend": false,
+            "group_name": "F-104",
+            "hint": "F-104G",
+            "threats": [
+              {
+                "displayName": "",
+                "unit_type": "F-104G",
+                "wstype": []
+              }
+            ]
+          },
+          {
+            "PRI": 44,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -13405,7 +13517,7 @@
             ]
           },
           {
-            "PRI": 44,
+            "PRI": 45,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13420,7 +13532,7 @@
             ]
           },
           {
-            "PRI": 45,
+            "PRI": 46,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13440,7 +13552,7 @@
             ]
           },
           {
-            "PRI": 46,
+            "PRI": 47,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13455,7 +13567,7 @@
             ]
           },
           {
-            "PRI": 47,
+            "PRI": 48,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13475,7 +13587,7 @@
             ]
           },
           {
-            "PRI": 48,
+            "PRI": 49,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13490,7 +13602,7 @@
             ]
           },
           {
-            "PRI": 49,
+            "PRI": 50,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -13510,7 +13622,7 @@
             ]
           },
           {
-            "PRI": 50,
+            "PRI": 51,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13530,7 +13642,7 @@
             ]
           },
           {
-            "PRI": 51,
+            "PRI": 52,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13555,7 +13667,7 @@
             ]
           },
           {
-            "PRI": 52,
+            "PRI": 53,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -13570,7 +13682,7 @@
             ]
           },
           {
-            "PRI": 53,
+            "PRI": 54,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13585,7 +13697,7 @@
             ]
           },
           {
-            "PRI": 54,
+            "PRI": 55,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13605,7 +13717,7 @@
             ]
           },
           {
-            "PRI": 55,
+            "PRI": 56,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13625,7 +13737,7 @@
             ]
           },
           {
-            "PRI": 56,
+            "PRI": 57,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13650,7 +13762,7 @@
             ]
           },
           {
-            "PRI": 57,
+            "PRI": 58,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13670,7 +13782,7 @@
             ]
           },
           {
-            "PRI": 58,
+            "PRI": 59,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13695,7 +13807,7 @@
             ]
           },
           {
-            "PRI": 59,
+            "PRI": 60,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13715,7 +13827,7 @@
             ]
           },
           {
-            "PRI": 60,
+            "PRI": 61,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13735,7 +13847,7 @@
             ]
           },
           {
-            "PRI": 61,
+            "PRI": 62,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13750,7 +13862,7 @@
             ]
           },
           {
-            "PRI": 62,
+            "PRI": 63,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13785,7 +13897,7 @@
             ]
           },
           {
-            "PRI": 63,
+            "PRI": 64,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13800,7 +13912,7 @@
             ]
           },
           {
-            "PRI": 64,
+            "PRI": 65,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13815,7 +13927,7 @@
             ]
           },
           {
-            "PRI": 65,
+            "PRI": 66,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -13835,7 +13947,7 @@
             ]
           },
           {
-            "PRI": 66,
+            "PRI": 67,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -13850,7 +13962,7 @@
             ]
           },
           {
-            "PRI": 67,
+            "PRI": 68,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -13870,7 +13982,7 @@
             ]
           },
           {
-            "PRI": 68,
+            "PRI": 69,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -13890,7 +14002,7 @@
             ]
           },
           {
-            "PRI": 69,
+            "PRI": 70,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13905,7 +14017,7 @@
             ]
           },
           {
-            "PRI": 70,
+            "PRI": 71,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13920,7 +14032,7 @@
             ]
           },
           {
-            "PRI": 71,
+            "PRI": 72,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -13935,7 +14047,7 @@
             ]
           },
           {
-            "PRI": 72,
+            "PRI": 73,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13955,7 +14067,7 @@
             ]
           },
           {
-            "PRI": 73,
+            "PRI": 74,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13975,7 +14087,7 @@
             ]
           },
           {
-            "PRI": 74,
+            "PRI": 75,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -13995,7 +14107,7 @@
             ]
           },
           {
-            "PRI": 75,
+            "PRI": 76,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -14015,7 +14127,7 @@
             ]
           },
           {
-            "PRI": 76,
+            "PRI": 77,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -14030,7 +14142,7 @@
             ]
           },
           {
-            "PRI": 77,
+            "PRI": 78,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -14045,7 +14157,7 @@
             ]
           },
           {
-            "PRI": 78,
+            "PRI": 79,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -14060,7 +14172,7 @@
             ]
           },
           {
-            "PRI": 79,
+            "PRI": 80,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -14080,7 +14192,7 @@
             ]
           },
           {
-            "PRI": 80,
+            "PRI": 81,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -14100,7 +14212,7 @@
             ]
           },
           {
-            "PRI": 81,
+            "PRI": 82,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -14115,7 +14227,7 @@
             ]
           },
           {
-            "PRI": 82,
+            "PRI": 83,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -14135,7 +14247,7 @@
             ]
           },
           {
-            "PRI": 83,
+            "PRI": 84,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -14150,7 +14262,7 @@
             ]
           },
           {
-            "PRI": 84,
+            "PRI": 85,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -14170,7 +14282,7 @@
             ]
           },
           {
-            "PRI": 85,
+            "PRI": 86,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -14190,7 +14302,7 @@
             ]
           },
           {
-            "PRI": 86,
+            "PRI": 87,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -14205,7 +14317,7 @@
             ]
           },
           {
-            "PRI": 87,
+            "PRI": 88,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -14220,7 +14332,7 @@
             ]
           },
           {
-            "PRI": 88,
+            "PRI": 89,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -14235,7 +14347,7 @@
             ]
           },
           {
-            "PRI": 89,
+            "PRI": 90,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -14250,7 +14362,7 @@
             ]
           },
           {
-            "PRI": 90,
+            "PRI": 91,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -14270,7 +14382,7 @@
             ]
           },
           {
-            "PRI": 91,
+            "PRI": 92,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -14290,7 +14402,7 @@
             ]
           },
           {
-            "PRI": 92,
+            "PRI": 93,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -14310,7 +14422,7 @@
             ]
           },
           {
-            "PRI": 93,
+            "PRI": 94,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -14330,7 +14442,7 @@
             ]
           },
           {
-            "PRI": 94,
+            "PRI": 95,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -14350,7 +14462,7 @@
             ]
           },
           {
-            "PRI": 95,
+            "PRI": 96,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15493,6 +15605,21 @@
           },
           {
             "PRI": 43,
+            "aspj_xmit": true,
+            "display": true,
+            "friend": false,
+            "group_name": "F-104",
+            "hint": "F-104G",
+            "threats": [
+              {
+                "displayName": "",
+                "unit_type": "F-104G",
+                "wstype": []
+              }
+            ]
+          },
+          {
+            "PRI": 44,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -15507,7 +15634,7 @@
             ]
           },
           {
-            "PRI": 44,
+            "PRI": 45,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15522,7 +15649,7 @@
             ]
           },
           {
-            "PRI": 45,
+            "PRI": 46,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15542,7 +15669,7 @@
             ]
           },
           {
-            "PRI": 46,
+            "PRI": 47,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15557,7 +15684,7 @@
             ]
           },
           {
-            "PRI": 47,
+            "PRI": 48,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15577,7 +15704,7 @@
             ]
           },
           {
-            "PRI": 48,
+            "PRI": 49,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15592,7 +15719,7 @@
             ]
           },
           {
-            "PRI": 49,
+            "PRI": 50,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -15612,7 +15739,7 @@
             ]
           },
           {
-            "PRI": 50,
+            "PRI": 51,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15632,7 +15759,7 @@
             ]
           },
           {
-            "PRI": 51,
+            "PRI": 52,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15657,7 +15784,7 @@
             ]
           },
           {
-            "PRI": 52,
+            "PRI": 53,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -15672,7 +15799,7 @@
             ]
           },
           {
-            "PRI": 53,
+            "PRI": 54,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15687,7 +15814,7 @@
             ]
           },
           {
-            "PRI": 54,
+            "PRI": 55,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15707,7 +15834,7 @@
             ]
           },
           {
-            "PRI": 55,
+            "PRI": 56,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15727,7 +15854,7 @@
             ]
           },
           {
-            "PRI": 56,
+            "PRI": 57,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15752,7 +15879,7 @@
             ]
           },
           {
-            "PRI": 57,
+            "PRI": 58,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15772,7 +15899,7 @@
             ]
           },
           {
-            "PRI": 58,
+            "PRI": 59,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15797,7 +15924,7 @@
             ]
           },
           {
-            "PRI": 59,
+            "PRI": 60,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15817,7 +15944,7 @@
             ]
           },
           {
-            "PRI": 60,
+            "PRI": 61,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15837,7 +15964,7 @@
             ]
           },
           {
-            "PRI": 61,
+            "PRI": 62,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15852,7 +15979,7 @@
             ]
           },
           {
-            "PRI": 62,
+            "PRI": 63,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15887,7 +16014,7 @@
             ]
           },
           {
-            "PRI": 63,
+            "PRI": 64,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15902,7 +16029,7 @@
             ]
           },
           {
-            "PRI": 64,
+            "PRI": 65,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -15917,7 +16044,7 @@
             ]
           },
           {
-            "PRI": 65,
+            "PRI": 66,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -15937,7 +16064,7 @@
             ]
           },
           {
-            "PRI": 66,
+            "PRI": 67,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -15952,7 +16079,7 @@
             ]
           },
           {
-            "PRI": 67,
+            "PRI": 68,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -15972,7 +16099,7 @@
             ]
           },
           {
-            "PRI": 68,
+            "PRI": 69,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -15992,7 +16119,7 @@
             ]
           },
           {
-            "PRI": 69,
+            "PRI": 70,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16007,7 +16134,7 @@
             ]
           },
           {
-            "PRI": 70,
+            "PRI": 71,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16022,7 +16149,7 @@
             ]
           },
           {
-            "PRI": 71,
+            "PRI": 72,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -16037,7 +16164,7 @@
             ]
           },
           {
-            "PRI": 72,
+            "PRI": 73,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16057,7 +16184,7 @@
             ]
           },
           {
-            "PRI": 73,
+            "PRI": 74,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16077,7 +16204,7 @@
             ]
           },
           {
-            "PRI": 74,
+            "PRI": 75,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16097,7 +16224,7 @@
             ]
           },
           {
-            "PRI": 75,
+            "PRI": 76,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -16117,7 +16244,7 @@
             ]
           },
           {
-            "PRI": 76,
+            "PRI": 77,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16132,7 +16259,7 @@
             ]
           },
           {
-            "PRI": 77,
+            "PRI": 78,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -16147,7 +16274,7 @@
             ]
           },
           {
-            "PRI": 78,
+            "PRI": 79,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16162,7 +16289,7 @@
             ]
           },
           {
-            "PRI": 79,
+            "PRI": 80,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16182,7 +16309,7 @@
             ]
           },
           {
-            "PRI": 80,
+            "PRI": 81,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16202,7 +16329,7 @@
             ]
           },
           {
-            "PRI": 81,
+            "PRI": 82,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16217,7 +16344,7 @@
             ]
           },
           {
-            "PRI": 82,
+            "PRI": 83,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16237,7 +16364,7 @@
             ]
           },
           {
-            "PRI": 83,
+            "PRI": 84,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16252,7 +16379,7 @@
             ]
           },
           {
-            "PRI": 84,
+            "PRI": 85,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -16272,7 +16399,7 @@
             ]
           },
           {
-            "PRI": 85,
+            "PRI": 86,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16292,7 +16419,7 @@
             ]
           },
           {
-            "PRI": 86,
+            "PRI": 87,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16307,7 +16434,7 @@
             ]
           },
           {
-            "PRI": 87,
+            "PRI": 88,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -16322,7 +16449,7 @@
             ]
           },
           {
-            "PRI": 88,
+            "PRI": 89,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -16337,7 +16464,7 @@
             ]
           },
           {
-            "PRI": 89,
+            "PRI": 90,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -16352,7 +16479,7 @@
             ]
           },
           {
-            "PRI": 90,
+            "PRI": 91,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -16372,7 +16499,7 @@
             ]
           },
           {
-            "PRI": 91,
+            "PRI": 92,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -16392,7 +16519,7 @@
             ]
           },
           {
-            "PRI": 92,
+            "PRI": 93,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -16412,7 +16539,7 @@
             ]
           },
           {
-            "PRI": 93,
+            "PRI": 94,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -16432,7 +16559,7 @@
             ]
           },
           {
-            "PRI": 94,
+            "PRI": 95,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -16452,7 +16579,7 @@
             ]
           },
           {
-            "PRI": 95,
+            "PRI": 96,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17610,6 +17737,21 @@
           },
           {
             "PRI": 44,
+            "aspj_xmit": true,
+            "display": true,
+            "friend": false,
+            "group_name": "F-104",
+            "hint": "F-104G",
+            "threats": [
+              {
+                "displayName": "",
+                "unit_type": "F-104G",
+                "wstype": []
+              }
+            ]
+          },
+          {
+            "PRI": 45,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -17624,7 +17766,7 @@
             ]
           },
           {
-            "PRI": 45,
+            "PRI": 46,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17639,7 +17781,7 @@
             ]
           },
           {
-            "PRI": 46,
+            "PRI": 47,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17659,7 +17801,7 @@
             ]
           },
           {
-            "PRI": 47,
+            "PRI": 48,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17674,7 +17816,7 @@
             ]
           },
           {
-            "PRI": 48,
+            "PRI": 49,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17694,7 +17836,7 @@
             ]
           },
           {
-            "PRI": 49,
+            "PRI": 50,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17709,7 +17851,7 @@
             ]
           },
           {
-            "PRI": 50,
+            "PRI": 51,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -17729,7 +17871,7 @@
             ]
           },
           {
-            "PRI": 51,
+            "PRI": 52,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17749,7 +17891,7 @@
             ]
           },
           {
-            "PRI": 52,
+            "PRI": 53,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17774,7 +17916,7 @@
             ]
           },
           {
-            "PRI": 53,
+            "PRI": 54,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -17789,7 +17931,7 @@
             ]
           },
           {
-            "PRI": 54,
+            "PRI": 55,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17804,7 +17946,7 @@
             ]
           },
           {
-            "PRI": 55,
+            "PRI": 56,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17824,7 +17966,7 @@
             ]
           },
           {
-            "PRI": 56,
+            "PRI": 57,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17844,7 +17986,7 @@
             ]
           },
           {
-            "PRI": 57,
+            "PRI": 58,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17869,7 +18011,7 @@
             ]
           },
           {
-            "PRI": 58,
+            "PRI": 59,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17889,7 +18031,7 @@
             ]
           },
           {
-            "PRI": 59,
+            "PRI": 60,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17914,7 +18056,7 @@
             ]
           },
           {
-            "PRI": 60,
+            "PRI": 61,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17934,7 +18076,7 @@
             ]
           },
           {
-            "PRI": 61,
+            "PRI": 62,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17954,7 +18096,7 @@
             ]
           },
           {
-            "PRI": 62,
+            "PRI": 63,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -17969,7 +18111,7 @@
             ]
           },
           {
-            "PRI": 63,
+            "PRI": 64,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18004,7 +18146,7 @@
             ]
           },
           {
-            "PRI": 64,
+            "PRI": 65,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18019,7 +18161,7 @@
             ]
           },
           {
-            "PRI": 65,
+            "PRI": 66,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18034,7 +18176,7 @@
             ]
           },
           {
-            "PRI": 66,
+            "PRI": 67,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18054,7 +18196,7 @@
             ]
           },
           {
-            "PRI": 67,
+            "PRI": 68,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18069,7 +18211,7 @@
             ]
           },
           {
-            "PRI": 68,
+            "PRI": 69,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18089,7 +18231,7 @@
             ]
           },
           {
-            "PRI": 69,
+            "PRI": 70,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18109,7 +18251,7 @@
             ]
           },
           {
-            "PRI": 70,
+            "PRI": 71,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18124,7 +18266,7 @@
             ]
           },
           {
-            "PRI": 71,
+            "PRI": 72,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18139,7 +18281,7 @@
             ]
           },
           {
-            "PRI": 72,
+            "PRI": 73,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18154,7 +18296,7 @@
             ]
           },
           {
-            "PRI": 73,
+            "PRI": 74,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18174,7 +18316,7 @@
             ]
           },
           {
-            "PRI": 74,
+            "PRI": 75,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18194,7 +18336,7 @@
             ]
           },
           {
-            "PRI": 75,
+            "PRI": 76,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18214,7 +18356,7 @@
             ]
           },
           {
-            "PRI": 76,
+            "PRI": 77,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18234,7 +18376,7 @@
             ]
           },
           {
-            "PRI": 77,
+            "PRI": 78,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18249,7 +18391,7 @@
             ]
           },
           {
-            "PRI": 78,
+            "PRI": 79,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18264,7 +18406,7 @@
             ]
           },
           {
-            "PRI": 79,
+            "PRI": 80,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18279,7 +18421,7 @@
             ]
           },
           {
-            "PRI": 80,
+            "PRI": 81,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18299,7 +18441,7 @@
             ]
           },
           {
-            "PRI": 81,
+            "PRI": 82,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18319,7 +18461,7 @@
             ]
           },
           {
-            "PRI": 82,
+            "PRI": 83,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18334,7 +18476,7 @@
             ]
           },
           {
-            "PRI": 83,
+            "PRI": 84,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18354,7 +18496,7 @@
             ]
           },
           {
-            "PRI": 84,
+            "PRI": 85,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18369,7 +18511,7 @@
             ]
           },
           {
-            "PRI": 85,
+            "PRI": 86,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18389,7 +18531,7 @@
             ]
           },
           {
-            "PRI": 86,
+            "PRI": 87,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18409,7 +18551,7 @@
             ]
           },
           {
-            "PRI": 87,
+            "PRI": 88,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18424,7 +18566,7 @@
             ]
           },
           {
-            "PRI": 88,
+            "PRI": 89,
             "aspj_xmit": true,
             "display": true,
             "friend": false,
@@ -18439,7 +18581,7 @@
             ]
           },
           {
-            "PRI": 89,
+            "PRI": 90,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18454,7 +18596,7 @@
             ]
           },
           {
-            "PRI": 90,
+            "PRI": 91,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18469,7 +18611,7 @@
             ]
           },
           {
-            "PRI": 91,
+            "PRI": 92,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18489,7 +18631,7 @@
             ]
           },
           {
-            "PRI": 92,
+            "PRI": 93,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18509,7 +18651,7 @@
             ]
           },
           {
-            "PRI": 93,
+            "PRI": 94,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18529,7 +18671,7 @@
             ]
           },
           {
-            "PRI": 94,
+            "PRI": 95,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18549,7 +18691,7 @@
             ]
           },
           {
-            "PRI": 95,
+            "PRI": 96,
             "aspj_xmit": false,
             "display": true,
             "friend": false,
@@ -18572,19 +18714,19 @@
       },
       "UNK": {
         "A-50": {
-          "PRI": 66,
+          "PRI": 67,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "AAA SON-9 - Fire Can": {
-          "PRI": 84,
+          "PRI": 85,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "AH-64": {
-          "PRI": 91,
+          "PRI": 92,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -18602,13 +18744,13 @@
           "friend": false
         },
         "AJS37": {
-          "PRI": 44,
+          "PRI": 45,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "Admiral Kuznetsov heavy aircraft cruiser": {
-          "PRI": 57,
+          "PRI": 58,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -18620,38 +18762,44 @@
           "friend": false
         },
         "Condell frigate": {
-          "PRI": 86,
+          "PRI": 87,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "E-2": {
-          "PRI": 69,
+          "PRI": 70,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "E-3": {
-          "PRI": 68,
+          "PRI": 69,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR 1L13": {
-          "PRI": 94,
+          "PRI": 95,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR 55G6": {
-          "PRI": 93,
+          "PRI": 94,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "EWR AN/FPS-117": {
-          "PRI": 95,
+          "PRI": 96,
           "aspj_xmit": false,
+          "display": true,
+          "friend": false
+        },
+        "F-104": {
+          "PRI": 44,
+          "aspj_xmit": true,
           "display": true,
           "friend": false
         },
@@ -18692,31 +18840,31 @@
           "friend": false
         },
         "FAC La Combattante IIa": {
-          "PRI": 87,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Forrestal aircraft carrier": {
-          "PRI": 64,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Grisha anti-submarine corvette": {
-          "PRI": 59,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "Huangfeng missile boat": {
           "PRI": 88,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
-        "Invincible light aircraft carrier": {
+        "Forrestal aircraft carrier": {
           "PRI": 65,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Grisha anti-submarine corvette": {
+          "PRI": 60,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Huangfeng missile boat": {
+          "PRI": 89,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "Invincible light aircraft carrier": {
+          "PRI": 66,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -18734,7 +18882,7 @@
           "friend": false
         },
         "KJ-2000": {
-          "PRI": 67,
+          "PRI": 68,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -18746,19 +18894,19 @@
           "friend": false
         },
         "Krivak II frigate/guard ship": {
-          "PRI": 60,
+          "PRI": 61,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "LPWS C-RAM": {
-          "PRI": 82,
+          "PRI": 83,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Leander frigate": {
-          "PRI": 61,
+          "PRI": 62,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -18776,7 +18924,7 @@
           "friend": false
         },
         "MCC Sborka - Dog Ear": {
-          "PRI": 92,
+          "PRI": 93,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -18788,7 +18936,7 @@
           "friend": false
         },
         "MiG-19": {
-          "PRI": 45,
+          "PRI": 46,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -18836,19 +18984,19 @@
           "friend": false
         },
         "Neustrashimy guided missile frigate": {
-          "PRI": 56,
+          "PRI": 57,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Nimitz aircraft carrier": {
-          "PRI": 63,
+          "PRI": 64,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Oliver Hazard Perry guided missile frigate": {
-          "PRI": 51,
+          "PRI": 52,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -18860,19 +19008,19 @@
           "friend": false
         },
         "Ropucha I large landing ship": {
-          "PRI": 89,
+          "PRI": 90,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM HQ-7": {
-          "PRI": 71,
+          "PRI": 72,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM HQ-7 - ACU": {
-          "PRI": 72,
+          "PRI": 73,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -18896,13 +19044,13 @@
           "friend": false
         },
         "SAM IRIS-T - TRML-4D": {
-          "PRI": 54,
+          "PRI": 55,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM NASAMS - MPQ-64": {
-          "PRI": 53,
+          "PRI": 54,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -18914,25 +19062,25 @@
           "friend": false
         },
         "SAM Rapier": {
-          "PRI": 78,
+          "PRI": 79,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM Rapier - Blindfire": {
-          "PRI": 77,
+          "PRI": 78,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM Roland": {
-          "PRI": 75,
+          "PRI": 76,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM Roland - EWR": {
-          "PRI": 76,
+          "PRI": 77,
           "aspj_xmit": false,
           "display": true,
           "friend": false
@@ -18968,49 +19116,49 @@
           "friend": false
         },
         "SAM SA-13 'Gopher'": {
-          "PRI": 73,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-15 'Gauntlet'": {
-          "PRI": 52,
-          "aspj_xmit": true,
-          "display": true,
-          "friend": false
-        },
-        "SAM SA-19 'Grison'": {
           "PRI": 74,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
+        "SAM SA-15 'Gauntlet'": {
+          "PRI": 53,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
+        "SAM SA-19 'Grison'": {
+          "PRI": 75,
+          "aspj_xmit": true,
+          "display": true,
+          "friend": false
+        },
         "SAM SA-2 'Guideline' - Fan Song": {
-          "PRI": 47,
+          "PRI": 48,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-2 'Guideline' - RD-75": {
-          "PRI": 49,
+          "PRI": 50,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-2/3/5 - Flat Face": {
-          "PRI": 50,
+          "PRI": 51,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "SAM SA-22 'Greyhound'": {
-          "PRI": 70,
+          "PRI": 71,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-3 'Goa' - Low Blow": {
-          "PRI": 48,
+          "PRI": 49,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -19034,13 +19182,13 @@
           "friend": false
         },
         "SAM SA-6 'Gainful'": {
-          "PRI": 46,
+          "PRI": 47,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SAM SA-8 'Gecko'": {
-          "PRI": 58,
+          "PRI": 59,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -19052,25 +19200,25 @@
           "friend": false
         },
         "SPAAA Gepard": {
-          "PRI": 80,
+          "PRI": 81,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SPAAA PGZ-09": {
-          "PRI": 79,
+          "PRI": 80,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SPAAA Vulcan": {
-          "PRI": 83,
+          "PRI": 84,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "SPAAA ZSU-23-4 - Gun Dish": {
-          "PRI": 81,
+          "PRI": 82,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -19100,13 +19248,13 @@
           "friend": false
         },
         "Tarantul III missile corvette": {
-          "PRI": 85,
+          "PRI": 86,
           "aspj_xmit": false,
           "display": true,
           "friend": false
         },
         "Tarawa amphibious assault ship": {
-          "PRI": 62,
+          "PRI": 63,
           "aspj_xmit": true,
           "display": true,
           "friend": false
@@ -19130,13 +19278,13 @@
           "friend": false
         },
         "Vasily Bykov patrol ship": {
-          "PRI": 55,
+          "PRI": 56,
           "aspj_xmit": true,
           "display": true,
           "friend": false
         },
         "Yuzhao amphibious transport dock": {
-          "PRI": 90,
+          "PRI": 91,
           "aspj_xmit": false,
           "display": true,
           "friend": false

@@ -1054,6 +1054,36 @@ do
 end
 check(not table.concat(log, "\n"):find("errored", 1, true), "nothing errored on the JTAC tab")
 
+-- ── the ATO tab: there only while you are on a flight ──
+do
+    local saved = ctx_reply
+    ctx_reply = { name = "Viper", side = "blue", slot = { airframe = "F-16C_50", lat = 42, lon = 42 }, ato = nil }
+    P.select_tab("status")
+    settle()
+    check(not P.state.ato_tab and not P.widgets().tabs.ato.visible, "no flight, no ATO tab")
+    ctx_reply = { name = "Viper", side = "blue", slot = { airframe = "F-16C_50", lat = 42, lon = 42 }, ato = {
+        callsign = "Viper 1-2", flight = "Viper 1", task = "CAS", window = "1100-1300Z", state = "upcoming", minutes = 95,
+        target = { title = "CAS Senaki", lat = 42.24, lon = 42.05 },
+        crew = { { callsign = "Viper 1-1", name = "Lead" }, { callsign = "Viper 1-2", name = "Me" } },
+        package = { { flight = "Weasel 1", task = "SEAD", window = "1050-1250Z", crew = 0, ai = true } },
+        radios = { { radio = "COMM1", preset = 3, freq_mhz = 305, label = "PKG A", modulation = "AM" } },
+        points = { { n = 1, name = "IP", lat = 42.1, lon = 42.0, alt_ft = 15000, target = false },
+                   { n = 2, name = "TGT", lat = 42.24, lon = 42.05, alt_ft = 300, target = true } },
+        aircraft = "F-16C_50", notes = "Package A",
+    } }
+    for _ = 1, 60 do frame(0.1) end
+    check(P.state.ato_tab, "on a flight the ATO tab shows")
+    P.select_tab("ato")
+    settle()
+    local txt = all_text()
+    for _, want in ipairs({ "VIPER 1-2   CAS", "opens in 1h 35m", "TARGET CAS Senaki", "WEASEL 1 SEAD 1050-1250Z (AI)",
+                            "COMM1 CH3", "305.000", "PKG A", "2 TGT", "Make one from the flight plan" }) do
+        check(txt:find(want, 1, true), "ATO tab shows " .. want .. ": " .. txt:sub(1, 300))
+    end
+    ctx_reply = saved
+    P.select_tab("menu")
+end
+
 -- ── refuelling lights ──
 local AAR = BFCOCKPIT_TEST.aar
 check(AAR and AAR.api, "refuelling lights test hooks")

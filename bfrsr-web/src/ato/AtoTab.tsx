@@ -4,7 +4,10 @@ import { Comms, Download, ExternalLink, Plus, Save, Search, Trash2 as Trash, Upl
 import { api, type PilotName, type SituationReport } from '../api'
 import Panel from '../components/Panel'
 import { download } from '../planner/exports'
-import type { StoredPlan } from '../planner/types'
+import { aircraftDef, type NativeType, type StoredPlan } from '../planner/types'
+import { buildNative } from '../planner/native'
+import { loadModel, targetsFor } from '../planner/targets'
+import type { Overrides } from '../planner/model'
 import { CELL_NAME, handoffText, missionType, reportLines, teletype, type TaskLink } from '@shared/ato/ato'
 import MissionPicker from '@shared/ato/MissionPicker'
 import StatusBadge from '@shared/ato/StatusBadge'
@@ -55,8 +58,9 @@ const label: CSSProperties = {
 const mono: CSSProperties = { fontFamily: 'var(--font-mono)', fontSize: '0.68rem' }
 const dim: CSSProperties = { fontSize: '0.66rem', color: 'var(--text-dim)' }
 
-function Field({ name, children, grow = 1 }: { name: string; children: ReactNode; grow?: number }) {
-  return <label style={{ ...label, flex: `${grow} 1 0`, minWidth: 0 }}>{name}{children}</label>
+/** `min` is the narrowest the field gets before the row wraps it onto its own line. */
+function Field({ name, children, grow = 1, min = 0 }: { name: string; children: ReactNode; grow?: number; min?: number }) {
+  return <label style={{ ...label, flex: `${grow} 1 ${min}px`, minWidth: 0 }}>{name}{children}</label>
 }
 
 const STATE_COLOR = { active: 'var(--accent)', upcoming: 'var(--text-dim)', done: 'var(--text-dim)' } as const
@@ -150,6 +154,29 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
     },
     onSuccess: s => {
       setMsg({ kind: 'ok', text: `${s.dtc?.filename ?? 'Cartridge'} attached to ${flightCallsign(s.sortie)}.` })
+      refresh()
+    },
+    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+  })
+  // The cartridge made here from the flight's linked route: the Planner's own
+  // DCS built-in export, attached in one step.
+  const dtcMake = useMutation({
+    mutationFn: async () => {
+      const sp = plans.find(p => p.id === sortie.plan_id)
+      if (!sp) throw new Error('Link a flight plan to the flight first.')
+      const def = aircraftDef(sp.plan.aircraft)
+      const t = targetsFor(def).find(x => x.tool === 'native')
+      if (!t) throw new Error(`The ${def.label} has no DCS built-in cartridge; export a DCS-DTC preset from the Planner instead.`)
+      const model = await loadModel(t)
+      const out = buildNative(sp.plan, t.code as NativeType, model.defaults, (sp.plan.systems?.[t.key] ?? {}) as Overrides, () => null)
+      const text = compactJson(out.text)
+      const bad = dtcProblem(text)
+      if (bad) throw new Error(bad)
+      const s = await api.ato.dtc.put({ id: ed.id!, filename: out.filename, text }, apiSide)
+      return { s, warnings: out.warnings }
+    },
+    onSuccess: ({ s, warnings }) => {
+      setMsg({ kind: 'ok', text: [`${s.dtc?.filename ?? 'Cartridge'} made from the route and attached to ${flightCallsign(s.sortie)}.`, ...warnings].join(' ') })
       refresh()
     },
     onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
@@ -459,17 +486,17 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
               </div>
             )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <Field name="From (your time)">
-                <input className="vs-input" style={{ ...input, ...mono }} disabled={readOnly} type="datetime-local"
+              <Field name="From (your time)" min={170}>
+                <input className="vs-input" style={{ ...input, ...mono, width: '100%', boxSizing: 'border-box' }} disabled={readOnly} type="datetime-local"
                   value={toLocalInput(sortie.start)}
                   onChange={e => { const v = fromLocalInput(e.target.value); if (v) edit(s => ({ ...s, start: v })) }} />
               </Field>
-              <Field name="To (your time)">
-                <input className="vs-input" style={{ ...input, ...mono }} disabled={readOnly} type="datetime-local"
+              <Field name="To (your time)" min={170}>
+                <input className="vs-input" style={{ ...input, ...mono, width: '100%', boxSizing: 'border-box' }} disabled={readOnly} type="datetime-local"
                   value={toLocalInput(sortie.end)}
                   onChange={e => { const v = fromLocalInput(e.target.value); if (v) edit(s => ({ ...s, end: v })) }} />
               </Field>
-              <Field name="Flight plan" grow={2}>
+              <Field name="Flight plan" grow={2} min={170}>
                 <select className="vs-input" style={input} disabled={readOnly} value={sortie.plan_id ?? ''}
                   onChange={e => edit(s => ({ ...s, plan_id: e.target.value || null }))}>
                   <option value="">None</option>
@@ -592,6 +619,14 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                     onClick={() => fileInput.current?.click()}>
                     <Upload size={11} /> {dtcPut.isPending ? 'Uploading…' : current.dtc ? 'Replace with a newer .dtc' : 'Attach a .dtc'}
                   </button>
+                  {linkedPlan && (
+                    <button type="button" className="vs-btn" disabled={dtcMake.isPending || ed.dirty}
+                      title={ed.dirty ? 'Save the flight first' : 'Build the DCS cartridge from the linked flight plan and attach it'}
+                      style={{ ...input, alignSelf: 'flex-start', display: 'flex', gap: 5, alignItems: 'center' }}
+                      onClick={() => (!current.dtc || window.confirm(`Replace ${current.dtc.filename} with a cartridge made from the route?`)) && dtcMake.mutate()}>
+                      <Download size={11} /> {dtcMake.isPending ? 'Building…' : 'Make it from the flight plan'}
+                    </button>
+                  )}
                   <div style={dim}>
                     Build it in the Planner or in DCS, change it in DCS if you like, then attach the
                     file from Saved Games\DCS\DTC. Attaching again replaces it; your flight downloads the latest.

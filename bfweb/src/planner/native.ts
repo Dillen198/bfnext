@@ -57,6 +57,13 @@ export const TABS: Partial<Record<NativeType, Tab[]>> = {
     ]),
     { path: '/MISC/ASE', flag: '/MISC/ASE/isEnabled', load: true },
   ],
+  'CH-47Fbl1': [
+    { path: '/ACPC/ACPS', flag: '/ACPC/do_not_upload_ACP_LIST' },
+    { path: '/COMM/UHF', flag: '/COMM/do_not_upload_UHF' },
+    { path: '/COMM/VHF', flag: '/COMM/do_not_upload_VHF' },
+    { path: '/COMM/FM', flag: '/COMM/do_not_upload_FM' },
+    { path: '/COMM/HF', flag: '/COMM/do_not_upload_HF' },
+  ],
   // Program 1 only: the exporter fills it; programs 2-3 load with it.
   'MiG-29 Fulcrum': [
     { path: '/Program_1/Points', flag: '/mirror_NAV' },
@@ -465,6 +472,69 @@ function fulcrumRoute(r: RouteFill) {
 }
 
 /** An offset no longer than the cockpit takes, with a warning if cut. */
+/**
+ * CH-47F: the route is the ACP list (one air control point per waypoint,
+ * DCS map metres, elevation in metres) and flight plan 1 built from those
+ * ACPs (altitude in feet MSL, ground speed in knots), set active. Like the
+ * F-14's, the cartridge carries no terrain key. Radio presets go on the UHF,
+ * VHF or FM radio by band, keeping each preset's modulation.
+ */
+function chinookRoute(r: RouteFill) {
+  const w = r.plan.waypoints
+  const ident = (s: string, i: number) => (s.toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 9) || `WP${i + 1}`)
+  setAt(r.data, ['ACPC', 'ACPS'], w.map((p, i) => ({
+    number: i + 1, id: `ACP${i + 1}`,
+    x: r.xy[i].x, y: r.xy[i].y,
+    ident: ident(p.name, i), note: (p.note ?? '').slice(0, 30),
+    elevation: p.elev_ft * FT, terrainElevation: p.elev_ft * FT,
+  })))
+  setAt(r.data, ['ACPC', 'do_not_upload_ACP_LIST'], false)
+  r.filled.push('/ACPC/ACPS')
+  const speed = Math.round(Math.min(170, Math.max(0, r.plan.speed_kts)))
+  const plans = clone((getAt(r.data, ['FPLN', 'plans']) as Json[] | undefined) ?? [])
+  if (plans.length !== 10) throw new ExportError('The Chinook cartridge must hold 10 flight plans.')
+  plans[0] = {
+    ...(plans[0] as JsonObject),
+    do_not_upload: false,
+    name: (r.plan.name || 'ROUTE').toUpperCase().slice(0, 16),
+    sequencing: 1,
+    FPPs: w.map((p, i) => ({
+      point_type: 'ACP', point_id: i + 1,
+      lead_turn: true, leg_type: 'CRZ',
+      // Never below the ground: a field point planned at 0 ft still sits at its elevation.
+      altitude: Math.round(Math.max(p.alt_ft, p.elev_ft)), altitude_mode: 'MSL',
+      speed, speed_mode: 'GS', tso: 'GSV',
+      ete: { hour: 0, min: 0, sec: 0 },
+      eta: { hour: 0, min: 0, sec: 0, day: 1 },
+      fix_eta: false,
+      delay: { min: 0, sec: 0 },
+      add_fuel: 0,
+    })),
+  }
+  setAt(r.data, ['FPLN', 'plans'], plans)
+  setAt(r.data, ['FPLN', 'active'], 1)
+  r.filled.push('/FPLN/plans')
+  delete r.data.terrain
+
+  if (r.plan.include_comms) {
+    let skipped = 0
+    let clashes = 0
+    const band = (mhz: number) => (mhz >= 225 && mhz < 400 ? 'UHF' : mhz >= 116 && mhz < 152 ? 'VHF' : mhz >= 30 && mhz < 88 ? 'FM' : null)
+    const taken = new Set<string>()
+    for (const c of [...r.plan.comm1, ...r.plan.comm2]) {
+      const radio = band(c.freq_mhz)
+      if (!radio || c.preset < 1 || c.preset > 20) { skipped++; continue }
+      if (taken.has(`${radio}/${c.preset}`)) { clashes++; continue }
+      taken.add(`${radio}/${c.preset}`)
+      const at = ['COMM', radio, `PRESET_${c.preset}`]
+      setAt(r.data, at, { ...((getAt(r.data, at) as JsonObject) ?? { modulation: 1 }), freq: c.freq_mhz, callsign: c.label.toUpperCase().slice(0, 8) })
+      r.filled.push(`/COMM/${radio}`)
+    }
+    if (skipped) r.warnings.push(`${skipped} radio preset${skipped > 1 ? 's' : ''} outside presets 1-20 or the Chinook's UHF/VHF/FM bands were left out.`)
+    if (clashes) r.warnings.push(`${clashes} preset${clashes > 1 ? 's' : ''} put a second frequency on the same Chinook radio and preset; the first was kept.`)
+  }
+}
+
 function capRange<T extends { range_ft: number }>(o: T, maxFt: number, what: string, warnings: string[]): T {
   if (o.range_ft <= maxFt) return o
   warnings.push(`${what} is longer than the jet takes; cut to ${Math.round(maxFt)} ft.`)
@@ -478,6 +548,7 @@ const ROUTE: Partial<Record<NativeType, (r: RouteFill) => void>> = {
   'AH-64D_BLK_II': apacheRoute,
   'F-14BU': tomcatRoute,
   'MiG-29 Fulcrum': fulcrumRoute,
+  'CH-47Fbl1': chinookRoute,
 }
 
 export function nativeReady(t: NativeType): boolean {

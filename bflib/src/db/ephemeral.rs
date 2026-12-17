@@ -576,6 +576,11 @@ pub struct Ephemeral {
     /// next push after a restart.
     pub(crate) intel_map_marks:
         FxHashMap<std::string::String, SmallVec<[dcso3::trigger::MarkId; 4]>>,
+    /// F10 marks drawn from the ATO (bfdb `ato-marks` RPC): flight routes in
+    /// their window, CAP stations and kill boxes. Kept apart from the recon
+    /// markup so each feed only removes its own marks.
+    pub(crate) ato_map_marks:
+        FxHashMap<std::string::String, SmallVec<[dcso3::trigger::MarkId; 4]>>,
     /// Ghost-unit reconciliation state (see `db::ghosts`). Session-scoped on
     /// purpose: every unit's DCS object is re-learned after a load anyway.
     pub(super) ghosts: GhostTracker,
@@ -778,6 +783,7 @@ impl Default for Ephemeral {
             recon_sessions: FxHashMap::default(),
             recon_cooldown: FxHashMap::default(),
             intel_map_marks: FxHashMap::default(),
+            ato_map_marks: FxHashMap::default(),
             ghosts: GhostTracker::default(),
         }
     }
@@ -1691,6 +1697,15 @@ impl Ephemeral {
         &mut MsgQ,
     ) {
         (&mut self.intel_map_marks, &mut self.msgs)
+    }
+
+    pub fn ato_marks_and_msgs(
+        &mut self,
+    ) -> (
+        &mut FxHashMap<std::string::String, SmallVec<[dcso3::trigger::MarkId; 4]>>,
+        &mut MsgQ,
+    ) {
+        (&mut self.ato_map_marks, &mut self.msgs)
     }
 
     pub fn get_uid_by_object_id(&self, id: &DcsOid<ClassUnit>) -> Option<&UnitId> {

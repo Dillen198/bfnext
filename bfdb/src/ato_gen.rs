@@ -374,6 +374,52 @@ fn crossings(legs: &[((f64, f64), (f64, f64))], rings: &[((f64, f64), f64)]) -> 
         .count()
 }
 
+/// The radios a drafted flight's cartridge carries: the side's comms card
+/// (UHF on COMM1, VHF and FM on COMM2, at the card's own preset where it has
+/// one) and the package frequency on the first free UHF preset.
+pub(crate) fn plan_comms(
+    card: &[bfprotocols::situation::CommsChannel],
+    package: Option<(char, f64)>,
+) -> (Vec<flightplans::Channel>, Vec<flightplans::Channel>) {
+    const MAX: u8 = 20;
+    let uhf = |f: f64| (225. ..400.).contains(&f);
+    let mut radios: [Vec<flightplans::Channel>; 2] = [vec![], vec![]];
+    let mut wanted: Vec<(Option<u8>, String, f64, String)> = card
+        .iter()
+        .filter(|c| (30.0..=400.0).contains(&c.freq_mhz))
+        .map(|c| (c.preset, c.label.clone(), c.freq_mhz, c.modulation.clone()))
+        .collect();
+    if let Some((pkg, f)) = package {
+        wanted.push((None, format!("PKG {pkg}"), f, "AM".into()));
+    }
+    // card presets first, then the rest on whatever is free
+    wanted.sort_by_key(|w| w.0.is_none());
+    for (preset, label, freq_mhz, modulation) in wanted {
+        let r = &mut radios[usize::from(!uhf(freq_mhz))];
+        if r.iter().any(|c| (c.freq_mhz - freq_mhz).abs() < 0.0005) {
+            continue;
+        }
+        let taken = |n: u8| r.iter().any(|c| c.preset == n);
+        let Some(n) = preset
+            .filter(|n| (1..=MAX).contains(n) && !taken(*n))
+            .or_else(|| (1..=MAX).find(|n| !taken(*n)))
+        else {
+            continue;
+        };
+        r.push(flightplans::Channel {
+            preset: n,
+            freq_mhz,
+            label: label.chars().take(16).collect(),
+            modulation: if modulation == "FM" { "FM".into() } else { "AM".into() },
+        });
+    }
+    for r in &mut radios {
+        r.sort_by_key(|c| c.preset);
+    }
+    let [c1, c2] = radios;
+    (c1, c2)
+}
+
 /// Bearing (degrees true) from a to b in the frame.
 fn bearing(a: (f64, f64), b: (f64, f64)) -> f64 {
     (b.0 - a.0).atan2(b.1 - a.1).to_degrees().rem_euclid(360.)
@@ -574,6 +620,8 @@ pub(crate) fn draft(
             if let Some(f) = freq {
                 notes.push_str(&format!(" Package frequency {f:.3}."));
             }
+            let (comm1, comm2) = plan_comms(&rep.comms, freq.map(|f| (pkg, f)));
+            let include_comms = !(comm1.is_empty() && comm2.is_empty());
             let plan = flightplans::Stored {
                 id: Uuid::new_v4(),
                 side: side.into(),
@@ -594,9 +642,9 @@ pub(crate) fn draft(
                     speed_kts: speed_kts(aircraft),
                     start_time: None,
                     waypoints: route(home, task, &rep.threats, alt),
-                    comm1: vec![],
-                    comm2: vec![],
-                    include_comms: false,
+                    comm1,
+                    comm2,
+                    include_comms,
                     notes: format!(
                         "{shown} for {}. TOT {}Z.",
                         task.title,
@@ -953,6 +1001,27 @@ mod tests {
             "confidence": 0.8, "source": "recon", "age_s": 60, "count": 1,
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn drafted_flights_carry_the_comms_card_and_package_frequency() {
+        let card: Vec<bfprotocols::situation::CommsChannel> = serde_json::from_value(serde_json::json!([
+            {"preset": 1, "label": "Guard", "freq_mhz": 243.0, "modulation": "AM", "live": false},
+            {"preset": 2, "label": "Magic", "freq_mhz": 251.0, "modulation": "AM", "live": true},
+            {"label": "Tanker", "freq_mhz": 251.0, "modulation": "AM", "live": false},
+            {"preset": 3, "label": "Ground", "freq_mhz": 133.0, "modulation": "AM", "live": false},
+            {"label": "JTAC", "freq_mhz": 40.5, "modulation": "FM", "live": false}
+        ]))
+        .unwrap();
+        let (c1, c2) = plan_comms(&card, Some(('A', 305.0)));
+        let p = |v: &[flightplans::Channel]| {
+            v.iter().map(|c| (c.preset, c.freq_mhz)).collect::<Vec<_>>()
+        };
+        assert_eq!(p(&c1), vec![(1, 243.0), (2, 251.0), (3, 305.0)]);
+        assert_eq!(c1[2].label, "PKG A");
+        assert_eq!(p(&c2), vec![(1, 40.5), (3, 133.0)]);
+        assert_eq!(c2[0].modulation, "FM");
+        assert!(plan_comms(&[], None).0.is_empty());
     }
 
     #[test]
