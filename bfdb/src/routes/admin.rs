@@ -789,7 +789,10 @@ pub(crate) async fn api_admin_cfg_post(
 
 /// Write the engine config at `path`, keeping the old file as a timestamped
 /// backup beside it (the newest `CFG_BACKUPS_KEPT`).
-fn write_cfg_backed_up(path: &std::path::Path, cfg: &serde_json::Value) -> Result<()> {
+pub(crate) fn write_cfg_backed_up(
+    path: &std::path::Path,
+    cfg: &serde_json::Value,
+) -> Result<()> {
     let pretty = serde_json::to_string_pretty(cfg)
         .map_err(|e| anyhow::anyhow!("serializing config: {e}"))?;
     if path.exists() {

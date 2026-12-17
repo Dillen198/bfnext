@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import QueryState from '../components/QueryState'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate } from 'react-router-dom'
@@ -14,7 +14,11 @@ import {
   Save,
   CheckCircle2,
   FolderCog,
+  Comms,
 } from '@icons'
+
+// The frequency sheet pulls in ExcelJS: only load it when it is opened.
+const FrequencyPanel = lazy(() => import('../freqs/FrequencyPanel'))
 
 export default function ConfigEditorPage() {
   const { user, loading } = useAuth()
@@ -180,6 +184,19 @@ export default function ConfigEditorPage() {
               </div>
             </div>
             <nav style={{ flex: 1, overflowY: 'auto', padding: '0 0.4rem 0.6rem' }}>
+              <button
+                onClick={() => { setActiveCat('freqs'); setSearch('') }}
+                style={{
+                  width: '100%', display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left',
+                  background: activeCat === 'freqs' && !searchResults ? 'var(--bg-card)' : 'none', border: 'none',
+                  borderLeft: `2px solid ${activeCat === 'freqs' && !searchResults ? 'var(--accent)' : 'transparent'}`,
+                  color: activeCat === 'freqs' && !searchResults ? 'var(--text)' : 'var(--text-muted)',
+                  padding: '0.45rem 0.6rem', borderRadius: 3, cursor: 'pointer', marginBottom: 6, fontSize: '0.68rem',
+                }}
+              >
+                <Comms size={13} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                <span style={{ flex: 1 }}>Frequencies (sheet)</span>
+              </button>
               {categories.map(c => {
                 const Icon = c.icon
                 const count = fieldsByCat.get(c.key)?.length ?? 0
@@ -235,6 +252,10 @@ export default function ConfigEditorPage() {
                 )}
                 {searchResults.map(([key, propSchema]) => renderSection(key, propSchema, schema, true))}
               </>
+            ) : activeCat === 'freqs' && cfg ? (
+              <Suspense fallback={<div style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>Loading…</div>}>
+                <FrequencyPanel cfg={cfg} blocked={dirty} />
+              </Suspense>
             ) : (
               visibleKeys.map(key => renderSection(key, schema.properties![key], schema, false))
             )}

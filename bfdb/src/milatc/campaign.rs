@@ -384,6 +384,76 @@ fn taken_channels(gci: &crate::gci::GciConfig, cfg: &CampaignAtcConfig) -> Vec<f
     t
 }
 
+/// Each instance's live plan and the config it was made from, by instance
+/// id, for the admin frequency sheet (`routes::freqs`).
+type LivePlan = (Arc<Mutex<FreqPlan>>, CampaignAtcConfig);
+static LIVE: std::sync::LazyLock<Mutex<HashMap<String, LivePlan>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Every frequency the instance's campaign ATC is on: Control for each side,
+/// then each field's positions, with where each one came from ("override",
+/// "real-world" or "block"). `None` when the instance runs no campaign ATC.
+pub(crate) fn live_rows(inst: &str) -> Option<Vec<serde_json::Value>> {
+    let (plan, cfg) = LIVE.lock().unwrap().get(inst).cloned()?;
+    let modulation = |f: &FreqSpec| {
+        f.modulation.clone().unwrap_or_else(|| {
+            if f.mhz < 108. {
+                "FM".into()
+            } else {
+                "AM".into()
+            }
+        })
+    };
+    let mut rows = vec![];
+    if cfg.control.enabled {
+        for red in [false, true] {
+            let (call, freqs) = cfg.control.side(red);
+            for f in &freqs {
+                rows.push(serde_json::json!({
+                    "field": format!("{call} Control"), "side": if red { "Red" } else { "Blue" },
+                    "position": "Control", "key": "control", "mhz": f.mhz, "modulation": modulation(f),
+                    "source": if (if red { &cfg.control.red_freqs } else { &cfg.control.blue_freqs }).is_empty() { "default" } else { "override" },
+                }));
+            }
+        }
+    }
+    let mut p = plan.lock().unwrap();
+    for name in p.fields() {
+        let over = cfg.fields.get(&name);
+        if over.is_some_and(|o| o.off) {
+            rows.push(serde_json::json!({ "field": name, "position": "", "key": "", "mhz": null, "source": "off" }));
+            continue;
+        }
+        let mut positions: Vec<(Pos, Vec<FreqSpec>)> =
+            p.positions(&cfg, &name).into_iter().collect();
+        positions.sort_by_key(|(pos, _)| *pos as u8);
+        for (pos, freqs) in positions {
+            let overridden = over
+                .is_some_and(|o| o.positions.get(&pos).is_some_and(|v| !v.is_empty()));
+            for f in &freqs {
+                let source = if overridden {
+                    "override"
+                } else if pos == Pos::Tower
+                    && p.made_up.get(&name).is_some_and(|m| same_channel(*m, f.mhz))
+                {
+                    "made-up"
+                } else if p.is_real(&name, pos, f.mhz) {
+                    "real-world"
+                } else {
+                    "block"
+                };
+                rows.push(serde_json::json!({
+                    "field": name, "position": pos.title(),
+                    "key": serde_json::to_value(pos).ok(),
+                    "mhz": f.mhz, "modulation": modulation(f), "source": source,
+                    "callsign": over.and_then(|o| o.callsign.clone()),
+                }));
+            }
+        }
+    }
+    Some(rows)
+}
+
 /// Which block each field has. Shared by both sides' runtimes so a captured
 /// field comes back on the air on the numbers it had.
 #[derive(Debug, Default)]
@@ -467,6 +537,18 @@ impl FreqPlan {
             self.made_up.iter().map(|(n, m)| format!("{n} {m:.2}")).collect();
         v.sort();
         v
+    }
+
+    /// The fields numbered so far, in slot order.
+    pub(crate) fn fields(&self) -> Vec<String> {
+        let mut v: Vec<(&String, &usize)> = self.slots.iter().collect();
+        v.sort_by_key(|(_, s)| **s);
+        v.into_iter().map(|(n, _)| n.clone()).collect()
+    }
+
+    /// Is `mhz` one of the field's real-world frequencies on `pos`?
+    fn is_real(&self, name: &str, pos: Pos, mhz: f64) -> bool {
+        self.real_for(name, pos).iter().any(|m| same_channel(*m, mhz))
     }
 
     /// Fields with a real-world frequency on the air.
@@ -838,6 +920,7 @@ pub(crate) async fn run(
     // Number the fields from both sides' first pictures, so the plan does
     // not depend on which side answered first.
     let plan = Arc::new(Mutex::new(FreqPlan::default()));
+    LIVE.lock().unwrap().insert(inst.id.to_string(), (plan.clone(), cfg.clone()));
     if cfg.freq_plan.real_world {
         let mut p = plan.lock().unwrap();
         let left_out = p.use_real(&cfg, &taken_channels(&gci, &cfg));

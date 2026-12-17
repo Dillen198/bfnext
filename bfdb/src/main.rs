@@ -2821,6 +2821,9 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
 
     // Its own function, boxed: see ato_routes below.
     let admin_prices_route = admin_prices_routes(db.clone());
+    // The frequency sheet (/api/admin/freqs): gci.json's frequencies and the
+    // live ATC plan. Boxed, like the prices.
+    let admin_freqs_route = routes::freqs::routes(db.clone());
 
     let wiki_list_route = warp::path!("api" / "wiki" / "pages")
         .and(with_db(db.clone()))
@@ -3411,7 +3414,7 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         // one boxed link, not two: every `.or` in this chain is a level of
         // recursion when a request is polled, and the debug-build test
         // threads are close to their stack limit
-        .or(admin_cfg_post_route.or(admin_prices_route).boxed())
+        .or(admin_cfg_post_route.or(admin_prices_route).or(admin_freqs_route).boxed())
         .or(commander_spawn_route)
         .or(admin_priority_route)
         .or(cockpit_ewr_toggle_route

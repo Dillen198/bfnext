@@ -23,6 +23,7 @@
     "@turf/circle": "^6.5.0",
     "classnames": "^2.5.1",
     "daisyui": "^5.7.28",
+    "exceljs": "^4.4.0",
     "geomagnetism": "^0.1.1",
     "html-to-image": "^1.11.13",
     "jspdf": "^4.2.1",
