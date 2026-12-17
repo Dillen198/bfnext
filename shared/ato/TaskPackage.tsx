@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { COOP_BONUS_POINTS, packageOf, rolesFor, type FlightLike, type TaskLike } from './ato'
+import { COOP_BONUS_POINTS, missionType, packageOf, rolesFor, type FlightLike, type TaskLike } from './ato'
 import StatusBadge from './StatusBadge'
 
 const small: CSSProperties = { padding: '3px 7px', fontSize: '0.64rem' }
@@ -49,7 +49,7 @@ export default function TaskPackage({
         return (
           <div key={f.id} style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: '0.68rem' }}>
             <span style={{ color: 'var(--text-dim)' }}>↳</span>
-            {s.role && <b style={{ ...mono, fontSize: '0.62rem' }}>{s.role}</b>}
+            {missionType(s) && <b style={{ ...mono, fontSize: '0.62rem' }}>{missionType(s)}</b>}
             <button type="button" className="vs-btn-ghost" style={{ ...small, fontWeight: 700 }}
               title="Open this flight in the ATO" onClick={() => onOpen?.(f.id)}>
               {callsign}

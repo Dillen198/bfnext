@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { CELL_NAME, packageLetters, type FlightLike } from './ato'
+import { CELL_NAME, missionType, packageLetters, type FlightLike } from './ato'
 import StatusBadge from './StatusBadge'
 
 const cell: CSSProperties = { padding: '5px 7px', borderTop: '1px solid var(--border)', whiteSpace: 'nowrap' }
@@ -73,7 +73,7 @@ export default function AtoTable({
                     </span>
                   )}
                 </td>
-                <td style={{ ...cell, ...mono }}>{s.role || '–'}</td>
+                <td style={{ ...cell, ...mono }}>{missionType(s) || '–'}</td>
                 <td style={{ ...cell, ...mono }}>{hm(s.start)}–{hm(s.end)}</td>
                 <td style={{ ...cell, whiteSpace: 'normal', minWidth: 110 }}>{s.link?.objective || s.link?.title || s.task || '–'}</td>
                 <td style={{ ...cell, whiteSpace: 'normal', minWidth: 90, color: s.members.length ? undefined : 'var(--text-dim)' }}>

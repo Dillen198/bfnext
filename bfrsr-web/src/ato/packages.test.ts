@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  dtg, flightStatus, latLonDm, openSeatsUnder, reportLines, packageLetters, packageOf, rolesFor, taskLine, taskLink, teletype, type FlightLike,
+  atoNumber, dtg, flightStatus, groupOf, MISSION_GROUPS, missionType, ROLES, takesCapModifier, latLonDm, openSeatsUnder, reportLines, packageLetters, packageOf, rolesFor, taskLine, taskLink, teletype, type FlightLike,
 } from '@shared/ato/ato'
 import { sortieProblem, newSortie } from './model'
 
@@ -87,7 +87,7 @@ describe('ATO teleprinter', () => {
     ]
     const lines = teletype(all, { side: 'Blue', serial: 42, now: new Date('2026-12-15T17:00:00Z') })
     const text = lines.map(l => l.text).join('\n')
-    expect(lines[0].text).toBe('ZCZC ATO0042')
+    expect(lines[0].text).toBe('ZCZC ATO 0042')
     expect(text).toContain('PERIOD/151800ZDEC/152100ZDEC//')
     // Hawg flies first, so it is 01; both share package A
     expect(text).toContain('01. MSN/HAWG 1/MSNTYPE:CAS/PKG:A//')
@@ -143,7 +143,7 @@ describe('ATO mission status', () => {
     expect(lines).toContain('Al Safira Military Base captured by Blue')
     expect(lines).toContain('Hawg 1-2 Dill: SHOT DOWN (A-10C_2)')
     const tty = teletype([f], { side: 'Blue', serial: 1, now: new Date('2026-12-15T22:05:00Z'), width: 200 }).map(l => l.text)
-    expect(tty.find(l => l.includes('MSNRPT'))).toBe('    MSNRPT/TOT 151840ZDEC/TGT CAPTURED BLUE/KILLS AIR 0 GND 4/1-1 RTB 1-2 SHOT DOWN//')
+    expect(tty.find(l => l.includes('MISREP'))).toBe('    MISREP/TOT 151840ZDEC/TGT CAPTURED BLUE/KILLS AIR 0 GND 4/1-1 RTB 1-2 SHOT DOWN//')
   })
 
   it('says when nobody flew it', () => {
@@ -165,5 +165,26 @@ describe('ATO mission status', () => {
     })
     expect(flightStatus(judged)).toMatchObject({ text: 'SUCCESS · 2/2 RTB', tone: 'good' })
     expect(reportLines(judged)[0]).toBe('SUCCESS: 2 ground kill(s)')
+  })
+
+  it('picks tasks by category, two tasks and a kind of CAP', () => {
+    expect(MISSION_GROUPS.map(g => g.name)).toEqual(['Counter-Air', 'Counter-Land', 'Counter-Maritime', 'ISR', 'Electronic Warfare', 'Air Mobility & Support'])
+    expect(groupOf('SCAR')).toBe('Counter-Land')
+    expect(new Set(ROLES).size).toBe(ROLES.length)
+    expect(missionType({ role: 'CAS', role2: 'SCAR' })).toBe('CAS+SCAR')
+    expect(missionType({ role: 'CAP', modifier: 'BARCAP' })).toBe('BARCAP')
+    expect(missionType({ role: 'ESCORT', role2: 'DCA', modifier: 'HAVCAP' })).toBe('ESCORT+HAVCAP')
+    expect(missionType({ link: { kind: 'cas' } })).toBe('CAS')
+    expect(takesCapModifier('SWEEP', 'OCA')).toBe(true)
+    expect(takesCapModifier('CAS')).toBe(false)
+  })
+
+  it('numbers the ATO by year, day and originator', () => {
+    const now = new Date('2026-12-17T08:00:00Z')
+    expect(atoNumber('Blue', now)).toEqual({ serial: '26-351', originator: 'AOC-BLUE' })
+    const tty = teletype([flight('1', { role: 'CAP', modifier: 'TARCAP' })], { side: 'Blue', now }).map(l => l.text)
+    expect(tty[0]).toBe('ZCZC ATO 26-351')
+    expect(tty).toContain('MSGID/ATO/AOC-BLUE/26-351/DEC//')
+    expect(tty.some(l => l.includes('MSNTYPE:TARCAP'))).toBe(true)
   })
 })

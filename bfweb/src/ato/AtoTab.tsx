@@ -5,7 +5,8 @@ import { api, type PilotName, type SituationReport } from '../api'
 import Panel from '../components/Panel'
 import { download } from '../planner/exports'
 import type { StoredPlan } from '../planner/types'
-import { CELL_NAME, reportLines, ROLES, teletype, type TaskLink } from '@shared/ato/ato'
+import { CELL_NAME, missionType, reportLines, teletype, type TaskLink } from '@shared/ato/ato'
+import MissionPicker from '@shared/ato/MissionPicker'
 import StatusBadge from '@shared/ato/StatusBadge'
 import { buildPack } from '@shared/ato/pack'
 import { buildPackPdf, packFileName } from './briefingPack'
@@ -279,9 +280,9 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                       {s.ai && <span title="One of the HQ's AI flights" style={{ ...mono, fontSize: '0.55rem', color: 'var(--text-dim)' }}>AI</span>}
                       <StatusBadge flight={s} />
                     </div>
-                    {(s.sortie.task || s.sortie.role) && (
+                    {(s.sortie.task || missionType(s.sortie)) && (
                       <div style={{ fontSize: '0.68rem' }}>
-                        {s.sortie.role && <b style={{ ...mono, marginRight: 6 }}>{s.sortie.role}</b>}
+                        {missionType(s.sortie) && <b style={{ ...mono, marginRight: 6 }}>{missionType(s.sortie)}</b>}
                         {s.sortie.task}
                       </div>
                     )}
@@ -382,14 +383,9 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                 <input className="vs-input" style={input} disabled={readOnly} maxLength={40} placeholder="e.g. CAP north"
                   value={sortie.task} onChange={e => edit(s => ({ ...s, task: e.target.value }))} />
               </Field>
-              <Field name="Mission">
-                <select className="vs-input" style={{ ...input, ...mono }} disabled={readOnly} value={sortie.role ?? ''}
-                  onChange={e => edit(s => ({ ...s, role: e.target.value }))}>
-                  <option value="">—</option>
-                  {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
-                </select>
-              </Field>
             </div>
+            <MissionPicker value={sortie} disabled={readOnly} inputStyle={input}
+              onChange={m => edit(s => ({ ...s, ...m }))} />
             {sortie.link && (
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '0.7rem' }}>
                 <span style={{ flex: 1, minWidth: 0 }}>

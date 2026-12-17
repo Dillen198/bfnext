@@ -7,11 +7,137 @@
  * Mirrors bfdb's `ato.rs`; the checks here only save a round trip.
  */
 
-/** What a flight is for: the MSNTYPE line. bfdb takes these or nothing. */
-export const ROLES = [
-  'CAP', 'CAS', 'SEAD', 'STRIKE', 'ESCORT', 'SWEEP', 'INTERCEPT', 'RECON', 'CSAR', 'LOGISTICS', 'TANKER', 'AWACS',
+/**
+ * The air tasks of AJP-3.3 (Ed. B, sec. 1.5) and the wider NATO list, in the six
+ * categories pilots asked for (counter-maritime and EW split out of
+ * AJP-3.3's attack role; personnel recovery folded into mobility): pick a category,
+ * then a task. The codes are what bfdb stores on the MSNTYPE line; the
+ * older ones keep their names (INTERCEPT, ESCORT, STRIKE, RECON, AWACS,
+ * TANKER, LOGISTICS) so flights already planned still read right.
+ */
+export const MISSION_GROUPS = [
+  {
+    name: 'Counter-Air',
+    tasks: [
+      ['OCA', 'Offensive Counter-Air: airfield attack, sweep and escort over enemy territory'],
+      ['DCA', 'Defensive Counter-Air: defending friendly airspace'],
+      ['CAP', 'Combat Air Patrol'],
+      ['SWEEP', 'Fighter Sweep: clearing an airspace sector'],
+      ['ESCORT', 'Escort: fighter cover for strike or high-value assets'],
+      ['SEAD', 'Suppression of Enemy Air Defences'],
+      ['DEAD', 'Destruction of Enemy Air Defences'],
+      ['INTERCEPT', 'Air Intercept of hostile tracks'],
+      ['AP', 'Air Policing: airspace sovereignty patrol'],
+      ['BMD', 'Ballistic Missile / Integrated Air and Missile Defence'],
+    ],
+  },
+  {
+    name: 'Counter-Land',
+    tasks: [
+      ['AI', 'Air Interdiction: forces, logistics and infrastructure away from friendly troops'],
+      ['CAS', 'Close Air Support under JTAC/FAC control'],
+      ['XINT', 'Airborne Alert Interdiction: on call for time-sensitive targets'],
+      ['XCAS', 'Airborne Alert CAS: stacked, waiting for JTAC tasking'],
+      ['SCAR', 'Strike Coordination and Reconnaissance in a kill box'],
+      ['STRIKE', 'Strategic Attack / Deep Strike'],
+      ['FACA', 'Forward Air Controller (Airborne): marking for CAS'],
+    ],
+  },
+  {
+    name: 'Counter-Maritime',
+    tasks: [
+      ['TASMO', 'Tactical Air Support for Maritime Operations'],
+      ['ASUW', 'Anti-Surface Warfare: striking surface vessels'],
+      ['ASW', 'Anti-Submarine Warfare'],
+      ['MPA', 'Maritime Patrol: surface and subsurface search'],
+      ['MCM', 'Aerial Mine Warfare / Mine Countermeasures'],
+    ],
+  },
+  {
+    name: 'ISR',
+    tasks: [
+      ['RECON', 'Tactical Reconnaissance of specific targets'],
+      ['ISR', 'Persistent Intelligence, Surveillance and Reconnaissance'],
+      ['AWACS', 'Airborne Early Warning and Control'],
+      ['ISTAR', 'ISR and Target Acquisition'],
+      ['ELINT', 'Electronic / Signals Intelligence'],
+      ['BDA', 'Battle Damage Assessment after a strike'],
+    ],
+  },
+  {
+    name: 'Electronic Warfare',
+    tasks: [
+      ['EW', 'Electronic Warfare'],
+      ['SOJ', 'Standoff Jamming from outside SAM range'],
+      ['ESJ', 'Escort Jamming inside the strike package'],
+    ],
+  },
+  {
+    name: 'Air Mobility & Support',
+    tasks: [
+      ['TANKER', 'Air-to-Air Refuelling: theatre, alert or reliability tanker'],
+      ['LOGISTICS', 'Air Transport / airlift: airland delivery, air logistic support'],
+      ['AIRDROP', 'Airdrop: personnel or materiel to a drop zone'],
+      ['AIRBORNE', 'Airborne operation: air assault, paradrop or airland to seize an objective'],
+      ['CSAR', 'Combat Search and Rescue: joint personnel recovery in hostile territory'],
+      ['SAR', 'Search and Rescue'],
+      ['MEDEVAC', 'Aeromedical Evacuation (AE) / CASEVAC'],
+      ['SOF', 'Special Operations Forces support'],
+      ['FERRY', 'Non-combat repositioning'],
+    ],
+  },
 ] as const
-export type Role = (typeof ROLES)[number]
+
+/** What a flight is for: the MSNTYPE line. bfdb takes these or nothing. */
+export const ROLES = MISSION_GROUPS.flatMap(g => g.tasks.map(t => t[0]))
+export type Role = (typeof MISSION_GROUPS)[number]['tasks'][number][0]
+
+/** The category a task is listed under, or undefined. */
+export function groupOf(role: string | undefined): string | undefined {
+  return MISSION_GROUPS.find(g => g.tasks.some(t => t[0] === role))?.name
+}
+
+/** A task's full name. */
+export function roleName(role: string): string {
+  for (const g of MISSION_GROUPS) for (const t of g.tasks) if (t[0] === role) return t[1]
+  return role
+}
+
+/** The kind of CAP, for a CAP, DCA or OCA flight (MiGFlug's "Combat Air
+ *  Patrol Explained": BARCAP, TARCAP, HAVCAP, MiGCAP, RESCAP, FORCAP). */
+export const CAP_MODIFIERS = [
+  ['BARCAP', 'Barrier CAP: a screen between the base or carrier group and the expected attack'],
+  ['TARCAP', 'Target CAP: over the strike target, protecting the aircraft working there'],
+  ['HAVCAP', 'High-Value Asset CAP: protecting AWACS and tankers'],
+  ['MIGCAP', 'MiGCAP: assigned to engage enemy fighters threatening a strike package'],
+  ['RESCAP', 'Rescue CAP: cover for downed aircrew and the rescue forces'],
+  ['FORCAP', 'Force CAP: escorting and covering a strike group'],
+] as const
+export const CAP_ROLES = ['CAP', 'DCA', 'OCA']
+/** Whether a flight with these tasks may carry a CAP modifier. */
+export const takesCapModifier = (role?: string, role2?: string) =>
+  CAP_ROLES.includes(role ?? '') || CAP_ROLES.includes(role2 ?? '')
+
+/** The flight's mission type as the ATO prints it: "BARCAP", "CAS+SCAR",
+ *  falling back to the task's kind, or ''. */
+export function missionType(s: { role?: string; role2?: string; modifier?: string; link?: { kind: string } | null }): string {
+  const main = s.modifier && CAP_ROLES.includes(s.role ?? '') ? s.modifier : s.role || s.link?.kind?.toUpperCase() || ''
+  const second = s.modifier && CAP_ROLES.includes(s.role2 ?? '') && !CAP_ROLES.includes(s.role ?? '') ? s.modifier : s.role2
+  return [main, second].filter(Boolean).join('+')
+}
+
+/**
+ * The ATO's number, APP-11 style: the year, the day's sequence (one ATO a
+ * day, so the day of the year), then the originator: "26-351 AOC-BLUE".
+ */
+export function atoNumber(side: string, now: Date = new Date()): { serial: string; originator: string } {
+  const start = Date.UTC(now.getUTCFullYear(), 0, 1)
+  const day = Math.floor((now.getTime() - start) / 86_400_000) + 1
+  return {
+    serial: `${String(now.getUTCFullYear() % 100).padStart(2, '0')}-${String(day).padStart(3, '0')}`,
+    originator: `AOC-${side.toUpperCase().replace(/[^A-Z0-9]/g, '')}`,
+  }
+}
 
 /** Paid once to each pilot of a package flight who gets to the target with
  *  another flight of the package up beside them (bfdb `coop_due`). */
@@ -96,6 +222,8 @@ export interface FlightLike {
     end: string
     notes: string
     role?: string
+    role2?: string
+    modifier?: string
     open?: boolean
     link?: TaskLink | null
     members: { ucid?: string; name: string; position: number }[]
@@ -322,13 +450,14 @@ export function teletype(
     (a, b) => +new Date(a.sortie.start) - +new Date(b.sortie.start) || a.sortie.number - b.sortie.number,
   )
   const pkg = packageLetters(sorted)
-  const serial = String(opts.serial ?? (now.getUTCDate() * 100 + now.getUTCHours())).padStart(4, '0')
+  const num = atoNumber(opts.side, now)
+  const serial = opts.serial != null ? String(opts.serial).padStart(4, '0') : num.serial
   const out: TtyLine[] = [
-    { text: `ZCZC ATO${serial}` },
+    { text: `ZCZC ATO ${serial}` },
     { text: 'SECRET', head: true },
     { text: `FM AIR TASKING CELL ${tty(opts.side)}` },
     { text: `TO ALL FLYING UNITS ${tty(opts.side)}` },
-    { text: `MSGID/ATO/${serial}/${MON[now.getUTCMonth()]}//` },
+    { text: `MSGID/ATO/${num.originator}/${serial}/${MON[now.getUTCMonth()]}//` },
   ]
   if (sorted.length) {
     out.push({ text: `PERIOD/${dtg(sorted[0].sortie.start)}/${dtg(sorted.reduce((m, f) => (f.sortie.end > m ? f.sortie.end : m), sorted[0].sortie.end))}//` })
@@ -341,7 +470,7 @@ export function teletype(
     const s = f.sortie
     const id = f.id
     const flight = tty(`${s.callsign} ${s.number}`)
-    const type = tty(s.role || s.link?.kind || 'MSN')
+    const type = tty(missionType(s) || 'MSN')
     const letter = s.link ? pkg.get(s.link.task_id) : undefined
     out.push({ text: `${String(i + 1).padStart(2, '0')}. MSN/${flight}/MSNTYPE:${type}${letter ? `/PKG:${letter}` : ''}//`, id, head: true })
     if (s.task) out.push({ text: `    TASK/${tty(s.task)}//`, id })
@@ -362,7 +491,7 @@ export function teletype(
     if (letter && s.link) {
       const others = packageOf(s.link.task_id, sorted)
         .filter(o => o.id !== f.id)
-        .map(o => `${tty(`${o.sortie.callsign} ${o.sortie.number}`)} ${tty(o.sortie.role || '')}`.trim())
+        .map(o => `${tty(`${o.sortie.callsign} ${o.sortie.number}`)} ${tty(missionType(o.sortie))}`.trim())
       if (others.length) for (const l of wrap(`    PKGWITH/${others.join(', ')}//`, width, '            ')) out.push({ text: l, id })
     }
     if (f.seats) out.push({ text: `    SEATS/${f.seats} OPEN - CLAIM ON THE DASHBOARD//`, id })
@@ -379,7 +508,7 @@ export function teletype(
         return `${m ? `${s.number}-${m.position}` : tty(c.name)} ${outcomeWord(c.outcome)}`
       })
       if (crew.length) bits.push(crew.join(' '))
-      for (const l of wrap(`    MSNRPT/${bits.join('/')}//`, width, '           ')) out.push({ text: l, id, head: true })
+      for (const l of wrap(`    MISREP/${bits.join('/')}//`, width, '           ')) out.push({ text: l, id, head: true })
     }
   })
   out.push({ text: '=' })

@@ -64,7 +64,54 @@ pub(crate) const ROLES: &[&str] = &[
     "LOGISTICS",
     "TANKER",
     "AWACS",
+    // the rest of the NATO task list (AJP-3.3), by category; shared/ato
+    // groups them the same way for the picker
+    "OCA",
+    "DCA",
+    "DEAD",
+    "AP",
+    "BMD",
+    "AI",
+    "XINT",
+    "XCAS",
+    "SCAR",
+    "FACA",
+    "TASMO",
+    "ASUW",
+    "ASW",
+    "MPA",
+    "MCM",
+    "ISR",
+    "ISTAR",
+    "ELINT",
+    "BDA",
+    "EW",
+    "SOJ",
+    "ESJ",
+    "AIRDROP",
+    "AIRBORNE",
+    "SAR",
+    "MEDEVAC",
+    "SOF",
+    "FERRY",
 ];
+
+/// The kind of combat air patrol, for a CAP, DCA or OCA flight.
+pub(crate) const CAP_MODIFIERS: &[&str] =
+    &["BARCAP", "TARCAP", "HAVCAP", "MIGCAP", "RESCAP", "FORCAP"];
+/// The tasks a [`CAP_MODIFIERS`] entry may qualify.
+const CAP_ROLES: &[&str] = &["CAP", "DCA", "OCA"];
+
+/// The family a task is judged as in a [`verdict`].
+fn role_family(role: &str) -> &'static str {
+    match role {
+        "CAS" | "STRIKE" | "SEAD" | "DEAD" | "OCA" | "AI" | "XINT" | "XCAS" | "SCAR"
+        | "FACA" | "TASMO" | "ASUW" => "attack",
+        "RECON" | "ISR" | "ISTAR" | "ELINT" | "BDA" | "MPA" | "ASW" => "recon",
+        "CAP" | "DCA" | "ESCORT" | "SWEEP" | "INTERCEPT" | "AP" | "BMD" => "air",
+        _ => "other",
+    }
+}
 
 /// The co-op bonus, paid once to each pilot of a package flight
 /// ([`coop_due`]).
@@ -130,6 +177,12 @@ pub(crate) struct Sortie {
     /// One of [`ROLES`], or empty.
     #[serde(default)]
     pub(crate) role: String,
+    /// A second task the flight also flies (CAS + SCAR), or empty.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) role2: String,
+    /// One of [`CAP_MODIFIERS`] for a CAP/DCA/OCA flight, or empty.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) modifier: String,
     /// The Tasking item this flight is part of.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) link: Option<TaskLink>,
@@ -421,6 +474,25 @@ pub(crate) fn validate(s: Sortie, now: DateTime<Utc>) -> Result<Sortie> {
     if !role.is_empty() && !ROLES.contains(&role.as_str()) {
         bail!("{role} isn't a mission type here")
     }
+    let mut role2 = s.role2.trim().to_ascii_uppercase();
+    if !role2.is_empty() && !ROLES.contains(&role2.as_str()) {
+        bail!("{role2} isn't a mission type here")
+    }
+    if role.is_empty() && !role2.is_empty() {
+        bail!("pick the main task before a second one")
+    }
+    if role2 == role {
+        role2.clear();
+    }
+    let modifier = s.modifier.trim().to_ascii_uppercase();
+    if !modifier.is_empty() {
+        if !CAP_MODIFIERS.contains(&modifier.as_str()) {
+            bail!("{modifier} isn't a kind of CAP here")
+        }
+        if !CAP_ROLES.contains(&role.as_str()) && !CAP_ROLES.contains(&role2.as_str()) {
+            bail!("{modifier} only goes with a CAP, DCA or OCA task")
+        }
+    }
     let link = match s.link {
         None => None,
         Some(l) => {
@@ -476,6 +548,8 @@ pub(crate) fn validate(s: Sortie, now: DateTime<Utc>) -> Result<Sortie> {
         notes: clean(&s.notes, 500, "the notes")?,
         members,
         role,
+        role2,
+        modifier,
         link,
         open: s.open,
     })
@@ -745,8 +819,8 @@ pub(crate) fn verdict(s: &Stored, r: &Report) -> (&'static str, String) {
     if kind == "capture" && ours {
         return ("success", format!("{objective} taken"));
     }
-    match role.as_str() {
-        "CAS" | "STRIKE" | "SEAD" => {
+    match role_family(&role) {
+        "attack" => {
             if ours {
                 ("success", format!("{objective} taken"))
             } else if has_target && !over {
@@ -759,14 +833,14 @@ pub(crate) fn verdict(s: &Stored, r: &Report) -> (&'static str, String) {
                 ("partial", "over the target, nothing destroyed".into())
             }
         }
-        "RECON" => {
+        "recon" => {
             if over || !has_target {
                 ("success", "target photographed".into())
             } else {
                 ("failed", "never reached the target".into())
             }
         }
-        "CAP" | "ESCORT" | "SWEEP" | "INTERCEPT" => {
+        "air" => {
             if theirs {
                 ("partial", format!("{objective} fell while we were up"))
             } else if r.air_kills > 0 {
@@ -1055,6 +1129,8 @@ mod tests {
             notes: String::new(),
             members: vec![member(B, 2), member(A, 1)],
             role: String::new(),
+            role2: String::new(),
+            modifier: String::new(),
             link: None,
             open: false,
         }
@@ -1099,6 +1175,24 @@ mod tests {
         assert_eq!(v.link.unwrap().task_id, "cas-Al Safira");
         s.role = "BOMBING".into();
         assert!(validate(s.clone(), t(0)).is_err());
+        // two tasks, and a kind of CAP only on a CAP-family task
+        s.role = "cas".into();
+        s.role2 = " scar ".into();
+        let v = validate(s.clone(), t(0)).unwrap();
+        assert_eq!((v.role.as_str(), v.role2.as_str()), ("CAS", "SCAR"));
+        s.modifier = "barcap".into();
+        assert!(validate(s.clone(), t(0)).is_err());
+        s.role2 = "DCA".into();
+        assert_eq!(validate(s.clone(), t(0)).unwrap().modifier, "BARCAP");
+        s.modifier = "SUPERCAP".into();
+        assert!(validate(s.clone(), t(0)).is_err());
+        s.modifier = String::new();
+        s.role2 = "CAS".into();
+        assert_eq!(validate(s.clone(), t(0)).unwrap().role2, "");
+        s.role = String::new();
+        s.role2 = "SCAR".into();
+        assert!(validate(s.clone(), t(0)).is_err());
+        s.role2 = String::new();
         s.role = String::new();
         // nobody in it is fine only for an open flight
         s.members.clear();
@@ -1559,6 +1653,11 @@ mod tests {
         assert_eq!(v(&cap, &rep(false, None, 0, 0)), "partial");
         let recon = flight("RECON", "recon");
         assert_eq!(v(&recon, &rep(true, None, 0, 0)), "success");
+        // the newer tasks judge by their family
+        assert_eq!(v(&flight("SCAR", "cas"), &rep(true, None, 0, 2)), "success");
+        assert_eq!(v(&flight("DEAD", "sead"), &rep(false, None, 0, 0)), "failed");
+        assert_eq!(v(&flight("DCA", "cas"), &rep(false, None, 1, 0)), "success");
+        assert_eq!(v(&flight("BDA", "recon"), &rep(false, None, 0, 0)), "failed");
         let mut none = rep(true, None, 0, 0);
         none.crew[0].outcome = "no_show".into();
         assert_eq!(verdict(&cas, &none), ("failed", "nobody flew it".to_string()));

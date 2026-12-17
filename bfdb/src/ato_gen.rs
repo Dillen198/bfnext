@@ -457,6 +457,8 @@ pub(crate) fn draft(
                     notes,
                     members: vec![],
                     role: role.into(),
+                    role2: String::new(),
+                    modifier: String::new(),
                     link: Some(link.clone()),
                     open: true,
                 },
@@ -496,6 +498,8 @@ fn free_callsign(
                 notes: String::new(),
                 members: vec![],
                 role: String::new(),
+                role2: String::new(),
+                modifier: String::new(),
                 link: None,
                 open: true,
             };

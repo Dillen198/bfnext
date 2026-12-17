@@ -37,6 +37,10 @@ export interface Sortie {
   members: SortieMember[]
   /** One of `ROLES` (shared/ato), or ''. */
   role?: string
+  /** A second task, or ''. */
+  role2?: string
+  /** A kind of CAP (`CAP_MODIFIERS`), or ''. */
+  modifier?: string
   /** The Tasking item the flight is part of. */
   link?: TaskLink | null
   /** Anyone on the side may claim a free seat; may have nobody in it yet. */
@@ -168,7 +172,7 @@ export function newSortie(now = new Date()): Sortie {
   return {
     callsign: '', number: 1, task: '', notes: '', plan_id: null,
     start: start.toISOString(), end: end.toISOString(), members: [],
-    role: '', link: null, open: false,
+    role: '', role2: '', modifier: '', link: null, open: false,
   }
 }
 

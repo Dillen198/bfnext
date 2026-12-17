@@ -10,7 +10,7 @@
  * what is read here. The app types (bfweb's `Plan`, `SituationReport`) fit
  * them as they are.
  */
-import { latLonDm, packageLetters, packageOf, type FlightLike } from './ato'
+import { latLonDm, missionType, packageLetters, packageOf, type FlightLike } from './ato'
 import { bearing, fieldStatus, metres, type FieldHotspot, type FieldObjective, type FieldSide } from '../briefing/fields'
 import { routeAir, routeRings, type AirContact, type AirHit, type RingThreat, type RouteHit, type RoutePoint } from '../briefing/route'
 
@@ -363,7 +363,7 @@ export function buildPack(input: PackInput): Pack {
         .map(o => ({
           id: o.id,
           callsign: `${o.sortie.callsign} ${o.sortie.number}`.toUpperCase(),
-          role: (o.sortie.role || o.sortie.link?.kind || '').toUpperCase(),
+          role: missionType(o.sortie),
           task: o.sortie.task,
           start: o.sortie.start,
           end: o.sortie.end,
@@ -528,7 +528,7 @@ export function buildPack(input: PackInput): Pack {
   return {
     header: {
       callsign: `${s.callsign} ${s.number}`.toUpperCase(),
-      mission: (s.role || s.link?.kind || 'MSN').toUpperCase(),
+      mission: missionType(s) || 'MSN',
       task: s.task,
       package: letter,
       mates,
