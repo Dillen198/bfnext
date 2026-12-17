@@ -2743,6 +2743,9 @@ export const api = {
     cfg:         () => get<Record<string, unknown>>('/admin/cfg'),
     cfgSchema:   () => get<JsonSchema>('/admin/cfg/schema'),
     cfgSave:     (cfg: Record<string, unknown>) => post<{ ok: boolean }>('/admin/cfg', { cfg }),
+    /** The frequency sheet: gci.json's frequencies and the live ATC plan. */
+    freqs:       () => get<import('./freqs/model').FreqsInfo>('/admin/freqs'),
+    freqsGciSave: (gci: Record<string, unknown>) => post<{ ok: boolean }>('/admin/freqs/gci', { gci }),
     /** New treasury prices: in force at once, and saved to the config. */
     pricesSave:  (prices: PricesCfg) => post<PricesSaveReply>('/admin/prices', { prices }),
     /** Name a round (null or blank goes back to its scenario). */

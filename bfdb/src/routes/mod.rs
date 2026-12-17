@@ -8,6 +8,7 @@ pub(crate) mod campaign;
 pub(crate) mod campaign_atc;
 pub(crate) mod cockpit;
 pub(crate) mod command;
+pub(crate) mod freqs;
 pub(crate) mod intel;
 pub(crate) mod live;
 pub(crate) mod ops;
