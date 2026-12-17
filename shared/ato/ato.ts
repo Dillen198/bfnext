@@ -202,6 +202,16 @@ export interface MissionReport {
   why?: string
   /** What the package's BDA flight saw of the target (bfdb `bda_for`). */
   bda?: Bda | null
+  /** Recon photos of the target taken after the strike: the imagery. */
+  photos?: BdaPhoto[]
+}
+
+export interface BdaPhoto {
+  /** The capture id: the image is `/api/intel/images/<id>`. */
+  id: string
+  by: string
+  at: string
+  range_m: number
 }
 
 /** The target as the engine had it at one moment. */
@@ -239,6 +249,9 @@ export interface FlightLike {
   ai?: boolean
   /** The AI op's state: active, succeeded, failed, cancelled. */
   ai_status?: string
+  /** Nobody claimed it by its window, so the Cell asked the HQ's AI to fly
+   *  it: what the HQ said. */
+  handed_to_ai?: { at: string; ok: boolean; message: string } | null
   /** Per pilot (ucid): checked in, airborne, over the target. */
   log?: Record<string, MemberLog>
   report?: MissionReport | null
@@ -340,16 +353,24 @@ export function reportLines(f: FlightLike): string[] {
   const s = f.sortie
   const out: string[] = []
   if (r.verdict) out.push(`${r.verdict.toUpperCase()}${r.why ? `: ${r.why}` : ''}`)
+  if (f.handed_to_ai) out.push(handoffText(f.handed_to_ai))
   out.push(r.on_target ? `Over the target ${hhmm(r.on_target)}${r.on_time ? ', inside the window' : ', outside the window'}` : s.link?.objective ? 'Nobody reached the target' : 'No target to reach')
   if (r.captured_by) out.push(`${s.link?.objective || 'The target'} captured by ${r.captured_by}`)
   if (r.air_kills || r.ground_kills) out.push(`Kills: ${r.air_kills} air, ${r.ground_kills} ground`)
+  const photos = r.photos ?? []
   if (r.bda) out.push(`BDA by ${r.bda.by} at ${hhmm(r.bda.after.at)}: ${bdaText(r.bda)}`)
-  else if (s.link && (r.verdict || r.on_target)) out.push('No BDA flown: damage unconfirmed')
+  else if (s.link && (r.verdict || r.on_target) && !photos.length) out.push('No BDA flown: damage unconfirmed')
+  if (photos.length) out.push(`Recon imagery: ${photos.length} photo${photos.length > 1 ? 's' : ''} of the target, by ${[...new Set(photos.map(p => p.by))].join(', ')}`)
   for (const c of r.crew) {
     const m = s.members.find(x => x.ucid === c.ucid)
     out.push(`${m ? `${s.callsign} ${s.number}-${m.position} ` : ''}${c.name}: ${outcomeWord(c.outcome)}${c.aircraft ? ` (${c.aircraft})` : ''}`)
   }
   return out
+}
+
+/** "Handed to the HQ's AI at 1830Z: HQ copies…" */
+export function handoffText(h: { at: string; ok: boolean; message: string }): string {
+  return `${h.ok ? 'Handed to the HQ\'s AI' : 'The HQ\'s AI could not take it'} at ${hhmm(h.at)}${h.message ? `: ${h.message}` : ''}`
 }
 
 export function taskLink(t: TaskLike): TaskLink {
@@ -547,6 +568,9 @@ export function teletype(
     if (f.seats) out.push({ text: `    SEATS/${f.seats} OPEN - CLAIM ON THE DASHBOARD//`, id })
     if (s.notes) for (const l of wrap(`    RMKS/${tty(s.notes)}//`, width, '         ')) out.push({ text: l, id })
     out.push({ text: `    ORIG/${tty(f.by_name)}//`, id })
+    if (f.handed_to_ai) {
+      out.push({ text: `    AITASK/${f.handed_to_ai.ok ? 'FLOWN BY HQ AI' : 'AI DECLINED'}/${dtg(f.handed_to_ai.at)}//`, id })
+    }
     const r = f.report
     if (r) {
       const tgt = r.on_target ? `TOT ${dtg(r.on_target)}${r.on_time ? '' : ' LATE'}` : 'TGT NOT REACHED'
@@ -558,6 +582,7 @@ export function teletype(
         const pair = (k: 'health' | 'logi') => (b.before ? `${b.before[k]}-${b.after[k]}` : `${b.after[k]}`)
         bits.push(`BDA ${tty(b.by)} DEF ${pair('health')} LOG ${pair('logi')}`)
       }
+      if (r.photos?.length) bits.push(`IMAGERY ${r.photos.length}`)
       const crew = r.crew.map(c => {
         const m = s.members.find(x => x.ucid === c.ucid)
         return `${m ? `${s.number}-${m.position}` : tty(c.name)} ${outcomeWord(c.outcome)}`

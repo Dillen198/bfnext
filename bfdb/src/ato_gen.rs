@@ -12,7 +12,9 @@ use crate::{
     ato::{self, Sortie, Stored, TaskLink},
     flightplans::{self, Plan, Waypoint},
 };
-use bfprotocols::situation::{MapObjective, SituationReport, Task, TaskKind, ThreatArea};
+use bfprotocols::situation::{
+    Airframes, MapObjective, SituationReport, Task, TaskKind, ThreatArea,
+};
 use chrono::{DateTime, Duration, DurationRound, Utc};
 use uuid::Uuid;
 
@@ -251,15 +253,37 @@ fn aircraft_for(role: &str, side: &str) -> &'static [&'static str] {
     }
 }
 
-fn pick_aircraft(role: &str, side: &str, usage: &[(String, u32, f32)]) -> &'static str {
-    let list = aircraft_for(base_role(role), side);
-    usage
-        .iter()
-        .find_map(|(t, n, _)| {
-            (*n > 0).then(|| list.iter().find(|a| **a == t.as_str())).flatten()
-        })
-        .copied()
-        .unwrap_or(list[0])
+/// The type a flight of `role` flies: one the side has airframes of, the
+/// most flown this round first. None when every type for the role is one
+/// the warehouses carry and all are out: the squadrons have nothing left.
+fn pick_aircraft(
+    role: &str,
+    side: &str,
+    usage: &[(String, u32, f32)],
+    stock: &Airframes,
+) -> Option<&'static str> {
+    let all = aircraft_for(base_role(role), side);
+    let have: Vec<&'static str> =
+        all.iter().copied().filter(|a| stock.has(a) == Some(true)).collect();
+    // a type the warehouses don't carry isn't modelled: fly it as before
+    let unknown: Vec<&'static str> =
+        all.iter().copied().filter(|a| stock.has(a).is_none()).collect();
+    let list = if !have.is_empty() {
+        have
+    } else if unknown.len() == all.len() {
+        unknown
+    } else {
+        return None;
+    };
+    Some(
+        usage
+            .iter()
+            .find_map(|(t, n, _)| {
+                (*n > 0).then(|| list.iter().find(|a| **a == t.as_str())).flatten()
+            })
+            .copied()
+            .unwrap_or(list[0]),
+    )
 }
 
 fn is_helicopter(t: &str) -> bool {
@@ -538,7 +562,9 @@ pub(crate) fn draft(
             let Some((callsign, number)) = free_callsign(role, side, tot, &taken) else {
                 continue;
             };
-            let aircraft = pick_aircraft(role, side, usage);
+            let Some(aircraft) = pick_aircraft(role, side, usage, &rep.airframes) else {
+                continue;
+            };
             let alt = role_alt_ft(role, aircraft);
             let created = now;
             let mut notes = format!(
@@ -607,6 +633,7 @@ pub(crate) fn draft(
                 log: Default::default(),
                 report: None,
                 seen: None,
+                handed_to_ai: None,
                 cycle: Some(period),
             };
             taken.push(sortie.clone());
@@ -660,6 +687,7 @@ fn free_callsign(
                 log: Default::default(),
                 report: None,
                 seen: None,
+                handed_to_ai: None,
                 cycle: None,
             };
             if ato::conflict(&s, taken).is_none() {
@@ -668,6 +696,74 @@ fn free_callsign(
         }
     }
     None
+}
+
+/// The HQ request (`bfprotocols::hq::RequestKind`, snake case) that flies
+/// a flight of `role`, and whether it goes on a friendly objective.
+pub(crate) fn ai_request(role: &str) -> Option<(&'static str, bool)> {
+    Some(match base_role(role) {
+        "CAS" | "STRIKE" | "AI" | "XINT" | "XCAS" | "SCAR" | "FACA" | "TASMO"
+        | "ASUW" => ("cas", false),
+        "SEAD" => ("sead", false),
+        "RECON" | "ISR" | "ISTAR" => ("recon", false),
+        "CAP" | "DCA" | "INTERCEPT" | "AP" => ("cap", true),
+        "TANKER" => ("tanker", true),
+        "AWACS" => ("awacs", true),
+        _ => return None,
+    })
+}
+
+/// One HQ request for a package's unclaimed flights.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct HandoffReq {
+    /// The flights it answers for: all get the reply.
+    pub(crate) flights: Vec<Uuid>,
+    /// "Hunter 1"
+    pub(crate) flight: String,
+    pub(crate) request: &'static str,
+    pub(crate) objective: String,
+}
+
+/// The Cell's flights whose window has opened with nobody in them: one
+/// request per package and kind, for the HQ's AI to fly. A request has
+/// to fit its objective (CAS on the enemy's, CAP over ours), so a TARCAP
+/// over an enemy target or an escort is left to the HQ's own escorts.
+pub(crate) fn handoffs(
+    all: &[Stored],
+    side: &str,
+    rep: &SituationReport,
+    now: DateTime<Utc>,
+) -> Vec<HandoffReq> {
+    let mut out: Vec<HandoffReq> = vec![];
+    for s in all.iter().filter(|s| {
+        s.side == side
+            && s.cycle.is_some()
+            && s.by == BY
+            && s.sortie.members.is_empty()
+            && s.handed_to_ai.is_none()
+            && s.sortie.start <= now
+            && now < s.sortie.end
+    }) {
+        let Some(l) = s.sortie.link.as_ref() else { continue };
+        let Some((request, friendly)) = ai_request(&s.sortie.role) else { continue };
+        let Some(o) = rep.map.iter().find(|o| o.name == l.objective) else { continue };
+        if (o.owner == rep.side) != friendly {
+            continue;
+        }
+        if let Some(h) =
+            out.iter_mut().find(|h| h.request == request && h.objective == l.objective)
+        {
+            h.flights.push(s.id);
+            continue;
+        }
+        out.push(HandoffReq {
+            flights: vec![s.id],
+            flight: s.sortie.flight(),
+            request,
+            objective: l.objective.clone(),
+        });
+    }
+    out
 }
 
 /// The cell's flights nobody claimed that should go now: their window is
@@ -1006,6 +1102,81 @@ mod tests {
         assert_eq!(gone, vec![(got[1].id, got[1].sortie.plan_id)]);
         // the window ends
         assert_eq!(lapsed(&got, "Blue", &rep, t(6, 0)).len(), 1);
+    }
+
+    #[test]
+    fn squadrons_fly_what_they_have() {
+        let stock = |pairs: &[(&str, u32)]| Airframes {
+            stock: pairs.iter().map(|(t, n)| (t.to_string(), *n)).collect(),
+            unlimited: false,
+        };
+        // nothing known: as before, the most flown type
+        let usage = vec![("F-16C_50".to_string(), 4, 2.0)];
+        assert_eq!(
+            pick_aircraft("CAS", "Blue", &usage, &Airframes::default()),
+            Some("A-10C_2")
+        );
+        assert_eq!(
+            pick_aircraft("SEAD", "Blue", &usage, &Airframes::default()),
+            Some("F-16C_50")
+        );
+        // the Vipers are gone, the Hornets aren't
+        let s = stock(&[("F-16C_50", 0), ("FA-18C_hornet", 3)]);
+        assert_eq!(pick_aircraft("SEAD", "Blue", &usage, &s), Some("FA-18C_hornet"));
+        // every SEAD type the warehouses carry is out: no flight
+        let s = stock(&[("F-16C_50", 0), ("FA-18C_hornet", 0), ("F-4E-45MC", 0)]);
+        assert_eq!(pick_aircraft("SEAD", "Blue", &usage, &s), None);
+        // a field that never runs out: anything goes
+        let mut s = s;
+        s.unlimited = true;
+        assert_eq!(pick_aircraft("SEAD", "Blue", &usage, &s), Some("F-16C_50"));
+        // and the Cell drafts nothing it can't fly
+        let mut rep = report(vec![task("sead-Gali", TaskKind::Sead, 42.6, 41.7)], vec![]);
+        rep.airframes = stock(&[("F-16C_50", 0), ("FA-18C_hornet", 0), ("F-4E-45MC", 0)]);
+        let got = draft(&rep, "Blue", t(4, 0), t(3, 20), &[], &[]);
+        assert!(got.iter().all(|d| d.sortie.sortie.role != "SEAD"), "{got:?}");
+    }
+
+    #[test]
+    fn unclaimed_flights_go_to_the_hq_at_the_window() {
+        let mut rep = report(
+            vec![
+                task("strike-Sukhumi", TaskKind::Strike, 42.86, 41.13),
+                task("defend-Kutaisi", TaskKind::Defend, 42.18, 42.48),
+            ],
+            vec![],
+        );
+        rep.support.clear();
+        let all: Vec<Stored> = draft(&rep, "Blue", t(4, 0), t(3, 20), &[], &[])
+            .into_iter()
+            .map(|d| d.sortie)
+            .collect();
+        // before the window: nothing
+        assert!(handoffs(&all, "Blue", &rep, t(3, 50)).is_empty());
+        // the latest start: every window is open
+        let at = all.iter().map(|s| s.sortie.start).max().unwrap();
+        assert!(all.iter().all(|s| s.sortie.end > at));
+        let got = handoffs(&all, "Blue", &rep, at);
+        let kinds: Vec<(&str, &str)> =
+            got.iter().map(|h| (h.request, h.objective.as_str())).collect();
+        // the strike and its BDA on Sukhumi, the BARCAP over Kutaisi; not the
+        // TARCAP over the enemy target, nor CAS on our own field
+        assert_eq!(
+            kinds,
+            vec![("cas", "Sukhumi"), ("recon", "Sukhumi"), ("cap", "Kutaisi")]
+        );
+        assert!(got.iter().all(|h| h.flights.len() == 1));
+        // once answered, or with a pilot in it, never again
+        let mut done = all.clone();
+        for s in done.iter_mut() {
+            s.handed_to_ai =
+                Some(ato::Handoff { at: t(4, 0), ok: true, message: "HQ copies".into() });
+        }
+        assert!(handoffs(&done, "Blue", &rep, at).is_empty());
+        // the other side's flights are theirs
+        assert!(handoffs(&all, "Red", &rep, at).is_empty());
+        assert_eq!(ai_request("OCA"), Some(("cas", false)));
+        assert_eq!(ai_request("ESCORT"), None);
     }
 
     #[test]

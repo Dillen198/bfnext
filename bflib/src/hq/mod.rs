@@ -1203,12 +1203,17 @@ pub(crate) fn command(
         },
     };
     match cmd {
-        HqCommand::Request { request, objective } => {
-            let Some(u) = ucid else {
-                return reply(false, "a support request needs a player");
+        HqCommand::Request { request, objective, flight } => {
+            let who = match (ucid, flight) {
+                (Some(u), _) => requests::Requester::Player(u),
+                // only the admin channel (bfdb's ATO) speaks for a flight
+                (None, Some(f)) if objective.is_some() => {
+                    requests::Requester::Ato(f.as_str().into())
+                }
+                (None, _) => return reply(false, "a support request needs a player"),
             };
             let objective = objective.map(|o| ObjectiveId::from(o as i64));
-            match requests::submit(ctx, &cfg, side, u, request, objective, from, now) {
+            match requests::submit(ctx, &cfg, side, who, request, objective, from, now) {
                 Ok(m) => reply(true, m.as_str()),
                 Err(m) => reply(false, m.as_str()),
             }
@@ -1345,6 +1350,7 @@ pub(crate) fn player_request(
         HqCommand::Request {
             request: kind,
             objective: objective.map(|o| o.inner() as u64),
+            flight: None,
         },
         from,
     )

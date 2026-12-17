@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  SAM_NEAR_NM, fieldStatus, latLonText, loadout, type FieldStatus, type FieldsReport, type LoadoutLine, type StockItem,
+  SAM_NEAR_NM, fieldStatus, latLonText, loadout, squadrons, type FieldStatus, type FieldsReport, type LoadoutLine, type StockItem,
 } from './fields'
 
 /** What the loadout check needs from bfdb's `/api/warehouse`. */
@@ -66,6 +66,7 @@ export default function FieldsTab({
   const fields = useMemo(() => (report ? fieldStatus(report) : []), [report])
   const [q, setQ] = useState('')
   const [onlyStock, setOnlyStock] = useState(true)
+  const sqn = useMemo(() => (report ? squadrons(report) : []), [report])
   const pick = fields.find(f => f.o.name === selected) ?? null
   const wx = report?.weather
 
@@ -82,6 +83,20 @@ export default function FieldsTab({
         {fields.map(f => (
           <FieldRow key={f.o.name} f={f} on={f.o.name === selected} onPick={() => onSelect(f.o.name)} />
         ))}
+        {report.airframes?.unlimited && (
+          <div style={{ padding: '6px 10px', ...dim, borderTop: '1px solid var(--border)' }}>SQUADRONS: airframes never run out on this campaign.</div>
+        )}
+        {!!sqn.length && (
+          <div style={{ padding: '6px 10px', borderTop: '1px solid var(--border)', fontSize: '0.66rem', lineHeight: 1.7 }}>
+            <div style={{ ...dim, ...mono, fontWeight: 700 }}>SQUADRONS · AIRFRAMES ON HAND</div>
+            {sqn.map(l => (
+              <span key={l.type} style={{ ...mono, marginRight: 12, whiteSpace: 'nowrap', color: l.state === 'out' ? LEVEL_COLOR.bad : l.state === 'low' ? LEVEL_COLOR.warn : undefined }}>
+                {nameOf(l.type)} {l.state === 'out' ? 'OUT' : l.stock}
+              </span>
+            ))}
+            <div style={dim}>Losses come off the warehouses; the Air Tasking Cell only drafts what is on hand.</div>
+          </div>
+        )}
         <div style={{ padding: '6px 10px', ...dim, borderTop: '1px solid var(--border)' }}>
           Built from what your side knows: a SAM nobody has seen isn't here. Rings within {SAM_NEAR_NM} NM of a field are listed.
         </div>

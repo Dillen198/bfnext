@@ -426,6 +426,43 @@ pub struct SituationReport {
     /// cut for both sides until each is repaired.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bridges_down: Vec<BridgeDown>,
+    /// What the side's squadrons can still put up. Empty from an engine
+    /// that doesn't say: then nothing is known to be short.
+    #[serde(default, skip_serializing_if = "Airframes::is_empty")]
+    pub airframes: Airframes,
+}
+
+/// Airframes on hand across a side's warehouses.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct Airframes {
+    /// DCS type name -> airframes in stock (0: flown here, and out).
+    #[serde(default)]
+    pub stock: std::collections::BTreeMap<String, u32>,
+    /// Some field never runs out of aircraft: nothing is ever short.
+    #[serde(default)]
+    pub unlimited: bool,
+}
+
+impl Airframes {
+    pub fn is_empty(&self) -> bool {
+        self.stock.is_empty() && !self.unlimited
+    }
+
+    /// Some(true/false) for a type the warehouses carry; None for one they
+    /// don't (or when nothing is known, or nothing runs out).
+    pub fn has(&self, aircraft: &str) -> Option<bool> {
+        if self.unlimited {
+            return None;
+        }
+        self.stock.get(aircraft).map(|n| *n > 0)
+    }
+}
+
+/// A warehouse line that is an aircraft, not a weapon, vehicle or fortification.
+pub fn is_airframe(item: &str) -> bool {
+    !(item.starts_with("weapons.")
+        || item.starts_with("vehicles.")
+        || item.starts_with("Fortifications."))
 }
 
 /// A downed bridge, for the briefing and the map.
@@ -526,6 +563,7 @@ mod tests {
             map: vec![],
             runway_damage: false,
             bridges_down: vec![],
+            airframes: Default::default(),
         };
         let v = serde_json::to_value(&r).unwrap();
         assert_eq!(v["side"], "Blue");

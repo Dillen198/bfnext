@@ -328,10 +328,15 @@ pub enum HqCommand {
         op: u64,
     },
     /// Ask for support. `objective` defaults to the one nearest the player.
+    /// With `flight` set and no player, it is the Air Tasking Order handing
+    /// a flight nobody claimed to the AI ("Hunter 1"): no cooldown, and
+    /// `objective` is required.
     Request {
         request: RequestKind,
         #[serde(default)]
         objective: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        flight: Option<String>,
     },
     CancelRequest {
         request_id: u64,
@@ -359,6 +364,8 @@ impl<'de> serde::Deserialize<'de> for HqCommand {
             request: RequestKind,
             #[serde(default)]
             objective: Option<u64>,
+            #[serde(default)]
+            flight: Option<String>,
         }
         #[derive(Deserialize)]
         struct CancelRequestArgs {
@@ -390,7 +397,11 @@ impl<'de> serde::Deserialize<'de> for HqCommand {
             }
             "request" => {
                 let a: RequestArgs = serde_json::from_value(v).map_err(e)?;
-                Self::Request { request: a.request, objective: a.objective }
+                Self::Request {
+                    request: a.request,
+                    objective: a.objective,
+                    flight: a.flight,
+                }
             }
             "cancel_request" => {
                 let a: CancelRequestArgs = serde_json::from_value(v).map_err(e)?;
@@ -635,7 +646,11 @@ mod tests {
             serde_json::from_str(r#"{"kind":"request","request":"cas"}"#).unwrap();
         assert!(matches!(
             c,
-            HqCommand::Request { request: RequestKind::Cas, objective: None }
+            HqCommand::Request {
+                request: RequestKind::Cas,
+                objective: None,
+                flight: None
+            }
         ));
         assert!(serde_json::from_str::<HqCommand>(r#"{"kind":"nuke"}"#).is_err());
         // And back: what the engine would send out round-trips.

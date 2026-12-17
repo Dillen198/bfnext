@@ -50,11 +50,20 @@ impl RequestStatus {
     }
 }
 
+/// Who asked: a player, or the Air Tasking Order for a flight nobody
+/// claimed.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Requester {
+    Player(Ucid),
+    Ato(CompactString),
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Request {
     pub(crate) id: u64,
     pub(crate) kind: RequestKind,
-    pub(crate) ucid: Ucid,
+    /// The player to tell how it went; None for the ATO's requests.
+    pub(crate) ucid: Option<Ucid>,
     pub(crate) by: CompactString,
     pub(crate) target: ObjectiveId,
     pub(crate) target_name: CompactString,
@@ -68,7 +77,7 @@ pub(crate) fn submit(
     ctx: &mut Context,
     cfg: &HqCfg,
     side: Side,
-    ucid: Ucid,
+    who: Requester,
     kind: RequestKind,
     objective: Option<ObjectiveId>,
     from: Option<Vector2>,
@@ -77,14 +86,20 @@ pub(crate) fn submit(
     if !cfg.requests.enabled {
         return Err("this server's HQ does not take support requests".into());
     }
-    let name: CompactString = ctx
-        .db
-        .player(&ucid)
-        .map(|p| p.name.as_str().into())
-        .ok_or_else(|| CompactString::from("unknown player"))?;
+    let (ucid, name): (Option<Ucid>, CompactString) = match &who {
+        Requester::Player(u) => {
+            let name = ctx
+                .db
+                .player(u)
+                .map(|p| p.name.as_str().into())
+                .ok_or_else(|| CompactString::from("unknown player"))?;
+            (Some(*u), name)
+        }
+        Requester::Ato(flight) => (None, format_compact!("ATO ({flight})")),
+    };
     let cooldown = Duration::seconds(cfg.requests.cooldown_secs as i64);
-    if let Some(t) = ctx.hq.side(side).last_request.get(&ucid) {
-        let left = cooldown - (now - *t);
+    if let Some(t) = ucid.and_then(|u| ctx.hq.side(side).last_request.get(&u).copied()) {
+        let left = cooldown - (now - t);
         if left > Duration::zero() {
             return Err(format_compact!("you can ask again in {}s", left.num_seconds()));
         }
@@ -171,7 +186,9 @@ pub(crate) fn submit(
     }
     let id = ctx.hq.next_id();
     let rt = ctx.hq.side(side);
-    rt.last_request.insert(ucid, now);
+    if let Some(u) = ucid {
+        rt.last_request.insert(u, now);
+    }
     rt.requests.push(Request {
         id,
         kind,
@@ -210,7 +227,7 @@ pub(crate) fn cancel(
         .iter_mut()
         .find(|r| r.id == id && r.status == RequestStatus::Open)
         .ok_or_else(|| format_compact!("no open request #{id}"))?;
-    if !admin && ucid != Some(&r.ucid) {
+    if !admin && (ucid.is_none() || ucid != r.ucid.as_ref()) {
         return Err("that is someone else's request".into());
     }
     r.status = RequestStatus::Declined;
@@ -237,7 +254,9 @@ pub(crate) fn answered(ctx: &mut Context, side: Side, rid: u64, what: &str) {
             r.target_name
         ),
     );
-    ctx.db.ephemeral.panel_to_player(&ctx.db.persisted, 15, &ucid, text);
+    if let Some(ucid) = ucid {
+        ctx.db.ephemeral.panel_to_player(&ctx.db.persisted, 15, &ucid, text);
+    }
 }
 
 /// The operation answering request `rid` has ended.
@@ -258,14 +277,16 @@ pub(crate) fn settle(
             status.label()
         ),
     );
-    ctx.db.ephemeral.panel_to_player(&ctx.db.persisted, 10, &ucid, text);
+    if let Some(ucid) = ucid {
+        ctx.db.ephemeral.panel_to_player(&ctx.db.persisted, 10, &ucid, text);
+    }
 }
 
 /// Requests nobody has answered within the ttl are closed, with word to the
 /// player, and old closed ones are forgotten.
 pub(crate) fn expire(ctx: &mut Context, cfg: &HqCfg, side: Side, now: DateTime<Utc>) {
     let ttl = Duration::seconds(cfg.requests.ttl_secs as i64);
-    let mut told: Vec<(Ucid, CompactString)> = vec![];
+    let mut told: Vec<(Option<Ucid>, CompactString)> = vec![];
     let rt = ctx.hq.side(side);
     for r in rt.requests.iter_mut().filter(|r| r.status == RequestStatus::Open) {
         if now - r.created >= ttl {
@@ -282,7 +303,7 @@ pub(crate) fn expire(ctx: &mut Context, cfg: &HqCfg, side: Side, now: DateTime<U
         }
     }
     rt.requests.retain(|r| r.status == RequestStatus::Open || now - r.created < ttl * 3);
-    for (u, t) in told {
+    for (u, t) in told.into_iter().filter_map(|(u, t)| Some((u?, t))) {
         ctx.db.ephemeral.panel_to_player(&ctx.db.persisted, 10, &u, t);
     }
 }

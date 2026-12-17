@@ -222,6 +222,7 @@ pub(crate) fn build(
         recent: build_recent(ctx, side, now, &to_ll),
         map,
         runway_damage: ctx.db.ephemeral.cfg.runway_damage.is_some(),
+        airframes: airframes(ctx, side),
         bridges_down: ctx
             .db
             .bridges_down()
@@ -237,6 +238,29 @@ pub(crate) fn build(
             })
             .collect(),
     }
+}
+
+/// The side's airframes on hand, by type, across its objectives'
+/// warehouses: what its squadrons can still put up. A field that never runs
+/// out of aircraft makes the whole picture unlimited.
+fn airframes(ctx: &Context, side: Side) -> bfprotocols::situation::Airframes {
+    let mut out = bfprotocols::situation::Airframes::default();
+    for (_, o) in &ctx.db.persisted.objectives {
+        if o.owner() != side {
+            continue;
+        }
+        if o.unlimited_aircraft() {
+            out.unlimited = true;
+            continue;
+        }
+        for (item, inv) in o.warehouse().equipment() {
+            // a line at zero still counts: the type is flown here, and is out
+            if bfprotocols::situation::is_airframe(item) {
+                *out.stock.entry(item.to_string()).or_default() += inv.stored;
+            }
+        }
+    }
+    out
 }
 
 // ── posture ────────────────────────────────────────────────────────────────

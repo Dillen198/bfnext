@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  atoNumber, bdaText, dtg, flightStatus, groupOf, MISSION_GROUPS, missionType, ROLES, takesCapModifier, latLonDm, openSeatsUnder, reportLines, packageLetters, packageOf, rolesFor, taskLine, taskLink, teletype, type FlightLike,
+  atoNumber, bdaText, dtg, handoffText, flightStatus, groupOf, MISSION_GROUPS, missionType, ROLES, takesCapModifier, latLonDm, openSeatsUnder, reportLines, packageLetters, packageOf, rolesFor, taskLine, taskLink, teletype, type FlightLike,
 } from '@shared/ato/ato'
 import { sortieProblem, newSortie } from './model'
 
@@ -207,5 +207,27 @@ describe('ATO mission status', () => {
     expect(tty).toContain('BDA HUNTER 1 DEF 80-35 LOG 90-60')
     // without one, the damage is unconfirmed
     expect(reportLines(flight('2', {}, { report: { ...report, bda: null } }))).toContain('No BDA flown: damage unconfirmed')
+  })
+
+  it('says when an unclaimed flight went to the HQ\'s AI', () => {
+    const f = flight('1', { members: [] }, { handed_to_ai: { at: '2026-12-15T18:00:00Z', ok: true, message: 'HQ copies: CAS at Al Safira.' } })
+    expect(handoffText(f.handed_to_ai!)).toBe("Handed to the HQ's AI at 1800Z: HQ copies: CAS at Al Safira.")
+    const text = teletype([f], { side: 'Blue', now: new Date('2026-12-15T18:05:00Z') }).map(l => l.text)
+    expect(text).toContain('    AITASK/FLOWN BY HQ AI/151800ZDEC//')
+    expect(handoffText({ at: '2026-12-15T18:00:00Z', ok: false, message: '' })).toBe("The HQ's AI could not take it at 1800Z")
+  })
+
+  it('counts recon photos of the target as imagery', () => {
+    const report = {
+      at: '2026-12-15T21:30:00Z', on_target: '2026-12-15T18:40:00Z', on_time: true, air_kills: 0, ground_kills: 1,
+      verdict: 'success', why: '', crew: [],
+      photos: [{ id: 'p1', by: 'Kodak', at: '2026-12-15T19:00:00Z', range_m: 400 }, { id: 'p2', by: 'Kodak', at: '2026-12-15T19:01:00Z', range_m: 900 }],
+    }
+    const lines = reportLines(flight('1', {}, { report }))
+    expect(lines).toContain('Recon imagery: 2 photos of the target, by Kodak')
+    // imagery is an assessment: not "unconfirmed"
+    expect(lines.some(l => l.startsWith('No BDA flown'))).toBe(false)
+    const tty = teletype([flight('1', {}, { report })], { side: 'Blue', now: new Date('2026-12-15T22:00:00Z') }).map(l => l.text).join(' ').replace(/\s+/g, ' ')
+    expect(tty).toContain('IMAGERY 2')
   })
 })

@@ -1,9 +1,10 @@
 // The briefing's Fields tab, the Planner's threats on route and the pilot
 // logbook: shared helpers (`@shared/briefing`, `@shared/pilot`).
 import { describe, expect, it } from 'vitest'
-import { fieldStatus, latLonText, loadout, metres, type FieldObjective, type FieldsReport } from '@shared/briefing/fields'
+import { fieldStatus, latLonText, loadout, metres, squadrons, type FieldObjective, type FieldsReport } from '@shared/briefing/fields'
 import { routeAir, routeRings } from '@shared/briefing/route'
 import { logbook, logbookCsv } from '@shared/pilot/logbook'
+import { aco, acoGeo, boxName, frontAxis } from '@shared/briefing/aco'
 
 const obj = (name: string, over: Partial<FieldObjective> = {}): FieldObjective => ({
   name, kind: 'Airbase', owner: 'Blue', lat: 42, lon: 42, health: 100, logi: 100, supply: 80, fuel: 80,
@@ -61,6 +62,16 @@ describe('field status', () => {
     const [f] = fieldStatus(rep([obj('Kutaisi')], { bridges_down: [bridge, far] }))
     expect(f.notams).toEqual([{ text: 'RIONI BRIDGE DOWN 6 NM N: ROAD SUPPLY ACROSS IT CUT UNTIL 2000Z', level: 'warn' }])
     expect(f.level).toBe('warn')
+  })
+
+  it('lists the squadrons running out first', () => {
+    expect(squadrons({ airframes: { stock: { 'F-16C_50': 12, 'FA-18C_hornet': 0, 'A-10C_2': 3 } } })).toEqual([
+      { type: 'FA-18C_hornet', stock: 0, state: 'out' },
+      { type: 'A-10C_2', stock: 3, state: 'low' },
+      { type: 'F-16C_50', stock: 12, state: 'ok' },
+    ])
+    expect(squadrons({ airframes: { stock: { 'F-16C_50': 0 }, unlimited: true } })).toEqual([])
+    expect(squadrons({})).toEqual([])
   })
 
   it('splits a warehouse into airframes and weapons', () => {
@@ -152,3 +163,47 @@ describe('logbook', () => {
     expect(csv[2]).toContain(',killed,')
   })
 })
+
+describe('airspace control order', () => {
+  const rep = {
+    side: 'Blue',
+    map: [
+      { name: 'Kutaisi', owner: 'Blue', lat: 42.18, lon: 42.48 },
+      { name: 'Sukhumi', owner: 'Red', lat: 42.86, lon: 41.13 },
+    ],
+    support: [
+      { label: 'Texaco', kind: 'TANKER', lat: 42.3, lon: 42.2 },
+      { label: 'Overlord', kind: 'AWACS', lat: 42.1, lon: 42.6 },
+      { label: 'Axeman', kind: 'JTAC', lat: 42.5, lon: 41.5 },
+    ],
+  }
+
+  it('opens the boxes over the enemy and closes ours', () => {
+    const a = aco(rep)
+    const box = (n: string) => a.boxes.find(b => b.name === n)
+    expect(box('4200N04200E')?.status).toBe('closed')
+    expect(box('4230N04100E')?.status).toBe('open')
+    // the neighbours are restricted, and open boxes are listed first
+    expect(a.boxes.some(b => b.status === 'restricted')).toBe(true)
+    expect(a.boxes[0].status).toBe('open')
+    expect(boxName(-0.5, -120)).toBe('0030S12000W')
+  })
+
+  it('draws tanker and AWACS tracks and the ATO CAP stations', () => {
+    const cap = (role: string, modifier: string, lat: number) => ({
+      sortie: { callsign: 'Colt', number: 1, role, modifier, link: { lat, lon: 42.48, objective: 'Kutaisi', title: 'Defend Kutaisi' } },
+    })
+    const a = aco(rep, [cap('CAP', 'BARCAP', 42.18), cap('CAP', 'BARCAP', 42.18), cap('CAS', '', 42.9)])
+    expect(a.tracks.map(t => [t.kind, t.name])).toEqual([
+      ['tanker', 'TEXACO TRACK'],
+      ['awacs', 'OVERLORD ORBIT'],
+      ['cap', 'BARCAP KUTAISI (COLT 1)'],
+    ])
+    // the front runs across the line between the two sides
+    expect(Math.round(frontAxis(rep))).toBeGreaterThan(0)
+    const g = acoGeo(a)
+    expect(g.tracks.features[0].geometry.coordinates.at(0)).toEqual(g.tracks.features[0].geometry.coordinates.at(-1))
+    expect(g.boxes.features.length).toBe(a.boxes.length)
+  })
+})
+

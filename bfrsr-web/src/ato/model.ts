@@ -77,6 +77,8 @@ export interface StoredSortie {
   /** One of the HQ's AI air ops on the frag: read only, never stored. */
   ai?: boolean
   ai_status?: string
+  /** Nobody claimed it by its window: the Cell asked the HQ's AI to fly it. */
+  handed_to_ai?: { at: string; ok: boolean; message: string } | null
 }
 
 /** What the list says about a flight's cartridge; the file is fetched apart. */

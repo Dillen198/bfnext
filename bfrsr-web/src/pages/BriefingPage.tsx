@@ -246,7 +246,7 @@ export default function BriefingPage() {
           </>
         )}
 
-        {tab === 'planner' && <PlannerTab side={side} adminSide={canSwitch} report={situation} briefing={briefing} />}
+        {tab === 'planner' && <PlannerTab side={side} adminSide={canSwitch} report={situation} briefing={briefing} flights={ato?.sorties} />}
 
         {tab === 'ato' && <AtoTab situation={situation} side={side} adminSide={canSwitch} draft={atoDraft} defaultView="tty" />}
       </div>

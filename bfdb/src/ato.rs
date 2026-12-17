@@ -266,6 +266,18 @@ pub(crate) struct Stored {
     /// it ([`note_seen`]). For a BDA flight that is the assessment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) seen: Option<TargetState>,
+    /// Nobody claimed it by the window: the Cell asked the HQ's AI to fly
+    /// it ([`crate::ato_gen::handoffs`]), and what the HQ said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) handed_to_ai: Option<Handoff>,
+}
+
+/// The HQ's answer when the Cell handed it an unclaimed flight.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub(crate) struct Handoff {
+    pub(crate) at: DateTime<Utc>,
+    pub(crate) ok: bool,
+    pub(crate) message: String,
 }
 
 /// An objective's state, from the engine's `query-objective`.
@@ -412,6 +424,67 @@ pub(crate) struct Report {
     /// half an hour after the strike.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) bda: Option<Bda>,
+    /// Recon photos of the target taken after the strike got there
+    /// ([`bda_photos`]): the imagery behind the assessment.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) photos: Vec<BdaPhoto>,
+}
+
+/// A recon photo that shows a flight's target after the strike.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub(crate) struct BdaPhoto {
+    /// The capture's id: `/api/intel/images/<id>`.
+    pub(crate) id: Uuid,
+    pub(crate) by: String,
+    pub(crate) at: DateTime<Utc>,
+    /// From the target, metres.
+    pub(crate) range_m: u32,
+}
+
+/// A photo counts as BDA this close to the target.
+pub(crate) const PHOTO_NEAR_M: f64 = 5_000.;
+/// And this long after the flight's window closed.
+pub(crate) const PHOTO_AFTER_H: i64 = 6;
+
+/// The side's placed recon photos of `s`'s target, taken after the first
+/// pilot of the package got over it (or the window opened, if nobody
+/// did) and before [`PHOTO_AFTER_H`] past the window: nearest first, at
+/// most four. `caps` is (id, side "Blue"/"Red", by, taken, lat, lon).
+pub(crate) fn bda_photos(
+    s: &Stored,
+    since: Option<DateTime<Utc>>,
+    caps: &[(Uuid, String, String, DateTime<Utc>, f64, f64)],
+) -> Vec<BdaPhoto> {
+    let Some(l) = s.sortie.link.as_ref() else { return vec![] };
+    if l.lat == 0. && l.lon == 0. {
+        return vec![];
+    }
+    let from = since.unwrap_or(s.sortie.start);
+    let to = s.sortie.end + Duration::hours(PHOTO_AFTER_H);
+    let mut out: Vec<BdaPhoto> = caps
+        .iter()
+        .filter(|c| c.1 == s.side && c.3 >= from && c.3 <= to && (c.4 != 0. || c.5 != 0.))
+        .filter_map(|c| {
+            let d = crate::ato::metres(l.lat, l.lon, c.4, c.5);
+            (d <= PHOTO_NEAR_M).then(|| BdaPhoto {
+                id: c.0,
+                by: c.2.clone(),
+                at: c.3,
+                range_m: d as u32,
+            })
+        })
+        .collect();
+    out.sort_by_key(|p| p.range_m);
+    out.truncate(4);
+    out
+}
+
+/// Great-circle metres.
+pub(crate) fn metres(a_lat: f64, a_lon: f64, b_lat: f64, b_lon: f64) -> f64 {
+    let (p1, p2) = (a_lat.to_radians(), b_lat.to_radians());
+    let (dp, dl) = ((b_lat - a_lat).to_radians(), (b_lon - a_lon).to_radians());
+    let h = (dp / 2.).sin().powi(2) + p1.cos() * p2.cos() * (dl / 2.).sin().powi(2);
+    2. * 6_371_000. * h.sqrt().min(1.).asin()
 }
 
 /// What the ATO tab shows about an attached cartridge. The file itself is in
@@ -878,6 +951,7 @@ pub(crate) fn report(
         verdict: String::new(),
         why: String::new(),
         bda: None,
+        photos: vec![],
     };
     let (v, why) = verdict(s, &r);
     r.verdict = v.to_string();
@@ -1249,6 +1323,7 @@ mod tests {
             log: BTreeMap::new(),
             report: None,
             seen: None,
+            handed_to_ai: None,
         }
     }
 
@@ -1689,6 +1764,35 @@ mod tests {
     }
 
     #[test]
+    fn recon_photos_of_the_target_back_the_bda() {
+        let mut s = sortie();
+        s.link = Some(link("cas-Al Safira"));
+        let st = stored("Blue", s);
+        let cap = |side: &str, at, lat: f64, lon: f64| {
+            (Uuid::new_v4(), side.to_string(), "Kodak".to_string(), at, lat, lon)
+        };
+        let caps = vec![
+            cap("Blue", t(2), 36.01, 37.0), // ~1.1 km, after the strike: yes
+            cap("Blue", t(2), 36.2, 37.0),  // 22 km off: no
+            cap("Red", t(2), 36.0, 37.0),   // theirs: no
+            cap("Blue", t(1), 36.0, 37.0),  // before the strike got there: no
+            cap("Blue", t(2), 0.0, 0.0),    // not placed: no
+            cap("Blue", t(2), 36.0, 37.001), // ~90 m: yes, and first
+        ];
+        let got = bda_photos(&st, Some(t(1) + Duration::minutes(30)), &caps);
+        assert_eq!(got.len(), 2);
+        assert!(got[0].range_m < got[1].range_m);
+        assert_eq!(got[1].range_m / 100, 11);
+        assert_eq!(got[0].by, "Kodak");
+        // nobody got there: from the window's start
+        assert_eq!(bda_photos(&st, None, &caps).len(), 3);
+        // long after the window: not this flight's BDA any more
+        let late =
+            vec![cap("Blue", t(3) + Duration::hours(PHOTO_AFTER_H + 1), 36.0, 37.0)];
+        assert!(bda_photos(&st, None, &late).is_empty());
+    }
+
+    #[test]
     fn check_in_track_and_report() {
         let mut s = sortie();
         s.link = Some(link("cas-Al Safira"));
@@ -1781,6 +1885,7 @@ mod tests {
                 aircraft: String::new(),
             }],
             bda: None,
+            photos: vec![],
             verdict: String::new(),
             why: String::new(),
         };

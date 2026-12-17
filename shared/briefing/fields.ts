@@ -44,6 +44,8 @@ export interface FieldsReport {
   threats: FieldThreat[]
   hotspots: FieldHotspot[]
   weather?: { wind_from_deg: number; wind_kts: number; qnh_hpa?: number; qnh_inhg?: number }
+  /** What the side's squadrons can still put up: airframes by type. */
+  airframes?: { stock: Record<string, number>; unlimited?: boolean }
   /** Bridges that are down: road supply across them is cut. */
   bridges_down?: { name: string; lat: number; lon: number; until: string }[]
 }
@@ -156,6 +158,24 @@ export function fieldStatus(rep: FieldsReport): FieldStatus[] {
       a.o.name.localeCompare(b.o.name),
   )
   return out
+}
+
+export interface SquadronLine {
+  type: string
+  stock: number
+  /** out: none left; low: a flight of four or less; ok */
+  state: 'out' | 'low' | 'ok'
+}
+
+/** The side's airframes by type, the ones running out first. Empty when
+ *  the engine doesn't say, or a field never runs out. */
+export function squadrons(rep: Pick<FieldsReport, 'airframes'>): SquadronLine[] {
+  const a = rep.airframes
+  if (!a || a.unlimited) return []
+  const rank = { out: 0, low: 1, ok: 2 } as const
+  return Object.entries(a.stock)
+    .map(([type, stock]): SquadronLine => ({ type, stock, state: stock <= 0 ? 'out' : stock <= 4 ? 'low' : 'ok' }))
+    .sort((x, y) => rank[x.state] - rank[y.state] || x.stock - y.stock || x.type.localeCompare(y.type))
 }
 
 /** "36°04.0'N 037°15.0'E" -- what a pilot types into a nav system. */

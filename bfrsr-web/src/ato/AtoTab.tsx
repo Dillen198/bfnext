@@ -5,7 +5,7 @@ import { api, type PilotName, type SituationReport } from '../api'
 import Panel from '../components/Panel'
 import { download } from '../planner/exports'
 import type { StoredPlan } from '../planner/types'
-import { CELL_NAME, missionType, reportLines, teletype, type TaskLink } from '@shared/ato/ato'
+import { CELL_NAME, handoffText, missionType, reportLines, teletype, type TaskLink } from '@shared/ato/ato'
 import MissionPicker from '@shared/ato/MissionPicker'
 import StatusBadge from '@shared/ato/StatusBadge'
 import { buildPack } from '@shared/ato/pack'
@@ -287,6 +287,9 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                       </div>
                     )}
                     {s.sortie.link && <div style={dim}>Task: {s.sortie.link.title}</div>}
+                    {s.handed_to_ai && (
+                      <div style={{ ...dim, color: s.handed_to_ai.ok ? 'var(--accent)' : undefined }}>{handoffText(s.handed_to_ai)}</div>
+                    )}
                     {!!s.seats && (
                       <div style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--accent)' }}>
                         {s.seats} SEAT{s.seats > 1 ? 'S' : ''} OPEN
@@ -405,6 +408,17 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                   <StatusBadge flight={current} />
                 </div>
                 {reportLines(current).map((l, i) => <div key={i}>{l}</div>)}
+                {!!current.report?.photos?.length && (
+                  <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                    {current.report.photos.map(p => (
+                      <a key={p.id} href={`/api/intel/images/${p.id}`} target="_blank" rel="noreferrer"
+                        title={`${p.by}, ${(p.range_m / 1852).toFixed(1)} NM from the target`}>
+                        <img src={`/api/intel/images/${p.id}`} alt={`Recon of the target by ${p.by}`} loading="lazy"
+                          style={{ width: 120, height: 72, objectFit: 'cover', border: '1px solid var(--border)' }} />
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {current && !current.report && <StatusBadge flight={current} style={{ alignSelf: 'flex-start' }} />}

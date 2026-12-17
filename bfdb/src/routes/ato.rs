@@ -323,6 +323,7 @@ pub(crate) async fn api_ato_save(
                     log: Default::default(),
                     report: None,
                     seen: None,
+                    handed_to_ai: None,
                     cycle: None,
                 }
             }
@@ -664,7 +665,16 @@ fn file_reports(
         .filter(|s| s.report.as_ref().is_some_and(|r| r.bda.is_none()))
         .filter_map(|s| Some((s.id, ato::bda_for(s, all)?)))
         .collect();
-    if due.is_empty() && bda.is_empty() {
+    // filed reports still inside the time photos of their target count
+    let photo_due: Vec<&ato::Stored> = all
+        .iter()
+        .filter(|s| {
+            s.report.is_some()
+                && s.sortie.link.is_some()
+                && now <= s.sortie.end + chrono::Duration::hours(ato::PHOTO_AFTER_H)
+        })
+        .collect();
+    if due.is_empty() && bda.is_empty() && photo_due.is_empty() {
         return;
     }
     let r = task::block_in_place(|| -> anyhow::Result<usize> {
@@ -679,6 +689,40 @@ fn file_reports(
                 ));
             }
         }
+        // the round's placed recon photos, for the BDA imagery
+        let photos: Vec<(
+            uuid::Uuid,
+            std::string::String,
+            std::string::String,
+            chrono::DateTime<chrono::Utc>,
+            f64,
+            f64,
+        )> = if due.is_empty() && photo_due.is_empty() {
+            vec![]
+        } else {
+            match db.latest_rounds_for(&inst.id)?.iter().find(|(_, _, r)| r.end.is_none())
+            {
+                Some((_, rid, _)) => db
+                    .intel_list(*rid, None)?
+                    .into_iter()
+                    .filter(|(_, c)| c.placed)
+                    .map(|(id, c)| {
+                        (
+                            id,
+                            http::side_name(c.side).to_string(),
+                            c.uploaded_by_name,
+                            c.captured_at.unwrap_or(c.uploaded_at),
+                            c.lat,
+                            c.lon,
+                        )
+                    })
+                    .collect(),
+                None => vec![],
+            }
+        };
+        let since = |s: &ato::Stored| {
+            s.seen.as_ref().map(|t| t.at).or(s.report.as_ref().and_then(|r| r.on_target))
+        };
         let mut flown: std::collections::HashMap<std::string::String, Vec<ato::Flown>> =
             Default::default();
         for m in due.iter().flat_map(|s| s.sortie.members.iter()) {
@@ -710,9 +754,22 @@ fn file_reports(
             }
             let mut r = ato::report(&fresh, &flown, &captures, now);
             r.bda = ato::bda_for(&fresh, all);
+            r.photos = ato::bda_photos(&fresh, since(&fresh), &photos);
             fresh.report = Some(r);
             db.ato().put(&inst.id, &fresh)?;
             n += 1;
+        }
+        for s in &photo_due {
+            let got = ato::bda_photos(s, since(s), &photos);
+            if s.report.as_ref().is_some_and(|r| r.photos == got) {
+                continue;
+            }
+            let Some(mut fresh) = db.ato().get(&inst.id, &s.id)? else { continue };
+            let Some(r) = fresh.report.as_mut() else { continue };
+            if r.photos != got {
+                r.photos = got;
+                db.ato().put(&inst.id, &fresh)?;
+            }
         }
         for (id, b) in &bda {
             let Some(mut fresh) = db.ato().get(&inst.id, id)? else { continue };
@@ -728,6 +785,93 @@ fn file_reports(
         Ok(0) => (),
         Ok(n) => log::info!("[{}] ato: filed {n} mission report(s)", inst.id),
         Err(e) => log::warn!("[{}] ato: filing mission reports: {e:#}", inst.id),
+    }
+}
+
+/// The Cell's flights whose window opened with nobody in them go to the
+/// HQ's AI (`ato_gen::handoffs`): one `hq-command` request per package and
+/// kind, on the admin channel, and the HQ's answer kept on each flight.
+async fn hand_to_ai(
+    db: &StatsDb,
+    inst: &Inst,
+    side: &'static str,
+    arg: &str,
+    rep: &bfprotocols::situation::SituationReport,
+    now: chrono::DateTime<chrono::Utc>,
+) {
+    use crate::ato_gen;
+    use netidx::publisher::Value;
+    let all = match task::block_in_place(|| db.ato().list(&inst.id, Some(side))) {
+        Ok(all) => all,
+        Err(_) => return,
+    };
+    let reqs = ato_gen::handoffs(&all, side, rep, now);
+    if reqs.is_empty() {
+        return;
+    }
+    // objective names to the engine's ids
+    let live = crate::engine::engine_objectives(db, inst).await;
+    let Some(list) = live.as_ref().as_ref().ok().and_then(|j| {
+        serde_json::from_str::<Vec<bfprotocols::api::ObjectiveInfo>>(j).ok()
+    }) else {
+        return;
+    };
+    let ids: std::collections::HashMap<std::string::String, u64> =
+        list.into_iter().map(|o| (o.name.to_string(), o.id.inner() as u64)).collect();
+    for r in reqs {
+        let Some(id) = ids.get(&r.objective) else { continue };
+        let cmd = serde_json::json!({
+            "kind": "request", "request": r.request, "objective": id, "flight": r.flight,
+        })
+        .to_string();
+        let reply = call_engine_rpc_str(
+            db,
+            inst,
+            "hq-command",
+            vec![
+                ("side", Value::from(arg.to_string())),
+                ("ucid", Value::from("")),
+                ("cmd", Value::from(cmd)),
+            ],
+        )
+        .await;
+        let (ok, message) = match reply {
+            Ok(raw) => {
+                let v: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
+                (
+                    v["ok"].as_bool().unwrap_or(false),
+                    v["message"].as_str().unwrap_or("").to_string(),
+                )
+            }
+            // the engine is busy or away: try again next tick
+            Err(_) => continue,
+        };
+        let h = ato::Handoff { at: now, ok, message };
+        let res = task::block_in_place(|| -> anyhow::Result<()> {
+            let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
+            for fid in &r.flights {
+                let Some(mut fresh) = db.ato().get(&inst.id, fid)? else { continue };
+                if fresh.handed_to_ai.is_none() && fresh.sortie.members.is_empty() {
+                    fresh.handed_to_ai = Some(h.clone());
+                    db.ato().put(&inst.id, &fresh)?;
+                }
+            }
+            Ok(())
+        });
+        match res {
+            Ok(()) => log::info!(
+                "[{}] ato cell: {} handed to the {side} HQ ({}): {}",
+                inst.id,
+                r.flight,
+                r.request,
+                h.message
+            ),
+            Err(e) => log::warn!(
+                "[{}] ato cell: handing {} to the AI: {e:#}",
+                inst.id,
+                r.flight
+            ),
+        }
     }
 }
 
@@ -823,6 +967,7 @@ pub(crate) async fn ato_cell(db: StatsDb, inst: Inst) {
                     log::warn!("[{}] ato cell: lapsing {side} flights: {e:#}", inst.id)
                 }
             }
+            hand_to_ai(&db, &inst, side, arg, &rep, now).await;
             for period in ato_gen::periods_due(now) {
                 if drafted.contains(&(side, period)) {
                     continue;
