@@ -356,6 +356,9 @@ pub struct Ephemeral {
     /// How many logistics-relevant scenery buildings were registered for an
     /// objective at scan time (the denominator for the ratio above).
     pub(super) scenery_total_by_objective: FxHashMap<ObjectiveId, u32>,
+    /// The map objects of `Cfg::bridges`, found at mission load and polled
+    /// for destruction (`crate::db::bridges`).
+    pub(super) bridges: super::bridges::BridgeTracker,
     pub(super) slot_by_miz_gid: FxHashMap<miz::GroupId, SlotId>,
     pub(super) airbase_by_oid: FxHashMap<ObjectiveId, DcsOid<ClassAirbase>>,
     /// Objectives whose DCS airbase was found gone (a sunk carrier), and when.
@@ -696,6 +699,7 @@ impl Default for Ephemeral {
             scenery_check_queue: VecDeque::default(),
             scenery_destroyed_by_objective: FxHashMap::default(),
             scenery_total_by_objective: FxHashMap::default(),
+            bridges: Default::default(),
             airbase_by_oid: FxHashMap::default(),
             airbase_gone: FxHashMap::default(),
             slot_info: FxHashMap::default(),

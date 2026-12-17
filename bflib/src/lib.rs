@@ -6342,6 +6342,17 @@ fn slow_phase_4(
             ctx.db.ephemeral.msgs().panel_to_all(20, false, m);
         }
     });
+    // Downed bridges cut the supply routes across them (`Cfg::bridges`).
+    step(lua, ctx, "bridges", |ctx| {
+        let now = ctx.now();
+        let mut msgs = smallvec::SmallVec::new();
+        if let Err(e) = ctx.db.check_bridges(lua, now, &mut msgs) {
+            error!("could not check bridges {e:?}")
+        }
+        for m in msgs {
+            ctx.db.ephemeral.msgs().panel_to_all(20, false, m);
+        }
+    });
     step(lua, ctx, "air stations", |ctx| ctx.db.flush_pending_air_stations(lua));
     step(lua, ctx, "last defenders", |ctx| ctx.db.reveal_last_defenders(start_ts));
     step(lua, ctx, "contributions", |ctx| ctx.db.drain_contributions());

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  atoNumber, dtg, flightStatus, groupOf, MISSION_GROUPS, missionType, ROLES, takesCapModifier, latLonDm, openSeatsUnder, reportLines, packageLetters, packageOf, rolesFor, taskLine, taskLink, teletype, type FlightLike,
+  atoNumber, bdaText, dtg, flightStatus, groupOf, MISSION_GROUPS, missionType, ROLES, takesCapModifier, latLonDm, openSeatsUnder, reportLines, packageLetters, packageOf, rolesFor, taskLine, taskLink, teletype, type FlightLike,
 } from '@shared/ato/ato'
 import { sortieProblem, newSortie } from './model'
 
@@ -88,10 +88,14 @@ describe('ATO teleprinter', () => {
     const lines = teletype(all, { side: 'Blue', serial: 42, now: new Date('2026-12-15T17:00:00Z') })
     const text = lines.map(l => l.text).join('\n')
     expect(lines[0].text).toBe('ZCZC ATO 0042')
-    expect(text).toContain('PERIOD/151800ZDEC/152100ZDEC//')
+    expect(text).toContain('MSGID/ATO/AOC-BLUE/ATO 0042/DEC//')
+    expect(text).toContain('AKNLDG/NO//')
+    expect(text.replace(/\n\s+/g, '')).toContain('TIMEFRAM/FROM:151800ZDEC2026/TO:152100ZDEC2026/ASOF:151700ZDEC2026//')
     // Hawg flies first, so it is 01; both share package A
-    expect(text).toContain('01. MSN/HAWG 1/MSNTYPE:CAS/PKG:A//')
-    expect(text).toContain('02. MSN/COLT 1/MSNTYPE:ESCORT/PKG:A//')
+    expect(text).toContain('01. AMSNDAT/0001/-/A/MC/CAS/-//')
+    expect(text).toContain('02. AMSNDAT/0002/-/A/-/ESCORT/-//')
+    expect(text).toContain('MSNACFT/1/HAWG 1//')
+    expect(text).toContain('MSNACFT/4/COLT 1//')
     expect(text).toContain('TGT/AL SAFIRA MILITARY BASE/3604N03715E//')
     expect(text).toContain('AIRCREW/1-1 SHAMANSKY//')
     expect(text).toContain('AIRCREW/1-1 OPEN 1-2 OPEN 1-3 OPEN 1-4 OPEN//')
@@ -184,7 +188,24 @@ describe('ATO mission status', () => {
     expect(atoNumber('Blue', now)).toEqual({ serial: '26-351', originator: 'AOC-BLUE' })
     const tty = teletype([flight('1', { role: 'CAP', modifier: 'TARCAP' })], { side: 'Blue', now }).map(l => l.text)
     expect(tty[0]).toBe('ZCZC ATO 26-351')
-    expect(tty).toContain('MSGID/ATO/AOC-BLUE/26-351/DEC//')
-    expect(tty.some(l => l.includes('MSNTYPE:TARCAP'))).toBe(true)
+    expect(tty).toContain('MSGID/ATO/AOC-BLUE/ATO 26-351/DEC//')
+    // a lone flight is no package: no letter, no mission commander
+    expect(tty).toContain('01. AMSNDAT/0001/-/-/-/TARCAP/-//')
+  })
+
+  it('shows the package BDA in the report and on the teleprinter', () => {
+    const before = { at: '2026-12-15T18:40:00Z', owner: 'Red', health: 80, logi: 90, supply: 50 }
+    const after = { at: '2026-12-15T19:10:00Z', owner: 'Red', health: 35, logi: 60, supply: 40 }
+    const report = {
+      at: '2026-12-15T21:30:00Z', on_target: before.at, on_time: true, air_kills: 0, ground_kills: 2,
+      verdict: 'success', why: '2 ground kill(s)', crew: [], bda: { by: 'Hunter 1', before, after },
+    }
+    const f = flight('1', {}, { report })
+    expect(bdaText(report.bda)).toBe('defences 80% → 35%, logistics 90% → 60%')
+    expect(reportLines(f).some(l => l.startsWith('BDA by Hunter 1 at ') && l.endsWith('defences 80% → 35%, logistics 90% → 60%'))).toBe(true)
+    const tty = teletype([f], { side: 'Blue', now: new Date('2026-12-15T22:00:00Z') }).map(l => l.text).join(' ').replace(/\s+/g, ' ')
+    expect(tty).toContain('BDA HUNTER 1 DEF 80-35 LOG 90-60')
+    // without one, the damage is unconfirmed
+    expect(reportLines(flight('2', {}, { report: { ...report, bda: null } }))).toContain('No BDA flown: damage unconfirmed')
   })
 })

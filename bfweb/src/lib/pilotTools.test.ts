@@ -55,6 +55,14 @@ describe('field status', () => {
     expect(f.level).toBe('bad')
   })
 
+  it('posts a downed bridge near a field', () => {
+    const bridge = { name: 'Rioni', lat: 42.1, lon: 42, until: '2026-12-16T20:00:00Z' }
+    const far = { name: 'Inguri', lat: 44, lon: 42, until: '2026-12-16T20:00:00Z' }
+    const [f] = fieldStatus(rep([obj('Kutaisi')], { bridges_down: [bridge, far] }))
+    expect(f.notams).toEqual([{ text: 'RIONI BRIDGE DOWN 6 NM N: ROAD SUPPLY ACROSS IT CUT UNTIL 2000Z', level: 'warn' }])
+    expect(f.level).toBe('warn')
+  })
+
   it('splits a warehouse into airframes and weapons', () => {
     const eq = {
       'F-16C_50': { stored: 4, capacity: 10 },

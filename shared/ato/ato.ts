@@ -121,9 +121,14 @@ export const takesCapModifier = (role?: string, role2?: string) =>
 /** The flight's mission type as the ATO prints it: "BARCAP", "CAS+SCAR",
  *  falling back to the task's kind, or ''. */
 export function missionType(s: { role?: string; role2?: string; modifier?: string; link?: { kind: string } | null }): string {
+  return missionPair(s).filter(Boolean).join('+')
+}
+
+/** The primary and secondary mission type, as USMTF's AMSNDAT carries them. */
+export function missionPair(s: { role?: string; role2?: string; modifier?: string; link?: { kind: string } | null }): [string, string] {
   const main = s.modifier && CAP_ROLES.includes(s.role ?? '') ? s.modifier : s.role || s.link?.kind?.toUpperCase() || ''
-  const second = s.modifier && CAP_ROLES.includes(s.role2 ?? '') && !CAP_ROLES.includes(s.role ?? '') ? s.modifier : s.role2
-  return [main, second].filter(Boolean).join('+')
+  const second = s.modifier && CAP_ROLES.includes(s.role2 ?? '') && !CAP_ROLES.includes(s.role ?? '') ? s.modifier : s.role2 ?? ''
+  return [main, second]
 }
 
 /**
@@ -195,6 +200,35 @@ export interface MissionReport {
   /** Judged against the mission type: success, partial or failed. */
   verdict?: string
   why?: string
+  /** What the package's BDA flight saw of the target (bfdb `bda_for`). */
+  bda?: Bda | null
+}
+
+/** The target as the engine had it at one moment. */
+export interface TargetState {
+  at: string
+  owner: string
+  /** Defences, percent. */
+  health: number
+  /** Logistics, percent. */
+  logi: number
+  supply: number
+}
+
+/** Battle damage assessment: a BDA flight's look at the package's target,
+ *  against how it stood when the strike got there. */
+export interface Bda {
+  by: string
+  before?: TargetState | null
+  after: TargetState
+}
+
+/** "defences 80% → 35%, logistics 90% → 60%" (or just the after picture). */
+export function bdaText(b: Bda, arrow = ' → '): string {
+  const one = (k: 'health' | 'logi', name: string) =>
+    b.before ? `${name} ${b.before[k]}%${arrow}${b.after[k]}%` : `${name} ${b.after[k]}%`
+  const owner = b.before && b.before.owner !== b.after.owner ? `, now held by ${b.after.owner}` : ''
+  return `${one('health', 'defences')}, ${one('logi', 'logistics')}${owner}`
 }
 
 export interface FlightLike {
@@ -309,6 +343,8 @@ export function reportLines(f: FlightLike): string[] {
   out.push(r.on_target ? `Over the target ${hhmm(r.on_target)}${r.on_time ? ', inside the window' : ', outside the window'}` : s.link?.objective ? 'Nobody reached the target' : 'No target to reach')
   if (r.captured_by) out.push(`${s.link?.objective || 'The target'} captured by ${r.captured_by}`)
   if (r.air_kills || r.ground_kills) out.push(`Kills: ${r.air_kills} air, ${r.ground_kills} ground`)
+  if (r.bda) out.push(`BDA by ${r.bda.by} at ${hhmm(r.bda.after.at)}: ${bdaText(r.bda)}`)
+  else if (s.link && (r.verdict || r.on_target)) out.push('No BDA flown: damage unconfirmed')
   for (const c of r.crew) {
     const m = s.members.find(x => x.ucid === c.ucid)
     out.push(`${m ? `${s.callsign} ${s.number}-${m.position} ` : ''}${c.name}: ${outcomeWord(c.outcome)}${c.aircraft ? ` (${c.aircraft})` : ''}`)
@@ -442,7 +478,7 @@ function wrap(text: string, width: number, indent: string): string[] {
  */
 export function teletype(
   flights: FlightLike[],
-  opts: { side: string; serial?: number; now?: Date; width?: number },
+  opts: { side: string; serial?: number; now?: Date; width?: number; oper?: string },
 ): TtyLine[] {
   const now = opts.now ?? new Date()
   const width = opts.width ?? 64
@@ -457,10 +493,19 @@ export function teletype(
     { text: 'SECRET', head: true },
     { text: `FM AIR TASKING CELL ${tty(opts.side)}` },
     { text: `TO ALL FLYING UNITS ${tty(opts.side)}` },
-    { text: `MSGID/ATO/${num.originator}/${serial}/${MON[now.getUTCMonth()]}//` },
   ]
+  // the USMTF header: OPER, MSGID (format, originator, serial, month),
+  // AKNLDG, TIMEFRAM
+  if (opts.oper) out.push({ text: `OPER/${tty(opts.oper)}//` })
+  out.push({ text: `MSGID/ATO/${num.originator}/ATO ${serial}/${MON[now.getUTCMonth()]}//` })
+  out.push({ text: 'AKNLDG/NO//' })
   if (sorted.length) {
-    out.push({ text: `PERIOD/${dtg(sorted[0].sortie.start)}/${dtg(sorted.reduce((m, f) => (f.sortie.end > m ? f.sortie.end : m), sorted[0].sortie.end))}//` })
+    const to = sorted.reduce((m, f) => (f.sortie.end > m ? f.sortie.end : m), sorted[0].sortie.end)
+    const y = (iso: string) => `${dtg(iso)}${new Date(iso).getUTCFullYear()}`
+    const tf = `TIMEFRAM/FROM:${y(sorted[0].sortie.start)}/TO:${y(to)}/`
+    const asof = `ASOF:${y(now.toISOString())}//`
+    if (tf.length + asof.length <= width) out.push({ text: tf + asof })
+    else out.push({ text: tf }, { text: `         ${asof}` })
   }
   out.push({ text: '=' })
   if (!sorted.length) {
@@ -470,9 +515,14 @@ export function teletype(
     const s = f.sortie
     const id = f.id
     const flight = tty(`${s.callsign} ${s.number}`)
-    const type = tty(missionType(s) || 'MSN')
+    const [primary, secondary] = missionPair(s)
     const letter = s.link ? pkg.get(s.link.task_id) : undefined
-    out.push({ text: `${String(i + 1).padStart(2, '0')}. MSN/${flight}/MSNTYPE:${type}${letter ? `/PKG:${letter}` : ''}//`, id, head: true })
+    // the package's first flight leads it: mission commander
+    const mc = s.link && letter && packageOf(s.link.task_id, sorted)[0]?.id === f.id
+    const amsn = [String(i + 1).padStart(4, '0'), '-', letter ?? '-', mc ? 'MC' : '-', tty(primary || 'MSN'), secondary ? tty(secondary) : '-']
+    out.push({ text: `${String(i + 1).padStart(2, '0')}. AMSNDAT/${amsn.join('/')}//`, id, head: true })
+    const n = f.ai ? 2 : s.members.length + (s.open ? (f.seats ?? 0) : 0)
+    out.push({ text: `    MSNACFT/${Math.max(1, n)}/${flight}//`, id })
     if (s.task) out.push({ text: `    TASK/${tty(s.task)}//`, id })
     if (s.link) {
       out.push({ text: `    TGT/${tty(s.link.objective || s.link.title)}/${latLonDm(s.link.lat, s.link.lon)}//`, id })
@@ -503,6 +553,11 @@ export function teletype(
       const bits = r.verdict ? [`RESULT ${tty(r.verdict)}`, tgt] : [tgt]
       if (r.captured_by) bits.push(`TGT CAPTURED ${tty(r.captured_by)}`)
       bits.push(`KILLS AIR ${r.air_kills} GND ${r.ground_kills}`)
+      if (r.bda) {
+        const b = r.bda
+        const pair = (k: 'health' | 'logi') => (b.before ? `${b.before[k]}-${b.after[k]}` : `${b.after[k]}`)
+        bits.push(`BDA ${tty(b.by)} DEF ${pair('health')} LOG ${pair('logi')}`)
+      }
       const crew = r.crew.map(c => {
         const m = s.members.find(x => x.ucid === c.ucid)
         return `${m ? `${s.number}-${m.position}` : tty(c.name)} ${outcomeWord(c.outcome)}`

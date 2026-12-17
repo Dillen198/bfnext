@@ -262,6 +262,97 @@ pub(crate) struct Stored {
     /// The mission report, written once the window has closed ([`report`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) report: Option<Report>,
+    /// The flight's objective as it stood when the flight first got over
+    /// it ([`note_seen`]). For a BDA flight that is the assessment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) seen: Option<TargetState>,
+}
+
+/// An objective's state, from the engine's `query-objective`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub(crate) struct TargetState {
+    pub(crate) at: DateTime<Utc>,
+    /// "Blue" | "Red" | "Neutral".
+    pub(crate) owner: String,
+    /// Defences, percent.
+    pub(crate) health: u8,
+    /// Logistics (repair, rearm), percent.
+    pub(crate) logi: u8,
+    pub(crate) supply: u8,
+}
+
+impl TargetState {
+    /// From `query-objective`'s JSON; None if it isn't that.
+    pub(crate) fn from_engine(v: &serde_json::Value, at: DateTime<Utc>) -> Option<Self> {
+        let pct = |k: &str| v[k].as_u64().map(|n| n.min(100) as u8);
+        Some(TargetState {
+            at,
+            owner: v["owner"].as_str()?.to_string(),
+            health: pct("health")?,
+            logi: pct("logi")?,
+            supply: pct("supply").unwrap_or(0),
+        })
+    }
+}
+
+/// Battle damage assessment for a package's target: what a BDA flight saw,
+/// against how it stood when the strike got there.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub(crate) struct Bda {
+    /// The BDA flight: "Hunter 1".
+    pub(crate) by: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) before: Option<TargetState>,
+    pub(crate) after: TargetState,
+}
+
+/// The tasks whose flights assess a target when they get over it.
+pub(crate) const BDA_ROLES: &[&str] = &["BDA", "RECON", "ISR", "ISTAR"];
+
+fn assesses(s: &Stored) -> bool {
+    BDA_ROLES.contains(&s.sortie.role.as_str())
+        || BDA_ROLES.contains(&s.sortie.role2.as_str())
+}
+
+/// Record the target's state the first time a pilot of `s` is over it.
+/// True if it changed `s`.
+pub(crate) fn note_seen(s: &mut Stored, state: &TargetState) -> bool {
+    if s.seen.is_some() || !s.log.values().any(|l| l.on_target.is_some()) {
+        return false;
+    }
+    s.seen = Some(state.clone());
+    true
+}
+
+/// The BDA for `s`'s target from its package (same side, same task):
+/// the first assessing flight over it after `s` got there, measured
+/// against `s`'s own picture. For an assessing flight, its own picture
+/// against the first strike flight's.
+pub(crate) fn bda_for(s: &Stored, all: &[Stored]) -> Option<Bda> {
+    let task = &s.sortie.link.as_ref()?.task_id;
+    let mates = || {
+        all.iter().filter(move |o| {
+            o.id != s.id
+                && o.side == s.side
+                && o.sortie.link.as_ref().is_some_and(|l| &l.task_id == task)
+        })
+    };
+    if assesses(s) {
+        let after = s.seen.clone()?;
+        let before = mates()
+            .filter(|o| !assesses(o))
+            .filter_map(|o| o.seen.clone())
+            .filter(|t| t.at <= after.at)
+            .min_by_key(|t| t.at);
+        return Some(Bda { by: s.sortie.flight(), before, after });
+    }
+    let mine = s.seen.clone();
+    let (by, after) = mates()
+        .filter(|o| assesses(o))
+        .filter_map(|o| Some((o.sortie.flight(), o.seen.clone()?)))
+        .filter(|(_, t)| mine.as_ref().is_none_or(|m| t.at >= m.at))
+        .min_by_key(|(_, t)| t.at)?;
+    Some(Bda { by, before: mine, after })
 }
 
 /// One pilot's progress through a flight's window. Each time is the first
@@ -316,6 +407,11 @@ pub(crate) struct Report {
     /// Why, in a few words.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) why: String,
+    /// What a BDA flight of the package saw of the target ([`bda_for`]).
+    /// May come after the report itself: the BDA flight is over the target
+    /// half an hour after the strike.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) bda: Option<Bda>,
 }
 
 /// What the ATO tab shows about an attached cartridge. The file itself is in
@@ -781,6 +877,7 @@ pub(crate) fn report(
         crew,
         verdict: String::new(),
         why: String::new(),
+        bda: None,
     };
     let (v, why) = verdict(s, &r);
     r.verdict = v.to_string();
@@ -1151,6 +1248,7 @@ mod tests {
             cycle: None,
             log: BTreeMap::new(),
             report: None,
+            seen: None,
         }
     }
 
@@ -1537,6 +1635,60 @@ mod tests {
     }
 
     #[test]
+    fn bda_flights_assess_the_package_target() {
+        let state = |at, health, logi| TargetState {
+            at,
+            owner: "Red".into(),
+            health,
+            logi,
+            supply: 50,
+        };
+        let flight = |callsign: &str, role: &str| {
+            let mut s = sortie();
+            s.callsign = callsign.into();
+            s.role = role.into();
+            s.link = Some(link("strike-Gali"));
+            let mut st = stored("Blue", s);
+            st.id = Uuid::new_v4();
+            st
+        };
+        let mut strike = flight("Devil", "STRIKE");
+        let mut bda = flight("Hunter", "BDA");
+        // nothing seen until a pilot is over the target
+        assert!(!note_seen(&mut strike, &state(t(2), 80, 90)));
+        strike
+            .log
+            .insert(A.into(), MemberLog { on_target: Some(t(2)), ..Default::default() });
+        assert!(note_seen(&mut strike, &state(t(2), 80, 90)));
+        // only the first look counts
+        assert!(!note_seen(&mut strike, &state(t(3), 10, 10)));
+        assert_eq!(strike.seen.as_ref().unwrap().health, 80);
+        // no BDA flight over it yet: no assessment
+        let all = vec![strike.clone(), bda.clone()];
+        assert_eq!(bda_for(&strike, &all), None);
+        bda.log
+            .insert(B.into(), MemberLog { on_target: Some(t(3)), ..Default::default() });
+        note_seen(&mut bda, &state(t(3), 35, 60));
+        let all = vec![strike.clone(), bda.clone()];
+        let got = bda_for(&strike, &all).unwrap();
+        assert_eq!(got.by, "Hunter 1");
+        assert_eq!((got.before.unwrap().health, got.after.health), (80, 35));
+        // the BDA flight's own report carries the same picture
+        let own = bda_for(&bda, &all).unwrap();
+        assert_eq!((own.before.unwrap().logi, own.after.logi), (90, 60));
+        // another package's BDA doesn't count
+        let mut other = bda.clone();
+        other.id = Uuid::new_v4();
+        other.sortie.link = Some(link("strike-Elsewhere"));
+        assert_eq!(bda_for(&strike, &[strike.clone(), other]), None);
+        // the engine's objective JSON
+        let v =
+            serde_json::json!({"owner": "Red", "health": 40, "logi": 70, "supply": 20});
+        assert_eq!(TargetState::from_engine(&v, t(1)).unwrap().health, 40);
+        assert_eq!(TargetState::from_engine(&serde_json::json!({}), t(1)), None);
+    }
+
+    #[test]
     fn check_in_track_and_report() {
         let mut s = sortie();
         s.link = Some(link("cas-Al Safira"));
@@ -1628,6 +1780,7 @@ mod tests {
                 outcome: "landed".into(),
                 aircraft: String::new(),
             }],
+            bda: None,
             verdict: String::new(),
             why: String::new(),
         };

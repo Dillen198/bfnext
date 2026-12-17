@@ -322,6 +322,7 @@ pub(crate) async fn api_ato_save(
                     coop_paid: vec![],
                     log: Default::default(),
                     report: None,
+                    seen: None,
                     cycle: None,
                 }
             }
@@ -530,22 +531,27 @@ pub(crate) async fn coop_poller(db: StatsDb, inst: Inst) {
             std::string::String,
             Option<(f64, f64)>,
         > = Default::default();
+        let mut states: std::collections::HashMap<std::string::String, ato::TargetState> =
+            Default::default();
         for s in &live {
             let Some(l) = &s.sortie.link else { continue };
             if l.objective.is_empty() || targets.contains_key(&l.objective) {
                 continue;
             }
             let args = vec![("name", Value::from(l.objective.clone()))];
-            let target =
-                match call_engine_rpc_str(&db, &inst, "query-objective", args).await {
-                    Ok(json) => serde_json::from_str::<serde_json::Value>(&json)
-                        .ok()
-                        .and_then(|v| {
-                            let a = v["pos"].as_array()?;
-                            Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
-                        }),
-                    Err(_) => None,
-                };
+            let v = match call_engine_rpc_str(&db, &inst, "query-objective", args).await {
+                Ok(json) => serde_json::from_str::<serde_json::Value>(&json).ok(),
+                Err(_) => None,
+            };
+            let target = v.as_ref().and_then(|v| {
+                let a = v["pos"].as_array()?;
+                Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
+            });
+            if let Some(st) =
+                v.as_ref().and_then(|v| ato::TargetState::from_engine(v, now))
+            {
+                states.insert(l.objective.clone(), st);
+            }
             targets.insert(l.objective.clone(), target);
         }
         let target_of = |s: &ato::Stored| {
@@ -554,9 +560,18 @@ pub(crate) async fn coop_poller(db: StatsDb, inst: Inst) {
                 .as_ref()
                 .and_then(|l| targets.get(&l.objective).copied().flatten())
         };
+        let state_of = |s: &ato::Stored| {
+            s.sortie.link.as_ref().and_then(|l| states.get(&l.objective))
+        };
+        // a flight's log, and the target as it stood when it got there
+        let step = |s: &mut ato::Stored| {
+            let moved = ato::track(s, &fixes, target_of(s), now);
+            let seen = state_of(s).is_some_and(|st| ato::note_seen(s, st));
+            moved || seen
+        };
         for s in &live {
             let mut probe = (*s).clone();
-            if !ato::track(&mut probe, &fixes, target_of(s), now) {
+            if !step(&mut probe) {
                 continue;
             }
             let r = task::block_in_place(|| -> anyhow::Result<()> {
@@ -564,7 +579,7 @@ pub(crate) async fn coop_poller(db: StatsDb, inst: Inst) {
                 let Some(mut fresh) = db.ato().get(&inst.id, &s.id)? else {
                     return Ok(());
                 };
-                if ato::track(&mut fresh, &fixes, target_of(s), now) {
+                if step(&mut fresh) {
                     db.ato().put(&inst.id, &fresh)?;
                 }
                 Ok(())
@@ -643,7 +658,13 @@ fn file_reports(
     now: chrono::DateTime<chrono::Utc>,
 ) {
     let due: Vec<&ato::Stored> = all.iter().filter(|s| ato::report_due(s, now)).collect();
-    if due.is_empty() {
+    // filed reports still waiting on their package's BDA flight
+    let bda: Vec<(uuid::Uuid, ato::Bda)> = all
+        .iter()
+        .filter(|s| s.report.as_ref().is_some_and(|r| r.bda.is_none()))
+        .filter_map(|s| Some((s.id, ato::bda_for(s, all)?)))
+        .collect();
+    if due.is_empty() && bda.is_empty() {
         return;
     }
     let r = task::block_in_place(|| -> anyhow::Result<usize> {
@@ -687,9 +708,19 @@ fn file_reports(
             if !ato::report_due(&fresh, now) {
                 continue;
             }
-            fresh.report = Some(ato::report(&fresh, &flown, &captures, now));
+            let mut r = ato::report(&fresh, &flown, &captures, now);
+            r.bda = ato::bda_for(&fresh, all);
+            fresh.report = Some(r);
             db.ato().put(&inst.id, &fresh)?;
             n += 1;
+        }
+        for (id, b) in &bda {
+            let Some(mut fresh) = db.ato().get(&inst.id, id)? else { continue };
+            let Some(r) = fresh.report.as_mut() else { continue };
+            if r.bda.is_none() {
+                r.bda = Some(b.clone());
+                db.ato().put(&inst.id, &fresh)?;
+            }
         }
         Ok(n)
     });
@@ -767,7 +798,7 @@ pub(crate) async fn ato_cell(db: StatsDb, inst: Inst) {
             let res = task::block_in_place(|| -> anyhow::Result<usize> {
                 let _one = ATO_SAVE.lock().unwrap_or_else(|e| e.into_inner());
                 let all = db.ato().list(&inst.id, Some(side))?;
-                let gone = ato_gen::lapsed(&all, side, &rep.tasking, now);
+                let gone = ato_gen::lapsed(&all, side, &rep, now);
                 for (id, plan) in &gone {
                     db.ato().delete(&inst.id, id)?;
                     if let Some(pid) = plan {

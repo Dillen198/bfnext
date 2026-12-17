@@ -418,6 +418,24 @@ pub struct SituationReport {
     /// (the F10 map already draws them) — populated for the dashboard.
     #[serde(default)]
     pub map: Vec<MapObjective>,
+    /// Bombs on a runway close it on this campaign (`Cfg::runway_damage`):
+    /// the Air Tasking Cell drafts OCA strikes on enemy airfields.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub runway_damage: bool,
+    /// Bridges that are down (`Cfg::bridges`): road supply across them is
+    /// cut for both sides until each is repaired.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bridges_down: Vec<BridgeDown>,
+}
+
+/// A downed bridge, for the briefing and the map.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct BridgeDown {
+    pub name: String,
+    pub lat: f64,
+    pub lon: f64,
+    /// When it counts as repaired.
+    pub until: DateTime<Utc>,
 }
 
 #[cfg(test)]
@@ -506,6 +524,8 @@ mod tests {
             flight_channels: vec![("FLIGHT 1".into(), 305.0)],
             recent: vec![],
             map: vec![],
+            runway_damage: false,
+            bridges_down: vec![],
         };
         let v = serde_json::to_value(&r).unwrap();
         assert_eq!(v["side"], "Blue");

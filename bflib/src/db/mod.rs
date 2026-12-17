@@ -46,6 +46,7 @@ pub mod air_stock;
 pub mod arty_claim;
 pub mod balance;
 pub mod battle;
+pub mod bridges;
 pub mod capture_report;
 pub mod cargo;
 pub mod carrier;

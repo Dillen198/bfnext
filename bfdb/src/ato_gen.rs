@@ -63,22 +63,139 @@ pub(crate) fn serial(period: DateTime<Utc>) -> String {
     period.format("%d%H").to_string()
 }
 
-/// What each kind of task gets: the flight it asks for, then its support.
-/// None for what the cell leaves to the pilots (intercepts are minutes, not
-/// hours; logistics and CSAR are the helicopter crews' own).
-fn package_roles(kind: TaskKind, sam_near: bool) -> Option<Vec<&'static str>> {
-    let mut r = match kind {
-        TaskKind::Cas => vec!["CAS", "ESCORT"],
-        TaskKind::Strike => vec!["STRIKE", "ESCORT"],
-        TaskKind::Sead => vec!["SEAD", "ESCORT"],
-        TaskKind::Capture | TaskKind::Defend => vec!["CAS", "CAP"],
-        TaskKind::Recon => vec!["RECON", "ESCORT"],
-        TaskKind::Intercept | TaskKind::Logistics | TaskKind::Csar => return None,
+/// One flight of a package: its task (and a second one), the kind of CAP,
+/// and how many minutes after the package's TOT it is over the target (a
+/// BDA flight follows the strike).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Flt {
+    role: &'static str,
+    role2: &'static str,
+    modifier: &'static str,
+    after_min: i64,
+}
+
+const fn flt(role: &'static str) -> Flt {
+    Flt { role, role2: "", modifier: "", after_min: 0 }
+}
+
+/// Minutes after the strike's TOT a BDA flight is over the target: the
+/// smoke has cleared and the strike flights are on their way home.
+const BDA_AFTER_MIN: i64 = 30;
+
+/// Task ids the cell makes itself (not on the engine's Tasking list).
+const OCA_PREFIX: &str = "oca-";
+const HAVCAP_PREFIX: &str = "havcap-";
+
+/// What each task gets: the flight it asks for, then its support, the way
+/// a Falcon BMS frag builds a package. None for what the cell leaves to
+/// the pilots (intercepts are minutes, not hours; logistics and CSAR are
+/// the helicopter crews' own).
+fn package(task: &Task, sam_near: bool) -> Option<Vec<Flt>> {
+    let cap = |m: &'static str| Flt { modifier: m, ..flt("CAP") };
+    let bda = Flt { after_min: BDA_AFTER_MIN, ..flt("BDA") };
+    let mut r = if task.id.starts_with(HAVCAP_PREFIX) {
+        return Some(vec![cap("HAVCAP")]);
+    } else if task.id.starts_with(OCA_PREFIX) {
+        vec![flt("OCA"), flt("ESCORT"), bda]
+    } else {
+        match task.kind {
+            TaskKind::Cas => vec![flt("CAS"), flt("ESCORT")],
+            TaskKind::Strike => vec![flt("STRIKE"), cap("TARCAP"), bda],
+            TaskKind::Sead => vec![Flt { role2: "DEAD", ..flt("SEAD") }, flt("ESCORT")],
+            TaskKind::Capture => vec![flt("CAS"), cap("TARCAP")],
+            TaskKind::Defend => vec![flt("CAS"), cap("BARCAP")],
+            TaskKind::Recon => vec![flt("RECON"), flt("ESCORT")],
+            TaskKind::Intercept | TaskKind::Logistics | TaskKind::Csar => return None,
+        }
     };
-    if sam_near && !r.contains(&"SEAD") {
-        r.insert(1, "SEAD");
+    if sam_near && !r.iter().any(|f| f.role == "SEAD") {
+        r.insert(1, flt("SEAD"));
     }
     Some(r)
+}
+
+/// The aircraft, callsign and altitude a task draws on.
+fn base_role(role: &str) -> &str {
+    match role {
+        "OCA" => "STRIKE",
+        "BDA" => "RECON",
+        "DEAD" => "SEAD",
+        r => r,
+    }
+}
+
+/// Packages the cell adds to the engine's list on its own:
+/// - an OCA strike on the nearest enemy airfield, when bombs close runways
+///   on this campaign and it is still open;
+/// - a HAVCAP over the side's AWACS or tanker.
+pub(crate) fn extra_tasks(rep: &SituationReport) -> Vec<Task> {
+    let mut out = vec![];
+    let task =
+        |id: String, kind, title: String, objective: Option<String>, lat, lon| Task {
+            id,
+            kind,
+            urgency: bfprotocols::situation::Urgency::Routine,
+            title,
+            detail: String::new(),
+            success: None,
+            objective,
+            lat,
+            lon,
+            bearing_deg: None,
+            range_nm: None,
+            roles: vec![],
+        };
+    if rep.runway_damage {
+        let ours: Vec<&MapObjective> = rep
+            .map
+            .iter()
+            .filter(|o| o.owner == rep.side && o.kind == "Airbase")
+            .collect();
+        let target = rep
+            .map
+            .iter()
+            .filter(|o| {
+                o.kind == "Airbase"
+                    && o.owner != rep.side
+                    && o.owner != dcso3::coalition::Side::Neutral
+                    && o.runway_closed_until.is_none()
+                    && !(o.lat == 0. && o.lon == 0.)
+            })
+            .map(|o| {
+                let f = Frame::new(o.lat, o.lon);
+                let d = ours
+                    .iter()
+                    .map(|h| dist((0., 0.), f.xy(h.lat, h.lon)))
+                    .fold(f64::INFINITY, f64::min);
+                (o, d)
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((o, _)) = target {
+            out.push(task(
+                format!("{OCA_PREFIX}{}", o.name),
+                TaskKind::Strike,
+                format!("OCA {}: crater the runway", o.name),
+                Some(o.name.clone()),
+                o.lat,
+                o.lon,
+            ));
+        }
+    }
+    if let Some(st) = rep.support.iter().find(|s| {
+        matches!(s.kind.as_str(), "AWACS" | "TANKER")
+            && s.lat.is_some()
+            && s.lon.is_some()
+    }) {
+        out.push(task(
+            format!("{HAVCAP_PREFIX}{}", st.label),
+            TaskKind::Defend,
+            format!("HAVCAP over {}", st.label),
+            None,
+            st.lat.unwrap_or_default(),
+            st.lon.unwrap_or_default(),
+        ));
+    }
+    out
 }
 
 const CALLSIGNS: &[(&str, &[&str])] = &[
@@ -135,7 +252,7 @@ fn aircraft_for(role: &str, side: &str) -> &'static [&'static str] {
 }
 
 fn pick_aircraft(role: &str, side: &str, usage: &[(String, u32, f32)]) -> &'static str {
-    let list = aircraft_for(role, side);
+    let list = aircraft_for(base_role(role), side);
     usage
         .iter()
         .find_map(|(t, n, _)| {
@@ -156,7 +273,7 @@ fn role_alt_ft(role: &str, aircraft: &str) -> f64 {
     if is_helicopter(aircraft) {
         return 500.;
     }
-    match role {
+    match base_role(role) {
         "CAS" => 12_000.,
         "RECON" => 15_000.,
         "STRIKE" => 18_000.,
@@ -360,9 +477,16 @@ pub(crate) fn draft(
     let mut taken: Vec<Stored> = existing.to_vec();
     let mut out = vec![];
     let mut letter = 0u8;
-    for task in &rep.tasking {
-        if letter as usize >= MAX_PACKAGES {
-            break;
+    let extra = extra_tasks(rep);
+    let mut havcap_done = false;
+    for task in rep.tasking.iter().chain(extra.iter()) {
+        // the HAVCAP rides on top of the packages; the rest share the limit
+        let havcap = task.id.starts_with(HAVCAP_PREFIX);
+        if havcap && havcap_done {
+            continue;
+        }
+        if !havcap && letter as usize >= MAX_PACKAGES {
+            continue;
         }
         let tot = first + Duration::minutes(20 * letter as i64);
         if tot + Duration::minutes(30) > end {
@@ -381,21 +505,36 @@ pub(crate) fn draft(
         let sam_near = rings(&f, &rep.threats)
             .iter()
             .any(|(c, r)| dist(*c, (0., 0.)) <= r + SEAD_MARGIN_NM);
-        let Some(roles) = package_roles(task.kind, sam_near) else { continue };
+        let Some(flights) = package(task, sam_near) else { continue };
         let Some(home) = home_for(rep, task) else { continue };
         let pkg = (b'A' + letter) as char;
         letter += 1;
         let freq = rep.flight_channels.get(letter as usize - 1).map(|(_, f)| *f);
+        havcap_done |= havcap;
         let link = TaskLink {
             task_id: task.id.clone(),
-            kind: kind_name(task.kind),
+            kind: if task.id.starts_with(OCA_PREFIX) {
+                "oca".into()
+            } else if havcap {
+                "havcap".into()
+            } else {
+                kind_name(task.kind)
+            },
             objective: task.objective.clone().unwrap_or_default(),
             title: task.title.clone(),
             lat: task.lat,
             lon: task.lon,
         };
         let where_: String = task.objective.clone().unwrap_or_else(|| task.title.clone());
-        for role in roles {
+        for fl in flights {
+            let role = fl.role;
+            let tot = tot + Duration::minutes(fl.after_min);
+            // what the ATO prints: "BARCAP", "SEAD+DEAD"
+            let shown = match (fl.modifier, fl.role2) {
+                ("", "") => role.to_string(),
+                ("", r2) => format!("{role}+{r2}"),
+                (m, _) => m.to_string(),
+            };
             let Some((callsign, number)) = free_callsign(role, side, tot, &taken) else {
                 continue;
             };
@@ -418,7 +557,7 @@ pub(crate) fn draft(
                 updated: created,
                 plan: Plan {
                     name: format!(
-                        "ATO {} {pkg}: {callsign} {number} {role}",
+                        "ATO {} {pkg}: {callsign} {number} {shown}",
                         serial(period)
                     )
                     .chars()
@@ -433,7 +572,7 @@ pub(crate) fn draft(
                     comm2: vec![],
                     include_comms: false,
                     notes: format!(
-                        "{role} for {}. TOT {}Z.",
+                        "{shown} for {}. TOT {}Z.",
                         task.title,
                         tot.format("%H%M")
                     ),
@@ -450,15 +589,15 @@ pub(crate) fn draft(
                 sortie: Sortie {
                     callsign: callsign.into(),
                     number,
-                    task: format!("{role} {where_}").chars().take(40).collect(),
+                    task: format!("{shown} {where_}").chars().take(40).collect(),
                     start: tot - Duration::minutes(45),
                     end: tot + Duration::minutes(45),
                     plan_id: Some(plan.id),
                     notes,
                     members: vec![],
                     role: role.into(),
-                    role2: String::new(),
-                    modifier: String::new(),
+                    role2: fl.role2.into(),
+                    modifier: fl.modifier.into(),
                     link: Some(link.clone()),
                     open: true,
                 },
@@ -467,6 +606,7 @@ pub(crate) fn draft(
                 coop_paid: vec![],
                 log: Default::default(),
                 report: None,
+                seen: None,
                 cycle: Some(period),
             };
             taken.push(sortie.clone());
@@ -483,8 +623,11 @@ fn free_callsign(
     tot: DateTime<Utc>,
     taken: &[Stored],
 ) -> Option<(&'static str, u8)> {
-    let pool =
-        CALLSIGNS.iter().find(|(r, _)| *r == role).map(|(_, p)| *p).unwrap_or(&["Uzi"]);
+    let pool = CALLSIGNS
+        .iter()
+        .find(|(r, _)| *r == base_role(role))
+        .map(|(_, p)| *p)
+        .unwrap_or(&["Uzi"]);
     let window = (tot - Duration::minutes(45), tot + Duration::minutes(45));
     for n in 1..=9u8 {
         for c in pool {
@@ -516,6 +659,7 @@ fn free_callsign(
                 coop_paid: vec![],
                 log: Default::default(),
                 report: None,
+                seen: None,
                 cycle: None,
             };
             if ato::conflict(&s, taken).is_none() {
@@ -532,9 +676,11 @@ fn free_callsign(
 pub(crate) fn lapsed(
     all: &[Stored],
     side: &str,
-    tasks: &[Task],
+    rep: &SituationReport,
     now: DateTime<Utc>,
 ) -> Vec<(Uuid, Option<Uuid>)> {
+    let extra = extra_tasks(rep);
+    let tasks: Vec<&Task> = rep.tasking.iter().chain(extra.iter()).collect();
     all.iter()
         .filter(|s| {
             s.side == side
@@ -753,11 +899,17 @@ mod tests {
                 ("SEAD", "cas-Gudauta"),
                 ("ESCORT", "cas-Gudauta"),
                 ("STRIKE", "strike-Ochamchira"),
-                ("ESCORT", "strike-Ochamchira"),
+                ("CAP", "strike-Ochamchira"),
+                ("BDA", "strike-Ochamchira"),
                 ("CAS", "capture-Zugdidi"),
                 ("CAP", "capture-Zugdidi"),
             ]
         );
+        // the strike's CAP sits over the target; the BDA flight follows it in
+        assert_eq!(got[4].sortie.sortie.modifier, "TARCAP");
+        assert!(got[4].sortie.sortie.task.starts_with("TARCAP "));
+        assert_eq!(got[5].sortie.sortie.start, t(5, 30) - Duration::minutes(45));
+        assert_eq!(got[5].sortie.sortie.callsign, "Hunter");
         let first = &got[0];
         let s = &first.sortie;
         assert_eq!((s.by.as_str(), s.cycle), (BY, Some(t(4, 0))));
@@ -772,11 +924,11 @@ mod tests {
         // the most flown type that suits the role
         assert_eq!(first.plan.plan.aircraft, "A-10A");
         assert_eq!(got[1].plan.plan.aircraft, "F-16C_50");
-        // packages follow 20 minutes apart; two escorts don't share a callsign
+        // packages follow 20 minutes apart; two CAPs don't share a callsign
         assert_eq!(got[3].sortie.sortie.start, t(5, 0) - Duration::minutes(45));
         assert_ne!(
-            (got[2].sortie.sortie.callsign.clone(), got[2].sortie.sortie.number),
-            (got[4].sortie.sortie.callsign.clone(), got[4].sortie.sortie.number)
+            (got[4].sortie.sortie.callsign.clone(), got[4].sortie.sortie.number),
+            (got[7].sortie.sortie.callsign.clone(), got[7].sortie.sortie.number)
         );
         // every drafted flight and plan passes the checks a pilot's would
         for d in &got {
@@ -841,17 +993,72 @@ mod tests {
             .into_iter()
             .map(|d| d.sortie)
             .collect();
-        assert!(lapsed(&got, "Blue", &rep.tasking, t(4, 0)).is_empty());
+        assert!(lapsed(&got, "Blue", &rep, t(4, 0)).is_empty());
         // the task drops off: both go; one claimed stays
         got[0].sortie.members.push(ato::Member {
             ucid: format!("{:032x}", 1),
             name: "a".into(),
             position: 1,
         });
-        let gone = lapsed(&got, "Blue", &[], t(4, 0));
+        let mut off = rep.clone();
+        off.tasking.clear();
+        let gone = lapsed(&got, "Blue", &off, t(4, 0));
         assert_eq!(gone, vec![(got[1].id, got[1].sortie.plan_id)]);
         // the window ends
-        assert_eq!(lapsed(&got, "Blue", &rep.tasking, t(6, 0)).len(), 1);
+        assert_eq!(lapsed(&got, "Blue", &rep, t(6, 0)).len(), 1);
+    }
+
+    #[test]
+    fn oca_havcap_and_dead_packages() {
+        let mut rep = report(vec![task("sead-Gali", TaskKind::Sead, 42.6, 41.7)], vec![]);
+        // Kutaisi and Senaki are ours, Sukhumi theirs (`report`); Sochi further off
+        rep.map.push(base("Sochi", Side::Red, 43.45, 39.95));
+        rep.support.push(
+            serde_json::from_value(serde_json::json!({
+                "label": "Texaco", "kind": "TANKER", "lat": 42.3, "lon": 42.0
+            }))
+            .unwrap(),
+        );
+        // no runway damage on this campaign: no OCA, but the tanker gets its CAP
+        let got = draft(&rep, "Blue", t(4, 0), t(3, 20), &[], &[]);
+        let line = |got: &[Drafted]| -> Vec<(String, String, String)> {
+            got.iter()
+                .map(|d| {
+                    let s = &d.sortie.sortie;
+                    (s.role.clone(), s.role2.clone(), s.modifier.clone())
+                })
+                .collect()
+        };
+        let sd =
+            |a: &str, b: &str, c: &str| (a.to_string(), b.to_string(), c.to_string());
+        assert_eq!(
+            line(&got),
+            vec![sd("SEAD", "DEAD", ""), sd("ESCORT", "", ""), sd("CAP", "", "HAVCAP")]
+        );
+        assert_eq!(got[2].sortie.sortie.link.as_ref().unwrap().kind, "havcap");
+        // runways can be closed: the nearest open enemy field gets an OCA package
+        rep.runway_damage = true;
+        let got = draft(&rep, "Blue", t(4, 0), t(3, 20), &[], &[]);
+        let oca: Vec<_> = got
+            .iter()
+            .filter(|d| d.sortie.sortie.link.as_ref().unwrap().kind == "oca")
+            .collect();
+        assert_eq!(oca.len(), 3);
+        assert_eq!(oca[0].sortie.sortie.link.as_ref().unwrap().objective, "Sukhumi");
+        assert_eq!(oca[0].sortie.sortie.role, "OCA");
+        assert_eq!(oca[2].sortie.sortie.role, "BDA");
+        // a closed runway is left alone: Sochi is next
+        rep.map[2].runway_closed_until = Some(t(5, 0));
+        let got = draft(&rep, "Blue", t(4, 0), t(3, 20), &[], &[]);
+        assert!(got
+            .iter()
+            .any(|d| d.sortie.sortie.link.as_ref().unwrap().objective == "Sochi"));
+        // the cell's own packages don't lapse while they still apply
+        let flights: Vec<_> = got.into_iter().map(|d| d.sortie).collect();
+        assert!(lapsed(&flights, "Blue", &rep, t(4, 0)).is_empty());
+        for f in &flights {
+            ato::validate(f.sortie.clone(), t(3, 20)).unwrap();
+        }
     }
 
     /// Fetches real tiles: `cargo test -p bfdb ground_from_real_tiles -- --ignored`.

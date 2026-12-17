@@ -44,6 +44,8 @@ export interface FieldsReport {
   threats: FieldThreat[]
   hotspots: FieldHotspot[]
   weather?: { wind_from_deg: number; wind_kts: number; qnh_hpa?: number; qnh_inhg?: number }
+  /** Bridges that are down: road supply across them is cut. */
+  bridges_down?: { name: string; lat: number; lon: number; until: string }[]
 }
 
 /** One NOTAM-style remark on a field. */
@@ -67,6 +69,8 @@ const KIND_ORDER: Record<string, number> = { Airbase: 0, 'Carrier Group': 1, 'Na
 const NM = 1852
 /** A SAM ring this close to the field (beyond its own radius) is worth a remark. */
 export const SAM_NEAR_NM = 15
+/** A downed bridge this close to a field is worth a remark: its road supply may run over it. */
+export const BRIDGE_NEAR_NM = 30
 /** Stock under this percentage is low. */
 export const LOW_PCT = 25
 
@@ -130,6 +134,14 @@ export function fieldStatus(rep: FieldsReport): FieldStatus[] {
           ? { text: `INSIDE A KNOWN ${worst.t.label.toUpperCase()} RING (${where})`, level: 'bad' }
           : { text: `${worst.t.label.toUpperCase()} ${where}, RING EDGE ${Math.round(worst.gap / NM)} NM OUT`, level: 'warn' },
       )
+    }
+    for (const b of rep.bridges_down ?? []) {
+      const d = metres(o.lat, o.lon, b.lat, b.lon)
+      if (d > BRIDGE_NEAR_NM * NM) continue
+      const until = new Date(b.until)
+      const z = `${String(until.getUTCHours()).padStart(2, '0')}${String(until.getUTCMinutes()).padStart(2, '0')}Z`
+      const dir = compass(bearing(o.lat, o.lon, b.lat, b.lon))
+      n.push({ text: `${b.name.toUpperCase()} BRIDGE DOWN ${Math.round(d / NM)} NM ${dir}: ROAD SUPPLY ACROSS IT CUT UNTIL ${z}`, level: 'warn' })
     }
     if (o.unlimited_aircraft) n.push({ text: 'AIRFRAMES NEVER RUN OUT', level: 'info' })
     if (o.unlimited_supply) n.push({ text: 'STOCK NEVER RUNS OUT', level: 'info' })

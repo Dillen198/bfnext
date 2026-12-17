@@ -221,6 +221,21 @@ pub(crate) fn build(
         flight_channels,
         recent: build_recent(ctx, side, now, &to_ll),
         map,
+        runway_damage: ctx.db.ephemeral.cfg.runway_damage.is_some(),
+        bridges_down: ctx
+            .db
+            .bridges_down()
+            .into_iter()
+            .map(|(name, pos, until)| {
+                let (lat, lon) = to_ll(pos);
+                bfprotocols::situation::BridgeDown {
+                    name: name.to_string(),
+                    lat,
+                    lon,
+                    until,
+                }
+            })
+            .collect(),
     }
 }
 
