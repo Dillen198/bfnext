@@ -263,7 +263,7 @@ export default function Objectives() {
           </div>
           <div style={{ flex: '2 1 300px', minWidth: 0, height: 400, display: 'flex', flexDirection: 'column' }}>
             <Panel title="Needs Attention" icon={Alert} iconColor="var(--yellow)"
-              right={<span className="font-mono-vs" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>{attention.length}</span>}>
+              right={<span className="font-mono-vs" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{attention.length}</span>}>
               <div style={{ overflowY: 'auto', maxHeight: 352 }}>
                 {attention.length === 0 ? (
                   <div style={{ padding: 20, fontSize: '0.7rem', color: 'var(--text-dim)' }}>
@@ -280,7 +280,7 @@ export default function Objectives() {
                       </span>
                       <span className="flex flex-wrap" style={{ gap: 4, marginTop: 4 }}>
                         {reasons.map(r => (
-                          <span key={r.text} style={{ fontSize: '0.58rem', letterSpacing: '0.04em', padding: '1px 6px', borderRadius: 2, color: TONE[r.tone].fg, background: TONE[r.tone].bg }}>{r.text}</span>
+                          <span key={r.text} style={{ fontSize: '0.625rem', letterSpacing: '0.04em', padding: '1px 6px', borderRadius: 2, color: TONE[r.tone].fg, background: TONE[r.tone].bg }}>{r.text}</span>
                         ))}
                       </span>
                     </span>
@@ -295,7 +295,7 @@ export default function Objectives() {
         {byKind.length > 0 && (
           <Panel title="Holdings by Type" icon={Pin} iconColor="var(--accent)"
             right={
-              <span className="flex items-center gap-3" style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>
+              <span className="flex items-center gap-3" style={{ fontSize: '0.625rem', color: 'var(--text-muted)' }}>
                 {(['Blue', 'Red', 'Neutral'] as const).map(sd => (
                   <span key={sd} className="flex items-center gap-1.5"><span style={{ width: 8, height: 8, borderRadius: 2, background: SIDE_COLOR[sd], display: 'inline-block' }} />{sd}</span>
                 ))}
@@ -364,7 +364,7 @@ export default function Objectives() {
               {kindFilter} ✕
             </button>
           )}
-          <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', marginLeft: '0.25rem' }}
+          <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginLeft: '0.25rem' }}
             title="Health and Logistics are defender strength (% of units alive). Supply and Fuel are warehouse stock levels.">
             Health/Logistics = defenders alive · Supply/Fuel = stock · hover a header for more
           </span>

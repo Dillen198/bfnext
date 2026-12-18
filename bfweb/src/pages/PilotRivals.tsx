@@ -15,7 +15,7 @@ import './levant/pilots.css'
 /** bfdb's "no pilot" UCID is all zeros; it is not a rival. */
 const realUcid = (u: string | null | undefined): string | null => (u && !/^0+$/.test(u) ? u : null)
 
-const label: React.CSSProperties = { fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase' }
+const label: React.CSSProperties = { fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase' }
 
 function Card({ title, icon: Icon, right, children }: { title: string; icon: typeof Award; right?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -174,7 +174,7 @@ export function RivalsCard({ ucid, sorties, kills, pilots }: { ucid: string; sor
               <span style={{ color: 'var(--text-dim)' }}>{new Date(best.takeoff).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span>
               {best.sortie_id !== undefined && (
                 <RouterLink to={`/pilots/${encodeURIComponent(ucid)}/sortie/${best.sortie_id}`}
-                  style={{ color: 'var(--accent-bright)', fontSize: '0.6rem', letterSpacing: '0.08em', textDecoration: 'none', marginTop: 2 }}>
+                  style={{ color: 'var(--accent-bright)', fontSize: '0.625rem', letterSpacing: '0.08em', textDecoration: 'none', marginTop: 2 }}>
                   FULL DEBRIEF →
                 </RouterLink>
               )}

@@ -123,7 +123,7 @@ export function PointsEconomy() {
       </div>
 
       <div style={{
-        fontFamily: 'var(--font-mono)', fontSize: '0.57rem', letterSpacing: '0.16em',
+        fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.16em',
         textTransform: 'uppercase', color: 'var(--text-dim)', marginBottom: 5,
       }}>
         Top balances

@@ -61,3 +61,51 @@ and Frequencies" kneeboard (February 2026) for the Syria and Caucasus fields it
 covers: it decides which navaids those fields have and which runway end each
 ILS serves, which the dumps leave out for a dozen fields. The same kneeboard
 agrees with every DCS tower frequency in `frequencies.json`.
+
+## weapondb-baseline.json
+
+Every DCS weapon (missiles, bombs, rockets, torpedoes), pylon store (by
+CLSID) and aircraft, with which stores each aircraft takes and which weapons
+each store carries. Built by `scripts/weapondb/build_weapondb.py` from
+[Quaggles/dcs-lua-datamine](https://github.com/Quaggles/dcs-lua-datamine).
+
+bfdb compiles it in and serves it at `/api/weapondb`; `/api/era` resolves an
+instance's era bans against it for the dashboard's ARMORY page.
+`scripts/weapondb/era_bans.py` uses it to generate a campaign's `era` block
+(see `miz/Scenarios/Germany 91/era_1991.rules.json`).
+
+- `weapons`: keyed by the bare DCS type (`AIM_120C`), the part after
+  `weapons.<cat>.` in what getAmmo reports. `on_stores` is false for weapons
+  no pylon store carries (ground and ship launchers, AI-only).
+- `stores`: keyed by CLSID. The datamine redacts `wsType`, so a store is
+  linked to its weapons by model, name or nested rack (`linked_by` says
+  which). Pods and fuel tanks carry none.
+- `aircraft`: keyed by unit type; `player` marks a flyable cockpit.
+
+### Refreshing it
+
+The datamine tags a release for every DCS build. To build from the latest:
+
+```bash
+python scripts/weapondb/build_weapondb.py --fetch <scratch-dir>
+```
+
+`--tag 2.9.x.y` picks a release; a positional path uses a checkout you
+already have. Then rerun `era_bans.py` for each campaign and check its
+report's "No service date yet" section: a new weapon needs a line in
+`weapon_service.json` before it can be judged.
+
+### Provenance of the current file
+
+Release **2.9.32.30490** (commit c2e958cb9f, 2026-11-29). 510 weapons,
+2,154 stores, 170 aircraft (71 flyable). The `source` block in the file
+records the same.
+
+## weapon_service.json
+
+Hand-kept: when each weapon (and each sensor pod) entered service, one rule
+per line. `weapons` rules are regexes on the DCS type, first match wins;
+`pods` rules match the store's display name. `service` is `YYYY` or
+`YYYY-MM` (a bare year counts from January); `approx` marks a guess,
+`name`/`note` explain the less obvious ones. `era_bans.py` bans whatever is
+newer than a campaign's cut-off.

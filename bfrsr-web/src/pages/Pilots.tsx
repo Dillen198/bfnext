@@ -109,7 +109,7 @@ function SortHeader<T extends string>({
     <th
       onClick={() => setSort({ col, dir: active && sort.dir === 'desc' ? 'asc' : 'desc' })}
       style={{
-        padding: '6px 10px', fontSize: '0.6rem', color: active ? 'var(--accent)' : 'var(--text-dim)',
+        padding: '6px 10px', fontSize: '0.625rem', color: active ? 'var(--accent)' : 'var(--text-dim)',
         letterSpacing: '0.14em', textTransform: 'uppercase', textAlign: 'left',
         fontWeight: 600, cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap',
         borderBottom: '1px solid var(--border)',
@@ -185,7 +185,7 @@ function FlightLog({ ucid, sorties, breakdown, replays }: { ucid: string; sortie
         <span style={{ fontSize: '0.65rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase' }}>
           Flight Log
         </span>
-        <span className="ml-auto font-mono" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+        <span className="ml-auto font-mono" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>
           {sorties.length} sorties
         </span>
         {/* Pagination */}
@@ -195,7 +195,7 @@ function FlightLog({ ucid, sorties, breakdown, replays }: { ucid: string; sortie
               style={{ background: 'none', border: 'none', color: page === 0 ? 'var(--border-light)' : 'var(--text-dim)', cursor: page === 0 ? 'default' : 'pointer', padding: 0 }}>
               <ChevronLeft size={12} />
             </button>
-            <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', fontFamily: 'monospace' }}>
+            <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'monospace' }}>
               {page + 1} / {totalPages}
             </span>
             <button aria-label="Next page" className="vs-touch-target" onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page === totalPages - 1}
@@ -214,13 +214,13 @@ function FlightLog({ ucid, sorties, breakdown, replays }: { ucid: string; sortie
             <tr style={{ background: 'rgba(0,0,0,0.2)' }}>
               <SortHeader col="date" label="Date" sort={sort} setSort={s => { setSort(s); setPage(0) }} />
               <SortHeader col="aircraft" label="Aircraft" sort={sort} setSort={s => { setSort(s); setPage(0) }} />
-              <th style={{ padding: '6px 10px', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>Theater</th>
-              <th style={{ padding: '6px 10px', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>Takeoff</th>
-              <th style={{ padding: '6px 10px', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>End</th>
+              <th style={{ padding: '6px 10px', fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>Theater</th>
+              <th style={{ padding: '6px 10px', fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>Takeoff</th>
+              <th style={{ padding: '6px 10px', fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>End</th>
               <SortHeader col="duration" label="Duration" sort={sort} setSort={s => { setSort(s); setPage(0) }} />
               <SortHeader col="kills" label="Kills" sort={sort} setSort={s => { setSort(s); setPage(0) }} />
               <SortHeader col="outcome" label="Outcome" sort={sort} setSort={s => { setSort(s); setPage(0) }} />
-              <th style={{ padding: '6px 10px', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>Replay</th>
+              <th style={{ padding: '6px 10px', fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>Replay</th>
             </tr>
           </thead>
           <tbody>
@@ -345,7 +345,7 @@ function KillLog({ kills, allPilots, breakdown }: {
         <span style={{ fontSize: '0.65rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase' }}>
           Kill Log
         </span>
-        <span className="ml-auto font-mono" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+        <span className="ml-auto font-mono" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>
           {kills.length} kills
         </span>
         {totalPages > 1 && (
@@ -354,7 +354,7 @@ function KillLog({ kills, allPilots, breakdown }: {
               style={{ background: 'none', border: 'none', color: page === 0 ? 'var(--border-light)' : 'var(--text-dim)', cursor: page === 0 ? 'default' : 'pointer', padding: 0 }}>
               <ChevronLeft size={12} />
             </button>
-            <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', fontFamily: 'monospace' }}>
+            <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'monospace' }}>
               {page + 1} / {totalPages}
             </span>
             <button aria-label="Next page" className="vs-touch-target" onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page === totalPages - 1}
@@ -374,9 +374,9 @@ function KillLog({ kills, allPilots, breakdown }: {
               <SortHeader col="time" label="Zulu" sort={sort} setSort={s => { setSort(s); setPage(0) }} />
               <SortHeader col="target_type" label="Target Unit" sort={sort} setSort={s => { setSort(s); setPage(0) }} />
               <SortHeader col="victim" label="Victim Pilot" sort={sort} setSort={s => { setSort(s); setPage(0) }} />
-              <th style={{ padding: '6px 10px', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>Airframe</th>
+              <th style={{ padding: '6px 10px', fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>Airframe</th>
               <SortHeader col="weapon" label="Weapon" sort={sort} setSort={s => { setSort(s); setPage(0) }} />
-              <th style={{ padding: '6px 10px', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>Theater</th>
+              <th style={{ padding: '6px 10px', fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, textAlign: 'left', borderBottom: '1px solid var(--border)' }}>Theater</th>
             </tr>
           </thead>
           <tbody>
@@ -460,7 +460,7 @@ function DeployLog({ deploys, total }: { deploys: PilotDeploy[]; total: number }
         <span style={{ fontSize: '0.65rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase' }}>
           Deploy Log
         </span>
-        <span className="ml-auto font-mono" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+        <span className="ml-auto font-mono" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>
           {deploys.length} deploys
           {total > deploys.length && ` (+${total - deploys.length} before logging)`}
         </span>
@@ -470,7 +470,7 @@ function DeployLog({ deploys, total }: { deploys: PilotDeploy[]; total: number }
               style={{ background: 'none', border: 'none', color: page === 0 ? 'var(--border-light)' : 'var(--text-dim)', cursor: page === 0 ? 'default' : 'pointer', padding: 0 }}>
               <ChevronLeft size={12} />
             </button>
-            <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', fontFamily: 'monospace' }}>
+            <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'monospace' }}>
               {page + 1} / {totalPages}
             </span>
             <button aria-label="Next page" className="vs-touch-target" onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page === totalPages - 1}
@@ -564,14 +564,14 @@ function PilotCardView({ pilot, p }: { pilot: Pilot; p: PilotProgression }) {
             LEVEL {p.level} · {p.xp.toLocaleString()} XP · {badges} ACHIEVEMENT{badges === 1 ? '' : 'S'}
           </div>
         </div>
-        <span className="ml-auto" style={{ fontSize: '0.55rem', letterSpacing: '0.24em', color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>{BRAND.name.toUpperCase()}</span>
+        <span className="ml-auto" style={{ fontSize: '0.625rem', letterSpacing: '0.24em', color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>{BRAND.name.toUpperCase()}</span>
       </div>
       <div style={{ height: 1, background: 'var(--border-light)', margin: '12px 0 10px' }} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: '10px 12px' }}>
         {stats.map(([name, value]) => (
           <div key={name}>
             <div className="rsr-fig" style={{ fontSize: '1.45rem', whiteSpace: 'nowrap' }}>{value}</div>
-            <div style={{ fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-dim)', marginTop: 1 }}>{name}</div>
+            <div style={{ fontSize: '0.625rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-dim)', marginTop: 1 }}>{name}</div>
           </div>
         ))}
       </div>
@@ -591,7 +591,7 @@ function ProgressionCard({ p, dim, ucid, pilot }: { p: PilotProgression; dim: Re
           {p.squadron ? `${shownTag(p.squadron)} · ` : ''}LEVEL {p.level} · {p.xp.toLocaleString()} XP
         </span>
         <a href={api.pilotCardUrl(ucid)} target="_blank" rel="noreferrer" title="Open the card image to share (Discord /card posts the same one)"
-          style={{ fontSize: '0.58rem', letterSpacing: '0.1em', color: 'var(--accent-bright)', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+          style={{ fontSize: '0.625rem', letterSpacing: '0.1em', color: 'var(--accent-bright)', textDecoration: 'none', whiteSpace: 'nowrap' }}>
           SHARE CARD ↗
         </a>
       </div>
@@ -601,7 +601,7 @@ function ProgressionCard({ p, dim, ucid, pilot }: { p: PilotProgression; dim: Re
           <div style={{ height: 6, background: 'var(--border)', borderRadius: 3 }}>
             <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent)', borderRadius: 3 }} />
           </div>
-          <div className="font-mono" style={{ fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: 3 }}>
+          <div className="font-mono" style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginTop: 3 }}>
             {(p.next_level_xp - p.xp).toLocaleString()} XP to level {p.level + 1}
           </div>
         </div>
@@ -636,7 +636,7 @@ function TheaterCard({ td }: { td: TheaterBreakdown }) {
   const roundNum = useRoundNo()
   const kd_val = kd(td.air_kills, td.ground_kills, td.deaths)
   const kd_color = td.deaths === 0 ? 'var(--green)' : parseFloat(kd_val) >= 5 ? 'var(--green)' : parseFloat(kd_val) >= 2 ? 'var(--accent)' : 'var(--red)'
-  const dim: React.CSSProperties = { fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.1em', textTransform: 'uppercase' }
+  const dim: React.CSSProperties = { fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.1em', textTransform: 'uppercase' }
   const statRow = (label: string, value: string | number, highlight?: string) => (
     <div className="flex justify-between items-center" style={{ padding: '3px 0', borderBottom: '1px solid var(--border)' }}>
       <span style={dim}>{label}</span>
@@ -651,7 +651,7 @@ function TheaterCard({ td }: { td: TheaterBreakdown }) {
         <div style={{ fontSize: '0.78rem', color: 'var(--text)', fontWeight: 700, letterSpacing: '0.04em' }}>
           {td.scenario || `Round ${roundNum(td.round_id)}`}
         </div>
-        <div style={{ fontSize: '0.58rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>
+        <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginTop: '0.1rem' }}>
           Round #{roundNum(td.round_id)}
         </div>
       </div>
@@ -752,7 +752,7 @@ export default function Pilots() {
   const bestAA        = breakdown.length > 0 ? Math.max(...breakdown.map(t => t.air_kills)) : 0
   const bestAG        = breakdown.length > 0 ? Math.max(...breakdown.map(t => t.ground_kills)) : 0
 
-  const dim: React.CSSProperties = { fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase' }
+  const dim: React.CSSProperties = { fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase' }
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
@@ -804,9 +804,9 @@ export default function Pilots() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text)', fontWeight: 600 }}>
                           {p.name}
-                          {isMe && <span style={{ fontSize: '0.5rem', color: 'var(--accent)', border: '1px solid var(--accent)', padding: '0 3px', borderRadius: 2, marginLeft: 6 }}>YOU</span>}
+                          {isMe && <span style={{ fontSize: '0.625rem', color: 'var(--accent)', border: '1px solid var(--accent)', padding: '0 3px', borderRadius: 2, marginLeft: 6 }}>YOU</span>}
                         </div>
-                        <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', fontFamily: 'monospace', marginTop: 1 }}>
+                        <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'monospace', marginTop: 1 }}>
                           {p.air_kills + p.ground_kills}k · {p.hours.toFixed(1)}h · {p.deaths}d
                         </div>
                       </div>
@@ -863,12 +863,12 @@ export default function Pilots() {
                       <span style={{ fontSize: '0.9rem' }}>{['🥇', '🥈', '🥉'][pilotRank - 1]}</span>
                     )}
                     {pilotRank && (
-                      <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', fontFamily: 'monospace' }}>
+                      <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'monospace' }}>
                         Rank #{pilotRank}
                       </span>
                     )}
                     {user?.ucid === pilot.ucid && (
-                      <span style={{ fontSize: '0.5rem', color: 'var(--accent)', border: '1px solid var(--accent)', padding: '0 4px', borderRadius: 2, letterSpacing: '0.08em' }}>YOU</span>
+                      <span style={{ fontSize: '0.625rem', color: 'var(--accent)', border: '1px solid var(--accent)', padding: '0 4px', borderRadius: 2, letterSpacing: '0.08em' }}>YOU</span>
                     )}
                   </div>
                 </div>
@@ -936,7 +936,7 @@ export default function Pilots() {
                     { label: 'Donated Pts',  value: pilot.donated_points },
                   ].map((s, i) => (
                     <div key={s.label} style={{ padding: '0.65rem 1rem', borderRight: i % 2 === 0 ? '1px solid var(--border)' : 'none', borderBottom: i < 6 ? '1px solid var(--border)' : 'none' }}>
-                      <div style={{ fontSize: '0.56rem', color: 'var(--text-dim)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '0.2rem' }}>{s.label}</div>
+                      <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '0.2rem' }}>{s.label}</div>
                       <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-muted)', fontFamily: 'monospace' }}>{s.value}</div>
                     </div>
                   ))}
@@ -963,7 +963,7 @@ export default function Pilots() {
                   <div className="flex items-center gap-2 px-4 pt-4 pb-3" style={{ borderBottom: '1px solid var(--border)' }}>
                     <Shield size={12} style={{ color: 'var(--accent)' }} />
                     <span style={dim}>Theater Breakdown</span>
-                    <span className="ml-auto font-mono" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>{breakdown.length}</span>
+                    <span className="ml-auto font-mono" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{breakdown.length}</span>
                   </div>
                   <div className="p-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
                     {breakdown.map(td => (

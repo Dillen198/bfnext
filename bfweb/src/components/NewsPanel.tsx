@@ -45,7 +45,7 @@ function Paragraphs({ day, compact }: { day: NewsDay; compact?: boolean }) {
           </p>
         ))}
         {compact && day.body.length > paras.length && (
-          <p className="font-mono-vs" style={{ margin: 0, fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+          <p className="font-mono-vs" style={{ margin: 0, fontSize: '0.625rem', color: 'var(--text-dim)' }}>
             …
           </p>
         )}
@@ -125,7 +125,7 @@ export function NewsDayBlock({ day, compact }: { day: NewsDay; compact?: boolean
         >
           {day.headline}
         </h3>
-        <time className="font-mono-vs" style={{ fontSize: '0.6rem', color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>
+        <time className="font-mono-vs" style={{ fontSize: '0.625rem', color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>
           {day.facts.campaign_day ? `DAY ${day.facts.campaign_day} · ` : ''}
           {day.day}
           {!day.final_ && ' · developing'}
@@ -187,7 +187,7 @@ function TerritorySplit({ day }: { day: NewsDay }) {
         display: 'flex',
         gap: 14,
         flexWrap: 'wrap',
-        fontSize: '0.58rem',
+        fontSize: '0.625rem',
         color: 'var(--text-dim)',
       }}
     >
@@ -211,7 +211,7 @@ export default function NewsPanel({ days, error }: { days: NewsDay[] | undefined
     return (
       <div
         className="font-mono-vs"
-        style={{ padding: '10px 12px', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.12em', textAlign: 'center', lineHeight: 1.7 }}
+        style={{ padding: '10px 12px', fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.12em', textAlign: 'center', lineHeight: 1.7 }}
       >
         WAR DIARY UNAVAILABLE
       </div>
@@ -221,7 +221,7 @@ export default function NewsPanel({ days, error }: { days: NewsDay[] | undefined
     return (
       <div
         className="font-mono-vs"
-        style={{ padding: '10px 12px', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.12em', textAlign: 'center' }}
+        style={{ padding: '10px 12px', fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.12em', textAlign: 'center' }}
       >
         LOADING…
       </div>
@@ -231,7 +231,7 @@ export default function NewsPanel({ days, error }: { days: NewsDay[] | undefined
     return (
       <div
         className="font-mono-vs"
-        style={{ padding: '10px 12px', fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.12em', textAlign: 'center' }}
+        style={{ padding: '10px 12px', fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.12em', textAlign: 'center' }}
       >
         NO DISPATCHES YET — THE FIRST IS FILED ONCE THE CAMPAIGN HAS A DAY BEHIND IT
       </div>

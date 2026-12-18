@@ -4,7 +4,7 @@ import StatusBadge from './StatusBadge'
 
 const cell: CSSProperties = { padding: '5px 7px', borderTop: '1px solid var(--border)', whiteSpace: 'nowrap' }
 const head: CSSProperties = {
-  ...cell, borderTop: 'none', fontSize: '0.58rem', letterSpacing: '0.08em', textTransform: 'uppercase',
+  ...cell, borderTop: 'none', fontSize: '0.625rem', letterSpacing: '0.08em', textTransform: 'uppercase',
   color: 'var(--text-dim)', textAlign: 'left', fontWeight: 700,
 }
 const mono: CSSProperties = { fontFamily: 'var(--font-mono)' }
@@ -63,12 +63,12 @@ export default function AtoTable({
                 <td style={{ ...cell, fontWeight: 700 }}>
                   {s.callsign} {s.number}
                   {f.ai && (
-                    <span title="One of the HQ's AI flights" style={{ ...mono, marginLeft: 5, fontSize: '0.55rem', color: 'var(--text-dim)' }}>
+                    <span title="One of the HQ's AI flights" style={{ ...mono, marginLeft: 5, fontSize: '0.625rem', color: 'var(--text-dim)' }}>
                       AI
                     </span>
                   )}
                   {f.by_name === CELL_NAME && f.cycle && (
-                    <span title="Drafted by the Air Tasking Cell" style={{ ...mono, marginLeft: 5, fontSize: '0.55rem', color: 'var(--text-dim)' }}>
+                    <span title="Drafted by the Air Tasking Cell" style={{ ...mono, marginLeft: 5, fontSize: '0.625rem', color: 'var(--text-dim)' }}>
                       ATC
                     </span>
                   )}
@@ -85,7 +85,7 @@ export default function AtoTable({
                 <td style={cell}><StatusBadge flight={f} /></td>
                 <td style={cell}>
                   {f.position != null ? (
-                    <span style={{ fontSize: '0.6rem', fontWeight: 700 }}>YOU {s.number}-{f.position}</span>
+                    <span style={{ fontSize: '0.625rem', fontWeight: 700 }}>YOU {s.number}-{f.position}</span>
                   ) : !!f.seats && onClaim ? (
                     <button type="button" className="vs-btn" style={{ padding: '2px 7px', fontSize: '0.62rem' }} disabled={busy}
                       onClick={e => { e.stopPropagation(); onClaim(f.id) }}>

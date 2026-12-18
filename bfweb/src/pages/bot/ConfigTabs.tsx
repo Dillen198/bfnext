@@ -54,7 +54,7 @@ function NewKey({ onAdd }: { onAdd: (key: string, value: unknown) => void }) {
   const [open, setOpen] = useState(false)
   const [key, setKey] = useState('')
   const [kind, setKind] = useState('text')
-  if (!open) return <button type="button" onClick={() => setOpen(true)} style={{ background: 'none', border: 0, color: 'var(--text-dim)', cursor: 'pointer', fontSize: '0.6rem' }}><Plus size={9} /> add</button>
+  if (!open) return <button type="button" onClick={() => setOpen(true)} style={{ background: 'none', border: 0, color: 'var(--text-dim)', cursor: 'pointer', fontSize: '0.625rem' }}><Plus size={9} /> add</button>
   const add = () => {
     if (!key.trim()) return
     onAdd(key.trim(), kind === 'bool' ? false : kind === 'number' ? 0 : kind === 'map' ? {} : kind === 'list' ? [] : '')
@@ -82,13 +82,13 @@ function Tree({ value, path, mask, onChange, depth = 0 }: {
       <div style={{ paddingLeft: depth ? 14 : 0, borderLeft: depth ? '1px solid var(--border)' : undefined }}>
         {value.map((item, i) => (
           <div key={i} className="flex items-start gap-2" style={{ padding: '2px 0' }}>
-            <span style={{ ...MONO, fontSize: '0.6rem', color: 'var(--text-dim)', minWidth: 18 }}>-</span>
+            <span style={{ ...MONO, fontSize: '0.625rem', color: 'var(--text-dim)', minWidth: 18 }}>-</span>
             <div style={{ flex: 1 }}><Tree value={item} path={[...path, i]} mask={mask} onChange={onChange} depth={depth + 1} /></div>
             <button type="button" title="Remove" onClick={() => onChange([...path, i], undefined)} style={{ background: 'none', border: 0, color: 'var(--text-dim)', cursor: 'pointer' }}><X size={9} /></button>
           </div>
         ))}
         <button type="button" onClick={() => onChange([...path, value.length], value.length && typeof value[0] === 'object' ? {} : '')}
-          style={{ background: 'none', border: 0, color: 'var(--text-dim)', cursor: 'pointer', fontSize: '0.6rem' }}><Plus size={9} /> item</button>
+          style={{ background: 'none', border: 0, color: 'var(--text-dim)', cursor: 'pointer', fontSize: '0.625rem' }}><Plus size={9} /> item</button>
       </div>
     )
   }
@@ -103,7 +103,7 @@ function Tree({ value, path, mask, onChange, depth = 0 }: {
               <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
                 <span style={{ ...MONO, fontSize: '0.64rem', color: nested ? 'var(--accent)' : 'var(--text-muted)', minWidth: 140 }}>{k}</span>
                 {!nested && <Scalar value={v} mask={mask} onChange={x => onChange([...path, k], x)} />}
-                {nested && <span style={{ fontSize: '0.58rem', color: 'var(--text-dim)' }}>{Array.isArray(v) ? `${v.length} item${v.length === 1 ? '' : 's'}` : `${Object.keys(v as object).length} key${Object.keys(v as object).length === 1 ? '' : 's'}`}</span>}
+                {nested && <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{Array.isArray(v) ? `${v.length} item${v.length === 1 ? '' : 's'}` : `${Object.keys(v as object).length} key${Object.keys(v as object).length === 1 ? '' : 's'}`}</span>}
                 <button type="button" title={`Remove ${k}`} onClick={() => onChange([...path, k], undefined)} style={{ background: 'none', border: 0, color: 'var(--text-dim)', cursor: 'pointer', marginLeft: 'auto' }}><Trash2 size={9} /></button>
               </div>
               {nested && <SubTree value={v} path={[...path, k]} mask={mask} onChange={onChange} depth={depth + 1} />}
@@ -121,7 +121,7 @@ function Tree({ value, path, mask, onChange, depth = 0 }: {
 function SubTree(props: { value: unknown; path: PathKey[]; mask?: string; depth: number; onChange: (path: PathKey[], v: unknown) => void }) {
   const [open, setOpen] = useState(props.depth < 4)
   const toggle = (
-    <button type="button" onClick={() => setOpen(o => !o)} style={{ background: 'none', border: 0, color: 'var(--text-dim)', cursor: 'pointer', fontSize: '0.6rem', paddingLeft: 14 }}>
+    <button type="button" onClick={() => setOpen(o => !o)} style={{ background: 'none', border: 0, color: 'var(--text-dim)', cursor: 'pointer', fontSize: '0.625rem', paddingLeft: 14 }}>
       {open ? 'hide' : 'show…'}
     </button>
   )
@@ -251,7 +251,7 @@ export function SettingsTab() {
                 }}>{f.path.replace(/^(plugins|services)\//, '').replace(/\.disabled$/, '')}</button>
                 {f.kind === 'service' && (
                   <button type="button" onClick={() => void toggle(f)} title={f.disabled ? 'Turn the service on' : 'Turn the service off'}
-                    style={{ background: 'none', border: 0, cursor: 'pointer', fontSize: '0.56rem', color: f.disabled ? 'var(--text-dim)' : 'var(--accent)' }}>
+                    style={{ background: 'none', border: 0, cursor: 'pointer', fontSize: '0.625rem', color: f.disabled ? 'var(--text-dim)' : 'var(--accent)' }}>
                     {f.disabled ? 'off' : 'on'}
                   </button>
                 )}
@@ -318,7 +318,7 @@ function PresetEditor({ path, name, preset, revision, onDone }: {
       )}
       {raw && <textarea value={rawText} onChange={e => setRawText(e.target.value)} rows={14} style={{ ...INPUT, ...MONO, width: '100%' }} />}
       {!raw && !isList && (
-        <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+        <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>
           Other keys kept as they are: {Object.keys((value as object) ?? {}).filter(k => !PRESET_FIELDS.some(f => f.path[0] === k)).join(', ') || 'none'}
         </div>
       )}
@@ -371,7 +371,7 @@ function PresetFile({ file }: { file: BotConfigFile }) {
             <button type="button" onClick={() => setOpen(isOpen ? null : name)} className="flex items-center gap-3"
               style={{ width: '100%', padding: '7px 14px', background: 'none', border: 0, cursor: 'pointer', textAlign: 'left' }}>
               <span style={{ fontSize: '0.7rem', color: 'var(--text)' }}>{name}</span>
-              <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', ...MONO }}>{String(summary)}</span>
+              <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', ...MONO }}>{String(summary)}</span>
             </button>
             {isOpen && q.data && (
               <div style={{ padding: '4px 14px 14px' }}>
@@ -445,7 +445,7 @@ export function AccessTab() {
                       </span>
                     ))}
                 </td>
-                <td style={{ ...CELL, fontSize: '0.6rem' }}>{!a.locked && a.role !== a.default && <Pill tone="warn">default {a.default}</Pill>}</td>
+                <td style={{ ...CELL, fontSize: '0.625rem' }}>{!a.locked && a.role !== a.default && <Pill tone="warn">default {a.default}</Pill>}</td>
               </tr>
             ))}
           </tbody>

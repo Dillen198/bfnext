@@ -84,7 +84,7 @@ export default function AboutPage() {
 
   // In the campaign's look the page is laid out like SITREP and the site.
   const look = useDashLook()
-  if (look.profile) return <LevantAbout build={build} theme={look.profile.theme} />
+  if (look.profile) return <LevantAbout build={build} mastheadLabel={look.mastheadLabel} />
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -130,7 +130,7 @@ export default function AboutPage() {
                 <span
                   key={tag}
                   style={{
-                    fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase',
+                    fontSize: '0.625rem', letterSpacing: '0.12em', textTransform: 'uppercase',
                     color: 'var(--accent)', border: '1px solid var(--accent)',
                     padding: '2px 8px', borderRadius: '2px', opacity: 0.85,
                   }}
@@ -236,7 +236,7 @@ export default function AboutPage() {
                       {/* Role badge */}
                       <span
                         style={{
-                          fontSize: '0.55rem', letterSpacing: '0.14em', textTransform: 'uppercase',
+                          fontSize: '0.625rem', letterSpacing: '0.14em', textTransform: 'uppercase',
                           color: roleColor, border: `1px solid ${roleColor}`,
                           padding: '1px 7px', borderRadius: '2px',
                         }}
@@ -405,7 +405,7 @@ const ROLE_TAPE: Record<string, 'rust' | undefined> = { Creator: 'rust' }
  * community and its servers, first; Fowl Engine, the campaign engine they all
  * run on, second; then the people behind both.
  */
-function LevantAbout({ build, theme }: { build?: { git: string; version: string; built: string }; theme: string }) {
+function LevantAbout({ build, mastheadLabel }: { build?: { git: string; version: string; built: string }; mastheadLabel?: string }) {
   // The live server's own name, as the DCS browser lists it; the config's
   // is a fallback for a bfdb that does not report one.
   const { current } = useInstance()
@@ -414,8 +414,8 @@ function LevantAbout({ build, theme }: { build?: { git: string; version: string;
   return (
     <div className="lv-page">
       <header className="lv-hero">
-        <div className="lv-hero-img" {...(theme === 'desert'
-          ? { role: 'img', 'aria-label': 'Two jets fighting low over a burning battlefield at dusk' }
+        <div className="lv-hero-img" {...(mastheadLabel
+          ? { role: 'img', 'aria-label': mastheadLabel }
           : { 'aria-hidden': true })} />
         <div className="lv-hero-scrim" />
         <div className="lv-wrap lv-hero-body">
@@ -644,7 +644,7 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <div style={{ fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-dim)', marginBottom: '0.2rem' }}>
+      <div style={{ fontSize: '0.625rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-dim)', marginBottom: '0.2rem' }}>
         {label}
       </div>
       <div style={{ color: 'var(--text)', fontSize: '0.8rem' }}>{children}</div>

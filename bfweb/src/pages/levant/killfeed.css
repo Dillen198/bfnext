@@ -159,7 +159,7 @@
   .lv-look .kf-strip .lv-v { font-size: 1.6rem; }
   .lv-look .kf-ex { grid-template-columns: 24px minmax(0, 1fr) 86px minmax(0, 1fr) 24px; gap: 5px; }
   .lv-look .kf-table td { padding-top: 9px; padding-bottom: 9px; }
-  .lv-look .kf-legend { font-size: 0.6rem; letter-spacing: 0.08em; }
+  .lv-look .kf-legend { font-size: 0.625rem; letter-spacing: 0.08em; }
 }
 @media (min-width: 768px) {
   .lv-look .kf-field select { min-width: 150px; }

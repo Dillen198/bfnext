@@ -636,7 +636,7 @@ export default function Leaderboard() {
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4 }}>
                         <PRankIcon size={13} strokeWidth={1.5} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-                        <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
+                        <span style={{ fontSize: '0.625rem', color: 'var(--text-muted)', letterSpacing: '0.08em' }}>
                           {prank.title}
                         </span>
                       </div>
@@ -648,7 +648,7 @@ export default function Leaderboard() {
                         <div className="font-mono-vs" style={{ fontSize: '0.95rem', fontWeight: 700, color: s.color, lineHeight: 1 }}>
                           {s.value(p)}
                         </div>
-                        <div style={{ fontSize: '0.58rem', color: 'var(--text-dim)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                        <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
                           {s.label}
                         </div>
                       </div>
@@ -677,7 +677,7 @@ export default function Leaderboard() {
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
           {/* Its own scroll, tall enough for a page of pilots: squeezed into
               what the podium left over it showed three rows. */}
-          <div style={{ overflow: 'auto', maxHeight: 'max(440px, calc(100vh - 260px))' }}>
+          <div style={{ overflow: 'auto', maxHeight: 'max(440px, calc(100svh - 260px))' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: 'var(--bg-card)', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, zIndex: 1 }}>
@@ -741,12 +741,12 @@ export default function Leaderboard() {
                           </div>
                           <div>
                             <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text)', lineHeight: 1 }}>{p.name}</div>
-                            <div style={{ fontSize: '0.58rem', color: 'var(--text-muted)', letterSpacing: '0.08em', marginTop: 3 }}>
+                            <div style={{ fontSize: '0.625rem', color: 'var(--text-muted)', letterSpacing: '0.08em', marginTop: 3 }}>
                               {rank.title}
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
                               <Aircraft size={9} style={{ color: 'var(--text-dim)', opacity: 0.7 }} />
-                              <span className="font-mono-vs" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+                              <span className="font-mono-vs" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>
                                 {p.air_kills}a·{p.ground_kills}g · {p.hours.toFixed(1)}h
                               </span>
                             </div>

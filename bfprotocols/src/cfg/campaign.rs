@@ -133,7 +133,11 @@ pub struct EraCfg {
     pub eras: FxHashMap<String, Vec<Vehicle>>,
     /// Weapons banned in each era, matched case-insensitively as a
     /// substring of the DCS weapon type or display name ("AIM_120" bans
-    /// every AMRAAM). A pilot who takes off carrying one gets
+    /// every AMRAAM). An entry starting with `=` matches one type exactly
+    /// instead: "=AIM_120" bans the AIM-120B (type `AIM_120`, or
+    /// `weapons.missiles.AIM_120` as `getAmmo` reports it) and not the
+    /// AIM-120C. `scripts/weapondb/era_bans.py` writes exact entries from
+    /// the weapon database. A pilot who takes off carrying one gets
     /// `banned_weapon_land_secs` to land; firing one, or still flying when
     /// the time is up, destroys the aircraft and sends them to spectators.
     #[serde(default)]
@@ -151,11 +155,71 @@ impl EraCfg {
     /// under, if any.
     pub fn banned(&self, weapon: &str) -> Option<&str> {
         let w = weapon.to_lowercase();
+        // `getAmmo` gives "weapons.missiles.AIM_120"; the shot event and the
+        // database give "AIM_120". An exact entry matches either.
+        let bare = match w.strip_prefix("weapons.") {
+            Some(rest) => rest.split_once('.').map(|(_, t)| t).unwrap_or(rest),
+            None => w.as_str(),
+        };
         self.banned_weapons
             .get(self.current.as_str())?
             .iter()
-            .find(|b| !b.is_empty() && w.contains(b.to_lowercase().as_str()))
+            .find(|b| match b.strip_prefix('=') {
+                Some(exact) => !exact.is_empty() && bare == exact.to_lowercase(),
+                None => !b.is_empty() && w.contains(b.to_lowercase().as_str()),
+            })
             .map(|b| b.as_str())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn era(bans: &[&str]) -> EraCfg {
+        let mut banned_weapons = FxHashMap::default();
+        banned_weapons.insert(
+            "1991".to_string().into(),
+            bans.iter().map(|s| (*s).into()).collect(),
+        );
+        EraCfg {
+            current: "1991".into(),
+            eras: FxHashMap::default(),
+            banned_weapons,
+            banned_weapon_land_secs: 300,
+        }
+    }
+
+    #[test]
+    fn substring_entries_ban_a_family() {
+        let e = era(&["AIM_120"]);
+        assert_eq!(e.banned("AIM_120"), Some("AIM_120"));
+        assert_eq!(e.banned("weapons.missiles.AIM_120C"), Some("AIM_120"));
+        assert_eq!(e.banned("AIM_9"), None);
+    }
+
+    #[test]
+    fn exact_entries_ban_one_type() {
+        let e = era(&["=AIM_120", "=agm_114"]);
+        assert_eq!(e.banned("AIM_120"), Some("=AIM_120"));
+        assert_eq!(e.banned("weapons.missiles.AIM_120"), Some("=AIM_120"));
+        assert_eq!(e.banned("AIM_120C"), None);
+        assert_eq!(e.banned("weapons.missiles.AIM_120C"), None);
+        // case-insensitive, and a longer name is not a match
+        assert_eq!(e.banned("AGM_114"), Some("=agm_114"));
+        assert_eq!(e.banned("AGM_114K"), None);
+        // a display name never equals a type name by accident
+        assert_eq!(e.banned("AIM-120B"), None);
+        // a bare "=" bans nothing
+        assert_eq!(era(&["="]).banned("AIM_9"), None);
+    }
+
+    #[test]
+    fn type_names_with_spaces_and_dots_are_exact() {
+        let e = era(&["=Rb 15F"]);
+        assert_eq!(e.banned("Rb 15F"), Some("=Rb 15F"));
+        assert_eq!(e.banned("weapons.missiles.Rb 15F"), Some("=Rb 15F"));
+        assert_eq!(e.banned("Rb 15F (for A.I.)"), None);
     }
 }
 

@@ -95,7 +95,7 @@ function TaskRow({
         <span
           style={{
             ...mono, minWidth: 17, height: 17, borderRadius: 3, background: color, color: '#0b0f08',
-            fontSize: '0.6rem', fontWeight: 800, display: 'inline-flex',
+            fontSize: '0.625rem', fontWeight: 800, display: 'inline-flex',
             alignItems: 'center', justifyContent: 'center',
           }}
         >
@@ -201,7 +201,7 @@ export default function SituationTab({ report, ato }: { report: SituationReport;
 
   const stat = (label: string, value: React.ReactNode, tint?: string) => (
     <div style={{ minWidth: 84 }}>
-      <div style={{ fontSize: '0.58rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-dim)' }}>
+      <div style={{ fontSize: '0.625rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-dim)' }}>
         {label}
       </div>
       <div style={{ ...mono, fontSize: '0.92rem', fontWeight: 700, color: tint ?? 'var(--text)' }}>{value}</div>
@@ -278,7 +278,7 @@ export default function SituationTab({ report, ato }: { report: SituationReport;
             style={{
               position: 'absolute', bottom: 8, left: 8, padding: '6px 9px', borderRadius: 4,
               background: 'var(--bg-card)', border: '1px solid var(--border)',
-              fontSize: '0.6rem', color: 'var(--text-dim)', lineHeight: 1.7, pointerEvents: 'none',
+              fontSize: '0.625rem', color: 'var(--text-dim)', lineHeight: 1.7, pointerEvents: 'none',
             }}
           >
             <div><span style={{ color: '#4a8fd4' }}>●</span> blue · <span style={{ color: '#cc4444' }}>●</span> red · hollow = damaged</div>
@@ -398,7 +398,7 @@ export default function SituationTab({ report, ato }: { report: SituationReport;
               )}
             </div>
             <div style={{ padding: '8px 13px', borderTop: '1px solid var(--border)' }}>
-              <div style={{ fontSize: '0.58rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-dim)', marginBottom: 4 }}>
+              <div style={{ fontSize: '0.625rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-dim)', marginBottom: 4 }}>
                 Cannot sustain themselves ({l.gaps.length})
               </div>
               {l.gaps.length === 0 ? (
@@ -424,7 +424,7 @@ export default function SituationTab({ report, ato }: { report: SituationReport;
                       <th
                         key={h}
                         style={{
-                          padding: '6px 10px', fontSize: '0.58rem', letterSpacing: '0.09em',
+                          padding: '6px 10px', fontSize: '0.625rem', letterSpacing: '0.09em',
                           textTransform: 'uppercase', color: 'var(--text-dim)', textAlign: 'left',
                           borderBottom: '1px solid var(--border)',
                         }}
@@ -449,7 +449,7 @@ export default function SituationTab({ report, ato }: { report: SituationReport;
                       <td style={{ padding: '5px 10px', fontSize: '0.7rem', borderBottom: '1px solid var(--border)' }}>
                         {c.label}
                         {c.live && (
-                          <span style={{ ...mono, color: '#8ec83f', fontSize: '0.58rem', fontWeight: 800, marginLeft: 6 }}>
+                          <span style={{ ...mono, color: '#8ec83f', fontSize: '0.625rem', fontWeight: 800, marginLeft: 6 }}>
                             UP
                           </span>
                         )}
@@ -467,7 +467,7 @@ export default function SituationTab({ report, ato }: { report: SituationReport;
             </div>
             {report.flight_channels.length > 0 && (
               <div style={{ padding: '8px 13px', borderTop: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '0.58rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-dim)', marginBottom: 4 }}>
+                <div style={{ fontSize: '0.625rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-dim)', marginBottom: 4 }}>
                   Intra-flight
                 </div>
                 <div style={{ ...mono, fontSize: '0.67rem', color: 'var(--text-muted)' }}>
@@ -517,7 +517,7 @@ export default function SituationTab({ report, ato }: { report: SituationReport;
             )}
           </Panel>
 
-          <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', padding: '0 2px 4px', display: 'flex', gap: 5, alignItems: 'center' }}>
+          <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', padding: '0 2px 4px', display: 'flex', gap: 5, alignItems: 'center' }}>
             <Tacmap size={10} />
             Built for {report.side} only — threat rings and the air picture are your coalition's own sensors.
           </div>

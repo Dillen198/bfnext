@@ -31,7 +31,7 @@ const PROFILE_POINTS = 400
 const SHOT_MARK = '#ca8a04'
 
 const label: React.CSSProperties = {
-  fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
+  fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
 }
 
 /** Seconds as "1:04:09" / "4:09". */
@@ -271,7 +271,7 @@ function Tacview({ rec, idx, endColor }: { rec: string; idx: number; endColor: s
         <ProfileChart data={data} dataKey="alt" title="Altitude (ft MSL)" unit="ft" shots={shotSecs} />
         <ProfileChart data={data} dataKey="kt" title="Speed (kt, true est.)" unit="kt" shots={shotSecs} />
       </div>
-      <div className="flex flex-wrap items-center" style={{ marginTop: -8, gap: '2px 12px', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+      <div className="flex flex-wrap items-center" style={{ marginTop: -8, gap: '2px 12px', fontSize: '0.625rem', color: 'var(--text-dim)' }}>
         <span className="flex items-center gap-1.5" style={{ whiteSpace: 'nowrap' }}><span style={{ width: 2, height: 10, background: SHOT_MARK, display: 'inline-block' }} />shot fired</span>
         <span>Time since spawn · speed is ground speed plus climb; Tacview carries no wind</span>
       </div>
@@ -329,7 +329,7 @@ export default function SortieDebriefPage() {
             <Card title="Mission"
               right={replay && (
                 <RouterLink to={`/replay/${encodeURIComponent(replay.rec)}?focus=${replay.i}`}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--accent-bright)', fontSize: '0.6rem', letterSpacing: '0.08em', textDecoration: 'none' }}>
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--accent-bright)', fontSize: '0.625rem', letterSpacing: '0.08em', textDecoration: 'none' }}>
                   <PlayCircle size={12} /> WATCH REPLAY
                 </RouterLink>
               )}>

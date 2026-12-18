@@ -289,7 +289,7 @@ export default function DtcWorkspace({ plan, targets, target, onTarget, readOnly
           <nav className="dtc-pages">
             {groups.map(([g, ps], gi) => (
               <div key={gi} style={{ marginBottom: 6 }}>
-                {g && <div style={{ fontSize: '0.6rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-dim)', padding: '6px 8px 2px' }}>{g}</div>}
+                {g && <div style={{ fontSize: '0.625rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-dim)', padding: '6px 8px 2px' }}>{g}</div>}
                 {ps.map(p => {
                   const n = pageChanges(p, ov)
                   const route = routeFilled(p, idx, value)
@@ -306,7 +306,7 @@ export default function DtcWorkspace({ plan, targets, target, onTarget, readOnly
                 })}
               </div>
             ))}
-            <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', padding: '8px', lineHeight: 1.6 }}>
+            <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', padding: '8px', lineHeight: 1.6 }}>
               <span style={{ color: 'var(--accent)' }}>●</span> loads into the jet · ○ the jet keeps the mission&apos;s · <Chip tone="info">route</Chip> filled from your route
             </div>
           </nav>
@@ -442,7 +442,7 @@ const footHint = { fontSize: '0.66rem', color: 'var(--text-dim)', lineHeight: 1.
 function Chip({ tone, children }: { tone: 'info' | 'accent'; children: React.ReactNode }) {
   return (
     <span style={{
-      fontSize: '0.56rem', fontWeight: 700, padding: '1px 5px', borderRadius: 8, letterSpacing: '0.03em',
+      fontSize: '0.625rem', fontWeight: 700, padding: '1px 5px', borderRadius: 8, letterSpacing: '0.03em',
       background: tone === 'accent' ? 'var(--accent)' : 'var(--blue-bg)', color: tone === 'accent' ? 'var(--on-accent)' : 'var(--blue)',
     }}>{children}</span>
   )
@@ -484,7 +484,7 @@ function Shell({ title, onClose, methods, children }: { title: string; onClose: 
       <div className="dtc-panel" role="dialog" aria-modal="true" aria-label={`Data cartridge: ${title}`}>
         <header className="dtc-head">
           <div style={{ flex: '0 0 auto' }}>
-            <div style={{ fontSize: '0.6rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-dim)' }}>Data cartridge</div>
+            <div style={{ fontSize: '0.625rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-dim)' }}>Data cartridge</div>
             <div style={{ fontSize: '1rem', fontWeight: 800 }}>{title}</div>
           </div>
           {methods}

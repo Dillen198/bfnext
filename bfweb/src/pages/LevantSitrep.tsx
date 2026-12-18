@@ -399,6 +399,8 @@ function useInset(stage: React.RefObject<HTMLDivElement | null>, left: React.Ref
 
 export interface LevantSitrepProps {
   profile: ServerProfile
+  /** The masthead picture's alt text, where it is one (lib/look mastheadLabel). */
+  mastheadLabel?: string
   round?: Round
   roundId: number | null
   online: OnlinePilot[]
@@ -450,8 +452,8 @@ export default function LevantSitrep(p: LevantSitrepProps) {
   return (
     <div className="lv-fit">
       <header className="lv-top">
-        <div className="lv-top-art" {...(p.profile.theme === 'desert'
-          ? { role: 'img', 'aria-label': 'Two jets fighting low over a burning battlefield at dusk' }
+        <div className="lv-top-art" {...(p.mastheadLabel
+          ? { role: 'img', 'aria-label': p.mastheadLabel }
           : { 'aria-hidden': true })} />
         <div className="lv-top-scrim" />
         <div className="lv-top-title">

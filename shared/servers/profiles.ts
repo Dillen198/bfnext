@@ -15,16 +15,19 @@ export type FlagId = 'blufor' | 'redfor' | 'georgia' | 'russia' | 'nato' | 'rsii
 
 /**
  * Each server's page has its own look: `desert` is the modern war's
- * battlefield, `staff` the 1985 staff paper, `chart` the range's aeronautical
- * chart. The theme names the page component and its stylesheet.
+ * battlefield, `staff` the 1985 staff paper, `chart` the range's
+ * aeronautical chart, `curtain` Germany '91's Iron Curtain (the inner-German
+ * border: concrete, steel, wire and the striped border posts). The theme
+ * names the palette; the site picks each server's page by its slug.
  */
-export type ServerTheme = 'desert' | 'staff' | 'chart'
+export type ServerTheme = 'desert' | 'staff' | 'chart' | 'curtain'
 
 /** The class that carries each theme's palette (themes.css). */
 export const THEME_CLASS: Record<ServerTheme, string> = {
   desert: 'srv-desert',
   staff: 'srv-redstorm',
   chart: 'srv-range',
+  curtain: 'srv-curtain',
 }
 
 export interface ServerProfile {
@@ -61,6 +64,16 @@ export interface ServerProfile {
   flags?: [FlagId, FlagId]
   /** The live companion site: this campaign's dashboard, or the range site. */
   site: { label: string; url: string }
+  /**
+   * Announced but not running yet: the site says "Coming soon" instead of a
+   * server state, and the dashboard does not offer it. Drop it at launch.
+   */
+  upcoming?: boolean
+  /**
+   * The campaign's own masthead picture on the dashboard, when its server's
+   * bfdb config names none (`art` there wins).
+   */
+  art?: string
 }
 
 export const SERVERS: ServerProfile[] = [
@@ -101,6 +114,29 @@ export const SERVERS: ServerProfile[] = [
     redLabel: 'Soviet',
     flags: ['nato', 'ussr'],
     site: { label: 'Red Storm dashboard', url: VS_URLS.redstorm },
+  },
+  {
+    slug: 'germany-91',
+    // deploy: the instance id is a working name until the box is chosen
+    // (miz/Scenarios/Germany 91/GERMANY91.md, open questions).
+    instanceId: 'germany91',
+    // Its own look, the Iron Curtain. It takes over Southern Flank's server
+    // (GERMANY91.md, section 7), not its look.
+    theme: 'curtain',
+    label: '1991 · Germany',
+    title: "Germany '91",
+    era: 'The Central Front, September 1991',
+    summary:
+      'The Wall still stands and the Pact has crossed the inner-German border. NATO fights back with what it ' +
+      'learned in the Gulf: every aircraft flies, with the weapons of Desert Storm.',
+    browserName: "[VS] Vector Strike | Germany '91 PvP",
+    livesEnforced: false,
+    blueLabel: 'NATO',
+    redLabel: 'Pact',
+    flags: ['nato', 'ussr'],
+    site: { label: 'Campaign dashboard', url: VS_URLS.dashboard },
+    upcoming: true,
+    art: '/media/germany91/faceoff.jpg',
   },
   {
     slug: 'range',

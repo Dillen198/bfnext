@@ -114,10 +114,10 @@ export function PlayerRows({ servers, onOpenRecord, filter = '' }: { servers: Bo
                   {p.vip && <Pill>vip</Pill>}
                   {!p.verified && p.discord === null && <Pill title="No Discord link">unlinked</Pill>}
                 </div>
-                <div style={{ fontSize: '0.56rem', color: 'var(--text-dim)', ...MONO }}>{p.ucid}</div>
+                <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', ...MONO }}>{p.ucid}</div>
               </td>
               <td style={CELL}>{p.side ? <Pill tone={p.side === 'BLUE' ? 'busy' : p.side === 'RED' ? 'down' : 'dim'}>{p.side}</Pill> : '—'}</td>
-              <td style={CELL}>{p.unit_type && p.side !== 'SPECTATOR' ? <><span title={p.unit_type}>{unitName(p.unit_type)}</span>{p.group_name && <div style={{ fontSize: '0.58rem', color: 'var(--text-dim)' }}>{p.group_name}</div>}</> : '—'}</td>
+              <td style={CELL}>{p.unit_type && p.side !== 'SPECTATOR' ? <><span title={p.unit_type}>{unitName(p.unit_type)}</span>{p.group_name && <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{p.group_name}</div>}</> : '—'}</td>
               {many && <td style={CELL}>{s.display_name || s.name}</td>}
               <td style={{ ...CELL, textAlign: 'right' }}><PlayerActions s={s} p={p} onOpenRecord={onOpenRecord} /></td>
             </tr>

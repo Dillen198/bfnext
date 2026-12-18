@@ -87,6 +87,7 @@ export default function ServerGuidePage() {
       <header className="g-hero">
         <div className="g-hero-in">
           <div className="g-kicker">{guide.kicker}</div>
+          {p.upcoming && <div className="g-soon">Coming soon · announced, not running yet</div>}
           <h1 className="g-title">{p.title}</h1>
           <p className="g-lede">{p.summary}</p>
           {guide.sides && (
@@ -105,11 +106,11 @@ export default function ServerGuidePage() {
           )}
           <div className="g-actions">
             <a className="g-btn" href={`${VS_URLS.site}/servers/${p.slug}`}>Server page <ExternalLink size={12} /></a>
-            <a className="g-btn ghost" href={p.site.url}>{p.site.label} <ExternalLink size={12} /></a>
+            {!p.upcoming && <a className="g-btn ghost" href={p.site.url}>{p.site.label} <ExternalLink size={12} /></a>}
             <QuoteNumbers guide={guide} />
           </div>
           <div className="g-browser">
-            <span>In the DCS server browser</span>
+            <span>{p.upcoming ? 'In the DCS server browser, once it opens' : 'In the DCS server browser'}</span>
             <code>{p.browserName}</code>
           </div>
         </div>
@@ -117,6 +118,18 @@ export default function ServerGuidePage() {
           {toc.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
         </nav>
       </header>
+
+      {guide.picture && (
+        <figure className="g-picture">
+          <img src={guide.picture.src} alt={guide.picture.alt} width={3000} height={1000} decoding="async" />
+          {(guide.picture.blue || guide.picture.red) && (
+            <figcaption>
+              <span className="b">{guide.picture.blue}</span>
+              <span className="r">{guide.picture.red}</span>
+            </figcaption>
+          )}
+        </figure>
+      )}
 
       <Section id="situation" title="Situation">
         {guide.flash && <blockquote className="g-flash"><span className="g-tag r">Flash</span>{guide.flash}</blockquote>}
@@ -196,6 +209,17 @@ export default function ServerGuidePage() {
               </div>
             ))}
           </div>
+          {guide.planes && (
+            <ul className="g-planes" aria-label="Some of what flies">
+              {guide.planes.map(a => (
+                <li key={a.name} className={a.side}>
+                  <img src={a.src} alt="" width={807} height={440} loading="lazy" decoding="async" />
+                  <strong>{a.name}</strong>
+                  <span>{a.side === 'b' ? p.blueLabel : p.redLabel} · {a.role}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Section>
       )}
 

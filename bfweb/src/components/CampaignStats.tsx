@@ -6,6 +6,7 @@ import { fmtHours } from '../lib/format'
 import { unitName } from '@shared/web/names'
 import { useDashLook } from '../lib/look'
 import QueryState from './QueryState'
+import Odometer from '@shared/web/Odometer'
 
 /**
  * Two campaign-wide readouts bfdb has always served and nothing displayed:
@@ -74,7 +75,7 @@ export function AirframeUsage() {
     return (
       <div className="lb-cs">
         <dl className="lb-cs-sum">
-          <div><dt>Sorties</dt><dd>{totalSorties.toLocaleString()}</dd></div>
+          <div><dt>Sorties</dt><dd><Odometer value={totalSorties} /></dd></div>
           <div><dt>Airborne</dt><dd>{fmtHours(totalHours)}</dd></div>
           <div><dt>Types</dt><dd>{(q.data ?? []).length}</dd></div>
         </dl>
@@ -151,8 +152,8 @@ export function PointsEconomy() {
     return (
       <div className="lb-cs">
         <div className="lb-pe-split">
-          <div className="b"><span className="ds-k">{campaign.blueLabel}</span><span className="v">{blue.toLocaleString()}</span><span className="pct">{share(blue)}%</span></div>
-          <div className="r"><span className="ds-k">{campaign.redLabel}</span><span className="v">{red.toLocaleString()}</span><span className="pct">{share(red)}%</span></div>
+          <div className="b"><span className="ds-k">{campaign.blueLabel}</span><span className="v"><Odometer value={blue} /></span><span className="pct">{share(blue)}%</span></div>
+          <div className="r"><span className="ds-k">{campaign.redLabel}</span><span className="v"><Odometer value={red} /></span><span className="pct">{share(red)}%</span></div>
         </div>
         <div className="lb-pe-bar" role="img" aria-label={`${campaign.blueLabel} ${blue.toLocaleString()} points, ${campaign.redLabel} ${red.toLocaleString()} points`}>
           <i className="b" style={{ width: `${(blue / total) * 100}%` }} />
@@ -186,7 +187,7 @@ export function PointsEconomy() {
       </div>
 
       <div style={{
-        fontFamily: 'var(--font-mono)', fontSize: '0.57rem', letterSpacing: '0.16em',
+        fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.16em',
         textTransform: 'uppercase', color: 'var(--text-dim)', marginBottom: 5,
       }}>
         Top balances

@@ -33,7 +33,7 @@ const PLAIN_C = {
 }
 const DESERT_C: typeof PLAIN_C = {
   air: 'var(--blue)', ground: 'var(--rust-bright)', bar: 'var(--coyote)', grid: 'var(--line)', gridDash: '3 3',
-  axis: 'var(--border-light)', cursorFill: 'rgba(227,210,173,0.06)', cursorLine: 'var(--sand-dim)',
+  axis: 'var(--border-light)', cursorFill: 'rgba(var(--sand-rgb),0.06)', cursorLine: 'var(--sand-dim)',
   dotRing: 'var(--char-2)', endLabel: 'var(--sand-2)', barRadius: [0, 0, 0, 0],
 }
 const DESERT_TICK = { fill: 'var(--sand-dim)', fontSize: 11 }
@@ -81,7 +81,7 @@ interface Week { t: number; label: string; sorties: number; hours: number; air: 
 // ── Shared chrome ─────────────────────────────────────────────────────────────
 
 const sectionLabel: React.CSSProperties = {
-  fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
+  fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
 }
 const axisTick = { fill: 'var(--text-dim)', fontSize: 10 }
 
@@ -101,7 +101,7 @@ function Section({ title, note, desert, children }: { title: string; note?: Reac
     <div>
       <div className="flex items-baseline gap-2" style={{ marginBottom: 8 }}>
         <span style={sectionLabel}>{title}</span>
-        {note && <span className="ml-auto" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>{note}</span>}
+        {note && <span className="ml-auto" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{note}</span>}
       </div>
       {children}
     </div>
@@ -226,7 +226,7 @@ const HEAT_GAP = 2
 const HEAT_LABEL_W = 26
 
 // The desert look's shades: rust at rising strength on the charred cell.
-const HEAT_DESERT = ['var(--char-3)', 'rgba(200,100,47,0.3)', 'rgba(200,100,47,0.52)', 'rgba(200,100,47,0.76)', 'var(--rust-bright)']
+const HEAT_DESERT = ['var(--char-3)', 'rgba(var(--rust-rgb),0.3)', 'rgba(var(--rust-rgb),0.52)', 'rgba(var(--rust-rgb),0.76)', 'var(--rust-bright)']
 
 function Heatmap({ sorties, from, to, desert }: { sorties: PilotSortie[]; from: number; to: number; desert?: boolean }) {
   const heat = desert ? HEAT_DESERT : HEAT
@@ -267,7 +267,7 @@ function Heatmap({ sorties, from, to, desert }: { sorties: PilotSortie[]; from: 
   const today = dayStart(to)
   const activeDays = [...days.keys()].filter(k => k >= weeks[0]).length
   const hovered = hover !== null ? { t: hover, ...(days.get(hover) ?? { sorties: 0, secs: 0 }) } : null
-  const small: React.CSSProperties = { fontSize: '0.52rem', color: 'var(--text-dim)', lineHeight: 1, whiteSpace: 'nowrap' }
+  const small: React.CSSProperties = { fontSize: '0.625rem', color: 'var(--text-dim)', lineHeight: 1, whiteSpace: 'nowrap' }
 
   return (
     <Section title="Activity" desert={desert}
@@ -310,7 +310,7 @@ function Heatmap({ sorties, from, to, desert }: { sorties: PilotSortie[]; from: 
           }))}
         </div>
       </div>
-      <div className={`flex flex-wrap items-center gap-2${desert ? ' pl-heat-foot' : ''}`} style={{ marginTop: 6, fontSize: '0.6rem', color: 'var(--text-dim)', minHeight: 14 }}>
+      <div className={`flex flex-wrap items-center gap-2${desert ? ' pl-heat-foot' : ''}`} style={{ marginTop: 6, fontSize: '0.625rem', color: 'var(--text-dim)', minHeight: 14 }}>
         <span style={{ color: 'var(--text-muted)' }}>
           {hovered
             ? `${fmtDay(hovered.t)} — ${hovered.sorties ? `${hovered.sorties} sortie${hovered.sorties === 1 ? '' : 's'}${hovered.secs > 0 ? `, ${fmtHours(hovered.secs / 3600)}` : ''}` : 'no flying'}`
@@ -581,7 +581,7 @@ export default function PilotCharts({ sorties }: { sorties: PilotSortie[] }) {
 
   const btn = (active: boolean): React.CSSProperties => ({
     background: active ? 'var(--bg-hover)' : 'none', border: '1px solid', borderColor: active ? 'var(--border-light)' : 'transparent',
-    color: active ? 'var(--text)' : 'var(--text-dim)', borderRadius: 2, padding: '2px 8px', fontSize: '0.6rem',
+    color: active ? 'var(--text)' : 'var(--text-dim)', borderRadius: 2, padding: '2px 8px', fontSize: '0.625rem',
     letterSpacing: '0.08em', cursor: 'pointer', whiteSpace: 'nowrap',
   })
 

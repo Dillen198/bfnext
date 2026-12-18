@@ -2,6 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import './styles/console.css'
+import '@shared/web/polish.css'
+import { ToastProvider } from '@shared/web/toast'
 import App from './App.tsx'
 import { initialTheme, ThemeProvider, type ThemeOptions } from '@shared/web/theme'
 import { campaign, campaignDefaults, type CampaignConfig } from './config/campaign'
@@ -77,7 +79,9 @@ async function bootstrap() {
     <StrictMode>
       <ErrorBoundary>
         <ThemeProvider options={THEME}>
-          <App />
+          <ToastProvider>
+            <App />
+          </ToastProvider>
         </ThemeProvider>
       </ErrorBoundary>
     </StrictMode>,

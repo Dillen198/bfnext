@@ -286,7 +286,7 @@ function UpdateNotice() {
     <div style={{
       padding: '0.35rem 0.9rem', background: 'rgba(224,160,80,0.12)',
       borderBottom: '1px solid rgba(224,160,80,0.4)', color: '#e0a050',
-      fontSize: '0.6rem', letterSpacing: '0.08em',
+      fontSize: '0.625rem', letterSpacing: '0.08em',
       display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap',
     }}>
       <strong>OVERLAY UPDATE</strong>
@@ -323,7 +323,7 @@ function ContextStrip({ playerId }: { playerId?: string }) {
     <div style={{
       padding: '0.3rem 0.9rem', background: 'var(--bg)', borderBottom: '1px solid var(--border)',
       display: 'flex', gap: '0.9rem', flexWrap: 'wrap',
-      fontSize: '0.6rem', letterSpacing: '0.08em',
+      fontSize: '0.625rem', letterSpacing: '0.08em',
     }}>
       {cell('', <strong style={{ color: 'var(--accent-bright)' }}>{data.name}</strong>)}
       {cell('PTS', data.points)}
@@ -399,7 +399,7 @@ function Shell({ children, tabs, playerId }: { children: React.ReactNode; tabs?:
       className="theme-locked-dark"
       data-cockpit-vr={IS_VR ? '1' : undefined}
       style={{
-        height: '100%', minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)',
+        height: '100%', minHeight: '100dvh', background: 'var(--bg)', color: 'var(--text)',
         display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-mono)',
       }}
     >
@@ -428,7 +428,7 @@ function Shell({ children, tabs, playerId }: { children: React.ReactNode; tabs?:
       {SERVER_NAME && (
         <div style={{
           padding: '0.2rem 0.9rem', background: 'var(--bg)', borderBottom: '1px solid var(--border)',
-          fontSize: '0.6rem', letterSpacing: '0.12em', color: 'var(--text-dim)',
+          fontSize: '0.625rem', letterSpacing: '0.12em', color: 'var(--text-dim)',
           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         }}>
           {SERVER_NAME}
@@ -444,7 +444,7 @@ function Shell({ children, tabs, playerId }: { children: React.ReactNode; tabs?:
 function Centered({ children }: { children: React.ReactNode }) {
   return (
     <div className="theme-locked-dark" style={{
-      height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      height: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center',
       background: 'var(--bg)', color: 'var(--text-dim)', fontSize: '0.8rem', fontFamily: 'var(--font-mono)',
     }}>
       {children}
@@ -542,7 +542,7 @@ function Glass({ corner, children }: { corner?: string; children: React.ReactNod
       }} />
       {corner && (
         <span style={{
-          position: 'absolute', top: '0.4rem', right: '0.6rem', fontSize: '0.58rem',
+          position: 'absolute', top: '0.4rem', right: '0.6rem', fontSize: '0.625rem',
           color: 'var(--text-dim)', letterSpacing: '0.08em',
         }}>
           {corner}
@@ -726,12 +726,12 @@ function Lsk({ tag, label, children }: {
     }}>
       <span style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-        minWidth: '1.7rem', height: '1.15rem', padding: '0 0.15rem', fontSize: '0.56rem', fontWeight: 700,
+        minWidth: '1.7rem', height: '1.15rem', padding: '0 0.15rem', fontSize: '0.625rem', fontWeight: 700,
         color: 'var(--accent-dim)', border: '1px solid var(--border-light)', borderRadius: '2px',
       }}>
         {tag}
       </span>
-      <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.03em', flexShrink: 0 }}>
+      <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.03em', flexShrink: 0 }}>
         {label}
       </span>
       <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', minWidth: 0 }}>
@@ -963,7 +963,7 @@ function CarpMap({ entries, activeId, onPick }: {
         })}
       </MapContainer>
       <div style={{
-        fontSize: '0.6rem', color: 'var(--text-dim)', padding: '0.3rem 0.5rem',
+        fontSize: '0.625rem', color: 'var(--text-dim)', padding: '0.3rem 0.5rem',
         background: 'var(--bg-card)', borderTop: '1px solid var(--border)',
         fontFamily: 'var(--font-mono)', display: 'flex', alignItems: 'center', gap: '0.4rem',
       }}>
@@ -985,7 +985,7 @@ function EntrySelect({ entries, activeId, setActiveId, addEntry, removeEntry }: 
 }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.3rem', marginBottom: '0.6rem' }}>
-      <span style={{ fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.1em', marginRight: '0.2rem' }}>
+      <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.1em', marginRight: '0.2rem' }}>
         CARP ID
       </span>
       {entries.map(e => {

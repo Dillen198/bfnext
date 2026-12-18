@@ -54,7 +54,7 @@ export default function Execution() {
                   <h3>Find the server</h3>
                   <p>Search <strong style={{ color: 'var(--text)' }}>[VS] Vector Strike</strong> in the DCS multiplayer browser. Pick a theatre:</p>
                   <div className="step-extra">
-                    {SERVERS.map(s => (
+                    {SERVERS.filter(s => !s.upcoming).map(s => (
                       <div key={s.slug}>
                         <div className="label" style={{ marginBottom: 4 }}>{s.label}</div>
                         <BrowserName name={s.browserName} />

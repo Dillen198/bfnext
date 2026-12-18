@@ -11,7 +11,7 @@ export function ServerTag({ name, local }: { name: string; local?: boolean }) {
       display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 8px', borderRadius: 2,
       border: `1px solid ${local ? 'var(--border)' : AMBER}`, color: local ? 'var(--text)' : AMBER,
       fontFamily: 'var(--font-display)', letterSpacing: '0.1em', fontSize: '0.8rem', whiteSpace: 'nowrap',
-    }}>{name}{!local && <span style={{ ...MONO, fontSize: '0.55rem', opacity: 0.8 }}>REMOTE</span>}</span>
+    }}>{name}{!local && <span style={{ ...MONO, fontSize: '0.625rem', opacity: 0.8 }}>REMOTE</span>}</span>
   )
 }
 
@@ -83,7 +83,7 @@ export function Card({ icon, title, badge, children }: {
 export function Pill({ color, children }: { color: string; children: React.ReactNode }) {
   return (
     <span style={{
-      fontSize: '0.58rem', color, border: `1px solid ${color}`, padding: '1px 7px', borderRadius: 2,
+      fontSize: '0.625rem', color, border: `1px solid ${color}`, padding: '1px 7px', borderRadius: 2,
       letterSpacing: '0.08em', textTransform: 'uppercase', whiteSpace: 'nowrap', ...MONO,
     }}>{children}</span>
   )

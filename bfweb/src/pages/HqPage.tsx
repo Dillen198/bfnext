@@ -28,6 +28,7 @@ import { useTheme } from '@shared/web/theme'
 import { mapStyleFor } from '../lib/mapStyle'
 import { hqMock, hqMockCommand } from './hqMock'
 import { pressable } from '@shared/web/a11y'
+import Odometer from '@shared/web/Odometer'
 
 const SIDE_COLOR = { Blue: '#4a8fd4', Red: '#cc4444', Neutral: '#8a8f80' } as const
 const EFFORT = '#ff8c1a'
@@ -120,7 +121,7 @@ function btn(color: string, disabled = false, on = false): CSSProperties {
 function Badge({ color, children }: { color: string; children: string }) {
   return (
     <span style={{
-      fontFamily: 'var(--font-mono)', fontSize: '0.56rem', letterSpacing: '0.1em',
+      fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.1em',
       padding: '1px 5px', borderRadius: 2, border: `1px solid ${color}`, color, whiteSpace: 'nowrap',
     }}>{children}</span>
   )
@@ -133,11 +134,11 @@ function Weights({ w, color }: { w: Partial<Record<HqLine, number>>; color: stri
         const v = w[l] ?? 1
         return (
           <div key={l} style={{ display: 'contents' }}>
-            <span style={{ ...label, fontSize: '0.58rem' }}>{l.toUpperCase()}</span>
+            <span style={{ ...label, fontSize: '0.625rem' }}>{l.toUpperCase()}</span>
             <div style={{ height: 4, background: 'rgba(0,0,0,0.45)', borderRadius: 1, overflow: 'hidden' }}>
               <div style={{ width: `${Math.min(100, (v / 2.5) * 100)}%`, height: '100%', background: v > 1.05 ? color : v < 0.95 ? 'var(--text-dim)' : 'var(--text-muted)' }} />
             </div>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--text-muted)', textAlign: 'right' }}>{v.toFixed(1)}</span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', color: 'var(--text-muted)', textAlign: 'right' }}>{v.toFixed(1)}</span>
           </div>
         )
       })}
@@ -239,7 +240,7 @@ export default function HqPage(): ReactElement {
             {v.picture.enemy_sams.map((c, i) => (
               <Marker key={`s${i}`} latitude={c.pos[0]} longitude={c.pos[1]} anchor="center">
                 <div title={`Known air defence x${c.count}, ${c.age_mins} min old`} style={{
-                  fontFamily: 'var(--font-mono)', fontSize: 8, color: theirs, border: `1px solid ${theirs}`,
+                  fontFamily: 'var(--font-mono)', fontSize: 10, color: theirs, border: `1px solid ${theirs}`,
                   padding: '0 3px', borderRadius: 2, background: 'rgba(0,0,0,0.55)',
                 }}>SAM</div>
               </Marker>
@@ -249,7 +250,7 @@ export default function HqPage(): ReactElement {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'center' }}>
                   {ops.map((op) => (
                     <div key={op.id} style={{
-                      fontFamily: 'var(--font-mono)', fontSize: 8, fontWeight: 700, letterSpacing: '0.06em',
+                      fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 700, letterSpacing: '0.06em',
                       color: '#000', background: ours, padding: '1px 4px', borderRadius: 2, whiteSpace: 'nowrap',
                     }}>{OP_LABEL[op.kind]}</div>
                   ))}
@@ -426,8 +427,8 @@ export default function HqPage(): ReactElement {
 function Stat({ k, v }: { k: string; v: string }) {
   return (
     <div>
-      <div style={{ ...label, fontSize: '0.55rem' }}>{k}</div>
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.86rem' }}>{v}</div>
+      <div style={{ ...label, fontSize: '0.625rem' }}>{k}</div>
+      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.86rem' }}><Odometer value={v} /></div>
     </div>
   )
 }
@@ -451,11 +452,11 @@ function ObjMark({ o, ours, theirs, effort, defend, supply }: {
         boxShadow: defend ? `0 0 0 2px ${ours}` : o.capturable && o.owner === 'enemy' ? `0 0 0 2px ${EFFORT}` : undefined,
       }} />
       <div style={{
-        marginTop: 3, fontFamily: 'var(--font-mono)', fontSize: 9, whiteSpace: 'nowrap',
+        marginTop: 3, fontFamily: 'var(--font-mono)', fontSize: 10, whiteSpace: 'nowrap',
         color: '#e8eadf', textShadow: '0 0 3px #000, 0 0 2px #000',
       }}>{o.name}</div>
       {tags.length > 0 && (
-        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, fontWeight: 700, color: effort ? EFFORT : ours, textShadow: '0 0 3px #000' }}>
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 700, color: effort ? EFFORT : ours, textShadow: '0 0 3px #000' }}>
           {tags.join(' · ')}
         </div>
       )}

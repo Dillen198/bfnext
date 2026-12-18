@@ -52,7 +52,7 @@ export default function LogbookCard({ sorties, pilotName, nameOf, className, sty
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))' }}>
         {cells.map(([k, v, t]) => (
           <div key={k} title={t} style={{ padding: '8px 12px', borderRight: '1px dashed var(--border)', borderBottom: '1px dashed var(--border)' }}>
-            <div style={{ ...mono, fontSize: '0.56rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>{k}</div>
+            <div style={{ ...mono, fontSize: '0.625rem', letterSpacing: '0.1em', color: 'var(--text-dim)' }}>{k}</div>
             <div style={{ ...mono, fontSize: '1rem', fontWeight: 700 }}>{v}</div>
           </div>
         ))}

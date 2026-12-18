@@ -181,7 +181,7 @@ export default function Setup({ state: s, onDone, onRestore, onNewBox, onControl
                 <Btn key={a.account} primary={desktopUser === a.account}
                   onClick={() => { setUser(a.account); setUserTouched(true) }}>
                   {a.account}
-                  <span style={{ fontSize: '0.6rem', opacity: 0.8 }}>
+                  <span style={{ fontSize: '0.625rem', opacity: 0.8 }}>
                     {a.has_venv ? 'DCSServerBot Python' : 'no bot Python yet'}
                     {a.dcs_instances.length ? ` · ${a.dcs_instances.join(', ')}` : ''}
                   </span>

@@ -1,5 +1,6 @@
 import type { TtyLine } from './ato'
 import './teletype.css'
+import Decode from '../web/Decode'
 
 /**
  * The ATO as it came off the teleprinter: tractor-feed paper, a fixed-pitch
@@ -28,12 +29,12 @@ export default function Teletype({
             <span key={i} className={cls} role="button" tabIndex={0}
               onClick={() => onPick(l.id!)}
               onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPick(l.id!))}>
-              {l.text}
+              <Decode text={l.text} />
               {'\n'}
             </span>
           ) : (
             <span key={i} className={cls}>
-              {l.text}
+              <Decode text={l.text} />
               {'\n'}
             </span>
           )

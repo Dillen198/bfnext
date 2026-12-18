@@ -434,7 +434,7 @@ export default function IntelPage() {
   const tile = tileKey === 'grid' ? null : INTEL_TILE_LAYERS[tileKey]
   const gridShown = showGrid || tileKey === 'grid'
   const toggleBtn = (on: boolean): CSSProperties => ({
-    padding: '4px 8px', fontSize: '0.6rem', letterSpacing: '0.08em', cursor: 'pointer', borderRadius: 3,
+    padding: '4px 8px', fontSize: '0.625rem', letterSpacing: '0.08em', cursor: 'pointer', borderRadius: 3,
     border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
     background: on ? 'var(--accent)' : 'rgba(0,0,0,0.55)',
     color: on ? '#fff' : 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 4,
@@ -467,7 +467,7 @@ export default function IntelPage() {
               <div style={{ display: 'flex', gap: 4 }}>
                 {(['blue', 'red', 'all'] as const).map(s => (
                   <button key={s} onClick={() => setAdminSide(s)} style={{
-                    flex: 1, padding: '4px 0', fontSize: '0.6rem', letterSpacing: '0.1em', cursor: 'pointer',
+                    flex: 1, padding: '4px 0', fontSize: '0.625rem', letterSpacing: '0.1em', cursor: 'pointer',
                     border: `1px solid ${adminSide === s ? 'var(--accent)' : 'var(--border)'}`,
                     background: adminSide === s ? 'var(--accent)' : 'transparent',
                     color: adminSide === s ? '#fff' : 'var(--text-dim)', borderRadius: 3,
@@ -493,7 +493,7 @@ export default function IntelPage() {
             <input type="file" accept="image/*" multiple hidden disabled={busy}
               onChange={e => { handleFiles(e.target.files); e.target.value = '' }} />
           </label>
-          <div style={{ marginTop: 6, fontSize: '0.6rem', color: 'var(--text-dim)', lineHeight: 1.5 }}>
+          <div style={{ marginTop: 6, fontSize: '0.625rem', color: 'var(--text-dim)', lineHeight: 1.5 }}>
             F-14 TARPS screenshots — position &amp; attitude are read from the filename.
           </div>
           {uploadMsg && <div style={{ marginTop: 6, fontSize: '0.66rem', color: 'var(--accent)' }}>{uploadMsg}</div>}
@@ -502,7 +502,7 @@ export default function IntelPage() {
         {/* Needs placement */}
         {unplaced.length > 0 && (
           <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '0.6rem', letterSpacing: '0.12em', color: '#eab308', marginBottom: 6 }}>
+            <div style={{ fontSize: '0.625rem', letterSpacing: '0.12em', color: '#eab308', marginBottom: 6 }}>
               NEEDS PLACEMENT ({unplaced.length})
             </div>
             {unplaced.map(c => (
@@ -532,7 +532,7 @@ export default function IntelPage() {
         {/* Markup toolbar */}
         {showMarkup && (
           <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '0.6rem', letterSpacing: '0.12em', color: 'var(--text-dim)', marginBottom: 6 }}>MARKUP</div>
+            <div style={{ fontSize: '0.625rem', letterSpacing: '0.12em', color: 'var(--text-dim)', marginBottom: 6 }}>MARKUP</div>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               {([
                 ['select', MousePointer2], ['pencil', Pencil], ['line', Minus],
@@ -559,12 +559,12 @@ export default function IntelPage() {
               ))}
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
-              <span style={{ fontSize: '0.58rem', color: 'var(--text-dim)' }}>WIDTH</span>
+              <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>WIDTH</span>
               <input type="range" min={1} max={10} step={1} value={markupWidth}
                 onChange={e => setMarkupWidth(Number(e.target.value))} style={{ flex: 1 }} />
               {selMarkup && (markup.find(m => m.id === selMarkup)?.mine || user?.is_admin) && (
                 <button onClick={() => deleteMarkup(selMarkup)} title="Delete selected"
-                  style={{ background: '#7f1d1d', border: 'none', color: '#fff', borderRadius: 3, padding: '3px 6px', cursor: 'pointer', fontSize: '0.6rem' }}>
+                  style={{ background: '#7f1d1d', border: 'none', color: '#fff', borderRadius: 3, padding: '3px 6px', cursor: 'pointer', fontSize: '0.625rem' }}>
                   <Trash2 size={11} />
                 </button>
               )}
@@ -574,7 +574,7 @@ export default function IntelPage() {
 
         {/* Capture list — grouped by uploader */}
         <div style={{ flex: 1, overflowY: 'auto' }}>
-          <div style={{ fontSize: '0.6rem', letterSpacing: '0.12em', color: 'var(--text-dim)', padding: '10px 14px 6px' }}>
+          <div style={{ fontSize: '0.625rem', letterSpacing: '0.12em', color: 'var(--text-dim)', padding: '10px 14px 6px' }}>
             ON MAP ({visible.length}{visible.length !== placed.length ? ` / ${placed.length}` : ''})
           </div>
           {placed.length === 0 && (
@@ -609,7 +609,7 @@ export default function IntelPage() {
                   <span style={{ flex: 1, color: 'var(--text)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {g.name}
                   </span>
-                  <span style={{ color: 'var(--text-dim)', fontFamily: FONT_MONO, fontSize: '0.6rem' }}>
+                  <span style={{ color: 'var(--text-dim)', fontFamily: FONT_MONO, fontSize: '0.625rem' }}>
                     {g.caps.length} · {last.toLocaleDateString([], { month: 'short', day: 'numeric' })} {last.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                   <button
@@ -675,9 +675,9 @@ export default function IntelPage() {
           return (
             <div style={{ flexShrink: 0, borderTop: '1px solid var(--border)', background: 'var(--bg-elevated)', padding: '10px 14px', fontSize: '0.66rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                <span style={{ fontSize: '0.6rem', letterSpacing: '0.12em', color: 'var(--text-dim)', flex: 1 }}>SELECTED</span>
+                <span style={{ fontSize: '0.625rem', letterSpacing: '0.12em', color: 'var(--text-dim)', flex: 1 }}>SELECTED</span>
                 <button onClick={() => setLightbox(c)} title="View full photo"
-                  style={{ background: 'var(--accent)', border: 'none', color: '#fff', borderRadius: 3, padding: '2px 6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 3, fontSize: '0.58rem' }}>
+                  style={{ background: 'var(--accent)', border: 'none', color: '#fff', borderRadius: 3, padding: '2px 6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 3, fontSize: '0.625rem' }}>
                   <Maximize2 size={10} /> VIEW
                 </button>
                 <button onClick={() => setSelCap(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-dim)' }}><X size={12} /></button>

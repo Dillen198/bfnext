@@ -49,7 +49,7 @@ function ReportView({ r }: { r: VerifyReport }) {
                 <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', ...MONO, whiteSpace: 'nowrap' }}>
                   {s.files_in_zip}{s.files_on_disk > 0 ? ` / ${s.files_on_disk}` : ''} files · {fmtBytes(s.bytes_in_zip)}
                 </span>
-                <span style={{ color: 'var(--text-dim)', fontSize: '0.6rem' }}>{open.has(i) || bad > 0 ? '▾' : '▸'}</span>
+                <span style={{ color: 'var(--text-dim)', fontSize: '0.625rem' }}>{open.has(i) || bad > 0 ? '▾' : '▸'}</span>
               </button>
               {(open.has(i) || bad > 0) && (
                 <div style={{ padding: '0 10px 8px 34px', fontSize: '0.66rem', lineHeight: 1.7 }}>
@@ -525,7 +525,7 @@ function RestoreCard({ busy, state }: { busy: boolean; state: AppState }) {
                     </label>
                     {!skip.has(m.id) && (
                       <div style={{ marginLeft: 24, marginTop: 4 }}>
-                        <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', ...MONO }}>was {m.from}</div>
+                        <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', ...MONO }}>was {m.from}</div>
                         <input style={{ ...input, ...MONO, marginTop: 3, fontSize: '0.68rem' }} value={targets[m.id] ?? ''}
                                onChange={e => setTargets({ ...targets, [m.id]: e.target.value })} />
                         {m.exists && <div style={{ fontSize: '0.62rem', color: AMBER, marginTop: 2 }}>something is already there -- it is moved aside</div>}

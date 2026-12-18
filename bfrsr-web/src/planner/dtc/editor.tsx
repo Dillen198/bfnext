@@ -388,7 +388,7 @@ function Section({ title, help, changed, defaultOpen, children, right }: {
           style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', padding: 0, textAlign: 'left', fontSize: '0.76rem', fontWeight: 700 }}>
           {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
           {title}
-          {changed > 0 && <span style={{ fontSize: '0.6rem', fontWeight: 600, color: 'var(--accent)' }}>{changed} changed</span>}
+          {changed > 0 && <span style={{ fontSize: '0.625rem', fontWeight: 600, color: 'var(--accent)' }}>{changed} changed</span>}
         </button>
         {right}
       </div>

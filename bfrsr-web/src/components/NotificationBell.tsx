@@ -88,7 +88,7 @@ export default function NotificationBell() {
             style={{
               position: 'absolute', top: -5, right: -5, minWidth: 16, height: 16, padding: '0 4px',
               boxSizing: 'border-box', borderRadius: 8, background: 'var(--accent)', color: 'var(--on-accent)',
-              fontSize: '0.58rem', fontWeight: 700, lineHeight: '16px', textAlign: 'center',
+              fontSize: '0.625rem', fontWeight: 700, lineHeight: '16px', textAlign: 'center',
               fontFamily: 'var(--font-mono)',
             }}
           >
@@ -135,7 +135,7 @@ export default function NotificationBell() {
                     <span style={{ flex: 1, minWidth: 0, fontSize: '0.78rem', fontWeight: 700, color: 'var(--text)' }}>
                       {n.title}
                     </span>
-                    <span className="font-mono-vs" style={{ fontSize: '0.58rem', color: isNew ? n.color : 'var(--text-dim)', flexShrink: 0 }}>
+                    <span className="font-mono-vs" style={{ fontSize: '0.625rem', color: isNew ? n.color : 'var(--text-dim)', flexShrink: 0 }}>
                       {isNew ? 'NEW' : ago(new Date(n.time))}
                     </span>
                   </div>
@@ -150,7 +150,7 @@ export default function NotificationBell() {
                       onClick={() => follow(n)}
                       style={{
                         all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 3,
-                        marginTop: 6, color: n.color, fontFamily: 'var(--font-mono)', fontSize: '0.6rem',
+                        marginTop: 6, color: n.color, fontFamily: 'var(--font-mono)', fontSize: '0.625rem',
                         fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase',
                       }}
                     >

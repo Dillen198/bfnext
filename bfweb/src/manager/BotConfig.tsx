@@ -376,17 +376,17 @@ export default function BotConfig({ onDirtyChange }: { onDirtyChange: (dirty: bo
                   <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.label}</span>
                   {active && dirty && <span className="ml-auto"><Dot state="warn" /></span>}
                 </div>
-                <div style={{ ...MONO, fontSize: '0.6rem', color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ ...MONO, fontSize: '0.625rem', color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {f.rel}
                 </div>
-                <div style={{ fontSize: '0.56rem', color: 'var(--text-dim)' }}>{fmtSize(f.size)} · {fmtWhen(f.modified)}</div>
+                <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{fmtSize(f.size)} · {fmtWhen(f.modified)}</div>
               </button>
             )
           })}
         </div>
         <div style={{ padding: 10, borderTop: '1px solid var(--border)' }}>
           <Btn onClick={() => mgr.openPath('bot-config').catch(e => setBanner({ tone: 'bad', message: msg(e) }))}>Open config folder</Btn>
-          {list.data && <div style={{ ...MONO, fontSize: '0.56rem', color: 'var(--text-dim)', marginTop: 6, wordBreak: 'break-all' }}>{list.data.dir}</div>}
+          {list.data && <div style={{ ...MONO, fontSize: '0.625rem', color: 'var(--text-dim)', marginTop: 6, wordBreak: 'break-all' }}>{list.data.dir}</div>}
         </div>
       </div>
 
@@ -495,7 +495,7 @@ export default function BotConfig({ onDirtyChange }: { onDirtyChange: (dirty: bo
                 ))}
               </div>
             )}
-            <div style={{ ...MONO, fontSize: '0.58rem', color: 'var(--text-dim)', padding: '4px 12px', borderTop: '1px solid var(--border)' }}>
+            <div style={{ ...MONO, fontSize: '0.625rem', color: 'var(--text-dim)', padding: '4px 12px', borderTop: '1px solid var(--border)' }}>
               {doc.path}
             </div>
           </div>

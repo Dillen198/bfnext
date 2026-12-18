@@ -67,10 +67,10 @@ const fresh = (): Editing => ({ plan: newPlan(), mine: true, dirty: false })
 
 const input: CSSProperties = { padding: '4px 6px', fontSize: '0.72rem', minWidth: 0 }
 const label: CSSProperties = {
-  display: 'flex', flexDirection: 'column', gap: 3, fontSize: '0.6rem',
+  display: 'flex', flexDirection: 'column', gap: 3, fontSize: '0.625rem',
   color: 'var(--text-dim)', letterSpacing: '0.06em', textTransform: 'uppercase',
 }
-const th: CSSProperties = { textAlign: 'left', fontWeight: 700, padding: '3px 4px', color: 'var(--text-dim)', fontSize: '0.58rem', letterSpacing: '0.06em' }
+const th: CSSProperties = { textAlign: 'left', fontWeight: 700, padding: '3px 4px', color: 'var(--text-dim)', fontSize: '0.625rem', letterSpacing: '0.06em' }
 const td: CSSProperties = { padding: '2px 4px', verticalAlign: 'middle' }
 const mono: CSSProperties = { fontFamily: 'var(--font-mono)', fontSize: '0.68rem' }
 
@@ -331,7 +331,7 @@ export default function PlannerTab({ side, adminSide, report, briefing, open, fl
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'stretch', minHeight: 0 }}>
       {/* ── Map ─────────────────────────────────────────────────────── */}
-      <div style={{ flex: '2 1 480px', minHeight: 460, height: 'calc(100vh - 210px)', maxHeight: 900, position: 'relative', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }}>
+      <div style={{ flex: '2 1 480px', minHeight: 460, height: 'calc(100svh - 210px)', maxHeight: 900, position: 'relative', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }}>
         <PlannerMap
           waypoints={plan.waypoints}
           selected={sel}
@@ -359,7 +359,7 @@ export default function PlannerTab({ side, adminSide, report, briefing, open, fl
         <div style={{
           position: 'absolute', bottom: 8, left: 8, padding: '6px 9px', borderRadius: 4,
           background: 'var(--bg-card)', border: '1px solid var(--border)',
-          fontSize: '0.6rem', color: 'var(--text-dim)', lineHeight: 1.7, pointerEvents: 'none',
+          fontSize: '0.625rem', color: 'var(--text-dim)', lineHeight: 1.7, pointerEvents: 'none',
         }}>
           {readOnly
             ? <div>{ed.by ? `${ed.by}'s plan` : 'Read only'} · copy it to make changes</div>
@@ -591,7 +591,7 @@ export default function PlannerTab({ side, adminSide, report, briefing, open, fl
             }}>
               <button type="button" onClick={() => load(s)} style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}>
                 <div style={{ fontSize: '0.74rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.plan.name}</div>
-                <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+                <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>
                   {aircraftDef(s.plan.aircraft).label} · {s.plan.waypoints.length} wpts · {s.by_name} · {new Date(s.updated).toLocaleString()}
                 </div>
               </button>

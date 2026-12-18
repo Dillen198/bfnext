@@ -13,7 +13,7 @@ const LABEL: React.CSSProperties = {
   fontSize: '0.65rem', color: 'var(--text-dim)', letterSpacing: '0.04em',
 }
 const HINT: React.CSSProperties = {
-  fontSize: '0.6rem', color: 'var(--text-dim)', opacity: 0.75, marginTop: 2, lineHeight: 1.4,
+  fontSize: '0.625rem', color: 'var(--text-dim)', opacity: 0.75, marginTop: 2, lineHeight: 1.4,
 }
 const INPUT: React.CSSProperties = {
   width: '100%', background: 'var(--bg-card)', border: '1px solid var(--border)',
@@ -432,7 +432,7 @@ export function SchemaSection({ title, schema, root, value, onChange, defaultOpe
         {open ? <ChevronDown size={13} style={{ color: 'var(--accent)' }} /> : <ChevronRight size={13} style={{ color: 'var(--text-dim)' }} />}
         <span style={{ fontSize: '0.72rem', color: 'var(--text)', fontWeight: 600 }}>{title}</span>
         {resolved.description && (
-          <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', marginLeft: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginLeft: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             — {resolved.description}
           </span>
         )}

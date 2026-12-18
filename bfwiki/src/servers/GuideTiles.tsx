@@ -10,13 +10,17 @@ export default function GuideTiles() {
   useFonts(FONTS.desert)
   useFonts(FONTS.staff)
   useFonts(FONTS.chart)
+  useFonts(FONTS.curtain)
   return (
     <div className="tiles" style={{ ['--n' as string]: SERVERS.length }}>
       {SERVERS.map(p => (
         <Link key={p.slug} to={`/servers/${p.slug}`} className={`tile tile-${p.theme}`}>
           <TileArt p={p} />
           <div className="tile-body">
-            <div className="tile-top"><span className="tile-label">{p.label}</span></div>
+            <div className="tile-top">
+              <span className="tile-label">{p.label}</span>
+              {p.upcoming && <span className="tile-soon">Coming soon</span>}
+            </div>
             <h3 className="tile-title">{p.title}</h3>
             <div className="tile-era">{p.era}</div>
             <p className="tile-summary">{p.summary}</p>

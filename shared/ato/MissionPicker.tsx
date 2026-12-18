@@ -18,7 +18,7 @@ interface Props {
   inputStyle?: CSSProperties
 }
 
-const label: CSSProperties = { fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.04em', opacity: 0.7 }
+const label: CSSProperties = { fontSize: '0.625rem', textTransform: 'uppercase', letterSpacing: '0.04em', opacity: 0.7 }
 const mono: CSSProperties = { fontFamily: 'var(--font-mono, monospace)' }
 
 function Box({ name, children, grow = 1 }: { name: string; children: ReactNode; grow?: number }) {

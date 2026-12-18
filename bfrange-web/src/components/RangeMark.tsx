@@ -68,7 +68,7 @@ export function RangeLockup({ size = 34, sub = 'Vector Strike' }: { size?: numbe
     <span className="flex items-center gap-2.5">
       <RangeMark size={size} />
       <span className="flex flex-col leading-none">
-        <span className="caps" style={{ fontSize: 9, letterSpacing: '0.26em' }}>{sub}</span>
+        <span className="caps" style={{ fontSize: 10, letterSpacing: '0.26em' }}>{sub}</span>
         <span className="display" style={{ fontSize: size * 0.68, color: 'var(--chalk)', letterSpacing: '0.06em' }}>Range</span>
       </span>
     </span>

@@ -2598,6 +2598,13 @@ export interface ServerInstance {
   blue_label?: string | null
   red_label?: string | null
   dcs_server_name: string | null
+  /** The campaign's look by theme id ("desert", "curtain"), from
+   *  bfdb's instance config; null where unset (lib/elsewhere lookProfile). */
+  theme?: string | null
+  /** The campaign's own name for its masthead; null where unset. */
+  brand_name?: string | null
+  /** Its masthead art, a site path or http(s) URL; null is the theme's own. */
+  art?: string | null
   /** false = a test/staging server. Only ever returned to an admin: it is
    *  filtered out of /api/instances for everyone else, and its rounds are
    *  excluded from the all-time leaderboard and pilot profiles. */
@@ -2724,6 +2731,66 @@ export interface NewsArchive {
   days: NewsDay[]
   /** Whether bfdb draws pictures for dispatches at all. */
   images?: boolean
+}
+
+/** One DCS weapon (a missile, bomb, rocket or torpedo), from the Lua datamine. */
+export interface DbWeapon {
+  display_name: string
+  short_name: string
+  kind: 'missile' | 'bomb' | 'rocket' | 'torpedo'
+  /** `weapons.<cat>.<type>`: what getAmmo reports. */
+  resource: string
+  origin: string
+  head_type?: number
+  range_max_m?: number
+  /** Some pylon store carries it (the rest are AI- or ground-only). */
+  on_stores: boolean
+}
+
+/** A pylon store (CLSID): a rack, pod, tank or single weapon. */
+export interface DbStore {
+  display_name: string
+  kind: string
+  count: number
+  weight_kg: number
+  /** Weapon types it carries, keys of `WeaponDb.weapons`. */
+  weapons: string[]
+  linked_by: string
+  origin: string
+}
+
+export interface DbAircraft {
+  display_name: string
+  kind: 'plane' | 'helicopter'
+  /** Has a player cockpit. */
+  player: boolean
+  origin: string
+  /** Store CLSIDs its pylons take. */
+  stores: string[]
+}
+
+/** `/api/weapondb`: data/weapondb-baseline.json, the same for every instance. */
+export interface WeaponDb {
+  source: { repo: string; commit: string; dcs_version: string; committed: string; release?: string; built: string }
+  weapons: Record<string, DbWeapon>
+  stores: Record<string, DbStore>
+  aircraft: Record<string, DbAircraft>
+}
+
+/** `/api/era`: the instance's era rules, resolved with the engine's own matching. */
+export interface EraView {
+  era: null | {
+    current: string
+    /** No aircraft list: every airframe may fly. */
+    all_aircraft: boolean
+    aircraft: string[]
+    /** The config's ban entries as written (`=TYPE` exact, else substring). */
+    entries: string[]
+    banned_weapon_land_secs: number
+    /** Weapon type -> the entry that bans it. */
+    banned: Record<string, string>
+  }
+  error?: string
 }
 
 export const api = {
@@ -2877,6 +2944,10 @@ export const api = {
   aircraftUsage: () => get<AircraftUsage[]>('/aircraft-usage'),
   /** cfg range overrides that disagree with the harvested DCS unit db. */
   unitdbStale: () => get<StaleOverride[]>('/unitdb/stale-overrides'),
+  /** Every DCS weapon, store and aircraft (the datamine build). Same for all instances. */
+  weapondb: () => get<WeaponDb>('/weapondb'),
+  /** This instance's era: which weapons it bans. */
+  era: () => get<EraView>('/era'),
   srs:   () => get<SrsStatus>('/srs'),
   /** Daily war dispatches, newest first. Public and not side-scoped. */
   news:  (limit = 30) => get<NewsArchive>(`/news?limit=${limit}`),

@@ -71,7 +71,7 @@ function Picker({ servers, current }: { servers: ServerView[]; current: ServerVi
             color: on ? 'var(--text)' : 'var(--text-muted)', fontFamily: 'var(--font-display)', letterSpacing: '0.1em', fontSize: '0.78rem',
           }}>
             <Dot state={s.problem ? 'bad' : 'ok'} />{s.name}
-            <span style={{ ...MONO, fontSize: '0.52rem', opacity: 0.7 }}>{s.local ? 'THIS PC' : 'REMOTE'}</span>
+            <span style={{ ...MONO, fontSize: '0.625rem', opacity: 0.7 }}>{s.local ? 'THIS PC' : 'REMOTE'}</span>
           </button>
         )
       })}
@@ -152,7 +152,7 @@ export default function ManagerApp() {
   )
 
   return (
-    <div style={{ display: 'flex', height: '100vh', background: 'var(--bg)', color: 'var(--text)' }}>
+    <div style={{ display: 'flex', height: '100dvh', background: 'var(--bg)', color: 'var(--text)' }}>
       <aside style={{ width: 210, flexShrink: 0, borderRight: '1px solid var(--border)', background: 'var(--bg-chrome)',
                       display: 'flex', flexDirection: 'column' }}>
         <div style={{ padding: '18px 16px 14px', borderBottom: '1px solid var(--border)' }}>
@@ -160,14 +160,14 @@ export default function ManagerApp() {
             <img src={logo} alt="" style={{ width: 30, height: 30, objectFit: 'contain' }} />
             <div>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', letterSpacing: '0.12em', lineHeight: 1 }}>FOWL ENGINE</div>
-              <div style={{ ...DIM, fontSize: '0.55rem', marginTop: 3 }}>MANAGER {state ? `v${state.version}` : ''}</div>
+              <div style={{ ...DIM, fontSize: '0.625rem', marginTop: 3 }}>MANAGER {state ? `v${state.version}` : ''}</div>
             </div>
           </div>
         </div>
         <nav style={{ padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
-          <div style={{ ...DIM, fontSize: '0.52rem', padding: '2px 10px 4px' }}>picked server</div>
+          <div style={{ ...DIM, fontSize: '0.625rem', padding: '2px 10px 4px' }}>picked server</div>
           {SERVER_TABS.map(navBtn)}
-          <div style={{ ...DIM, fontSize: '0.52rem', padding: '12px 10px 4px', borderTop: '1px solid var(--border)', marginTop: 8 }}>this pc</div>
+          <div style={{ ...DIM, fontSize: '0.625rem', padding: '12px 10px 4px', borderTop: '1px solid var(--border)', marginTop: 8 }}>this pc</div>
           {PC_TABS.map(navBtn)}
         </nav>
         <div style={{ marginTop: 'auto', padding: '12px 14px', borderTop: '1px solid var(--border)', fontSize: '0.62rem', lineHeight: 1.9 }}>
@@ -190,7 +190,7 @@ export default function ManagerApp() {
         <header className="flex items-center gap-3" style={{
           padding: '8px 16px', borderBottom: '1px solid var(--border)', background: 'var(--bg-chrome)', flexWrap: 'wrap',
         }}>
-          <span style={{ ...DIM, fontSize: '0.55rem' }}>acting on</span>
+          <span style={{ ...DIM, fontSize: '0.625rem' }}>acting on</span>
           {server ? <ServerTag name={server.name} local={server.local} /> : <span style={{ color: AMBER, fontSize: '0.7rem' }}>—</span>}
           <span className="ml-auto"><Picker servers={state?.servers ?? []} current={server} /></span>
         </header>
@@ -245,7 +245,7 @@ export default function ManagerApp() {
           {current === 'autofix' && <AutoFix />}
           {current === 'settings' && state && <Settings state={state} />}
         </div>
-        <footer style={{ padding: '5px 14px', borderTop: '1px solid var(--border)', fontSize: '0.58rem', color: 'var(--text-dim)',
+        <footer style={{ padding: '5px 14px', borderTop: '1px solid var(--border)', fontSize: '0.625rem', color: 'var(--text-dim)',
                          display: 'flex', gap: 14, ...MONO }}>
           <span>{state?.exe}</span>
           <span className="ml-auto">{state?.config.auto_update ? <span style={{ color: OK }}>auto-update on</span> : 'auto-update off'}</span>

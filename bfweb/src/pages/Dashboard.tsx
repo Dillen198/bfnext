@@ -115,7 +115,7 @@ function TerritoryBar({ objectives }: { objectives: Objective[] }) {
       {/* Mini tick marks */}
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 3 }}>
         {[0,25,50,75,100].map(p => (
-          <span key={p} style={{ fontSize: '0.6rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>{p}%</span>
+          <span key={p} style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>{p}%</span>
         ))}
       </div>
     </div>
@@ -178,7 +178,7 @@ function AirPicture({ online }: { online: OnlinePilot[] }) {
       {blue.length > 0 && (
         <>
           <div style={{ padding: '2px 12px', background: `${campaign.blueColor}0a`, borderBottom: `1px solid ${campaign.blueColor}18` }}>
-            <span style={{ fontSize: '0.6rem', color: campaign.blueColor, letterSpacing: '0.18em', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+            <span style={{ fontSize: '0.625rem', color: campaign.blueColor, letterSpacing: '0.18em', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
               {campaign.blueLabel.toUpperCase()} · {blue.length}
             </span>
           </div>
@@ -188,7 +188,7 @@ function AirPicture({ online }: { online: OnlinePilot[] }) {
       {red.length > 0 && (
         <>
           <div style={{ padding: '2px 12px', background: `${campaign.redColor}0a`, borderBottom: `1px solid ${campaign.redColor}18` }}>
-            <span style={{ fontSize: '0.6rem', color: campaign.redColor, letterSpacing: '0.18em', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+            <span style={{ fontSize: '0.625rem', color: campaign.redColor, letterSpacing: '0.18em', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
               {campaign.redLabel.toUpperCase()} · {red.length}
             </span>
           </div>
@@ -208,7 +208,7 @@ function GroundRoster({ online }: { online: OnlinePilot[] }) {
   return (
     <>
       <div style={{ padding: '2px 12px', background: 'rgba(0,0,0,0.1)', borderBottom: '1px solid var(--border)', borderTop: '1px solid var(--border)' }}>
-        <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.18em', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>ON GROUND · {grounded.length}</span>
+        <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.18em', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>ON GROUND · {grounded.length}</span>
       </div>
       {grounded.slice(0, 6).map(p => {
         const col = p.side === 'Blue' ? campaign.blueColor : p.side === 'Red' ? campaign.redColor : 'var(--text-dim)'
@@ -251,7 +251,7 @@ function EngagementLog({ kills, nameMap }: { kills: Kill[]; nameMap: Map<string,
           <div key={i} style={{ padding: '6px 12px', borderBottom: '1px solid var(--border)', display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: 7, alignItems: 'start' }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, paddingTop: 1 }}>
               <span style={{
-                fontSize: '0.58rem', fontWeight: 700, color: col, border: `1px solid ${col}`,
+                fontSize: '0.625rem', fontWeight: 700, color: col, border: `1px solid ${col}`,
                 padding: '1px 4px', lineHeight: 1.4, fontFamily: 'var(--font-mono)', background: `${col}12`, letterSpacing: '0.08em',
               }}>{label}</span>
             </div>
@@ -309,12 +309,12 @@ function TopShooters({ pilots }: { pilots: Pilot[] }) {
             </div>
             <div style={{ flexShrink: 0, textAlign: 'right' }}>
               <div style={{ display: 'flex', gap: 6, alignItems: 'baseline', justifyContent: 'flex-end' }}>
-                <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>A2A</span>
+                <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>A2A</span>
                 <span className="font-mono-vs" style={{ fontSize: '0.74rem', fontWeight: 700, color: i === 0 ? 'var(--yellow)' : 'var(--blue)' }}>{p.air_kills}</span>
-                <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>GND</span>
+                <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>GND</span>
                 <span className="font-mono-vs" style={{ fontSize: '0.74rem', fontWeight: 700, color: i === 0 ? 'var(--yellow)' : 'var(--orange)' }}>{p.ground_kills}</span>
               </div>
-              <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', textAlign: 'right', marginTop: 1 }}>{p.deaths}D</div>
+              <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', textAlign: 'right', marginTop: 1 }}>{p.deaths}D</div>
             </div>
           </div>
         )
@@ -336,7 +336,7 @@ function LiveBadge() {
   return (
     <span className="vs-pulse" style={{
       display: 'inline-flex', alignItems: 'center', gap: 4,
-      fontSize: '0.6rem', color: 'var(--accent-bright)', fontFamily: 'var(--font-mono)',
+      fontSize: '0.625rem', color: 'var(--accent-bright)', fontFamily: 'var(--font-mono)',
       letterSpacing: '0.14em', border: '1px solid var(--accent-border)', padding: '1px 6px',
     }}>
       <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--accent)', display: 'inline-block' }} />
@@ -361,7 +361,7 @@ function FrontLine({ items, onOpen }: { items: Attention[]; onOpen: (name: strin
           <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, flex: '0 1 auto' }}>{obj.name}</span>
           <span className="flex flex-wrap justify-end" style={{ gap: 4, marginLeft: 'auto' }}>
             {reasons.slice(0, 2).map(r => (
-              <span key={r.text} style={{ fontSize: '0.56rem', padding: '1px 5px', borderRadius: 2, whiteSpace: 'nowrap', color: TONE[r.tone].fg, background: TONE[r.tone].bg }}>{r.text}</span>
+              <span key={r.text} style={{ fontSize: '0.625rem', padding: '1px 5px', borderRadius: 2, whiteSpace: 'nowrap', color: TONE[r.tone].fg, background: TONE[r.tone].bg }}>{r.text}</span>
             ))}
           </span>
         </button>
@@ -380,7 +380,7 @@ function TerritoryTrend({ roundId }: { roundId: number | null }) {
   if (!rep || rep.buckets.length < 2) return null
   return (
     <div style={{ padding: '0 14px 8px' }}>
-      <div style={{ fontSize: '0.56rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', letterSpacing: '0.12em', marginBottom: 2 }}>THIS ROUND</div>
+      <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', letterSpacing: '0.12em', marginBottom: 2 }}>THIS ROUND</div>
       <ResponsiveContainer width="100%" height={46}>
         <AreaChart data={rep.buckets} margin={{ left: 0, right: 0, top: 2, bottom: 0 }}>
           <YAxis hide domain={[0, rep.objectives || 'auto']} />
@@ -445,7 +445,7 @@ export default function Dashboard() {
   const shownRound = rounds.find(r => r.id === roundId)
   const look = useDashLook()
   // Each campaign with a look of its own gets SITREP laid out in it (Levant
-  // Ablaze in the desert, Southern Flank on staff paper).
+  // Ablaze in the desert, Germany '91 at the Iron Curtain).
   const masthead = look.onCampaign ? look.profile : undefined
 
   const blueDelta = useDelta(blueObj)
@@ -489,6 +489,7 @@ export default function Dashboard() {
     <>
       <GlitchFx paused={drawer != null} />
       <LevantSitrep
+        mastheadLabel={look.mastheadLabel}
         profile={masthead} round={shownRound} roundId={roundId}
         online={online} objectives={objectives} fronts={fronts} attention={attention}
         kills={kills} feed={feed} now={now} pilots={pilots} nameMap={nameMap} stats={stats}

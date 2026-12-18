@@ -184,7 +184,7 @@
 .rp-tiles div { display: flex; flex-direction: column; align-items: center; padding: 5px 0; background: var(--bg-hover); }
 .rp-tiles b { font: 700 1rem var(--font-mono); color: var(--text); }
 .rp-tiles b.k { color: var(--yellow); }
-.rp-tiles span { font-size: 0.58rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
+.rp-tiles span { font-size: 0.625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
 .rp-focus-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
 .rp-focus-tags span { font: 0.58rem var(--font-mono); letter-spacing: 0.04em; color: var(--text-dim); border: 1px solid var(--border-light); padding: 0 4px; }
 .rp-lock { color: var(--yellow); font-family: var(--font-mono); }
@@ -199,7 +199,7 @@
 .rp-x { width: 24px; height: 24px; font-size: 1rem; }
 .rp-telemetry { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 8px; }
 .rp-telemetry div { display: flex; flex-direction: column; }
-.rp-telemetry span { font-size: 0.58rem; color: var(--text-dim); letter-spacing: 0.12em; }
+.rp-telemetry span { font-size: 0.625rem; color: var(--text-dim); letter-spacing: 0.12em; }
 .rp-telemetry b { font: 600 0.84rem var(--font-mono); color: var(--text); }
 
 /* focus card: flight summary + BRAA */
@@ -212,7 +212,7 @@
 .rp-vs th { font: 700 0.62rem var(--font-body); text-align: right; padding: 0 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rp-vs th:first-child, .rp-vs td:first-child { width: 34px; text-align: left; }
 .rp-vs td { padding: 3px 0; text-align: right; color: var(--text); border-top: 1px solid var(--border); }
-.rp-vs td:first-child { font-size: 0.58rem; color: var(--text-dim); letter-spacing: 0.12em; }
+.rp-vs td:first-child { font-size: 0.625rem; color: var(--text-dim); letter-spacing: 0.12em; }
 .rp-telemetry b.rp-neg { color: var(--text-muted); }
 
 /* shots tab */
@@ -335,7 +335,7 @@
 /* layers popover */
 .rp-pop-anchor { position: relative; }
 .rp-pop {
-  position: absolute; top: 38px; right: 0; z-index: 6; width: 360px; max-height: calc(100vh - 160px); overflow-y: auto;
+  position: absolute; top: 38px; right: 0; z-index: 6; width: 360px; max-height: calc(100vh - 160px); max-height: calc(100svh - 160px); overflow-y: auto;
   padding: 2px 0 8px; background: var(--bg-chrome-solid); border: 1px solid var(--border-light); box-shadow: 0 10px 28px rgba(0,0,0,0.5);
 }
 .rp-pop-group { padding: 0 10px; }

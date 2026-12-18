@@ -125,7 +125,7 @@ export function SectorLabels({ drawn, visible, zoom, detail, highlight, light }:
             <div className="map-label text-center" style={{ color: ink(d.info.color, light), fontWeight: 600, letterSpacing: '0.04em', opacity: hi ? 1 : 0.9 }}>
               {d.sector.name}
               {(hi || (detail >= 1 && room >= 90)) && (
-                <div style={{ fontSize: 9, fontWeight: 500, opacity: 0.8 }}>{d.info.label}</div>
+                <div style={{ fontSize: 10, fontWeight: 500, opacity: 0.8 }}>{d.info.label}</div>
               )}
             </div>
           </Marker>

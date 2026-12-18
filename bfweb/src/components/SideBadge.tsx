@@ -19,7 +19,7 @@ export default function SideBadge({ side, size = 'sm' }: Props) {
     return <span className={`ds-tape sm ${tone} kf-side${size === 'xs' ? ' xs' : ''}`}>{name}</span>
   }
   const c = cfg[side] ?? cfg.Neutral
-  const px = size === 'xs' ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]'
+  const px = size === 'xs' ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[10px]'
   return (
     <span className={`inline-flex items-center gap-1 rounded border font-bold tracking-wider ${px} ${c.bg} ${c.text}`}>
       <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${c.dot}`} />

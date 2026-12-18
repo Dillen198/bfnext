@@ -167,7 +167,7 @@ export function MusicTab({ fleet }: { fleet: BotFleet }) {
             </select>
             <Btn disabled={busy} onClick={() => void upload()}><Upload size={10} />{busy ? 'Uploading…' : 'Upload'}</Btn>
           </div>
-          <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: 6 }}>.mp3 or .ogg. Then add it to a playlist below (add playlist track).</div>
+          <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginTop: 6 }}>.mp3 or .ogg. Then add it to a playlist below (add playlist track).</div>
         </Card>
       )}
       <ActionsTab only={['music']} fleet={fleet} />
