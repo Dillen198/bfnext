@@ -32,9 +32,11 @@ describe('polish components', () => {
   })
 
   it('a toast outside the provider is a no-op', () => {
-    let push: ReturnType<typeof useToast> | undefined
-    function Probe() { push = useToast(); return null }
-    renderToStaticMarkup(<Probe />)
-    expect(() => push!('hello')).not.toThrow()
+    function Probe() {
+      const push = useToast()
+      push('hello')
+      return null
+    }
+    expect(() => renderToStaticMarkup(<Probe />)).not.toThrow()
   })
 })
