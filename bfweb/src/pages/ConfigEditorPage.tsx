@@ -5,6 +5,8 @@ import { Navigate } from 'react-router-dom'
 import { api, type JsonSchema } from '../api'
 import { useAuth } from '../context/AuthContext'
 import PageHeader from '../components/PageHeader'
+import CheckDraw from '@shared/web/CheckDraw'
+import { useToast } from '@shared/web/toastContext'
 import { SchemaSection, resolve } from '../components/SchemaForm'
 import { CFG_CATEGORIES } from '../config/cfgCategories'
 import {
@@ -12,7 +14,6 @@ import {
   Alert,
   Search,
   Save,
-  CheckCircle2,
   FolderCog,
   Comms,
 } from '@icons'
@@ -23,6 +24,7 @@ const FrequencyPanel = lazy(() => import('../freqs/FrequencyPanel'))
 export default function ConfigEditorPage() {
   const { user, loading } = useAuth()
   const queryClient = useQueryClient()
+  const toast = useToast()
 
   const [search, setSearch] = useState('')
   const [activeCat, setActiveCat] = useState(CFG_CATEGORIES[0].key)
@@ -84,10 +86,12 @@ export default function ConfigEditorPage() {
     try {
       await api.admin.cfgSave(draft)
       setSaveState('saved')
+      toast('Config saved. It takes effect at the next mission restart.')
       queryClient.setQueryData(['admin', 'cfg'], draft)
       setTimeout(() => setSaveState('idle'), 2500)
     } catch (e) {
       setSaveState('error')
+      toast(`Save failed: ${e instanceof Error ? e.message : String(e)}`, 'error')
       setSaveError(e instanceof Error ? e.message : String(e))
     }
   }
@@ -131,7 +135,7 @@ export default function ConfigEditorPage() {
             </button>
           ) : saveState === 'saved' ? (
             <span className="flex items-center gap-1.5" style={{ fontSize: '0.68rem', color: 'var(--accent)' }}>
-              <CheckCircle2 size={13} /> Saved
+              <CheckDraw size={14} /> Saved
             </span>
           ) : null
         }
@@ -215,7 +219,7 @@ export default function ConfigEditorPage() {
                   >
                     <Icon size={13} style={{ color: active ? 'var(--accent)' : 'var(--text-dim)', flexShrink: 0 }} />
                     <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label}</span>
-                    <span style={{ fontSize: '0.58rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>{count}</span>
+                    <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>{count}</span>
                   </button>
                 )
               })}

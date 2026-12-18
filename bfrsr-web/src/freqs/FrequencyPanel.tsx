@@ -3,8 +3,10 @@
 
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, CheckCircle2, Comms, Download, Upload } from '@icons'
+import { Alert, Comms, Download, Upload } from '@icons'
 import { api } from '../api'
+import CheckDraw from '@shared/web/CheckDraw'
+import { useToast } from '@shared/web/toastContext'
 import { applyRows, band, check, mhzText, readRows, type Applied, type FreqRow, type Json } from './model'
 
 const card: CSSProperties = { padding: '0.8rem 0.9rem', marginBottom: '0.8rem' }
@@ -33,6 +35,7 @@ interface Upload {
 
 export default function FrequencyPanel({ cfg, blocked }: Props) {
   const qc = useQueryClient()
+  const toast = useToast()
   const { data: info, error } = useQuery({ queryKey: ['admin', 'freqs'], queryFn: api.admin.freqs, retry: false })
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -112,6 +115,7 @@ export default function FrequencyPanel({ cfg, blocked }: Props) {
         await api.admin.freqsGciSave(applied.gci)
         done.push(`gci.json (${applied.gciChanges.length})`)
       }
+      toast(done.length ? `Frequencies saved: ${done.join(' and ')}.` : 'Nothing to save: the sheet matches the server.')
       setMsg({
         ok: true,
         text: done.length
@@ -123,6 +127,7 @@ export default function FrequencyPanel({ cfg, blocked }: Props) {
       await qc.invalidateQueries({ queryKey: ['admin', 'freqs'] })
     } catch (e) {
       setMsg({ ok: false, text: `Save failed: ${e instanceof Error ? e.message : String(e)}` })
+      toast(`Frequency save failed: ${e instanceof Error ? e.message : String(e)}`, 'error')
     } finally {
       setBusy(null)
     }
@@ -161,7 +166,7 @@ export default function FrequencyPanel({ cfg, blocked }: Props) {
         )}
         {msg && (
           <div className="flex items-center gap-2" style={{ marginTop: 8, fontSize: '0.68rem', color: msg.ok ? 'var(--accent)' : '#ef4444' }}>
-            {msg.ok ? <CheckCircle2 size={13} /> : <Alert size={13} />} {msg.text}
+            {msg.ok ? <CheckDraw size={14} /> : <Alert size={13} />} {msg.text}
           </div>
         )}
       </div>

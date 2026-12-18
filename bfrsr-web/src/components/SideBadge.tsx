@@ -8,7 +8,7 @@ export default function SideBadge({ side, size = 'sm' }: Props) {
   const label = side === 'Blue' ? campaign.blueLabel : side === 'Red' ? campaign.redLabel : 'Neut'
   const color = side === 'Blue' ? 'var(--blue)' : side === 'Red' ? 'var(--red)' : 'var(--text-dim)'
   const bg = side === 'Blue' ? 'var(--blue-bg)' : side === 'Red' ? 'var(--red-bg)' : 'transparent'
-  const px = size === 'xs' ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]'
+  const px = size === 'xs' ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[10px]'
   return (
     <span
       className={`inline-flex items-center gap-1 border font-bold tracking-wider uppercase ${px}`}

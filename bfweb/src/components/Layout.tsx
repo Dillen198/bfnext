@@ -158,7 +158,7 @@ function Clock() {
       <div className="font-mono-vs tabular-nums" style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text)', letterSpacing: '0.05em' }}>
         {utc.slice(17, 25)} <span style={{ color: 'var(--accent)', fontSize: '0.62rem', letterSpacing: '0.1em' }}>Z</span>
       </div>
-      <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.06em' }}>
+      <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.06em' }}>
         {utc.slice(5, 16)}
       </div>
     </div>
@@ -177,7 +177,7 @@ function SessionTimer({ start }: { start: string }) {
       <div className="font-mono-vs tabular-nums" style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
         {fmtDuration(elapsed)}
       </div>
-      <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Mission</div>
+      <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Mission</div>
     </div>
   )
 }
@@ -195,7 +195,7 @@ function RestartCountdown({ restartAt }: { restartAt: string }) {
       <div className="font-mono-vs tabular-nums" style={{ fontSize: '0.85rem', fontWeight: 700, color: urgent ? '#fbbf24' : 'var(--text-dim)', letterSpacing: '0.05em' }}>
         {fmtDuration(remaining)}
       </div>
-      <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Restart</div>
+      <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Restart</div>
     </div>
   )
 }
@@ -423,7 +423,7 @@ export default function Layout() {
   return (
     <div className={dashLook.className || undefined} style={{ display: 'contents' }}>
       <Backdrop />
-    <div className="vs-shell" style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
+    <div className="vs-shell" style={{ display: 'flex', flexDirection: 'column', height: '100dvh', overflow: 'hidden' }}>
 
       {/* ══════════════════════════════════════════════════════════
           TOP BAR
@@ -561,12 +561,12 @@ export default function Layout() {
               {user.is_admin && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 3, marginTop: 1 }}>
                   <Shield size={9} style={{ color: '#fbbf24' }} />
-                  <span style={{ fontSize: '0.58rem', color: '#fbbf24', letterSpacing: '0.1em' }}>ADMIN</span>
+                  <span style={{ fontSize: '0.625rem', color: '#fbbf24', letterSpacing: '0.1em' }}>ADMIN</span>
                 </div>
               )}
               {/* Never let a faked identity pass for a real one. */}
               {import.meta.env.DEV && isDevUser && (
-                <div style={{ fontSize: '0.55rem', color: 'var(--yellow)', letterSpacing: '0.12em', marginTop: 1 }}>
+                <div style={{ fontSize: '0.625rem', color: 'var(--yellow)', letterSpacing: '0.12em', marginTop: 1 }}>
                   DEV SESSION
                 </div>
               )}
@@ -696,7 +696,7 @@ export default function Layout() {
           {/* Footer */}
           <div style={{ padding: '8px 16px', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 6 }}>
             <Comms size={10} style={{ color: 'var(--accent)', opacity: 0.5 }} />
-            <span className="sidebar-footer-text" style={{ fontSize: '0.55rem', color: 'var(--text-dim)', letterSpacing: '0.08em' }}>POWERED BY FOWL ENGINE</span>
+            <span className="sidebar-footer-text" style={{ fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.08em' }}>POWERED BY FOWL ENGINE</span>
             <Aircraft size={9} style={{ color: 'var(--text-dim)', opacity: 0.4, marginLeft: 'auto' }} />
           </div>
 
@@ -706,7 +706,7 @@ export default function Layout() {
             onClick={() => setSidebarCollapsed(v => !v)}
             title={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
           >
-            {sidebarCollapsed ? <ChevronsRight size={14} /> : <><ChevronsLeft size={14} /><span style={{ fontSize: '0.6rem', letterSpacing: '0.1em' }}>COLLAPSE</span></>}
+            {sidebarCollapsed ? <ChevronsRight size={14} /> : <><ChevronsLeft size={14} /><span style={{ fontSize: '0.625rem', letterSpacing: '0.1em' }}>COLLAPSE</span></>}
           </button>
         </aside>
 

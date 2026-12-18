@@ -93,7 +93,7 @@ function DataTable<T>({
   }
 
   const th: React.CSSProperties = {
-    padding: '7px 10px', fontSize: '0.6rem', letterSpacing: '0.09em', textTransform: 'uppercase',
+    padding: '7px 10px', fontSize: '0.625rem', letterSpacing: '0.09em', textTransform: 'uppercase',
     fontWeight: 700, color: 'var(--text-dim)', userSelect: 'none', cursor: 'pointer',
     position: 'sticky', top: 0, zIndex: 1, background: 'var(--bg-card)',
     boxShadow: 'inset 0 -1px 0 var(--border)',

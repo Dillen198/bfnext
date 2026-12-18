@@ -4,7 +4,7 @@
 import type { CSSProperties } from 'react'
 
 export const DIM: CSSProperties = {
-  fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
+  fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
 }
 export const CELL: CSSProperties = {
   padding: '6px 10px', fontSize: '0.68rem', color: 'var(--text-muted)', borderBottom: '1px solid var(--border)',

@@ -253,7 +253,7 @@
 .np-photo figcaption small {
   display: block;
   font-family: var(--np-type);
-  font-size: 0.56rem;
+  font-size: 0.625rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--np-ink-faint);
@@ -326,7 +326,7 @@
 .np-returns th,
 .np-table thead th {
   font-weight: 400;
-  font-size: 0.56rem;
+  font-size: 0.625rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   text-align: right;

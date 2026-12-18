@@ -38,7 +38,7 @@ import {
 // ── shared styles ─────────────────────────────────────────────────────────────
 
 const DIM: React.CSSProperties = {
-  fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
+  fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
 }
 const CELL: React.CSSProperties = {
   padding: '5px 10px', fontSize: '0.67rem', color: 'var(--text-muted)', borderBottom: '1px solid var(--border)',
@@ -93,7 +93,7 @@ function PerfChart({ data, group }: { data: PerfTimelinePoint[]; group: typeof C
 
   return (
     <div style={{ marginBottom: '1.5rem' }}>
-      <div style={{ ...DIM, fontSize: '0.6rem', marginBottom: '0.5rem' }}>{group.label} — p99 latency (μs)</div>
+      <div style={{ ...DIM, fontSize: '0.625rem', marginBottom: '0.5rem' }}>{group.label} — p99 latency (μs)</div>
       <ResponsiveContainer width="100%" height={160}>
         <LineChart data={chartData} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="2 4" stroke="rgba(255,255,255,0.05)" />
@@ -103,9 +103,9 @@ function PerfChart({ data, group }: { data: PerfTimelinePoint[]; group: typeof C
             domain={['dataMin', 'dataMax']}
             scale="time"
             tickFormatter={(t: number) => new Date(t).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-            tick={{ fontSize: 9, fill: 'var(--text-dim)' }}
+            tick={{ fontSize: 10, fill: 'var(--text-dim)' }}
           />
-          <YAxis tick={{ fontSize: 9, fill: 'var(--text-dim)' }} width={48} unit="μs" />
+          <YAxis tick={{ fontSize: 10, fill: 'var(--text-dim)' }} width={48} unit="μs" />
           <Tooltip
             contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', fontSize: 11 }}
             labelFormatter={(t) => new Date(Number(t)).toLocaleString()}
@@ -156,7 +156,7 @@ function PerfPanel({ title, icon, rows, time, available }: {
       <CardHeader
         icon={icon}
         label={title}
-        badge={time && <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>Last session: {new Date(time).toLocaleString()}</span>}
+        badge={time && <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>Last session: {new Date(time).toLocaleString()}</span>}
       />
       {available === false && (
         <div style={{ padding: '1rem', ...DIM }}>No session data yet — perf stats are recorded at session end.</div>
@@ -280,7 +280,7 @@ function LogAnalyzer() {
         icon={<Terminal size={13} style={{ color: 'var(--accent)' }} />}
         label="BACKEND Log Analyzer"
         badge={
-          <span style={{ fontSize: '0.6rem', color: statusCol, fontFamily: 'var(--font-mono)', border: `1px solid ${statusCol}`, padding: '1px 6px', letterSpacing: '0.1em' }}>
+          <span style={{ fontSize: '0.625rem', color: statusCol, fontFamily: 'var(--font-mono)', border: `1px solid ${statusCol}`, padding: '1px 6px', letterSpacing: '0.1em' }}>
             {statusLabel}
           </span>
         }
@@ -292,7 +292,7 @@ function LogAnalyzer() {
         <div style={{ display: 'flex', gap: 3 }}>
           {LEVELS.map(lv => (
             <button key={lv} onClick={() => setFilter(lv)} style={{
-              fontSize: '0.58rem', padding: '2px 7px', borderRadius: 2, cursor: 'pointer',
+              fontSize: '0.625rem', padding: '2px 7px', borderRadius: 2, cursor: 'pointer',
               fontFamily: 'var(--font-mono)', letterSpacing: '0.08em',
               background: filter === lv ? (LEVEL_COLOR[lv] ?? 'var(--accent)') : 'transparent',
               color:      filter === lv ? (lv === 'ALL' ? '#000' : '#fff') : (LEVEL_COLOR[lv] ?? 'var(--text-dim)'),
@@ -310,12 +310,12 @@ function LogAnalyzer() {
             placeholder="Filter message / target…"
             style={{ background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '0.65rem', fontFamily: 'var(--font-mono)', width: '100%' }}
           />
-          {search && <button onClick={() => setSearch('')} style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: 0, fontSize: '0.6rem' }}>✕</button>}
+          {search && <button onClick={() => setSearch('')} style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: 0, fontSize: '0.625rem' }}>✕</button>}
         </div>
 
         {/* meta */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>{visible.length}/{lines.length}</span>
+          <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>{visible.length}/{lines.length}</span>
           <button
             onClick={() => { setAutoScroll(true); bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }}
             title="Scroll to bottom / enable auto-scroll"
@@ -323,7 +323,7 @@ function LogAnalyzer() {
             <ChevronsDown size={10} />
           </button>
           <button onClick={() => setLines([])}
-            style={{ fontSize: '0.58rem', background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)', padding: '2px 8px', borderRadius: 2, cursor: 'pointer', fontFamily: 'var(--font-mono)' }}>CLR</button>
+            style={{ fontSize: '0.625rem', background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)', padding: '2px 8px', borderRadius: 2, cursor: 'pointer', fontFamily: 'var(--font-mono)' }}>CLR</button>
         </div>
       </div>
 
@@ -430,7 +430,7 @@ function EngineLogAnalyzer() {
         icon={<Terminal size={13} style={{ color: 'var(--accent)' }} />}
         label="Engine Log (live mission)"
         badge={
-          <span style={{ fontSize: '0.6rem', color: statusCol, fontFamily: 'var(--font-mono)', border: `1px solid ${statusCol}`, padding: '1px 6px', letterSpacing: '0.1em' }}>
+          <span style={{ fontSize: '0.625rem', color: statusCol, fontFamily: 'var(--font-mono)', border: `1px solid ${statusCol}`, padding: '1px 6px', letterSpacing: '0.1em' }}>
             {statusLabel}
           </span>
         }
@@ -440,7 +440,7 @@ function EngineLogAnalyzer() {
         <div style={{ display: 'flex', gap: 3 }}>
           {LEVELS.map(lv => (
             <button key={lv} onClick={() => setFilter(lv)} style={{
-              fontSize: '0.58rem', padding: '2px 7px', borderRadius: 2, cursor: 'pointer',
+              fontSize: '0.625rem', padding: '2px 7px', borderRadius: 2, cursor: 'pointer',
               fontFamily: 'var(--font-mono)', letterSpacing: '0.08em',
               background: filter === lv ? (LEVEL_COLOR[lv] ?? 'var(--accent)') : 'transparent',
               color:      filter === lv ? (lv === 'ALL' ? '#000' : '#fff') : (LEVEL_COLOR[lv] ?? 'var(--text-dim)'),
@@ -457,11 +457,11 @@ function EngineLogAnalyzer() {
             placeholder="Filter message…"
             style={{ background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '0.65rem', fontFamily: 'var(--font-mono)', width: '100%' }}
           />
-          {search && <button onClick={() => setSearch('')} style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: 0, fontSize: '0.6rem' }}>✕</button>}
+          {search && <button onClick={() => setSearch('')} style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: 0, fontSize: '0.625rem' }}>✕</button>}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>{visible.length}/{lines.length}</span>
+          <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>{visible.length}/{lines.length}</span>
           <button
             onClick={() => { setAutoScroll(true); bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }}
             title="Scroll to bottom / enable auto-scroll"
@@ -469,7 +469,7 @@ function EngineLogAnalyzer() {
             <ChevronsDown size={10} />
           </button>
           <button onClick={() => setLines([])}
-            style={{ fontSize: '0.58rem', background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)', padding: '2px 8px', borderRadius: 2, cursor: 'pointer', fontFamily: 'var(--font-mono)' }}>CLR</button>
+            style={{ fontSize: '0.625rem', background: 'none', border: '1px solid var(--border)', color: 'var(--text-dim)', padding: '2px 8px', borderRadius: 2, cursor: 'pointer', fontFamily: 'var(--font-mono)' }}>CLR</button>
         </div>
       </div>
 
@@ -522,7 +522,7 @@ function StaleOverridePanel() {
         label="Stale range overrides"
         badge={
           <span className="font-mono-vs" style={{
-            fontSize: '0.6rem', color: 'var(--yellow)', border: '1px solid var(--border)', padding: '1px 6px',
+            fontSize: '0.625rem', color: 'var(--yellow)', border: '1px solid var(--border)', padding: '1px 6px',
           }}>{data.length}</span>
         }
       />
@@ -546,7 +546,7 @@ function StaleOverridePanel() {
                   <td style={{ padding: '4px 8px 4px 0', color: 'var(--text)' }} title={o.typ}>
                     {unitName(o.typ)}
                     {/* The cfg names it by DCS's type: keep that in sight. */}
-                    {unitName(o.typ) !== o.typ && <span className="font-mono-vs" style={{ marginLeft: 6, color: 'var(--text-dim)', fontSize: '0.6rem' }}>{o.typ}</span>}
+                    {unitName(o.typ) !== o.typ && <span className="font-mono-vs" style={{ marginLeft: 6, color: 'var(--text-dim)', fontSize: '0.625rem' }}>{o.typ}</span>}
                   </td>
                   <td className="font-mono-vs" style={{ padding: '4px 8px', color: 'var(--text-muted)' }}>
                     {m(o.cfg_min_range_m)} → {m(o.cfg_max_range_m)}
@@ -632,7 +632,7 @@ function GciTranscriptPanel() {
         icon={<Comms size={13} style={{ color: 'var(--accent)' }} />}
         label="Live GCI Transcript"
         badge={
-          <span style={{ fontSize: '0.6rem', color: statusCol, fontFamily: 'var(--font-mono)', border: `1px solid ${statusCol}`, padding: '1px 6px', letterSpacing: '0.1em' }}>
+          <span style={{ fontSize: '0.625rem', color: statusCol, fontFamily: 'var(--font-mono)', border: `1px solid ${statusCol}`, padding: '1px 6px', letterSpacing: '0.1em' }}>
             {statusLabel}
           </span>
         }
@@ -709,7 +709,7 @@ function ServerControlPanel() {
         icon={<Server size={13} style={{ color: 'var(--accent)' }} />}
         label="DCSServerBot Server Control"
         badge={botStatus?.configured && botStatus.status ? (
-          <span style={{ fontSize: '0.6rem', color: statusColor, border: `1px solid ${statusColor}`, padding: '1px 8px', borderRadius: 2, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+          <span style={{ fontSize: '0.625rem', color: statusColor, border: `1px solid ${statusColor}`, padding: '1px 8px', borderRadius: 2, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
             {botStatus.name ?? 'server'}: {botStatus.status}
           </span>
         ) : undefined}
@@ -1038,11 +1038,11 @@ export default function AdminPage() {
                 {banned.map(b => (
                   <tr key={b.ucid}>
                     <td style={{ ...CELL, color: 'var(--text)' }}>{b.name}</td>
-                    <td style={{ ...CELL, ...MONO, fontSize: '0.6rem', color: 'var(--text-dim)' }}>{b.ucid}</td>
+                    <td style={{ ...CELL, ...MONO, fontSize: '0.625rem', color: 'var(--text-dim)' }}>{b.ucid}</td>
                     <td style={{ ...CELL, color: 'var(--text-dim)', fontSize: '0.62rem' }}>{b.reason || '—'}</td>
                     <td style={{ ...CELL, ...MONO, fontSize: '0.62rem' }}>{b.until ? new Date(b.until).toLocaleDateString() : 'Forever'}</td>
                     <td style={{ ...CELL }}>
-                      <span style={{ fontSize: '0.55rem', letterSpacing: '0.08em', color: b.source === 'web' ? 'var(--accent)' : 'var(--text-dim)', border: `1px solid ${b.source === 'web' ? 'var(--accent)' : 'var(--border)'}`, padding: '1px 5px', borderRadius: 2 }}>
+                      <span style={{ fontSize: '0.625rem', letterSpacing: '0.08em', color: b.source === 'web' ? 'var(--accent)' : 'var(--text-dim)', border: `1px solid ${b.source === 'web' ? 'var(--accent)' : 'var(--border)'}`, padding: '1px 5px', borderRadius: 2 }}>
                         {b.source === 'web' ? 'WEB' : 'ENGINE'}
                       </span>
                     </td>
@@ -1064,7 +1064,7 @@ export default function AdminPage() {
                         )
                       )}
                       {b.source === 'engine' && (
-                        <span style={{ fontSize: '0.58rem', color: 'var(--text-dim)' }}>engine-managed</span>
+                        <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>engine-managed</span>
                       )}
                     </td>
                   </tr>
@@ -1102,7 +1102,7 @@ export default function AdminPage() {
                             ? <img src={`https://cdn.discordapp.com/avatars/${s.discord_id}/${s.avatar}.webp?size=24`} alt="" style={{ width: 20, height: 20, borderRadius: '50%' }} />
                             : <div style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />}
                           <span style={{ color: 'var(--text)', fontSize: '0.7rem' }}>{s.username}</span>
-                          {s.discord_id === user.discord_id && <span style={{ fontSize: '0.5rem', color: 'var(--accent)', border: '1px solid var(--accent)', padding: '0 3px', borderRadius: 2 }}>YOU</span>}
+                          {s.discord_id === user.discord_id && <span style={{ fontSize: '0.625rem', color: 'var(--accent)', border: '1px solid var(--accent)', padding: '0 3px', borderRadius: 2 }}>YOU</span>}
                         </div>
                       </td>
                       <td style={{ ...CELL, ...MONO, fontSize: '0.67rem' }}>{s.discord_id}</td>
@@ -1125,7 +1125,7 @@ export default function AdminPage() {
               <div className="flex gap-1">
                 {(['charts', 'table-engine', 'table-api'] as const).map(t => (
                   <button key={t} onClick={() => setPerfTab(t)}
-                    style={{ fontSize: '0.58rem', letterSpacing: '0.08em', padding: '2px 8px', borderRadius: 2, cursor: 'pointer', textTransform: 'uppercase',
+                    style={{ fontSize: '0.625rem', letterSpacing: '0.08em', padding: '2px 8px', borderRadius: 2, cursor: 'pointer', textTransform: 'uppercase',
                       background: perfTab === t ? 'var(--accent)' : 'none',
                       color: perfTab === t ? '#000' : 'var(--text-dim)',
                       border: `1px solid ${perfTab === t ? 'var(--accent)' : 'var(--border)'}` }}>
@@ -1286,7 +1286,7 @@ function RedlinePanel({ sessions }: { sessions: { time: string; metrics: PerfRow
 
   return (
     <div style={{ marginTop: '1rem' }}>
-      <div style={{ ...DIM, fontSize: '0.6rem', marginBottom: '0.75rem', color: '#f59e0b' }}>
+      <div style={{ ...DIM, fontSize: '0.625rem', marginBottom: '0.75rem', color: '#f59e0b' }}>
         ⚠ Top Hotspots — worst p99 across all recorded sessions
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
@@ -1297,12 +1297,12 @@ function RedlinePanel({ sessions }: { sessions: { time: string; metrics: PerfRow
             <div key={name}>
               <div className="flex justify-between" style={{ marginBottom: '2px' }}>
                 <span style={{ ...MONO, fontSize: '0.62rem', color: 'var(--text)' }}>{name}</span>
-                <span style={{ ...MONO, fontSize: '0.6rem', color: col }}>{p99.toLocaleString()} μs p99</span>
+                <span style={{ ...MONO, fontSize: '0.625rem', color: col }}>{p99.toLocaleString()} μs p99</span>
               </div>
               <div style={{ height: 6, background: 'var(--bg-card)', borderRadius: 1, overflow: 'hidden' }}>
                 <div style={{ width: `${pct}%`, height: '100%', background: col, borderRadius: 1 }} />
               </div>
-              <div style={{ fontSize: '0.55rem', color: 'var(--text-dim)', marginTop: '1px' }}>
+              <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginTop: '1px' }}>
                 {new Date(session).toLocaleDateString()}
               </div>
             </div>

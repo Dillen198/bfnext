@@ -85,14 +85,14 @@ function StockBar({ item }: { item: WarehouseItem }) {
       <div style={{ flex: 1, height: 4, background: 'var(--bg-elevated)', minWidth: 30 }}>
         <div style={{ width: `${pct}%`, height: '100%', background: col }} />
       </div>
-      <span className="font-mono-vs stock-count" style={{ fontSize: '0.6rem', color: 'var(--text-dim)', textAlign: 'right', flexShrink: 0 }}>
+      <span className="font-mono-vs stock-count" style={{ fontSize: '0.625rem', color: 'var(--text-dim)', textAlign: 'right', flexShrink: 0 }}>
         {compact(item.stored, abbrev)}
         {item.capacity > 0 && <span style={{ opacity: 0.55 }}>/{compact(item.capacity, abbrev)}</span>}
       </span>
       {item.capacity > 0 && (
         <span
           className="font-mono-vs stock-pct"
-          style={{ fontSize: '0.6rem', color: col, textAlign: 'right', flexShrink: 0 }}
+          style={{ fontSize: '0.625rem', color: col, textAlign: 'right', flexShrink: 0 }}
         >
           {Math.round(pct)}%
         </span>
@@ -130,11 +130,11 @@ function SupplyGraph({ w, onOpen }: { w: Warehouse; onOpen: (name: string) => vo
         {name}
       </span>
       {interdicted && (
-        <span className="font-mono-vs" style={{ fontSize: '0.56rem', color: 'var(--red)', flexShrink: 0 }}>
+        <span className="font-mono-vs" style={{ fontSize: '0.625rem', color: 'var(--red)', flexShrink: 0 }}>
           CUT
         </span>
       )}
-      <span className="font-mono-vs" style={{ fontSize: '0.55rem', color: 'var(--text-dim)', flexShrink: 0 }}>
+      <span className="font-mono-vs" style={{ fontSize: '0.625rem', color: 'var(--text-dim)', flexShrink: 0 }}>
         {role}
       </span>
     </button>
@@ -426,7 +426,7 @@ export default function ObjectiveDrawer({
           {w?.objective_name ?? objective}
         </span>
         {w && (
-          <span className="font-mono-vs" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+          <span className="font-mono-vs" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>
             {w.kind}
           </span>
         )}
@@ -457,7 +457,7 @@ export default function ObjectiveDrawer({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', borderBottom: '1px solid var(--border)' }}>
               {([['HP', w.health], ['LOGI', w.logi], ['SUP', w.supply], ['FUEL', w.fuel]] as const).map(([l, v]) => (
                 <div key={l} style={{ padding: '9px 10px', borderRight: '1px solid var(--border)' }}>
-                  <div className="font-mono-vs" style={{ fontSize: '0.54rem', letterSpacing: '0.14em', color: 'var(--text-dim)' }}>{l}</div>
+                  <div className="font-mono-vs" style={{ fontSize: '0.625rem', letterSpacing: '0.14em', color: 'var(--text-dim)' }}>{l}</div>
                   {/* Unknown is not zero: an em dash, not a misleading 0%. */}
                   <div
                     title={v == null ? 'Not known — recon has not reported this' : undefined}
@@ -517,7 +517,7 @@ export default function ObjectiveDrawer({
                     <div key={name}>
                       <div style={{
                         display: 'flex', alignItems: 'baseline', gap: 6,
-                        padding: '9px 14px 3px', fontFamily: 'var(--font-mono)', fontSize: '0.56rem',
+                        padding: '9px 14px 3px', fontFamily: 'var(--font-mono)', fontSize: '0.625rem',
                         letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--text-dim)',
                       }}>
                         <span>{name} <span style={{ opacity: 0.6 }}>({items.length})</span></span>
@@ -536,7 +536,7 @@ export default function ObjectiveDrawer({
                         </div>
                       ))}
                       {items.length > 25 && (
-                        <div style={{ padding: '2px 14px 6px', fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+                        <div style={{ padding: '2px 14px 6px', fontSize: '0.625rem', color: 'var(--text-dim)' }}>
                           + {items.length - 25} more
                         </div>
                       )}
@@ -546,7 +546,7 @@ export default function ObjectiveDrawer({
                 {Object.keys(w.liquids).length > 0 && (
                   <>
                     <div style={{
-                      padding: '7px 14px 3px', fontFamily: 'var(--font-mono)', fontSize: '0.56rem',
+                      padding: '7px 14px 3px', fontFamily: 'var(--font-mono)', fontSize: '0.625rem',
                       letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--text-dim)',
                     }}>
                       Liquids

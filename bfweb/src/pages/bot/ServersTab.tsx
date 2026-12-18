@@ -58,7 +58,7 @@ function ServerControls({ s }: { s: BotServer }) {
             {s.maintenance ? 'End maintenance' : 'Maintenance'}
           </Btn>
         )}
-        {busy && <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>working…</span>}
+        {busy && <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>working…</span>}
       </div>
       {opts === 'startup' && <StartupForm onGo={p => { setOpts(null); go('startup_server', p) }} />}
       {opts === 'shutdown' && <ShutdownForm players={s.players.length} onGo={p => { setOpts(null); go('shutdown_server', p) }} />}
@@ -176,7 +176,7 @@ function MissionsCard({ s }: { s: BotServer }) {
                   {m.current && <> <Pill tone="ok">running</Pill></>}
                   {m.active && <> <Pill>start</Pill></>}
                   {m.resolved === false && <> <Pill tone="warn" title="The file is missing">missing</Pill></>}
-                  {m.path && <div style={{ fontSize: '0.58rem', color: 'var(--text-dim)', ...MONO }}>{m.path}</div>}
+                  {m.path && <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', ...MONO }}>{m.path}</div>}
                 </td>
                 <td style={{ ...CELL, whiteSpace: 'nowrap' }}>
                   {can.move && <>
@@ -208,7 +208,7 @@ function MissionsCard({ s }: { s: BotServer }) {
           <Check checked={upForce} onChange={setUpForce}>overwrite</Check>
           <Check checked={upLoad} onChange={setUpLoad}>load it</Check>
           <Btn disabled={uploading} onClick={() => void upload()}><Upload size={10} />{uploading ? 'Uploading…' : 'Upload'}</Btn>
-        </> : <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', marginLeft: 'auto' }}>Uploads and downloads: the web dashboard's SERVER BOT page.</span>}
+        </> : <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginLeft: 'auto' }}>Uploads and downloads: the web dashboard's SERVER BOT page.</span>}
       </div>
       {adding && (
         <div style={{ marginTop: 10 }}>
@@ -481,7 +481,7 @@ export default function ServersTab({ fleet }: { fleet: BotFleet }) {
                 <td style={{ ...CELL, width: 20 }}>{isOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}</td>
                 <td style={{ ...CELL, color: 'var(--text)' }}>
                   {s.display_name || s.name}
-                  {s.display_name && s.display_name !== s.name && <div style={{ fontSize: '0.58rem', color: 'var(--text-dim)', ...MONO }}>{s.name}</div>}
+                  {s.display_name && s.display_name !== s.name && <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', ...MONO }}>{s.name}</div>}
                 </td>
                 <td style={CELL}>
                   <Pill tone={statusTone(s.status)}>{s.status ?? '?'}</Pill>

@@ -212,7 +212,7 @@ function TerritoryTrend({ roundId }: { roundId: number | null }) {
   if (!rep || rep.buckets.length < 2) return null
   return (
     <div style={{ padding: '0 12px 8px' }}>
-      <div style={{ fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.16em', marginBottom: 2 }}>THIS ROUND</div>
+      <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.16em', marginBottom: 2 }}>THIS ROUND</div>
       <ResponsiveContainer width="100%" height={42}>
         <AreaChart data={rep.buckets} margin={{ left: 0, right: 0, top: 2, bottom: 0 }}>
           <YAxis hide domain={[0, rep.objectives || 'auto']} />
@@ -312,7 +312,7 @@ function FrontLine({ items, onOpen }: { items: Attention[]; onOpen: (name: strin
           <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, flex: '0 1 auto' }}>{obj.name}</span>
           <span style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4, marginLeft: 'auto' }}>
             {reasons.slice(0, 2).map(r => (
-              <span key={r.text} style={{ fontSize: '0.6rem', padding: '1px 5px', whiteSpace: 'nowrap', color: TONE[r.tone].fg, background: TONE[r.tone].bg, border: '1px solid currentColor' }}>{r.text}</span>
+              <span key={r.text} style={{ fontSize: '0.625rem', padding: '1px 5px', whiteSpace: 'nowrap', color: TONE[r.tone].fg, background: TONE[r.tone].bg, border: '1px solid currentColor' }}>{r.text}</span>
             ))}
           </span>
         </button>
@@ -523,7 +523,7 @@ export default function Dashboard() {
       <div className="sit">
         {/* ══ The plot ══ */}
         <section className="sit-plot" aria-label="The plot">
-          <BoardHead right={<span className="stamp stamp--dim" style={{ fontSize: '0.56rem' }}>Overlay 1</span>}>The plot</BoardHead>
+          <BoardHead right={<span className="stamp stamp--dim" style={{ fontSize: '0.625rem' }}>Overlay 1</span>}>The plot</BoardHead>
           <div className="sit-plot-map">
             <div className="acetate">
               <TacMap objectives={objectives} fronts={fronts} onOpenTacmap={() => navigate('/map')} acetate />

@@ -63,7 +63,7 @@ export default function TaskPackage({
             </span>
             <StatusBadge flight={f} />
             {!!f.seats && (
-              <span style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--accent)' }}>
+              <span style={{ fontSize: '0.625rem', fontWeight: 700, color: 'var(--accent)' }}>
                 {f.seats} seat{f.seats > 1 ? 's' : ''} open
               </span>
             )}
@@ -74,7 +74,7 @@ export default function TaskPackage({
               </button>
             )}
             {f.position != null && (
-              <span style={{ marginLeft: 'auto', fontSize: '0.6rem', fontWeight: 700 }}>
+              <span style={{ marginLeft: 'auto', fontSize: '0.625rem', fontWeight: 700 }}>
                 YOU: {s.number}-{f.position}
               </span>
             )}

@@ -14,11 +14,12 @@ import {
   Terminal, Save, Shield, Clock, Trash2, Config, Play, X,
 } from '@icons'
 import { pressable } from '@shared/web/a11y'
+import Odometer from '@shared/web/Odometer'
 
 // ── shared styles (same vocabulary as AdminPage) ─────────────────────────────
 
 const DIM: React.CSSProperties = {
-  fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
+  fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
 }
 const CELL: React.CSSProperties = {
   padding: '6px 10px', fontSize: '0.68rem', color: 'var(--text-muted)', borderBottom: '1px solid var(--border)',
@@ -42,7 +43,7 @@ function CardHeader({ icon, label, badge }: { icon: React.ReactNode; label: stri
 function Pill({ color, children }: { color: string; children: React.ReactNode }) {
   return (
     <span style={{
-      fontSize: '0.58rem', color, border: `1px solid ${color}`, padding: '1px 7px', borderRadius: 2,
+      fontSize: '0.625rem', color, border: `1px solid ${color}`, padding: '1px 7px', borderRadius: 2,
       letterSpacing: '0.08em', textTransform: 'uppercase', whiteSpace: 'nowrap', ...MONO,
     }}>{children}</span>
   )
@@ -201,7 +202,7 @@ function Tile({ label, state, value, sub }: { label: string; state: 'ok' | 'warn
         <Dot state={state} />
         <span style={DIM}>{label}</span>
       </div>
-      <div style={{ fontSize: '0.9rem', color: 'var(--text)', ...MONO, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</div>
+      <div style={{ fontSize: '0.9rem', color: 'var(--text)', ...MONO, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><Odometer value={value} /></div>
       {sub && <div style={{ fontSize: '0.62rem', color: 'var(--text-dim)', marginTop: 3 }}>{sub}</div>}
     </div>
   )
@@ -301,7 +302,7 @@ function ProcessesCard({ s }: { s: OpsStatus }) {
   return (
     <div className="vs-card">
       <CardHeader icon={<Activity size={13} style={{ color: OK }} />} label="Processes"
-        badge={<span style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>DCS servers restart themselves on crash; bfdb is relaunched by the bot</span>} />
+        badge={<span style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>DCS servers restart themselves on crash; bfdb is relaunched by the bot</span>} />
       <div className="p-4">
         <ResultLine result={act.result} onClose={act.clear} />
         <div className="flex items-center gap-3" style={{ flexWrap: 'wrap', marginBottom: 14 }}>
@@ -406,8 +407,8 @@ function EnginesCard({ s }: { s: OpsStatus }) {
                 <tr key={sv.name}>
                   <td style={{ ...CELL, color: 'var(--text)' }}>
                     <span style={MONO}>{sv.dll_name}</span>
-                    <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>{sv.name}</div>
-                    {!sv.has_bfbinaries && <div style={{ fontSize: '0.6rem', color: AMBER }}>no BFBinaries extension -- nothing swaps it at start</div>}
+                    <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{sv.name}</div>
+                    {!sv.has_bfbinaries && <div style={{ fontSize: '0.625rem', color: AMBER }}>no BFBinaries extension -- nothing swaps it at start</div>}
                   </td>
                   <td style={{ ...CELL, ...MONO }}>
                     {sv.loaded_build ? `${sv.loaded_build.git} · ${fmtWhen(sv.loaded_build.built)}` : sv.remote ? 'remote node' : '—'}
@@ -511,12 +512,12 @@ function CampaignsCard({ s }: { s: OpsStatus }) {
                     <tr key={r.server}>
                       <td style={{ ...CELL, color: 'var(--text)' }}>
                         {r.server}
-                        <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', ...MONO }}>key {r.key ?? r.keys[0] ?? '—'}</div>
-                        {r.remote && <div style={{ fontSize: '0.6rem', color: AMBER }}>agent node -- packs aren't applied there</div>}
+                        <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', ...MONO }}>key {r.key ?? r.keys[0] ?? '—'}</div>
+                        {r.remote && <div style={{ fontSize: '0.625rem', color: AMBER }}>agent node -- packs aren't applied there</div>}
                       </td>
                       <td style={{ ...CELL, ...MONO }}>
                         {r.installed ? <>{r.installed.tag}{r.installed.partial ? ' (missions only)' : ''}
-                          <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>{fmtWhen(r.installed.at)}</div></> : '—'}
+                          <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{fmtWhen(r.installed.at)}</div></> : '—'}
                       </td>
                       <td style={CELL}>
                         {r.probation ? (
@@ -528,9 +529,9 @@ function CampaignsCard({ s }: { s: OpsStatus }) {
                         ) : p ? (
                           <>
                             <span style={MONO}>{p.tag}</span> <Pill color={CAMPAIGN_COLOR[p.status] ?? 'var(--text-dim)'}>{p.status}</Pill>
-                            <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: 3 }}>{p.files.join(', ')}</div>
+                            <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginTop: 3 }}>{p.files.join(', ')}</div>
                             {p.reason && <div style={{ fontSize: '0.62rem', color: p.status === 'held' || p.status === 'failed' ? RED : 'var(--text-muted)', marginTop: 3 }}>{p.reason}</div>}
-                            {p.status === 'staged' && <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: 3 }}>written at the server's next DCS start</div>}
+                            {p.status === 'staged' && <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginTop: 3 }}>written at the server's next DCS start</div>}
                           </>
                         ) : <span style={{ color: 'var(--text-dim)' }}>—</span>}
                         {r.restore_pending && <div style={{ fontSize: '0.62rem', color: RED }}>restore of the previous files pending (next start)</div>}
@@ -541,10 +542,10 @@ function CampaignsCard({ s }: { s: OpsStatus }) {
                           <>
                             <span style={MONO}>{r.last_applied.tag}</span>{' '}
                             <span style={{ color: r.last_applied.result === 'passed' ? OK : RED }}>{r.last_applied.result}</span>
-                            <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>{fmtWhen(r.last_applied.at)}{r.last_applied.reason ? ` -- ${r.last_applied.reason}` : ''}</div>
+                            <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{fmtWhen(r.last_applied.at)}{r.last_applied.reason ? ` -- ${r.last_applied.reason}` : ''}</div>
                           </>
                         ) : '—'}
-                        {r.failed.length > 0 && <div style={{ fontSize: '0.6rem', color: RED, marginTop: 3 }}>never again here: {r.failed.join(', ')}</div>}
+                        {r.failed.length > 0 && <div style={{ fontSize: '0.625rem', color: RED, marginTop: 3 }}>never again here: {r.failed.join(', ')}</div>}
                       </td>
                       <td style={{ ...CELL, textAlign: 'right' }}>
                         {decidable && (
@@ -601,7 +602,7 @@ function AutoUpdateCard({ s }: { s: OpsStatus }) {
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <span style={DIM}>{label}</span>
       {input}
-      {hint && <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>{hint}</span>}
+      {hint && <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{hint}</span>}
     </label>
   )
   const inputStyle: React.CSSProperties = {
@@ -781,7 +782,7 @@ function ConfigCard() {
   return (
     <div className="vs-card">
       <CardHeader icon={<Config size={13} style={{ color: OK }} />} label="Bot config (fowlengine.yaml)"
-        badge={doc && <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', ...MONO }}>{doc.path}</span>} />
+        badge={doc && <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', ...MONO }}>{doc.path}</span>} />
       <div className="p-4 flex flex-col gap-3">
         <ResultLine result={act.result} onClose={act.clear} />
         {!doc && (
@@ -841,7 +842,7 @@ type IssueStatus = 'open' | 'acknowledged' | 'ignored' | 'fixed'
 type IssueRun = (key: string, fn: () => Promise<OpsResult>) => Promise<unknown>
 
 const SMALL_BTN: React.CSSProperties = {
-  fontSize: '0.6rem', padding: '0.15rem 0.5rem', borderRadius: 3, cursor: 'pointer', background: 'none',
+  fontSize: '0.625rem', padding: '0.15rem 0.5rem', borderRadius: 3, cursor: 'pointer', background: 'none',
   border: '1px solid var(--border)', color: 'var(--text)', whiteSpace: 'nowrap',
 }
 
@@ -886,7 +887,7 @@ function IssueRow({ it, run, busy, selected, onSelect }: {
           {it.samples.map((s, i) => (
             <pre key={i} style={{
               margin: '0 0 6px', padding: '6px 8px', background: 'var(--bg-input)', border: '1px solid var(--border)',
-              fontSize: '0.6rem', lineHeight: 1.5, maxHeight: 220, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all', ...MONO,
+              fontSize: '0.625rem', lineHeight: 1.5, maxHeight: 220, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all', ...MONO,
             }}>
               <span style={{ color: 'var(--text-dim)' }}>{`${s.source} · ${s.at}\n${s.context.join('\n')}${s.context.length ? '\n' : ''}`}</span>
               <span style={{ color: 'var(--text)' }}>{s.text}</span>
@@ -1040,7 +1041,7 @@ function ArchiveCard() {
   return (
     <div className="vs-card" style={{ display: 'flex', flexDirection: 'column' }}>
       <CardHeader icon={<Clock size={13} style={{ color: OK }} />} label="Log archive (kept across restarts)"
-        badge={idx?.root && <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', ...MONO }}>{idx.root} · {idx.keep_days ? `${idx.keep_days} days` : 'forever'}</span>} />
+        badge={idx?.root && <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', ...MONO }}>{idx.root} · {idx.keep_days ? `${idx.keep_days} days` : 'forever'}</span>} />
       <div className="flex items-center gap-2" style={{ padding: '6px 12px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap', background: 'rgba(0,0,0,0.15)' }}>
         <select style={sel} value={src} onChange={e => { setSource(e.target.value); setDate('') }}>
           {(idx?.sources ?? []).map(s => <option key={s.source} value={s.source}>{s.source}</option>)}
@@ -1085,11 +1086,11 @@ function LogsCard() {
   return (
     <div className="vs-card" style={{ display: 'flex', flexDirection: 'column' }}>
       <CardHeader icon={<Terminal size={13} style={{ color: OK }} />} label="Logs"
-        badge={data?.path && <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)', ...MONO }}>{data.path}</span>} />
+        badge={data?.path && <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', ...MONO }}>{data.path}</span>} />
       <div className="flex items-center gap-2" style={{ padding: '6px 12px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap', background: 'rgba(0,0,0,0.15)' }}>
         {LOGS.map(l => (
           <button key={l.key} onClick={() => setWhich(l.key)} style={{
-            fontSize: '0.6rem', padding: '2px 8px', borderRadius: 2, cursor: 'pointer', ...MONO,
+            fontSize: '0.625rem', padding: '2px 8px', borderRadius: 2, cursor: 'pointer', ...MONO,
             background: which === l.key ? 'var(--accent)' : 'transparent',
             color: which === l.key ? 'var(--on-accent)' : 'var(--text-dim)',
             border: `1px solid ${which === l.key ? 'var(--accent)' : 'var(--border)'}`,
@@ -1146,7 +1147,7 @@ export default function OpsPage() {
         {!data && !error && <div style={{ ...DIM, padding: '1rem' }}>Loading…</div>}
         {data && (
           <>
-            <div className="flex items-center gap-2" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+            <div className="flex items-center gap-2" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>
               {isFetching ? <RefreshCw size={10} /> : <CheckCircle2 size={10} style={{ color: OK }} />}
               snapshot {new Date(data.generated).toLocaleTimeString()} · refreshes every 10 s
             </div>

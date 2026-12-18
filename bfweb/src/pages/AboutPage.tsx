@@ -130,7 +130,7 @@ export default function AboutPage() {
                 <span
                   key={tag}
                   style={{
-                    fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase',
+                    fontSize: '0.625rem', letterSpacing: '0.12em', textTransform: 'uppercase',
                     color: 'var(--accent)', border: '1px solid var(--accent)',
                     padding: '2px 8px', borderRadius: '2px', opacity: 0.85,
                   }}
@@ -236,7 +236,7 @@ export default function AboutPage() {
                       {/* Role badge */}
                       <span
                         style={{
-                          fontSize: '0.55rem', letterSpacing: '0.14em', textTransform: 'uppercase',
+                          fontSize: '0.625rem', letterSpacing: '0.14em', textTransform: 'uppercase',
                           color: roleColor, border: `1px solid ${roleColor}`,
                           padding: '1px 7px', borderRadius: '2px',
                         }}
@@ -644,7 +644,7 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <div style={{ fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-dim)', marginBottom: '0.2rem' }}>
+      <div style={{ fontSize: '0.625rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-dim)', marginBottom: '0.2rem' }}>
         {label}
       </div>
       <div style={{ color: 'var(--text)', fontSize: '0.8rem' }}>{children}</div>

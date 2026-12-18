@@ -364,11 +364,11 @@ export default function Layout() {
                     {user.is_admin && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                         <Shield size={9} style={{ color: '#e8c34a' }} />
-                        <span style={{ fontSize: '0.56rem', color: '#e8c34a', letterSpacing: '0.14em' }}>ADMIN</span>
+                        <span style={{ fontSize: '0.625rem', color: '#e8c34a', letterSpacing: '0.14em' }}>ADMIN</span>
                       </div>
                     )}
                     {import.meta.env.DEV && isDevUser && (
-                      <div style={{ fontSize: '0.55rem', color: '#e8c34a', letterSpacing: '0.12em' }}>DEV SESSION</div>
+                      <div style={{ fontSize: '0.625rem', color: '#e8c34a', letterSpacing: '0.12em' }}>DEV SESSION</div>
                     )}
                   </div>
                   <button onClick={logout} title="Log out" aria-label="Log out" className="vs-touch-target"

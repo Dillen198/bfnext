@@ -69,7 +69,7 @@
 
 .lv-look .lb-pod-stats { margin: 0; padding-top: 10px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; border-top: 1px dashed var(--line); }
 .lv-look .lb-pod-stats > div { min-width: 0; padding: 3px 6px 2px; background: rgba(var(--char3-rgb),0.8); border-left: 2px solid var(--line); }
-.lv-look .lb-pod-stats dt { font-family: var(--ds-label); font-weight: 600; font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sand-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-look .lb-pod-stats dt { font-family: var(--ds-label); font-weight: 600; font-size: 0.625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sand-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lv-look .lb-pod-stats dd { margin: 0; font-family: var(--ds-display); font-weight: 600; font-size: 1.05rem; line-height: 1.15; color: var(--sand); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lv-look .lb-pod-stats > div.on { border-left-color: var(--rust); }
 .lv-look .lb-pod-stats > div.on dt { color: var(--rust-bright); }
@@ -95,7 +95,7 @@
 .lv-look .lb-sorted { font-family: var(--ds-label); font-weight: 600; font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sand-dim); white-space: nowrap; }
 .lv-look .lb-sorted b { color: var(--rust-bright); font-weight: 700; }
 /* its own scroll, tall enough for a page of pilots */
-.lv-look .lb-scroll { overflow: auto; max-height: max(440px, calc(100vh - 260px)); }
+.lv-look .lb-scroll { overflow: auto; max-height: max(440px, calc(100vh - 260px)); max-height: max(440px, calc(100svh - 260px)); }
 .lv-look .lb-board .lb-scroll { border-top: 1px solid var(--line); }
 
 .lv-look .lb-t { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }

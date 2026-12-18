@@ -204,8 +204,8 @@ export default function TacMap({ objectives, fronts, onOpenTacmap, snapshot = fa
     : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
   // Discord shows the snapshot at ~40% of its 1200px width, so its overlay
   // text is sized for that, not for a browser.
-  const chipFont = snapshot ? '1.6rem' : '0.58rem'
-  const legendFont = snapshot ? '1.4rem' : '0.56rem'
+  const chipFont = snapshot ? '1.6rem' : '0.625rem'
+  const legendFont = snapshot ? '1.4rem' : '0.625rem'
   const swatch = snapshot ? 14 : 6
 
   return (
@@ -275,7 +275,7 @@ export default function TacMap({ objectives, fronts, onOpenTacmap, snapshot = fa
                 display: 'flex', alignItems: 'center', gap: 5,
                 background: 'rgba(8,11,6,0.90)', border: `1px solid ${territory ? 'var(--accent-border)' : 'var(--border)'}`,
                 color: territory ? 'var(--accent-bright)' : 'var(--text-dim)', padding: '5px 10px',
-                fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.14em',
+                fontSize: '0.625rem', fontWeight: 700, letterSpacing: '0.14em',
                 cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'var(--font-mono)',
               }}>
               <Layers size={9} /> TERRITORY
@@ -286,7 +286,7 @@ export default function TacMap({ objectives, fronts, onOpenTacmap, snapshot = fa
               display: 'flex', alignItems: 'center', gap: 5,
               background: 'rgba(8,11,6,0.90)', border: '1px solid var(--accent-border)',
               color: 'var(--accent-bright)', padding: '5px 10px',
-              fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.14em',
+              fontSize: '0.625rem', fontWeight: 700, letterSpacing: '0.14em',
               cursor: 'pointer', textTransform: 'uppercase', fontFamily: 'var(--font-mono)',
             }}>
               <ExternalLink size={9} /> TACMAP

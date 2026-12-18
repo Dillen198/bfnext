@@ -96,7 +96,7 @@ export function ThreatTable({ ctx, segs }: { ctx: Ctx; segs: Seg[] }) {
       </div>
 
       <div role="table" aria-label={labelOf(ctx, segs)} style={{ border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }}>
-        <div role="row" style={{ ...grid(switches.length), fontSize: '0.6rem', fontWeight: 700, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em', background: 'var(--bg-elevated)', padding: '6px 8px' }}>
+        <div role="row" style={{ ...grid(switches.length), fontSize: '0.625rem', fontWeight: 700, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em', background: 'var(--bg-elevated)', padding: '6px 8px' }}>
           <span role="columnheader">Rank</span>
           <span role="columnheader">Threat</span>
           {switches.map(f => (
@@ -135,7 +135,7 @@ export function ThreatTable({ ctx, segs }: { ctx: Ctx; segs: Seg[] }) {
                   <span title={r.kind} style={{ flex: '0 0 auto', width: 8, height: 8, borderRadius: 4, background: KIND_COLOUR[r.kind] }} />
                   <span style={{ fontSize: '0.72rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
                 </span>
-                {r.types && <span title={r.types} style={{ display: 'block', fontSize: '0.6rem', color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingLeft: 14 }}>{r.types}</span>}
+                {r.types && <span title={r.types} style={{ display: 'block', fontSize: '0.625rem', color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingLeft: 14 }}>{r.types}</span>}
               </span>
               {switches.map(f => (
                 <span key={f} role="cell" style={{ textAlign: 'center' }}>

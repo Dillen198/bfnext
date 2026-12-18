@@ -112,7 +112,7 @@ function Timeline({ d, evs }: { d: Detail; evs: Ev[] }) {
       )}
       {ticks.map((t, i) => (
         <span key={i} className="font-mono" style={{
-          position: 'absolute', left: pct(t), top: LANE + 9, fontSize: '0.56rem', color: 'var(--text-dim)', whiteSpace: 'nowrap',
+          position: 'absolute', left: pct(t), top: LANE + 9, fontSize: '0.625rem', color: 'var(--text-dim)', whiteSpace: 'nowrap',
           transform: i === 0 ? 'none' : i === ticks.length - 1 ? 'translateX(-100%)' : 'translateX(-50%)',
         }}>
           {fmtElapsed(t)}
@@ -142,7 +142,7 @@ function Timeline({ d, evs }: { d: Detail; evs: Ev[] }) {
 // ── Panel ─────────────────────────────────────────────────────────────────────
 
 const label: React.CSSProperties = {
-  fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
+  fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
 }
 
 function Tile({ name, value, color, note }: { name: string; value: string | number; color?: string; note?: string }) {
@@ -202,7 +202,7 @@ function EventList({ evs, takeoff }: { evs: Ev[]; takeoff: string }) {
                   title={fmtClock(new Date(t0 + e.t * 1000).toISOString())}>
                   {fmtElapsed(e.t)}
                 </span>
-                <span style={{ fontSize: '0.56rem', color, letterSpacing: '0.1em', whiteSpace: 'nowrap' }}>{tag}</span>
+                <span style={{ fontSize: '0.625rem', color, letterSpacing: '0.1em', whiteSpace: 'nowrap' }}>{tag}</span>
                 <span style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }} title={e.raw}>
                   {e.kind === 'kill' && <span style={{ color: sideColor(e.side), fontSize: '0.6em' }}>● </span>}
                   {e.text}
@@ -259,20 +259,20 @@ export default function SortieDetail({ ucid, sortieId, replay, debriefLink = tru
       <div>
         <div className="flex items-center gap-3" style={{ marginBottom: 4, flexWrap: 'wrap', rowGap: 2, whiteSpace: 'nowrap' }}>
           <span style={label}>Timeline</span>
-          <span style={{ fontSize: '0.58rem', color: AIR }}>▼ A/A</span>
-          <span style={{ fontSize: '0.58rem', color: GROUND }}>▼ A/G</span>
-          <span style={{ fontSize: '0.58rem', color: DEPLOY }}>◆ Deploy</span>
-          <span style={{ fontSize: '0.58rem', color: DEATH }}>✕ Loss</span>
+          <span style={{ fontSize: '0.625rem', color: AIR }}>▼ A/A</span>
+          <span style={{ fontSize: '0.625rem', color: GROUND }}>▼ A/G</span>
+          <span style={{ fontSize: '0.625rem', color: DEPLOY }}>◆ Deploy</span>
+          <span style={{ fontSize: '0.625rem', color: DEATH }}>✕ Loss</span>
           <span className="ml-auto" />
           {debriefLink && (
             <RouterLink to={`/pilots/${encodeURIComponent(ucid)}/sortie/${sortieId}`}
-              style={{ color: 'var(--accent-bright)', fontSize: '0.6rem', letterSpacing: '0.08em', textDecoration: 'none', flexShrink: 0 }}>
+              style={{ color: 'var(--accent-bright)', fontSize: '0.625rem', letterSpacing: '0.08em', textDecoration: 'none', flexShrink: 0 }}>
               FULL DEBRIEF →
             </RouterLink>
           )}
           {replay && (
             <RouterLink to={`/replay/${encodeURIComponent(replay.rec)}?focus=${replay.i}`}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, color: 'var(--accent-bright)', fontSize: '0.6rem', letterSpacing: '0.08em', textDecoration: 'none' }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, color: 'var(--accent-bright)', fontSize: '0.625rem', letterSpacing: '0.08em', textDecoration: 'none' }}>
               <PlayCircle size={12} /> WATCH REPLAY
             </RouterLink>
           )}

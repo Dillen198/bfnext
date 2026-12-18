@@ -9,10 +9,10 @@ import { rankFor } from '../ranks'
 import { Shield } from '@icons'
 
 const DIM: React.CSSProperties = {
-  fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
+  fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
 }
 const BTN: React.CSSProperties = {
-  fontSize: '0.6rem', background: 'none', border: '1px solid var(--border)', padding: '2px 8px',
+  fontSize: '0.625rem', background: 'none', border: '1px solid var(--border)', padding: '2px 8px',
   borderRadius: 3, cursor: 'pointer', letterSpacing: '0.06em',
 }
 const SIDE_COL = { Blue: '#4a8fd4', Red: '#cc4444' } as const
@@ -71,7 +71,7 @@ export default function CommandersPanel() {
         <Shield size={13} style={{ color: 'var(--accent)' }} />
         <span style={{ ...DIM, fontSize: '0.65rem' }}>Commanders</span>
         {data && (
-          <span className="ml-auto font-mono-vs" style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>
+          <span className="ml-auto font-mono-vs" style={{ fontSize: '0.625rem', color: 'var(--text-muted)' }}>
             <span style={{ color: SIDE_COL.Blue }}>{blue} BLUE</span> · <span style={{ color: SIDE_COL.Red }}>{red} RED</span>
           </span>
         )}

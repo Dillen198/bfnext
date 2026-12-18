@@ -99,7 +99,7 @@ function bucketFor(spanMs: number): number {
   return steps.find(s => spanMs / s <= 48) ?? steps[steps.length - 1]
 }
 
-const label: React.CSSProperties = { fontSize: '0.58rem', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.14em' }
+const label: React.CSSProperties = { fontSize: '0.625rem', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.14em' }
 
 function Card({ title, icon: Icon, right, children }: { title: string; icon: IconComponent; right?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -107,7 +107,7 @@ function Card({ title, icon: Icon, right, children }: { title: string; icon: Ico
       <div className="flex items-center gap-2 px-4 pt-3.5 pb-3" style={{ borderBottom: '1px solid var(--border)' }}>
         <Icon size={12} style={{ color: 'var(--accent)' }} />
         <span style={{ ...label, fontSize: '0.62rem' }}>{title}</span>
-        {right && <span className="ml-auto" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>{right}</span>}
+        {right && <span className="ml-auto" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{right}</span>}
       </div>
       {children}
     </div>
@@ -364,7 +364,7 @@ export default function KillFeed() {
             <div key={s.name} className="vs-card p-4" style={{ borderTop: `2px solid ${s.color}` }}>
               <div style={label}>{s.name}</div>
               <div className={`rsr-fig${s.color === BLUE ? ' rsr-fig--blue' : s.color === RED ? ' rsr-fig--red' : ''}`} style={{ fontSize: '2.1rem', marginTop: 4 }}>{s.value}</div>
-              {'note' in s && <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)', marginTop: 2 }}>{s.note}</div>}
+              {'note' in s && <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginTop: 2 }}>{s.note}</div>}
             </div>
           ))}
         </div>
@@ -379,7 +379,7 @@ export default function KillFeed() {
                 <ResponsiveContainer width="100%" height={160}>
                   <BarChart data={activity} stackOffset="sign" margin={{ left: -16, right: 4, top: 4, bottom: 0 }} barCategoryGap={2}>
                     <CartesianGrid vertical={false} stroke="var(--border)" />
-                    <XAxis dataKey="label" tick={{ fill: 'var(--text-dim)', fontSize: 9 }} axisLine={false} tickLine={false} minTickGap={24} />
+                    <XAxis dataKey="label" tick={{ fill: 'var(--text-dim)', fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={24} />
                     <YAxis tick={{ fill: 'var(--text-dim)', fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} width={36} tickFormatter={(v: number) => String(Math.abs(v))} />
                     <ReferenceLine y={0} stroke="var(--border-light)" />
                     <Tooltip cursor={{ fill: 'var(--accent-glow)' }} content={<ActivityTip />} />
@@ -401,7 +401,7 @@ export default function KillFeed() {
                   </div>
                   <span className="font-mono" style={{ fontSize: '0.64rem', color: 'var(--text-muted)', textAlign: 'right', minWidth: 22 }}>{e.blue}</span>
                   <button type="button" onClick={() => setCat(cat === e.name ? null : e.name)} title={cat === e.name ? 'Show every category' : `Only ${e.name}`}
-                    style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.06em', color: cat === e.name ? 'var(--accent-bright)' : 'var(--text-muted)' }}>
+                    style={{ all: 'unset', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, fontSize: '0.625rem', fontWeight: 700, letterSpacing: '0.06em', color: cat === e.name ? 'var(--accent-bright)' : 'var(--text-muted)' }}>
                     {e.icon && <e.icon size={10} strokeWidth={1.75} />}{e.name}
                   </button>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} title={`${e.red} ${e.name} by Red`}>
@@ -428,7 +428,7 @@ export default function KillFeed() {
           <div className="flex items-center gap-2 px-4 pt-3.5 pb-3" style={{ borderBottom: '1px solid var(--border)' }}>
             <KillFeedIcon size={12} style={{ color: 'var(--accent)' }} />
             <span style={{ ...label, fontSize: '0.62rem' }}>Loss register</span>
-            <span className="ml-auto font-mono" style={{ fontSize: '0.58rem', color: 'var(--text-dim)' }}>{shown.length} events</span>
+            <span className="ml-auto font-mono" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{shown.length} events</span>
           </div>
           <div style={{ maxHeight: 560, overflow: 'auto' }}>
             <table style={{ width: '100%', minWidth: 760, borderCollapse: 'collapse' }}>
@@ -442,7 +442,7 @@ export default function KillFeed() {
                       sortKey={sortKey}
                       sortDir={sortDir}
                       onSort={onSort}
-                      style={{ padding: '7px 12px', textAlign: 'left', fontSize: '0.58rem', textTransform: 'uppercase', letterSpacing: '0.14em', color: 'var(--text-dim)', fontWeight: 600 }}
+                      style={{ padding: '7px 12px', textAlign: 'left', fontSize: '0.625rem', textTransform: 'uppercase', letterSpacing: '0.14em', color: 'var(--text-dim)', fontWeight: 600 }}
                     />
                   ))}
                 </tr>
@@ -466,7 +466,7 @@ export default function KillFeed() {
                     <tr key={i} style={{ background: i % 2 === 0 ? 'transparent' : 'rgba(0,0,0,0.1)' }}>
                       <td style={{ ...cell, fontFamily: 'monospace', color: 'var(--text-dim)' }}>{fmtZ(k.time, today)}</td>
                       <td style={cell}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: 2, color: c.color, background: c.bg, letterSpacing: '0.06em' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.625rem', fontWeight: 700, padding: '2px 6px', borderRadius: 2, color: c.color, background: c.bg, letterSpacing: '0.06em' }}>
                           {c.icon && <c.icon size={10} strokeWidth={1.75} />}
                           {c.label}
                         </span>
@@ -474,7 +474,7 @@ export default function KillFeed() {
                       <td style={cell}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           {isEnv
-                            ? <span style={{ fontSize: '0.58rem', color: 'var(--text-dim)', fontStyle: 'italic' }}>ENV</span>
+                            ? <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)', fontStyle: 'italic' }}>ENV</span>
                             : <SideBadge side={k.killer!.side} size="xs" />}
                           {killerName
                             ? <RouterLink to={`/pilots?ucid=${k.killer!.ucid}`} style={{ color: 'var(--text)', fontWeight: 600, textDecoration: 'none' }}>{killerName}</RouterLink>

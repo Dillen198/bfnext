@@ -69,7 +69,7 @@ export default function Layout() {
   return (
     <div
       className={`wiki-shell${server ? ` wiki-themed th-${server.theme} ${THEME_CLASS[server.theme]}` : ''}`}
-      style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', background: 'var(--bg)' }}
+      style={{ display: 'flex', flexDirection: 'column', height: '100dvh', overflow: 'hidden', background: 'var(--bg)' }}
     >
       {/* TOPBAR */}
       <header className="wiki-topbar">
@@ -111,7 +111,7 @@ export default function Layout() {
               {user.is_admin && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 3, justifyContent: 'flex-end' }}>
                   <Shield size={9} style={{ color: '#fbbf24' }} />
-                  <span style={{ fontSize: '0.58rem', color: '#fbbf24', letterSpacing: '0.1em' }}>ADMIN</span>
+                  <span style={{ fontSize: '0.625rem', color: '#fbbf24', letterSpacing: '0.1em' }}>ADMIN</span>
                 </div>
               )}
             </div>

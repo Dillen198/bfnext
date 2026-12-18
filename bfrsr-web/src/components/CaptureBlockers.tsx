@@ -106,7 +106,7 @@ export default function CaptureBlockers({ report, objectiveName }: {
         <>
           <div style={{
             display: 'flex', alignItems: 'baseline', gap: 6, padding: '9px 14px 3px',
-            fontFamily: 'var(--font-mono)', fontSize: '0.56rem', letterSpacing: '0.16em',
+            fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.16em',
             textTransform: 'uppercase', color: 'var(--text-dim)',
           }}>
             <span>Still standing ({report.targets.reduce((n, t) => n + t.count, 0)})</span>
@@ -137,7 +137,7 @@ export default function CaptureBlockers({ report, objectiveName }: {
                   >
                     <span aria-hidden style={{ width: 7, height: 7, flexShrink: 0, background: targetColor(t), borderRadius: t.kind === 'building' ? 1 : '50%' }} />
                     <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={t.label ?? undefined}>{what}</span>
-                    <span className="font-mono-vs" style={{ fontSize: '0.6rem', color: placeable ? 'var(--text-muted)' : 'var(--text-dim)', flexShrink: 0 }}>{where}</span>
+                    <span className="font-mono-vs" style={{ fontSize: '0.625rem', color: placeable ? 'var(--text-muted)' : 'var(--text-dim)', flexShrink: 0 }}>{where}</span>
                   </button>
                 </li>
               )

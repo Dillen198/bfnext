@@ -17,7 +17,7 @@ export default function StatusBadge({ flight, style }: { flight: FlightLike; sty
     <span
       title={st.title}
       style={{
-        fontFamily: 'var(--font-mono)', fontSize: '0.56rem', fontWeight: 700, letterSpacing: '0.05em',
+        fontFamily: 'var(--font-mono)', fontSize: '0.625rem', fontWeight: 700, letterSpacing: '0.05em',
         color: TONE[st.tone], border: `1px solid ${TONE[st.tone]}`, borderRadius: 2, padding: '0 4px',
         whiteSpace: 'nowrap', ...style,
       }}

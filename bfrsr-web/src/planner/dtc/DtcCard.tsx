@@ -66,7 +66,7 @@ export default function DtcCard({ plan, readOnly, onSystems, onWaypoints, tosSec
                 <button key={t.key} type="button" className="dtc-method" aria-pressed={t.key === target.key} onClick={() => setPick(t.key)}>
                   <div style={{ fontWeight: 700, fontSize: '0.74rem', display: 'flex', gap: 6, alignItems: 'center' }}>
                     {METHOD[t.tool].name}
-                    {i === 0 && targets.length > 1 && <span style={{ fontSize: '0.56rem', fontWeight: 700, color: '#0b0f08', background: 'var(--accent)', borderRadius: 8, padding: '1px 5px' }}>RECOMMENDED</span>}
+                    {i === 0 && targets.length > 1 && <span style={{ fontSize: '0.625rem', fontWeight: 700, color: '#0b0f08', background: 'var(--accent)', borderRadius: 8, padding: '1px 5px' }}>RECOMMENDED</span>}
                   </div>
                   <div style={{ fontSize: '0.64rem', color: 'var(--text-dim)' }}>{METHOD[t.tool].blurb}</div>
                   {changes(t) > 0 && <div style={{ fontSize: '0.62rem', color: 'var(--accent)', marginTop: 2 }}>{changes(t)} setting{changes(t) === 1 ? '' : 's'} changed</div>}

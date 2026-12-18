@@ -24,7 +24,7 @@ interface Entry {
 
 const MONO: React.CSSProperties = { fontFamily: 'var(--font-mono)' }
 const LABEL: React.CSSProperties = {
-  fontSize: '0.58rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-dim)',
+  fontSize: '0.625rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-dim)',
 }
 const INPUT: React.CSSProperties = {
   ...MONO, fontSize: '0.7rem', background: 'var(--bg-card)', color: 'var(--text)',

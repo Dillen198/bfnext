@@ -318,7 +318,7 @@ button { font: inherit; }
   font-size: 10.5px; border-radius: 9px; color: var(--datum); background: var(--datum-soft);
   border: 1px solid color-mix(in srgb, var(--datum) 40%, transparent);
 }
-.shell.collapsed .rail-badge { position: absolute; top: 2px; right: 6px; min-width: 15px; height: 14px; padding: 0 3px; font-size: 9px; }
+.shell.collapsed .rail-badge { position: absolute; top: 2px; right: 6px; min-width: 15px; height: 14px; padding: 0 3px; font-size: 10px; }
 /* collapsed: the page's name beside its icon */
 .rail-scroll { overflow-y: auto; min-height: 0; }
 .shell.collapsed .rail-scroll { overflow: visible; }
@@ -354,7 +354,7 @@ a.rail-status:hover { border-color: color-mix(in srgb, var(--datum) 45%, var(--l
 .avatar.linked i { background: var(--datum); }
 .rs-sub { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rs-wx { display: flex; gap: 10px; margin-top: 3px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 11px; color: var(--chalk); }
-.rs-wx i { font-style: normal; margin-right: 4px; font-size: 9px; letter-spacing: .1em; color: var(--dim); font-family: var(--font-body); }
+.rs-wx i { font-style: normal; margin-right: 4px; font-size: 10px; letter-spacing: .1em; color: var(--dim); font-family: var(--font-body); }
 .rs-decks { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .rs-cv { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--chalk); }
 .rs-cv svg { flex: none; color: var(--haze); }
@@ -595,7 +595,7 @@ kbd {
 .gsq:hover { transform: translateY(-1px); outline: 2px solid var(--chalk); outline-offset: 1px; }
 .gsq.cut { border-color: var(--line-2); }
 .gsq .night { position: absolute; right: 0; top: 0; width: 0; height: 0; border-style: solid; border-width: 0 8px 8px 0; border-color: transparent #000 transparent transparent; opacity: .75; }
-.gsq .wire { position: absolute; right: 2px; bottom: 0; font-size: 8px; opacity: .85; }
+.gsq .wire { position: absolute; right: 2px; bottom: 0; font-size: 10px; opacity: .85; }
 
 /* ─── result cards ──────────────────────────────────────────────────────── */
 
@@ -686,11 +686,11 @@ kbd {
 .rdock-cat { flex: none; padding: 0 5px; border: 1px solid; border-radius: 2px; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; line-height: 15px; }
 .rdock-wxline { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ball); }
 .rdock-aloft { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 11.5px; color: var(--chalk); }
-.rdock-aloft .caps { font-size: 9px; }
+.rdock-aloft .caps { font-size: 10px; }
 .rdock-aloft i { font-style: normal; margin-right: 4px; font-size: 9.5px; color: var(--dim); }
 .rdock-wx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .rdock-wx > div { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; background: var(--panel-2); min-width: 0; }
-.rdock-wx .caps { font-size: 9px; display: inline-flex; align-items: center; gap: 3px; }
+.rdock-wx .caps { font-size: 10px; display: inline-flex; align-items: center; gap: 3px; }
 .rdock-wx .caps svg { color: var(--dim); }
 .rdock-wx .mono { display: flex; align-items: center; gap: 3px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rdock-wx small { font-size: 10px; color: var(--haze); margin-left: 1px; }

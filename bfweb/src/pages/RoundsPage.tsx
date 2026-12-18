@@ -42,7 +42,7 @@ const DESERT: Sides = {
 const DESERT_NEUTRAL_FILL = '#4a3c2b'
 
 const label: React.CSSProperties = {
-  fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
+  fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
 }
 const axisTick = { fill: 'var(--text-dim)', fontSize: 10 }
 
@@ -74,7 +74,7 @@ function Card({ title, note, children, pad = true }: { title: string; note?: Rea
     <div className="vs-card p-0" style={{ minWidth: 0 }}>
       <div className="flex items-center gap-2 px-4 pt-3.5 pb-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
         <span style={{ fontSize: '0.65rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase' }}>{title}</span>
-        {note && <span className="ml-auto" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>{note}</span>}
+        {note && <span className="ml-auto" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{note}</span>}
       </div>
       <div className={pad ? 'p-4' : undefined}>{children}</div>
     </div>
@@ -175,7 +175,7 @@ function Territory({ rep }: { rep: RoundReport }) {
         </AreaChart>
       </ResponsiveContainer>
       <Legend items={[{ color: BLUE, name: 'Blue' }, { color: RED, name: 'Red' }, { color: NEUTRAL, name: 'Neutral' }]} />
-      <div style={{ fontSize: '0.58rem', color: 'var(--text-dim)', marginTop: 4 }}>
+      <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', marginTop: 4 }}>
         Rebuilt from the capture log; before a base's first recorded capture it is counted as the losing side's.
       </div>
     </Card>
@@ -661,7 +661,7 @@ function DiscordPost({ round, onClose }: { round: Round; onClose: () => void }) 
     <div className="vs-card p-0" style={{ marginBottom: 16 }}>
       <div className="flex items-center gap-2 px-4 pt-3.5 pb-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
         <span style={{ ...label, fontSize: '0.65rem' }}>Discord post · Round {roundNo(round)}</span>
-        <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>edit if you like, then paste it with the PDF</span>
+        <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>edit if you like, then paste it with the PDF</span>
         <span className="ml-auto flex gap-2">
           {edited !== null && <button type="button" className="vs-btn-ghost" style={{ fontSize: '0.66rem', padding: '4px 10px' }} onClick={() => setEdited(null)}>Reset</button>}
           <button type="button" className="vs-btn" style={{ fontSize: '0.66rem', padding: '4px 12px' }} onClick={() => void copy()}>{copied ? 'COPIED' : 'COPY'}</button>
@@ -755,7 +755,7 @@ function EditRound({ round, rounds, onPick, onClose }: {
     <div className="vs-card p-0" style={{ marginBottom: 16 }} {...{ [NO_PDF]: '' }}>
       <div className="flex items-center gap-2 px-4 pt-3.5 pb-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
         <span style={{ ...label, fontSize: '0.65rem' }}>Edit round · Round {roundNo(round)}</span>
-        {busy && <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>working…</span>}
+        {busy && <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>working…</span>}
         {error && <span role="alert" style={{ fontSize: '0.65rem', color: 'var(--red)' }}>{error}</span>}
         {done && !error && <span style={{ fontSize: '0.65rem', color: 'var(--accent-bright)' }}>{done}</span>}
         <span className="ml-auto">
@@ -929,7 +929,7 @@ export default function RoundsPage() {
                       }}>
                       <div className="flex items-center gap-2">
                         <span style={{ fontSize: '0.72rem', color: 'var(--text)', fontWeight: 600 }}>Round {roundNo(r)}</span>
-                        <span className="ml-auto" style={{ fontSize: '0.58rem', letterSpacing: '0.1em', color: r.active ? 'var(--accent-bright)' : sideColor(r.winner) }}>
+                        <span className="ml-auto" style={{ fontSize: '0.625rem', letterSpacing: '0.1em', color: r.active ? 'var(--accent-bright)' : sideColor(r.winner) }}>
                           {result(r, 'LIVE')}
                         </span>
                       </div>

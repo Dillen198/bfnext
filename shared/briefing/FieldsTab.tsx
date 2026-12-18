@@ -141,7 +141,7 @@ function FieldRow({ f, on, onPick }: { f: FieldStatus; on: boolean; onPick: () =
         <span style={{ ...mono, ...dim }}>{latLonText(o.lat, o.lon)}</span>
         <span
           style={{
-            ...mono, marginLeft: 'auto', fontSize: '0.58rem', fontWeight: 700, padding: '0 5px',
+            ...mono, marginLeft: 'auto', fontSize: '0.625rem', fontWeight: 700, padding: '0 5px',
             color: LEVEL_COLOR[f.level], border: `1px solid ${LEVEL_COLOR[f.level]}`, borderRadius: 2,
           }}
         >
@@ -211,7 +211,7 @@ function Section({ title, lines, unlimited }: { title: string; lines: LoadoutLin
   if (!lines.length) return null
   return (
     <div>
-      <div style={{ ...mono, fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-dim)', marginBottom: 3 }}>
+      <div style={{ ...mono, fontSize: '0.625rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-dim)', marginBottom: 3 }}>
         {title}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '2px 12px' }}>

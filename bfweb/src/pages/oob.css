@@ -58,7 +58,7 @@
   transform: rotate(-4deg);
   opacity: 0.88;
 }
-.oob-page .stamp--sm { font-size: 0.52rem; padding: 0 4px; border-width: 1.5px; letter-spacing: 0.12em; }
+.oob-page .stamp--sm { font-size: 0.625rem; padding: 0 4px; border-width: 1.5px; letter-spacing: 0.12em; }
 .oob-page .awaiting {
   display: flex;
   align-items: center;
@@ -109,7 +109,7 @@
 .oob-total-fig .rsr-fig { font-size: 2.1rem; }
 .oob-label {
   font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-size: 0.625rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-dim);
@@ -156,7 +156,7 @@
   padding: 0 4px;
   border: 1px solid currentColor;
   border-radius: 2px;
-  font-size: 0.54rem;
+  font-size: 0.625rem;
   letter-spacing: 0.12em;
   color: var(--accent);
 }

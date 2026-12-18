@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { AppState } from './tauri'
 
 export const DIM: React.CSSProperties = {
-  fontSize: '0.6rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
+  fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
 }
 export const MONO: React.CSSProperties = { fontFamily: 'var(--font-mono)' }
 export const RED = '#ef4444'

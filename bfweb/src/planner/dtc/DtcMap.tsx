@@ -354,20 +354,20 @@ export default function DtcMap({ ctx, plan, map, pageSegs, extras = [], route = 
         <span style={{ ...panel, padding: 2, gap: 2 }}>
           {MAP_LOOKS.map(l => (
             <button key={l.key} type="button" title={l.hint} aria-pressed={look === l.key} onClick={() => pickLook(l.key)}
-              style={{ padding: '2px 7px', fontSize: '0.6rem', fontWeight: 800, borderRadius: 3, cursor: 'pointer', border: 'none', background: look === l.key ? 'var(--accent)' : 'transparent', color: look === l.key ? '#0b0f08' : 'var(--text)' }}>
+              style={{ padding: '2px 7px', fontSize: '0.625rem', fontWeight: 800, borderRadius: 3, cursor: 'pointer', border: 'none', background: look === l.key ? 'var(--accent)' : 'transparent', color: look === l.key ? '#0b0f08' : 'var(--text)' }}>
               {l.label}
             </button>
           ))}
           {intel && (
             <button type="button" aria-expanded={layersOpen} onClick={() => setLayersOpen(v => !v)}
-              style={{ padding: '2px 7px', fontSize: '0.6rem', fontWeight: 800, borderRadius: 3, cursor: 'pointer', border: 'none', background: layersOpen ? 'var(--bg-elevated)' : 'transparent', color: 'var(--text)' }}>
+              style={{ padding: '2px 7px', fontSize: '0.625rem', fontWeight: 800, borderRadius: 3, cursor: 'pointer', border: 'none', background: layersOpen ? 'var(--bg-elevated)' : 'transparent', color: 'var(--text)' }}>
               LAYERS
             </button>
           )}
           {intel && (
             <button type="button" aria-pressed={selecting} title="Pick everything in an area: click two opposite corners"
               onClick={() => { setSelecting(v => !v); setBoxCorner(null); setPicked([]) }}
-              style={{ padding: '2px 7px', fontSize: '0.6rem', fontWeight: 800, borderRadius: 3, cursor: 'pointer', border: 'none', background: selecting ? '#f0a030' : 'transparent', color: selecting ? '#0b0f08' : 'var(--text)' }}>
+              style={{ padding: '2px 7px', fontSize: '0.625rem', fontWeight: 800, borderRadius: 3, cursor: 'pointer', border: 'none', background: selecting ? '#f0a030' : 'transparent', color: selecting ? '#0b0f08' : 'var(--text)' }}>
               SELECT AREA
             </button>
           )}
@@ -376,7 +376,7 @@ export default function DtcMap({ ctx, plan, map, pageSegs, extras = [], route = 
           <div style={{ ...panel, flexDirection: 'column', alignItems: 'stretch', gap: 3, maxHeight: 'calc(100% - 60px)', overflowY: 'auto', maxWidth: 280 }}>
             {(['intel', 'tacmap'] as const).map(g => (
               <fieldset key={g} style={{ border: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <legend style={{ padding: 0, marginTop: g === 'tacmap' ? 4 : 0, color: 'var(--text-dim)', fontSize: '0.58rem', fontWeight: 800, letterSpacing: '0.06em' }}>
+                <legend style={{ padding: 0, marginTop: g === 'tacmap' ? 4 : 0, color: 'var(--text-dim)', fontSize: '0.625rem', fontWeight: 800, letterSpacing: '0.06em' }}>
                   {g === 'intel' ? 'INTEL' : 'TACMAP'}
                 </legend>
                 {LAYERS.filter(l => l.group === g).map(l => (
@@ -387,9 +387,9 @@ export default function DtcMap({ ctx, plan, map, pageSegs, extras = [], route = 
                 ))}
               </fieldset>
             ))}
-            {!intel.tac && <span style={{ color: 'var(--text-dim)', fontSize: '0.6rem' }}>No live contacts: log in with a coalition to see them.</span>}
-            {groundNote && <span style={{ color: 'var(--text-dim)', fontSize: '0.6rem' }}>{groundNote}</span>}
-            {cmdNote && <span style={{ color: 'var(--text-dim)', fontSize: '0.6rem' }}>{cmdNote}</span>}
+            {!intel.tac && <span style={{ color: 'var(--text-dim)', fontSize: '0.625rem' }}>No live contacts: log in with a coalition to see them.</span>}
+            {groundNote && <span style={{ color: 'var(--text-dim)', fontSize: '0.625rem' }}>{groundNote}</span>}
+            {cmdNote && <span style={{ color: 'var(--text-dim)', fontSize: '0.625rem' }}>{cmdNote}</span>}
           </div>
         )}
       </div>

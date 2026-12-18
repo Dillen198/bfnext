@@ -518,7 +518,7 @@
   .lv-look .pl-drop-row { grid-template-columns: 24px minmax(0, 1fr); }
   .lv-look .pl-drop-row .st { grid-column: 2; }
   .lv-look .pl-cmp-grid { gap: 6px 6px; grid-template-columns: auto minmax(0, 1fr) minmax(64px, auto) minmax(0, 1fr) auto; }
-  .lv-look .pl-cmp-grid .nm { font-size: 0.6rem; letter-spacing: 0.06em; }
+  .lv-look .pl-cmp-grid .nm { font-size: 0.625rem; letter-spacing: 0.06em; }
   .lv-look .pl-sd { padding: 12px 10px 14px; }
   .lv-look .pl-sd-ev li { grid-template-columns: 54px 62px minmax(0, 1fr); gap: 6px; }
   .lv-look .pl-sd-wpn li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }

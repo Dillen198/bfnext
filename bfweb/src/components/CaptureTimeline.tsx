@@ -177,7 +177,7 @@ export default function CaptureTimeline({ events }: { events: CaptureEvent[] }) 
         <AreaChart data={series} margin={{ left: -18, right: 6, top: 4 }}>
           <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
           <XAxis
-            dataKey="label" tick={{ fill: 'var(--text-dim)', fontSize: 9 }}
+            dataKey="label" tick={{ fill: 'var(--text-dim)', fontSize: 10 }}
             axisLine={false} tickLine={false} minTickGap={40}
           />
           <YAxis tick={{ fill: 'var(--text-dim)', fontSize: 10 }} axisLine={false} tickLine={false} width={28} allowDecimals={false} />
@@ -201,7 +201,7 @@ export default function CaptureTimeline({ events }: { events: CaptureEvent[] }) 
       {contested.length > 0 && (
         <div style={{ marginTop: 10 }}>
           <div style={{
-            fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.16em',
+            fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.16em',
             textTransform: 'uppercase', color: 'var(--text-dim)', marginBottom: 5,
           }}>
             Most contested
@@ -234,14 +234,14 @@ export default function CaptureTimeline({ events }: { events: CaptureEvent[] }) 
                 borderBottom: '1px solid var(--border)', fontSize: '0.66rem',
               }}
             >
-              <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-dim)', fontSize: '0.6rem', flexShrink: 0 }}>
+              <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-dim)', fontSize: '0.625rem', flexShrink: 0 }}>
                 {fmtClock(d)}
               </span>
               <span style={{ color: col, fontWeight: 700, flexShrink: 0 }}>{e.objective}</span>
               <span style={{ color: 'var(--text-muted)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {capturers(e.by)}
               </span>
-              <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-dim)', fontSize: '0.58rem', flexShrink: 0 }}>
+              <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-dim)', fontSize: '0.625rem', flexShrink: 0 }}>
                 {ago(d, now)}
               </span>
             </div>

@@ -128,7 +128,7 @@
 .rgc-sw { width: 14px; height: 10px; border: 1.5px solid var(--k); background: color-mix(in srgb, var(--k) 28%, transparent); }
 .rgc-id { font-family: var(--rg-mono); font-weight: 700; font-size: 0.8rem; color: var(--ink); white-space: nowrap; }
 .rgc-name { font-size: 0.86rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rgc-kind { font-family: var(--rg-mono); font-size: 0.58rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-ink); white-space: nowrap; }
+.rgc-kind { font-family: var(--rg-mono); font-size: 0.625rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-ink); white-space: nowrap; }
 .rgc-what { grid-column: 2 / -1; font-size: 0.8rem; line-height: 1.45; color: var(--muted-ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
 .rgc-row.on .rgc-what { display: block; color: var(--ink-2); }
 .rgc-freq { grid-column: 2 / -1; font-family: var(--rg-mono); font-size: 0.74rem; color: var(--sea-ink); }
@@ -144,7 +144,7 @@
 .rg-plate-type small { color: var(--muted-ink); }
 .rg-plate-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--rule); }
 .rg-plate-nums div { display: grid; gap: 2px; font-family: var(--rg-mono); font-size: 0.86rem; font-weight: 600; color: var(--ink); white-space: nowrap; }
-.rg-plate-nums small { font-size: 0.56rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-ink); }
+.rg-plate-nums small { font-size: 0.625rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-ink); }
 
 .rg-decks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .rg-decks li { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; background: var(--sheet); border: 1px solid var(--rule); border-left: 4px solid var(--k-carrier); }

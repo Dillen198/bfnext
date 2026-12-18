@@ -123,7 +123,7 @@ function Body() {
       )}
       <NoticeBar />
       {fleet.data && (
-        <div className="flex items-center gap-2" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+        <div className="flex items-center gap-2" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>
           {fleet.isFetching ? <RefreshCw size={10} /> : <CheckCircle2 size={10} style={{ color: 'var(--accent)' }} />}
           {live ? 'live, pushed by the bot' : 'refreshes every 5 s'} · {new Date(fleet.data.generated).toLocaleTimeString()}
           {catalog.data?.bot_version && <> · DCSServerBot {catalog.data.bot_version}</>}

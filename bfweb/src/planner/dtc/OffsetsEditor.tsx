@@ -4,7 +4,7 @@ import type { OffsetSupport } from './core'
 
 const FT_PER_NM = 6076.12
 const inp: CSSProperties = { padding: '3px 5px', fontSize: '0.7rem', width: 66, fontFamily: 'var(--font-mono)' }
-const th: CSSProperties = { textAlign: 'left', fontSize: '0.6rem', fontWeight: 600, color: 'var(--text-dim)', padding: '4px 6px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }
+const th: CSSProperties = { textAlign: 'left', fontSize: '0.625rem', fontWeight: 600, color: 'var(--text-dim)', padding: '4px 6px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }
 const td: CSSProperties = { padding: '3px 6px', borderBottom: '1px solid var(--border)', verticalAlign: 'middle', fontSize: '0.7rem' }
 
 const num = (v: string, d: number) => {
@@ -20,15 +20,15 @@ function OffsetInputs({ o, nm, ro, onChange, label }: { o: PlanOffset; nm?: bool
       <input className="vs-input" style={inp} type="number" min={0} step={nm ? 0.1 : 100} value={range} disabled={ro}
         aria-label={`${label} range ${nm ? 'NM' : 'ft'}`} title={`Range, ${nm ? 'NM' : 'feet'}`}
         onChange={e => onChange({ ...o, range_ft: nm ? num(e.target.value, range) * FT_PER_NM : num(e.target.value, range) })} />
-      <span style={{ color: 'var(--text-dim)', fontSize: '0.6rem' }}>{nm ? 'NM' : 'ft'}</span>
+      <span style={{ color: 'var(--text-dim)', fontSize: '0.625rem' }}>{nm ? 'NM' : 'ft'}</span>
       <input className="vs-input" style={{ ...inp, width: 56 }} type="number" min={0} max={359.9} step={1} value={o.bearing_deg} disabled={ro}
         aria-label={`${label} bearing`} title="Bearing, degrees true"
         onChange={e => onChange({ ...o, bearing_deg: ((num(e.target.value, o.bearing_deg) % 360) + 360) % 360 })} />
-      <span style={{ color: 'var(--text-dim)', fontSize: '0.6rem' }}>°T</span>
+      <span style={{ color: 'var(--text-dim)', fontSize: '0.625rem' }}>°T</span>
       <input className="vs-input" style={inp} type="number" step={10} value={o.elev_ft} disabled={ro}
         aria-label={`${label} elevation`} title="Elevation, feet MSL (the ground at that point)"
         onChange={e => onChange({ ...o, elev_ft: num(e.target.value, o.elev_ft) })} />
-      <span style={{ color: 'var(--text-dim)', fontSize: '0.6rem' }}>ft</span>
+      <span style={{ color: 'var(--text-dim)', fontSize: '0.625rem' }}>ft</span>
     </span>
   )
 }

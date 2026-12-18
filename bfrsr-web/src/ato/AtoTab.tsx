@@ -11,6 +11,8 @@ import type { Overrides } from '../planner/model'
 import { CELL_NAME, handoffText, missionType, reportLines, teletype, type TaskLink } from '@shared/ato/ato'
 import MissionPicker from '@shared/ato/MissionPicker'
 import StatusBadge from '@shared/ato/StatusBadge'
+import Collapse from '@shared/web/Collapse'
+import { useToast } from '@shared/web/toastContext'
 import { buildPack } from '@shared/ato/pack'
 import { buildPackPdf, packFileName } from './briefingPack'
 import Teletype from '@shared/ato/Teletype'
@@ -52,7 +54,7 @@ const fresh = (): Editing => ({ sortie: newSortie(), mine: true, dirty: false })
 
 const input: CSSProperties = { padding: '4px 6px', fontSize: '0.72rem', minWidth: 0 }
 const label: CSSProperties = {
-  display: 'flex', flexDirection: 'column', gap: 3, fontSize: '0.6rem',
+  display: 'flex', flexDirection: 'column', gap: 3, fontSize: '0.625rem',
   color: 'var(--text-dim)', letterSpacing: '0.06em', textTransform: 'uppercase',
 }
 const mono: CSSProperties = { fontFamily: 'var(--font-mono)', fontSize: '0.68rem' }
@@ -76,6 +78,14 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
   const [ed, setEd] = useState<Editing>(fresh)
   const [query, setQuery] = useState('')
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  // Results go to the page's toast stack too, so they are seen wherever you scrolled.
+  const toast = useToast()
+  const say = (m: { kind: 'ok' | 'err'; text: string }) => {
+    setMsg(m)
+    toast(m.text, m.kind === 'ok' ? 'ok' : 'error')
+  }
+  // Sorties being deleted: they collapse out at once, before the server answers.
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set())
   const [view, setView] = useState<View>(() => {
     const v = localStorage.getItem(VIEW_KEY)
     return v === 'tty' || v === 'list' || v === 'table' ? v : defaultView
@@ -116,28 +126,32 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
     mutationFn: () => api.ato.save({ id: ed.id, sortie }, apiSide),
     onSuccess: s => {
       setEd({ id: s.id, sortie: s.sortie, mine: s.mine, dirty: false })
-      setMsg({ kind: 'ok', text: `${flightCallsign(s.sortie)} saved for ${side}.` })
+      say({ kind: 'ok', text: `${flightCallsign(s.sortie)} saved for ${side}.` })
       refresh()
     },
-    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+    onError: (e: Error) => say({ kind: 'err', text: e.message }),
   })
   const remove = useMutation({
     mutationFn: (id: string) => api.ato.del(id, apiSide),
+    onMutate: id => setGone(g => new Set(g).add(id)),
     onSuccess: (_, id) => {
       if (ed.id === id) setEd(fresh())
-      setMsg({ kind: 'ok', text: 'Sortie deleted.' })
+      say({ kind: 'ok', text: 'Sortie deleted.' })
       refresh()
     },
-    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+    onError: (e: Error, id) => {
+      setGone(g => { const n = new Set(g); n.delete(id); return n })
+      say({ kind: 'err', text: e.message })
+    },
   })
   const leave = useMutation({
     mutationFn: (id: string) => api.ato.leave(id, apiSide),
     onSuccess: (_, id) => {
       if (ed.id === id) setEd(fresh())
-      setMsg({ kind: 'ok', text: 'You left the flight.' })
+      say({ kind: 'ok', text: 'You left the flight.' })
       refresh()
     },
-    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+    onError: (e: Error) => say({ kind: 'err', text: e.message }),
   })
 
   // The flight's cartridge. Anyone in the flight (or who made it) attaches
@@ -153,10 +167,10 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
       return api.ato.dtc.put({ id: ed.id!, filename: f.name, text }, apiSide)
     },
     onSuccess: s => {
-      setMsg({ kind: 'ok', text: `${s.dtc?.filename ?? 'Cartridge'} attached to ${flightCallsign(s.sortie)}.` })
+      say({ kind: 'ok', text: `${s.dtc?.filename ?? 'Cartridge'} attached to ${flightCallsign(s.sortie)}.` })
       refresh()
     },
-    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+    onError: (e: Error) => say({ kind: 'err', text: e.message }),
   })
   // The cartridge made here from the flight's linked route: the Planner's own
   // DCS built-in export, attached in one step.
@@ -176,45 +190,45 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
       return { s, warnings: out.warnings }
     },
     onSuccess: ({ s, warnings }) => {
-      setMsg({ kind: 'ok', text: [`${s.dtc?.filename ?? 'Cartridge'} made from the route and attached to ${flightCallsign(s.sortie)}.`, ...warnings].join(' ') })
+      say({ kind: 'ok', text: [`${s.dtc?.filename ?? 'Cartridge'} made from the route and attached to ${flightCallsign(s.sortie)}.`, ...warnings].join(' ') })
       refresh()
     },
-    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+    onError: (e: Error) => say({ kind: 'err', text: e.message }),
   })
   const dtcGet = useMutation({
     mutationFn: (id: string) => api.ato.dtc.get(id, apiSide),
     // UTF-8 without a BOM, as DCS's JSON reader expects.
     onSuccess: f => download(f.filename, f.text, 'application/json'),
-    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+    onError: (e: Error) => say({ kind: 'err', text: e.message }),
   })
   const dtcDel = useMutation({
     mutationFn: (id: string) => api.ato.dtc.del(id, apiSide),
     onSuccess: () => {
-      setMsg({ kind: 'ok', text: 'Cartridge removed.' })
+      say({ kind: 'ok', text: 'Cartridge removed.' })
       refresh()
     },
-    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+    onError: (e: Error) => say({ kind: 'err', text: e.message }),
   })
 
   const claim = useMutation({
     mutationFn: (id: string) => api.ato.claim(id, apiSide),
     onSuccess: s => {
       setEd({ id: s.id, sortie: s.sortie, mine: s.mine, dirty: false })
-      setMsg({ kind: 'ok', text: `You are ${s.position != null ? memberCallsign(s.sortie, s.position) : flightCallsign(s.sortie)}.` })
+      say({ kind: 'ok', text: `You are ${s.position != null ? memberCallsign(s.sortie, s.position) : flightCallsign(s.sortie)}.` })
       refresh()
       // a drafted flight's route came with it
       qc.invalidateQueries({ queryKey: ['plans', side] })
     },
-    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+    onError: (e: Error) => say({ kind: 'err', text: e.message }),
   })
 
   const checkIn = useMutation({
     mutationFn: (id: string) => api.ato.checkin(id, apiSide),
     onSuccess: s => {
-      setMsg({ kind: 'ok', text: `Checked in on ${flightCallsign(s.sortie)}: your package can see you are coming.` })
+      say({ kind: 'ok', text: `Checked in on ${flightCallsign(s.sortie)}: your package can see you are coming.` })
       refresh()
     },
-    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+    onError: (e: Error) => say({ kind: 'err', text: e.message }),
   })
 
   const open = (s: StoredSortie) => {
@@ -239,7 +253,7 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
         mine: true,
         dirty: true,
       })
-      setMsg({ kind: 'ok', text: 'Pick a callsign, add your flight or leave the seats open, then save.' })
+      say({ kind: 'ok', text: 'Pick a callsign, add your flight or leave the seats open, then save.' })
     }
   }
   const planName = (id?: string | null) => plans.find(p => p.id === id)?.plan.name
@@ -291,7 +305,8 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
               {sorties.map(s => {
                 const st = windowState(s.sortie)
                 return (
-                  <button key={s.id} type="button" onClick={() => open(s)}
+                  <Collapse key={s.id} gone={gone.has(s.id)}>
+                  <button type="button" onClick={() => open(s)}
                     style={{
                       all: 'unset', cursor: 'pointer', padding: '7px 10px', borderTop: '1px solid var(--border)',
                       background: ed.id === s.id ? 'var(--accent-glow, rgba(106,171,31,0.12))' : undefined,
@@ -299,12 +314,12 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                     <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
                       <b style={{ fontSize: '0.78rem' }}>{flightCallsign(s.sortie)}</b>
                       <span style={{ ...mono, color: STATE_COLOR[st] }}>{windowLabel(s.sortie)}</span>
-                      {st === 'active' && <span style={{ fontSize: '0.58rem', color: 'var(--accent)', fontWeight: 700 }}>UP</span>}
-                      {s.position != null && <span style={{ fontSize: '0.58rem', fontWeight: 700 }}>YOU: {memberCallsign(s.sortie, s.position)}</span>}
+                      {st === 'active' && <span style={{ fontSize: '0.625rem', color: 'var(--accent)', fontWeight: 700 }}>UP</span>}
+                      {s.position != null && <span style={{ fontSize: '0.625rem', fontWeight: 700 }}>YOU: {memberCallsign(s.sortie, s.position)}</span>}
                       {s.cycle && s.by_name === CELL_NAME && (
-                        <span title="Drafted by the Air Tasking Cell: claim a seat to fly it" style={{ ...mono, fontSize: '0.55rem', color: 'var(--text-dim)' }}>ATC</span>
+                        <span title="Drafted by the Air Tasking Cell: claim a seat to fly it" style={{ ...mono, fontSize: '0.625rem', color: 'var(--text-dim)' }}>ATC</span>
                       )}
-                      {s.ai && <span title="One of the HQ's AI flights" style={{ ...mono, fontSize: '0.55rem', color: 'var(--text-dim)' }}>AI</span>}
+                      {s.ai && <span title="One of the HQ's AI flights" style={{ ...mono, fontSize: '0.625rem', color: 'var(--text-dim)' }}>AI</span>}
                       <StatusBadge flight={s} />
                     </div>
                     {(s.sortie.task || missionType(s.sortie)) && (
@@ -332,6 +347,7 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                       {s.sortie.members.map(m => `${s.sortie.number}-${m.position} ${m.name}`).join(' · ')}
                     </div>
                   </button>
+                  </Collapse>
                 )
               })}
             </div>
@@ -470,7 +486,7 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                           mine: true,
                           dirty: true,
                         })
-                        setMsg({ kind: 'ok', text: 'Pick a callsign, add your flight or leave the seats open, then save.' })
+                        say({ kind: 'ok', text: 'Pick a callsign, add your flight or leave the seats open, then save.' })
                       }}>
                       + {r}
                     </button>

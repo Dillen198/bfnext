@@ -28,7 +28,7 @@ export default function LoginPage() {
         position: 'relative',
         padding: '2rem', width: '100%', maxWidth: '360px',
       }} className="vs-card">
-        <div className="rsr-classbar" style={{ margin: '-2rem -2rem 1.5rem', fontSize: '0.56rem', letterSpacing: '0.24em' }}>
+        <div className="rsr-classbar" style={{ margin: '-2rem -2rem 1.5rem', fontSize: '0.625rem', letterSpacing: '0.24em' }}>
           SECRET — SOUTHERN FLANK — 1985
         </div>
         {/* Header */}
@@ -109,7 +109,7 @@ function DevSignIn() {
       marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px dashed var(--border-light)',
     }}>
       <div style={{
-        fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.16em',
+        fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.16em',
         textTransform: 'uppercase', color: 'var(--yellow)', marginBottom: 4,
       }}>
         Dev sign-in
@@ -136,7 +136,7 @@ function DevSignIn() {
             <span style={{ fontSize: '0.7rem', color: 'var(--text)', fontWeight: 700 }}>
               {busy === p.id ? 'Signing in…' : p.label}
             </span>
-            <span style={{ fontSize: '0.58rem', color: 'var(--text-dim)' }}>{p.hint}</span>
+            <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{p.hint}</span>
           </button>
         ))}
       </div>

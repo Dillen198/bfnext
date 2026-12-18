@@ -436,7 +436,7 @@ export default function ScopePage(): ReactElement {
                 const c = v >= 75 ? 'var(--accent-bright)' : v >= 40 ? 'var(--yellow)' : '#cc4444'
                 return (
                   <div key={k} style={{ marginTop: 4 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--text-dim)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-dim)' }}>
                       <span>{k.toUpperCase()}</span>
                       <span style={{ color: c }}>{v}%</span>
                     </div>
@@ -447,12 +447,12 @@ export default function ScopePage(): ReactElement {
                 )
               })}
             {selectedObjective.captureable && (
-              <div style={{ marginTop: 6, padding: '2px 5px', borderRadius: 2, fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', color: '#000', background: '#fff' }}>
+              <div style={{ marginTop: 6, padding: '2px 5px', borderRadius: 2, fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: '#000', background: '#fff' }}>
                 ⚑ CAPTURABLE
               </div>
             )}
             {!selectedObjective.captureable && selectedObjective.threatened && (
-              <div style={{ marginTop: 6, padding: '2px 5px', borderRadius: 2, fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', color: '#000', background: 'var(--yellow)' }}>
+              <div style={{ marginTop: 6, padding: '2px 5px', borderRadius: 2, fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: '#000', background: 'var(--yellow)' }}>
                 ⚠ THREATENED
               </div>
             )}
@@ -559,7 +559,7 @@ export default function ScopePage(): ReactElement {
                   style={{
                     marginTop: 2,
                     fontFamily: 'var(--font-mono)',
-                    fontSize: 9,
+                    fontSize: 10,
                     color: 'var(--text-muted)',
                     textShadow: '0 0 3px var(--bg), 0 0 3px var(--bg)',
                     whiteSpace: 'nowrap',

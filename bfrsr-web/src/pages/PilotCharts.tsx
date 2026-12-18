@@ -63,7 +63,7 @@ interface Week { t: number; label: string; sorties: number; hours: number; air: 
 // ── Shared chrome ─────────────────────────────────────────────────────────────
 
 const sectionLabel: React.CSSProperties = {
-  fontSize: '0.58rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
+  fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',
 }
 const axisTick = { fill: 'var(--text-dim)', fontSize: 10 }
 
@@ -72,7 +72,7 @@ function Section({ title, note, children }: { title: string; note?: React.ReactN
     <div>
       <div className="flex items-baseline gap-2" style={{ marginBottom: 8 }}>
         <span style={sectionLabel}>{title}</span>
-        {note && <span className="ml-auto" style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>{note}</span>}
+        {note && <span className="ml-auto" style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>{note}</span>}
       </div>
       {children}
     </div>
@@ -197,7 +197,7 @@ function Heatmap({ sorties, from, to }: { sorties: PilotSortie[]; from: number; 
   const today = dayStart(to)
   const activeDays = [...days.keys()].filter(k => k >= weeks[0]).length
   const hovered = hover !== null ? { t: hover, ...(days.get(hover) ?? { sorties: 0, secs: 0 }) } : null
-  const small: React.CSSProperties = { fontSize: '0.52rem', color: 'var(--text-dim)', lineHeight: 1, whiteSpace: 'nowrap' }
+  const small: React.CSSProperties = { fontSize: '0.625rem', color: 'var(--text-dim)', lineHeight: 1, whiteSpace: 'nowrap' }
 
   return (
     <Section title="Activity"
@@ -240,7 +240,7 @@ function Heatmap({ sorties, from, to }: { sorties: PilotSortie[]; from: number; 
           }))}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2" style={{ marginTop: 6, fontSize: '0.6rem', color: 'var(--text-dim)', minHeight: 14 }}>
+      <div className="flex flex-wrap items-center gap-2" style={{ marginTop: 6, fontSize: '0.625rem', color: 'var(--text-dim)', minHeight: 14 }}>
         <span style={{ color: 'var(--text-muted)' }}>
           {hovered
             ? `${fmtDay(hovered.t)} — ${hovered.sorties ? `${hovered.sorties} sortie${hovered.sorties === 1 ? '' : 's'}${hovered.secs > 0 ? `, ${fmtHours(hovered.secs / 3600)}` : ''}` : 'no flying'}`
@@ -446,7 +446,7 @@ export default function PilotCharts({ sorties }: { sorties: PilotSortie[] }) {
 
   const btn = (active: boolean): React.CSSProperties => ({
     background: active ? 'var(--bg-hover)' : 'none', border: '1px solid', borderColor: active ? 'var(--border-light)' : 'transparent',
-    color: active ? 'var(--text)' : 'var(--text-dim)', borderRadius: 2, padding: '2px 8px', fontSize: '0.6rem',
+    color: active ? 'var(--text)' : 'var(--text-dim)', borderRadius: 2, padding: '2px 8px', fontSize: '0.625rem',
     letterSpacing: '0.08em', cursor: 'pointer', whiteSpace: 'nowrap',
   })
 

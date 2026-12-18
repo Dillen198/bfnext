@@ -85,7 +85,7 @@ export function Pill({ children, tone = 'dim', title }: {
   const color = tone === 'ok' ? OK : tone === 'warn' ? AMBER : tone === 'down' ? RED : tone === 'busy' ? '#60a5fa' : 'var(--text-dim)'
   return (
     <span title={title} style={{
-      display: 'inline-block', fontSize: '0.56rem', letterSpacing: '0.1em', padding: '1px 6px', borderRadius: 2,
+      display: 'inline-block', fontSize: '0.625rem', letterSpacing: '0.1em', padding: '1px 6px', borderRadius: 2,
       border: `1px solid ${color}`, color, whiteSpace: 'nowrap', ...MONO,
     }}>{children}</span>
   )
@@ -153,7 +153,7 @@ export function NoticeBar() {
       {notice.ok ? <CheckCircle2 size={13} style={{ color, flexShrink: 0, marginTop: 1 }} /> : <Alert size={13} style={{ color, flexShrink: 0, marginTop: 1 }} />}
       <div style={{ fontSize: '0.68rem', color: notice.ok ? 'var(--text)' : RED, lineHeight: 1.5, whiteSpace: 'pre-wrap', flex: 1 }}>
         {notice.text}
-        <span style={{ color: 'var(--text-dim)', marginLeft: 8, fontSize: '0.6rem' }}>{new Date(notice.at).toLocaleTimeString()}</span>
+        <span style={{ color: 'var(--text-dim)', marginLeft: 8, fontSize: '0.625rem' }}>{new Date(notice.at).toLocaleTimeString()}</span>
       </div>
       <button type="button" onClick={() => setNotice(null)} title="Dismiss" style={{ background: 'none', border: 0, color: 'var(--text-dim)', cursor: 'pointer' }}>
         <X size={12} />
@@ -264,7 +264,7 @@ export function ActionForm({ action, fixed = {}, onResult, compact }: {
         <Btn onClick={() => void submit()} disabled={running || !action.available || !action.allowed} danger={action.kind === 'write'}>
           <Play size={10} />{running ? 'Running…' : action.kind === 'write' ? 'Run' : 'Read'}
         </Btn>
-        {shown.length === 0 && <span style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>no parameters</span>}
+        {shown.length === 0 && <span style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>no parameters</span>}
       </div>
       {result && action.kind === 'read' && <ResultView result={result} />}
     </div>
@@ -343,7 +343,7 @@ export function ResultView({ result }: { result: BotResult }) {
       <div>
         <Btn onClick={() => setRaw(r => !r)}>{raw ? 'Hide' : 'Show'} raw answer</Btn>
         {raw && (
-          <pre style={{ margin: '6px 0 0', maxHeight: 360, overflow: 'auto', fontSize: '0.6rem', ...MONO, color: 'var(--text-muted)', whiteSpace: 'pre-wrap' }}>
+          <pre style={{ margin: '6px 0 0', maxHeight: 360, overflow: 'auto', fontSize: '0.625rem', ...MONO, color: 'var(--text-muted)', whiteSpace: 'pre-wrap' }}>
             {JSON.stringify(result, null, 2)}
           </pre>
         )}

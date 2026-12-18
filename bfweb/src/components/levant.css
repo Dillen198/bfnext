@@ -337,7 +337,7 @@
 .lv-shooters .bar i.g { background: var(--coyote); }
 .lv-shooters dl { margin: 0; display: flex; gap: 10px; }
 .lv-shooters dl > div { text-align: right; }
-.lv-shooters dt { font-family: var(--ds-label); font-weight: 600; font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sand-dim); }
+.lv-shooters dt { font-family: var(--ds-label); font-weight: 600; font-size: 0.625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sand-dim); }
 .lv-shooters dd { margin: 0; font-family: var(--ds-display); font-weight: 600; font-size: 0.98rem; line-height: 1.05; color: var(--sand); font-variant-numeric: tabular-nums; }
 
 /* engagement log */

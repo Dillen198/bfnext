@@ -97,7 +97,7 @@ export default function BansTab() {
                     <tr key={key}>
                       <td style={CELL}>
                         <span style={{ color: 'var(--text)' }}>{b.name || '—'}</span>
-                        <div style={{ fontSize: '0.56rem', color: 'var(--text-dim)', ...MONO }}>{b.ucid}</div>
+                        <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)', ...MONO }}>{b.ucid}</div>
                       </td>
                       <td style={CELL}>{editing === key ? <EditBan b={b} onDone={() => setEditing(null)} /> : cell(b.reason)}</td>
                       <td style={CELL}>{cell(b.banned_by)}</td>

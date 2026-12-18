@@ -38,10 +38,10 @@ function compareUrl(s: AutofixState, branch: string): string {
 function CopyLink({ url }: { url: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <span className="inline-flex items-center gap-1" style={{ fontSize: '0.6rem', ...MONO }}>
+    <span className="inline-flex items-center gap-1" style={{ fontSize: '0.625rem', ...MONO }}>
       <Link size={10} />
       <span style={{ userSelect: 'all', color: 'var(--text-muted)' }}>{url}</span>
-      <button style={{ color: 'var(--accent)', cursor: 'pointer', background: 'none', border: 'none', fontSize: '0.6rem' }}
+      <button style={{ color: 'var(--accent)', cursor: 'pointer', background: 'none', border: 'none', fontSize: '0.625rem' }}
               onClick={() => { void navigator.clipboard?.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
         {copied ? 'copied' : 'copy'}
       </button>
@@ -369,7 +369,7 @@ function SettingsCard({ s, busy, act }: { s: AutofixState; busy: boolean; act: R
           }, 'saved -- the runner uses it from its next pass')}><Save size={11} />Save</Btn>
           {dirty && <Btn onClick={() => setEdit(null)}><RefreshCw size={11} />Discard</Btn>}
         </div>
-        <div style={{ fontSize: '0.6rem', color: 'var(--text-dim)' }}>
+        <div style={{ fontSize: '0.625rem', color: 'var(--text-dim)' }}>
           Runner files: <span style={MONO}>{s.data_dir}</span> · player reports come from <span style={MONO}>/fe_bug</span>;
           reports from DCS Admins (or the bot's <span style={MONO}>bugs.trusted_roles</span>) go straight to Claude, others wait above.
         </div>
