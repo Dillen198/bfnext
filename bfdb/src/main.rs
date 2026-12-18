@@ -840,6 +840,7 @@ fn registry_from_args(args: &Args) -> Result<Registry> {
             // A themed campaign needs the instances file.
             theme: None,
             brand_name: None,
+            art: None,
             // A training range needs the instances file (`kind: "range"`).
             kind: Default::default(),
             range_jsonl: None,
@@ -882,6 +883,7 @@ fn open_db_offline(args: &Args, db_path: PathBuf) -> Result<StatsDb> {
             news_image_style: None,
             theme: None,
             brand_name: None,
+            art: None,
             kind: Default::default(),
             range_jsonl: None,
             tacview_dir: None,
@@ -3314,6 +3316,7 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
     // one big function, and in a debug build its frame is already most of a
     // test thread's stack.
     let ato_routes = routes::ato::routes(db.clone(), bot_link_cfg.clone());
+    let armory_routes = routes::armory::routes(db.clone());
 
     let origin_policy = websec::OriginPolicy::new(
         cors_origins
@@ -3373,6 +3376,9 @@ fn build_routes(rc: RouteCtx) -> warp::filters::BoxedFilter<(Response,)> {
         .or(campaign_atc_routes)
         // The ATO tab (/api/ato...): GETs and POSTs, boxed, ahead of the SPA.
         .or(ato_routes)
+        // The weapon database and the instance's era bans (/api/weapondb,
+        // /api/era): boxed, ahead of the SPA catch-all.
+        .or(armory_routes)
         // Squadrons and GCI transmit: POSTs as well as GETs, so outside the
         // `warp::get()` group below. Inside it every POST was refused with a
         // 405 -- founding, joining, leaving or kicking from a squadron, and

@@ -36,6 +36,16 @@ export function StatusTag({ state }: { state: ServerState }) {
   )
 }
 
+/** In place of a status for a server that is announced but not running yet. */
+export function SoonTag() {
+  return (
+    <span className="status tone-soon">
+      <span className="dot" />
+      Coming soon
+    </span>
+  )
+}
+
 const LEVEL_LABEL: Record<Notice['level'], string> = {
   outage: 'Outage',
   degraded: 'Degraded',

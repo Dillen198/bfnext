@@ -30,6 +30,8 @@ const BY_INSTANCE: Record<string, FlagPair> = {
   // NATO against Russia, Syria, Iran and Iraq; scripts/gen-flags.py draws both.
   vs1: { left: '/media/flag-nato-l.png', right: '/media/flag-rsii-r.png' },
   vs2: { left: '/media/flag-georgia-l.png', right: '/media/flag-russia-r.png', bright: true },
+  // NATO against the Pact: no Soviet cloth drawn yet, so the red side flies the coalition's.
+  germany91: { left: '/media/flag-nato-l.png', right: '/media/flag-redfor-r.png' },
 }
 
 /** The current server's two flags, for a page that lays them out itself. */

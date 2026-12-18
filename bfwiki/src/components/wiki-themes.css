@@ -17,6 +17,10 @@
   --bg-panel: var(--folder); --bg-hover: var(--paper-2); --bg-input: var(--paper); --bg-card: var(--paper); --accent-dim: var(--olive);
   --scrollbar: var(--rule); --shadow: rgba(40,30,10,0.25); --backdrop: rgba(30,20,5,0.35);
 }
+.srv-curtain.wiki-themed {
+  --bg-panel: var(--concrete-2); --bg-hover: var(--concrete-3); --bg-input: var(--concrete-2); --accent-dim: var(--post);
+  --scrollbar: var(--steel); --shadow: rgba(0,0,0,0.6); --backdrop: rgba(0,0,0,0.6);
+}
 .srv-range.wiki-themed {
   --bg-panel: var(--sheet); --bg-hover: color-mix(in srgb, var(--sea) 50%, var(--sheet)); --bg-input: var(--sheet); --bg-card: var(--sheet); --accent-dim: var(--sea-ink);
   --scrollbar: var(--rule); --shadow: rgba(10,30,45,0.18); --backdrop: rgba(5,20,30,0.4);
@@ -34,6 +38,8 @@
 /* The logo that suits each look, whatever the app theme says. */
 .srv-desert .logo-mark--light { display: block !important; }
 .srv-desert .logo-mark--dark { display: none !important; }
+.srv-curtain .logo-mark--light { display: block !important; }
+.srv-curtain .logo-mark--dark { display: none !important; }
 
 /* ── the banner under the top bar ── */
 .wiki-theme-banner {
@@ -101,3 +107,21 @@
 .srv-range.wiki-themed .wiki-prose h2::before { content: ''; width: 0.7em; height: 0.7em; border: 2px solid var(--magenta); border-radius: 50%; flex-shrink: 0; }
 .srv-range.wiki-themed .wiki-prose a { color: var(--sea-ink); border-bottom-color: color-mix(in srgb, var(--sea-ink) 40%, transparent); }
 .srv-range.wiki-themed .vs-btn { border-radius: 999px; }
+
+/* ── curtain: the border at night, concrete, striped posts and a warning sign ── */
+.srv-curtain.wiki-themed .wiki-topbar { background: var(--concrete-2); border-bottom: 6px solid transparent; border-image: var(--stripes) 1; }
+.srv-curtain .wiki-theme-banner { justify-content: center; color: #fff; background: #b8281c; font-family: var(--ic-label); font-weight: 700; letter-spacing: 0.22em; }
+.srv-curtain .wiki-theme-banner-text { flex: 0 1 auto; }
+.srv-curtain.wiki-themed .wiki-main {
+  background-color: var(--concrete);
+  background-image: radial-gradient(ellipse 60% 40% at 70% 0, rgba(244,241,230,0.06), transparent 70%), linear-gradient(90deg, rgba(0,0,0,0.35) 0 1px, rgba(255,255,255,0.03) 1px 2px, transparent 2px);
+  background-size: auto, 140px 100%;
+}
+.srv-curtain.wiki-themed .wiki-sidebar { background: var(--concrete-2); }
+.srv-curtain.wiki-themed .wiki-nav-group-label { font-family: var(--ic-label); font-weight: 700; letter-spacing: 0.18em; color: var(--post); }
+.srv-curtain.wiki-themed .wiki-nav-item { font-family: var(--ic-label); font-weight: 500; letter-spacing: 0.03em; }
+.srv-curtain.wiki-themed .wiki-prose h1 { font-weight: 400; color: var(--flood); text-shadow: 0 0 22px rgba(244,241,230,0.2); padding-bottom: 0.5rem; border-bottom: 6px solid transparent; border-image: var(--stripes) 1; }
+.srv-curtain.wiki-themed .wiki-prose h2 { font-weight: 400; color: var(--flood); border-left: 6px solid var(--post); padding-left: 10px; }
+.srv-curtain.wiki-themed .wiki-prose a { color: var(--post-bright); border-bottom-color: rgba(232,185,35,0.4); }
+.srv-curtain.wiki-themed .wiki-prose blockquote { border-left-color: var(--post); }
+.srv-curtain.wiki-themed .wiki-prose li::marker { color: var(--post); }

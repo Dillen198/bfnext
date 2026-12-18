@@ -379,5 +379,6 @@ body {
 .wiki-nav-server.s-desert { --dot: #c8642f; }
 .wiki-nav-server.s-staff { --dot: #a3271f; }
 .wiki-nav-server.s-chart { --dot: #a0307a; }
+.wiki-nav-server.s-curtain { --dot: #e8b923; }
 .wiki-home-servers { margin-bottom: 2.25rem; }
 .wiki-home-label { margin-bottom: 0.75rem; font-family: var(--font-mono); font-size: 0.62rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-dim); }

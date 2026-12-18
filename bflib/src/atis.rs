@@ -144,6 +144,10 @@ fn theatre_magvar_deg(theatre: &str) -> Option<f64> {
         "Kola" => 15.0,
         "Afghanistan" => 3.0,
         "Normandy" | "TheChannel" => -10.0,
+        // Cold War Germany: the agonic line crossed the inner-German border
+        // in the late 80s and early 90s (about -1 at Bonn, +0.5 at Berlin in
+        // 1991). Today's figure (+3 to +4) would be wrong for the era.
+        "GermanyCW" => 0.0,
         _ => return None,
     })
 }
@@ -1805,6 +1809,7 @@ mod tests {
         assert_eq!(heading_deg(0.2), 360);
         assert_eq!(heading_deg(359.6), 360);
         assert_eq!(theatre_magvar_deg("Caucasus"), Some(6.5));
+        assert_eq!(theatre_magvar_deg("GermanyCW"), Some(0.0));
         assert_eq!(theatre_magvar_deg("NoSuchMap"), None);
     }
 

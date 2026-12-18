@@ -1646,6 +1646,8 @@ pub(crate) async fn api_instances(
                 // Vector Strike look under the bfdb-wide campaign name.
                 "theme": cfg.theme().map(str::to_ascii_lowercase),
                 "brand_name": cfg.brand_name(),
+                // Its masthead art, a URL; null is the theme's own.
+                "art": cfg.art(),
                 "dcs_server_name": cfg.dcs_server_name,
                 // false only ever reaches an admin (see the filter above) --
                 // the dashboard uses it to mark the entry as internal.

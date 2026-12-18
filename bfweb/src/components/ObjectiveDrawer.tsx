@@ -170,7 +170,7 @@ function SupplyGraph({ w, onOpen }: { w: Warehouse; onOpen: (name: string) => vo
 // edge, the objective's name heavy with its owner on tape, its condition as
 // four meters, then sections under small labels split by dashed rules.
 // Styles: pages/levant/objectives.css (ob-dr-*). The drawer is fixed, not
-// portalled, so it sits inside the shell's .srv-desert wrapper and reads its
+// portalled, so it sits inside the shell's campaign-look wrapper and reads its
 // palette from there.
 
 const sideTone = (s: string | undefined) => (s === 'Blue' ? 'b' : s === 'Red' ? 'r' : 'n')

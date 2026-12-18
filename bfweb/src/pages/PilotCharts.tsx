@@ -33,7 +33,7 @@ const PLAIN_C = {
 }
 const DESERT_C: typeof PLAIN_C = {
   air: 'var(--blue)', ground: 'var(--rust-bright)', bar: 'var(--coyote)', grid: 'var(--line)', gridDash: '3 3',
-  axis: 'var(--border-light)', cursorFill: 'rgba(227,210,173,0.06)', cursorLine: 'var(--sand-dim)',
+  axis: 'var(--border-light)', cursorFill: 'rgba(var(--sand-rgb),0.06)', cursorLine: 'var(--sand-dim)',
   dotRing: 'var(--char-2)', endLabel: 'var(--sand-2)', barRadius: [0, 0, 0, 0],
 }
 const DESERT_TICK = { fill: 'var(--sand-dim)', fontSize: 11 }
@@ -226,7 +226,7 @@ const HEAT_GAP = 2
 const HEAT_LABEL_W = 26
 
 // The desert look's shades: rust at rising strength on the charred cell.
-const HEAT_DESERT = ['var(--char-3)', 'rgba(200,100,47,0.3)', 'rgba(200,100,47,0.52)', 'rgba(200,100,47,0.76)', 'var(--rust-bright)']
+const HEAT_DESERT = ['var(--char-3)', 'rgba(var(--rust-rgb),0.3)', 'rgba(var(--rust-rgb),0.52)', 'rgba(var(--rust-rgb),0.76)', 'var(--rust-bright)']
 
 function Heatmap({ sorties, from, to, desert }: { sorties: PilotSortie[]; from: number; to: number; desert?: boolean }) {
   const heat = desert ? HEAT_DESERT : HEAT

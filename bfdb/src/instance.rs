@@ -158,9 +158,15 @@ pub(crate) struct InstanceCfg {
     /// This campaign's look and voice, by theme id. Unset is the Vector
     /// Strike dashboard and the war diary's usual wire-service voice.
     ///
-    /// `"redstorm"` (the 1985 Southern Flank campaign) is the only other one
-    /// today. The dashboard picks its colours, fonts and names from it
-    /// (`GET /api/instances` carries it), the diary is written twice -- a
+    /// The dashboard dresses itself from it (`GET /api/instances` carries
+    /// it): `"desert"` (Levant Ablaze) and `"curtain"` (Germany '91) are
+    /// looks it wears itself; any other id falls back to the server profile
+    /// for this instance id in `shared/servers/profiles.ts`, then to the
+    /// desert. With `brand_name` and `art` that is all a new campaign needs
+    /// to look like itself; only a new palette needs code.
+    ///
+    /// `"redstorm"` (the 1985 Southern Flank campaign) also changes the war
+    /// diary, and sends the dashboard to its own app: the diary is written twice -- a
     /// 1985 Western wire dispatch and a Soviet front communiqué on the same
     /// facts (`news_llm::Voice`) -- and the diary's pictures use 1985
     /// equipment unless `news_image_setting` says otherwise. An id this bfdb
@@ -173,6 +179,12 @@ pub(crate) struct InstanceCfg {
     /// the campaign on its masthead.
     #[serde(default)]
     pub brand_name: Option<String>,
+    /// The battle art behind the dashboard's mastheads and login, as a URL
+    /// (`/media/germany91.jpg`, served from bfweb's `public/`, or an
+    /// absolute https URL). Unset, the theme's own: the desert's picture,
+    /// or none for a look drawn without one.
+    #[serde(default)]
+    pub art: Option<String>,
     /// Whether this instance is part of the *public* picture. Default true.
     ///
     /// A `false` instance -- a test/staging server -- is:
@@ -273,6 +285,25 @@ impl InstanceCfg {
     /// The campaign's own name, trimmed; `None` when unset or blank.
     pub(crate) fn brand_name(&self) -> Option<&str> {
         self.brand_name.as_deref().map(str::trim).filter(|s| !s.is_empty())
+    }
+
+    /// The masthead art's URL, trimmed; `None` when unset or blank, and for
+    /// anything but a site path or an http(s) URL (it lands in CSS `url()`).
+    pub(crate) fn art(&self) -> Option<&str> {
+        self.art
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .filter(|s| {
+                s.starts_with('/')
+                    || s.starts_with("https://")
+                    || s.starts_with("http://")
+            })
+            .filter(|s| {
+                !s.chars().any(|c| {
+                    matches!(c, '"' | '\'' | '(' | ')' | '\\') || c.is_whitespace()
+                })
+            })
     }
 
     /// Where a range instance's engine writes its graded results: the
@@ -463,6 +494,29 @@ mod tests {
         let old: InstanceCfg = serde_json::from_str(r#"{"id": "vs1"}"#).unwrap();
         assert_eq!((old.theme(), old.brand_name()), (None, None));
         assert!(!old.is_redstorm());
+        assert_eq!(old.art(), None);
+
+        // Art is a site path or an http(s) URL, and nothing that could
+        // break out of the CSS url() it lands in.
+        let art = |a: &str| {
+            serde_json::from_str::<InstanceCfg>(
+                &serde_json::json!({"id": "g", "art": a}).to_string(),
+            )
+            .unwrap()
+            .art()
+            .map(str::to_string)
+        };
+        assert_eq!(
+            art(" /media/germany91.jpg ").as_deref(),
+            Some("/media/germany91.jpg")
+        );
+        assert_eq!(
+            art("https://cdn.example/a.jpg").as_deref(),
+            Some("https://cdn.example/a.jpg")
+        );
+        assert_eq!(art("javascript:alert(1)"), None);
+        assert_eq!(art("/a.jpg) , url(/b.jpg"), None);
+        assert_eq!(art("/a\".jpg"), None);
 
         let rs: InstanceCfg = serde_json::from_str(
             r#"{"id": "rsr", "theme": "redstorm", "brand_name": "Southern Flank 1985",

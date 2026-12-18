@@ -6,7 +6,8 @@
    this file fills in the dashboard's own names and redresses its parts:
    charred panels, sand type, rust for what matters, tape for labels and a
    film of dust over the battle art. Popups portalled to <body> keep the
-   plain look. */
+   plain look. Germany '91 wears the same parts as the Iron Curtain:
+   dash-curtain.css gives the names below its own values. */
 
 .dash-themed {
   --font-display: var(--th-display);
@@ -260,6 +261,6 @@ body:has(.lv-look.dash-themed)::after { display: none; }
   background:
     linear-gradient(180deg, rgba(var(--char-rgb),0.55) 0%, rgba(var(--char-rgb),0.35) 40%, rgba(var(--char-rgb),0.92) 100%),
     linear-gradient(90deg, rgba(var(--char-rgb),0.6), transparent 50%, rgba(var(--char-rgb),0.6)),
-    url(/media/hero.jpg) center 40% / cover no-repeat;
+    var(--campaign-art, url(/media/hero.jpg)) center 40% / cover no-repeat;
 }
 

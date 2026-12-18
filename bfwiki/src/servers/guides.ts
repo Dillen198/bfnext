@@ -8,6 +8,8 @@ import type { Orders } from '@shared/servers/types'
 import * as syria from '@shared/servers/syria'
 import * as redstorm from '@shared/servers/redstorm'
 import { STORY, WILL_COSTS } from '@shared/servers/redstormStory'
+import * as germany91 from '@shared/servers/germany91'
+import { GERMANY91_STORY } from '@shared/servers/germany91Story'
 import * as range from '@shared/servers/range'
 
 export interface GuideSide {
@@ -44,6 +46,10 @@ export interface Guide {
   orders?: Orders[]
   ending?: { text: string[]; costs: [string, string][] }
   story?: { title: string; intro: string; events: GuideEvent[]; note?: string }
+  /** The server's picture under the masthead; `blue`/`red` caption its two halves. */
+  picture?: { src: string; alt: string; blue?: string; red?: string }
+  /** Aircraft pictures at the end of the rules. */
+  planes?: { src: string; name: string; role: string; side: 'b' | 'r' }[]
   /** Said plainly where a server has no story. */
   noStory?: string
   rules?: { title: string; body: string }[]
@@ -53,6 +59,8 @@ export interface Guide {
 }
 
 const bySlug = (slug: string) => SERVERS.find(s => s.slug === slug)!
+/** "Every Western module" to "every Western module": names keep their capitals. */
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
 const GUIDES: Guide[] = [
   {
@@ -123,6 +131,51 @@ const GUIDES: Guide[] = [
       { slug: 'gameplay/carrier-ops', label: 'Carrier operations' },
       { slug: 'gameplay/comms-plan', label: 'The comms plan' },
       { slug: 'advanced/theatre-hq', label: 'The theatre HQ' },
+    ],
+  },
+  {
+    profile: bySlug('germany-91'),
+    kicker: "Field guide · Germany '91 · The Central Front, 14 September 1991",
+    sides: [
+      { tone: 'b', name: 'NATO', note: 'Central Army Group: everything west of the inner-German border, from Heidelberg' },
+      { tone: 'r', name: 'Warsaw Pact', note: 'The Western Group of Forces: everything east of it, from Wünsdorf' },
+    ],
+    flash: germany91.FLASH,
+    picture: { ...germany91.FACEOFF, blue: `NATO · ${germany91.FACEOFF.blue}`, red: `Pact · ${germany91.FACEOFF.red}` },
+    planes: germany91.PLANES,
+    situation: germany91.SITUATION,
+    glance: germany91.GLANCE,
+    orders: germany91.ORDERS,
+    // Levant's will rules, which use the Red Storm values.
+    ending: { text: germany91.ENDING, costs: WILL_COSTS },
+    story: {
+      title: 'Story events',
+      intro: 'Nineteen moments the war can turn on. None runs on a clock: each fires once, when players or the AI make its condition true, and is announced to both sides with the names of the pilots who did it.',
+      events: GERMANY91_STORY,
+    },
+    rules: [
+      ...germany91.FLYING,
+      ...germany91.FRONTS.map(f => ({ title: `Front ${f.code}: ${f.name}`, body: f.body })),
+    ],
+    tables: [
+      { title: 'Objectives at the start of a round (proposed)', head: ['Kind', 'NATO', 'Pact'], rows: germany91.OOB.map(([k, b, r]) => ({ cells: [k, String(b), String(r)] })) },
+      {
+        title: 'Aircraft',
+        head: ['Side', 'Flyable'],
+        rows: [
+          { cells: [`NATO (${lowerFirst(germany91.AIRCRAFT.blue.note)})`, germany91.AIRCRAFT.blue.list.join(', ')] },
+          { cells: ['Both sides', germany91.AIRCRAFT.both.join(', ')] },
+          { cells: [`Pact (${lowerFirst(germany91.AIRCRAFT.red.note)})`, germany91.AIRCRAFT.red.list.join(', ')] },
+        ],
+      },
+    ],
+    related: [
+      { slug: 'advanced/campaign-events', label: 'How story events work' },
+      { slug: 'gameplay/round-rules', label: 'Round rules and how a round ends' },
+      { slug: 'gameplay/war-economy', label: 'The war economy' },
+      { slug: 'gameplay/objectives', label: 'Objectives' },
+      { slug: 'gameplay/carrier-ops', label: 'Carrier operations' },
+      { slug: 'reference/aircraft-roster', label: 'Aircraft roster' },
     ],
   },
   {

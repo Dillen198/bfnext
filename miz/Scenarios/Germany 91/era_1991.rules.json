@@ -1,0 +1,19 @@
+{
+  "_note": "Germany '91 era rules: what scripts/weapondb/era_bans.py turns into era_1991.json and era_1991.report.md. Every aircraft flies (the owner, 3 Dec 2026); weapons are held to what was in service by Desert Storm. Run: python scripts/weapondb/era_bans.py \"miz/Scenarios/Germany 91/era_1991.rules.json\"",
+  "title": "Germany '91",
+  "era": "1991",
+  "cutoff": "1991-02",
+  "aircraft": [],
+  "allow": {
+    "AGM_88": "the AGM-88A/B HARM was in service (1983, 1987); DCS has only the C",
+    "AGM_114K": "the AGM-114A/C Hellfire was fired by the hundred in 1991; DCS has only the K and L",
+    "X_58": "the Kh-58 was in service from 1982; DCS has only the Kh-58U"
+  },
+  "always_ban": {
+    "RN-24": "nuclear",
+    "RN-28": "nuclear"
+  },
+  "banned_weapon_land_secs": 300,
+  "out": "era_1991.json",
+  "report": "era_1991.report.md"
+}

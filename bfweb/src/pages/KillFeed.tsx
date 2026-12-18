@@ -209,7 +209,7 @@ function DesertActivity({ rows }: { rows: ActRow[] }) {
           <XAxis dataKey="label" tick={TICK} axisLine={false} tickLine={false} minTickGap={24} />
           <YAxis tick={TICK} axisLine={false} tickLine={false} allowDecimals={false} width={36} tickFormatter={(v: number) => String(Math.abs(v))} />
           <ReferenceLine y={0} stroke="var(--sand-dim)" />
-          <Tooltip cursor={{ fill: 'rgba(200,100,47,0.1)' }} content={<DesertTip />} />
+          <Tooltip cursor={{ fill: 'rgba(var(--rust-rgb),0.1)' }} content={<DesertTip />} />
           <Bar dataKey="blue" stackId="k" fill={BLUE} maxBarSize={24} isAnimationActive={false} />
           <Bar dataKey="red" stackId="k" fill={RED} maxBarSize={24} isAnimationActive={false} />
         </BarChart>

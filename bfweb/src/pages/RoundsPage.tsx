@@ -36,10 +36,12 @@ interface Sides { blue: string; red: string; neutral: string; blueName: string; 
 const PLAIN: Sides = { blue: BLUE, red: RED, neutral: NEUTRAL, blueName: 'Blue', redName: 'Red' }
 const DESERT: Sides = {
   blue: campaign.blueColor, red: campaign.redColor, neutral: 'var(--sand-dim)',
-  blueName: campaign.blueLabel, redName: campaign.redLabel,
+  // read when drawn: the names are the selected server's, and change with it
+  get blueName() { return campaign.blueLabel },
+  get redName() { return campaign.redLabel },
 }
-/** The neutral band's fill in the desert look: the tape's dark coyote. */
-const DESERT_NEUTRAL_FILL = '#4a3c2b'
+/** The neutral band's fill in the campaign look: the tape's dark edge (coyote in the desert). */
+const DESERT_NEUTRAL_FILL = 'var(--edge)'
 
 const label: React.CSSProperties = {
   fontSize: '0.625rem', color: 'var(--text-dim)', letterSpacing: '0.14em', textTransform: 'uppercase',

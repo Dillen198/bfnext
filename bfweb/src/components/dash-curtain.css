@@ -1,0 +1,307 @@
+/* The dashboard in Germany '91's look: the Iron Curtain. The inner-German
+   border at night: raw concrete slabs and steel, wire for the rules, the
+   black-and-yellow striped border posts and their warning plates, floodlight
+   white on the big titles, stencilled type. NATO blue against Pact red.
+
+   The palette and faces are shared/servers/themes.css (.srv-curtain); the
+   layout and parts are the campaign look's own (dash-themes.css, levant.css,
+   levant-motion.css and pages/levant/*.css; lib/look.ts says when), which
+   name their colours by the desert values they were drawn with. So this file
+   is first those names given concrete values, then the parts redressed:
+   tape becomes striped-post tags and stencilled warning plates, the rust
+   rules become striped bands, and the battle art becomes the wall itself (a
+   scene drawn in CSS) or, when the server names art of its own, that art
+   shown cold under a concrete scrim. Dark only, like the desert: the light
+   toggle leaves it as it is. */
+
+.srv-curtain.dash-themed {
+  /* the desert's names, in concrete */
+  --char: var(--concrete); --char-2: var(--concrete-2); --char-3: var(--concrete-3);
+  --sand: var(--chalk); --sand-2: var(--chalk-2); --sand-dim: var(--chalk-dim);
+  --rust: var(--post); --rust-bright: var(--post-bright); --coyote: var(--steel); --line: var(--wire);
+  /* condensed for figures, names and labels (the signs were DIN); the
+     stencil only for titles, set where they are below */
+  --ds-display: var(--ic-label); --ds-label: var(--ic-label); --ds-body: var(--ic-body);
+  /* the dashboard's own names (as .srv-desert.dash-themed sets them) */
+  --bg-card: rgba(37,40,43,0.92); --bg-elevated: rgba(47,51,54,0.95); --bg-hover: #2f3336; --bg-input: #141617;
+  --bg-chrome: rgba(22,24,26,0.94);
+  --bg-card-solid: #25282b; --bg-elevated-solid: #2f3336; --bg-chrome-solid: #161819;
+  --accent-dim: #b48e14; --green: #6dbb63; --orange: #e08a2e; --purple: #9d8fe0; --cyan: #5fb8c9;
+  --blue-dim: #3a6fb0; --blue-bg: rgba(75,139,217,0.12); --red-dim: #a9301f; --red-bg: rgba(214,64,47,0.12);
+  --scrollbar: #3c4045;
+  /* the grain of the cast concrete */
+  --dust: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* plates are cut square, not torn */
+  --tape-cut: none;
+  /* the colours the campaign-look stylesheets name; each is the concrete
+     value standing for the desert one (rust2, the desert's warm glow, is the
+     floodlight here) */
+  --char-rgb: 29,31,33; --rust-rgb: 232,185,35; --deep-rgb: 15,16,17; --chrome-rgb: 22,24,26; --char3-rgb: 47,51,54; --line-rgb: 56,60,65; --char2-rgb: 37,40,43; --rust2-rgb: 244,241,230; --red-rgb: 214,64,47; --deep2-rgb: 14,15,16; --coyote-rgb: 71,76,82; --sand-rgb: 231,229,223; --yellow-rgb: 232,185,35; --sand2-rgb: 184,183,177; --deep3-rgb: 12,13,14; --blue-rgb: 75,139,217;
+  --edge: var(--steel); --on-rust: var(--post-ink); --on-tape: var(--post-ink); --on-red: #fff4f1; --on-green: #0b1409; --on-blue: #f2f7fd; --deep: #111314; --tape-sand: var(--chalk-2); --th-bg: #191b1d; --hover-bg: #2f3336; --cell-bg: #2a2d30; --edge-2: var(--steel-2);
+  /* this file's own */
+  --flood-rgb: 244,241,230; --steel2-rgb: 106,113,120;
+  /* a striped band, for rules along an edge */
+  --stripe-band: repeating-linear-gradient(-45deg, var(--post) 0 8px, var(--post-ink) 8px 16px);
+  /* the stencil has one weight; never smear a fake bold over it */
+  font-synthesis: none;
+}
+.srv-curtain.lv-look.dash-themed ::selection { background: var(--post); color: var(--post-ink); }
+
+/* ═══ the wall: the scene the bands draw when the server names no art ═══
+   Raw slabs with their seams and the capping along the top, floodlight
+   pooling down from lamps above, the wire fence along the bottom lit from
+   in front, and a striped border post or two standing before it.
+   --post-a / --post-b place the posts; the scene is declared on each
+   element that draws it, so each can place its own. */
+.srv-curtain.lv-look .lv-top-art,
+.srv-curtain.lv-look .lv-hero-img,
+.srv-curtain.lv-look .page-header.lv-pagehead,
+.srv-curtain.lv-look .dash-login-art {
+  --curtain-scene:
+    radial-gradient(ellipse 26% 130% at var(--lamp-a, 78%) -25%, rgba(var(--flood-rgb),0.22), transparent 70%),
+    radial-gradient(ellipse 20% 120% at var(--lamp-b, 40%) -25%, rgba(var(--flood-rgb),0.11), transparent 70%),
+    var(--stripes) var(--post-a, 86%) 100% / 12px 74% no-repeat,
+    var(--stripes) var(--post-b, 58%) 100% / 12px 56% no-repeat,
+    repeating-linear-gradient(90deg, rgba(var(--steel2-rgb),0.6) 0 2px, transparent 2px 58px) 0 100% / 100% 30px no-repeat,
+    repeating-linear-gradient(180deg, transparent 0 6px, rgba(var(--flood-rgb),0.26) 6px 7px) 0 100% / 100% 30px no-repeat,
+    linear-gradient(0deg, rgba(var(--flood-rgb),0.12), transparent 52px),
+    linear-gradient(180deg, transparent 0 16px, rgba(255,255,255,0.08) 16px 18px, rgba(0,0,0,0.5) 18px 22px, transparent 22px),
+    linear-gradient(90deg, rgba(0,0,0,0.5) 0 2px, rgba(255,255,255,0.05) 2px 3px, transparent 3px) 0 0 / 132px 100%,
+    linear-gradient(180deg, #2c2f32 0%, #1f2123 65%, #161819 100%);
+  /* the server's own art, cold: drained of colour and tinted toward the
+     floodlights' blue-white */
+  --cold-art: grayscale(1) sepia(0.25) hue-rotate(170deg) saturate(1.5) brightness(0.72) contrast(1.12);
+}
+
+/* ═══ the backdrop and the shell ═══ */
+
+/* the wall behind everything: slab seams and the grain of the cast */
+.srv-curtain.lv-look.dash-themed .vs-backdrop {
+  background-color: var(--concrete);
+  background-image:
+    linear-gradient(90deg, rgba(0,0,0,0.35) 0 1px, rgba(255,255,255,0.03) 1px 2px, transparent 2px),
+    radial-gradient(rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 140px 100%, 5px 5px;
+}
+.srv-curtain.lv-look.dash-themed .vs-backdrop::after { opacity: 0.05; }
+
+.srv-curtain.lv-look.dash-themed .topbar-brandname { font-family: var(--ic-display) !important; font-weight: 400; letter-spacing: 0.1em !important; color: var(--flood) !important; }
+.srv-curtain.lv-look.dash-themed .topbar .font-mono-vs { font-family: var(--ic-label); }
+.srv-curtain.lv-look .dash-theme-banner { background: var(--post); }
+
+/* the sidebar: the open page lit yellow, a post's stripes along its edge */
+.srv-curtain.lv-look.dash-themed .nav-item { font-weight: 600; letter-spacing: 0.08em; }
+.srv-curtain.lv-look.dash-themed .nav-item.active { background: linear-gradient(90deg, rgba(var(--rust-rgb),0.16), rgba(var(--rust-rgb),0.02) 85%); }
+.srv-curtain.lv-look.dash-themed .nav-item.active::before { width: 4px; background: var(--stripes); }
+.srv-curtain.lv-look.dash-themed .nav-divider { border-top-style: solid; }
+
+/* ═══ labels: striped-post tags and stencilled warning plates ═══ */
+
+/* a painted plate, square and level */
+.srv-curtain.lv-look .ds-tape {
+  transform: none; padding: 3px 10px 2px; letter-spacing: 0.14em;
+  color: var(--post-ink); background: var(--chalk-2);
+}
+.srv-curtain.lv-look .ds-tape.sm { transform: none; }
+/* the working tag: yellow, with a post's stripes at its head */
+.srv-curtain.lv-look .ds-tape.rust {
+  padding-left: 22px; color: var(--post-ink);
+  background: linear-gradient(var(--post), var(--post)) 12px 0 / 100% 100% no-repeat, var(--stripes);
+}
+.srv-curtain.lv-look .ds-tape.sm.rust { padding-left: 16px; background: linear-gradient(var(--post), var(--post)) 8px 0 / 100% 100% no-repeat, var(--stripes); }
+.srv-curtain.lv-look .ds-tape.b { color: var(--on-blue); background: var(--nato); }
+.srv-curtain.lv-look .ds-tape.r { color: var(--on-red); background: var(--pact); }
+.srv-curtain.lv-look .ds-tape.warn { color: var(--post-ink); background: var(--post); }
+.srv-curtain.lv-look .ds-tape.n { color: var(--chalk); background: var(--steel); }
+
+/* the file's marking over a band: a warning plate, stencilled black on
+   yellow inside a black keyline, as the signs along the strip */
+.srv-curtain.lv-look .lv-pagehead .ds-tape,
+.srv-curtain.lv-look .lv-top-title .ds-tape,
+.srv-curtain.lv-look .lv-hero .ds-tape,
+.srv-curtain.lv-look .dash-login-card > .ds-tape {
+  padding: 4px 12px 3px;
+  font-family: var(--ic-display); font-weight: 400; font-size: 0.86rem; letter-spacing: 0.16em;
+  color: var(--post-ink); background: var(--post);
+  outline: 2px solid var(--post-ink); outline-offset: -5px;
+  box-shadow: 0 0 22px rgba(var(--rust-rgb),0.22);
+}
+
+/* a plate is bolted on and lit, not slapped on like tape */
+@media (prefers-reduced-motion: no-preference) {
+  .srv-curtain.lv-look .lv-card > .ds-tape,
+  .srv-curtain.lv-look .lv-pagehead .ds-tape,
+  .srv-curtain.lv-look .lv-top-title .ds-tape,
+  .srv-curtain.lv-look .lv-hero .ds-tape { animation-name: ic-lit; animation-timing-function: steps(1, end); }
+}
+@keyframes ic-lit { 0% { opacity: 0; } 30% { opacity: 1; } 45% { opacity: 0.25; } 60% { opacity: 1; } }
+
+.srv-curtain.lv-look .lv-eng .cls { clip-path: none; }
+.srv-curtain.lv-look .pl-sd-ev .tag { clip-path: none; }
+
+/* ═══ type ═══ */
+
+/* the titles: stencilled, floodlit white, the last word in the posts' yellow */
+.srv-curtain.lv-look .lv-title,
+.srv-curtain.lv-look .lv-pagehead-title,
+.srv-curtain.lv-look .ds-h,
+.srv-curtain.lv-look .lv-h3,
+.srv-curtain.lv-look .lv-score-id strong,
+.srv-curtain.lv-look .dash-login-name,
+.srv-curtain.lv-look.dash-themed .page-header-title { font-family: var(--ic-display) !important; font-weight: 400; }
+.srv-curtain.lv-look .lv-title,
+.srv-curtain.lv-look .lv-pagehead-title {
+  color: var(--flood); letter-spacing: 0.04em;
+  text-shadow: 0 0 2px rgba(var(--flood-rgb),0.35), 0 0 26px rgba(var(--flood-rgb),0.3), 0 3px 20px rgba(0,0,0,0.85);
+}
+.srv-curtain.lv-look .lv-title span,
+.srv-curtain.lv-look .lv-pagehead-title span { color: var(--post); text-shadow: 0 0 22px rgba(var(--rust-rgb),0.35), 0 3px 20px rgba(0,0,0,0.85); }
+.srv-curtain.lv-look .dash-login-name { color: var(--flood) !important; text-shadow: 0 0 24px rgba(var(--flood-rgb),0.3); }
+.srv-curtain.lv-look .dash-login-name span { color: var(--post); }
+.srv-curtain.lv-look .lv-score-id strong { letter-spacing: 0.08em; }
+
+/* figures: condensed, tabular */
+.srv-curtain.lv-look .lv-v,
+.srv-curtain.lv-look .lv-score-big .v,
+.srv-curtain.lv-look.dash-themed .kpi-value,
+.srv-curtain.lv-look.dash-themed .stat-card-value { letter-spacing: 0.01em; }
+.srv-curtain.lv-look .lv-score-big .v { color: var(--flood); }
+
+/* ═══ the parts ═══ */
+
+/* cards: concrete slabs, a steel edge on top (the side's colour where it
+   has one); the panel heads ruled off with wire */
+.srv-curtain.lv-look .lv-card { border-top-width: 3px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.03); }
+.srv-curtain.lv-look.dash-themed .vs-card { border-top-width: 3px; }
+.srv-curtain.lv-look.dash-themed .vs-card-accent { border-top: 3px solid var(--post); }
+.srv-curtain.lv-look.dash-themed .page-header::after { background: var(--stripe-band); height: 4px; opacity: 1; }
+.srv-curtain.lv-look.dash-themed .page-header-icon { color: var(--post-ink); background: var(--post); clip-path: none; }
+.srv-curtain.lv-look.dash-themed .vs-panel-head::before,
+.srv-curtain.lv-look.dash-themed .dash-subhead::before { background: var(--steel-2); }
+.srv-curtain.lv-look .lv-readout { border-left-color: var(--steel-2); }
+.srv-curtain.lv-look .lv-readout.alarm { border-left-color: var(--pact); }
+
+/* tables: heads on steel, rows divided by wire */
+.srv-curtain.lv-look.dash-themed .vs-table th { background: rgba(var(--deep-rgb),0.6); border-bottom: 2px solid var(--steel); }
+
+/* badges: plates */
+.srv-curtain.lv-look.dash-themed .vs-badge { letter-spacing: 0.12em; }
+
+/* rank colours: the posts' yellow, steel, bronze */
+.srv-curtain.lv-look.dash-themed .rank-gold   { color: var(--post); text-shadow: 0 0 12px rgba(var(--rust-rgb),0.3); }
+.srv-curtain.lv-look.dash-themed .rank-silver { color: var(--chalk-2); text-shadow: none; }
+.srv-curtain.lv-look.dash-themed .rank-bronze { color: #c47e45; text-shadow: none; }
+
+/* the map's popup and the front's marker */
+.srv-curtain.lv-look.dash-themed .leaflet-popup-content-wrapper { border-top-color: var(--post) !important; }
+.srv-curtain.lv-look .fx > .front { background: var(--flood); }
+
+/* ═══ the bands: the wall, or the server's art, cold ═══ */
+
+/* SITREP's band: the wall behind the name, a striped band along its foot */
+.srv-curtain.lv-look .lv-top { border-bottom: none; padding-bottom: 20px; --post-a: 6%; --post-b: 31%; --lamp-a: 24%; --lamp-b: 70%; }
+.srv-curtain.lv-look .lv-top > .lv-top-art { --post-a: 4%; --post-b: 30%; --lamp-a: 20%; --lamp-b: 72%; }
+.srv-curtain.lv-look .lv-top::after,
+.srv-curtain.lv-look .lv-hero::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; z-index: 1; pointer-events: none;
+  background: var(--stripe-band);
+}
+.srv-curtain.lv-look:not(.has-art) .lv-top > .lv-top-art,
+.srv-curtain.lv-look:not(.has-art) .lv-hero-img { background: var(--curtain-scene); filter: none; transform: none; animation: none; }
+.srv-curtain.lv-look .lv-top > .lv-top-scrim {
+  background:
+    linear-gradient(90deg, rgba(var(--char-rgb),0.7) 0%, rgba(var(--char-rgb),0.25) 34%, rgba(var(--char-rgb),0.45) 100%),
+    radial-gradient(ellipse at 22% -10%, rgba(var(--flood-rgb),0.12), transparent 55%);
+}
+.srv-curtain.lv-look .lv-hero-body { padding-bottom: 32px; }
+.srv-curtain.lv-look .lv-hero-img { --post-a: 88%; --post-b: 70%; --lamp-a: 80%; --lamp-b: 46%; }
+.srv-curtain.lv-look .lv-hero-scrim {
+  background:
+    linear-gradient(180deg, transparent 0%, transparent 45%, rgba(var(--char-rgb),0.75) 82%, var(--char) 100%),
+    linear-gradient(90deg, rgba(var(--char-rgb),0.82) 0%, rgba(var(--char-rgb),0.3) 55%, transparent 100%);
+}
+/* with art: the picture drained cold, the concrete scrim over it */
+.srv-curtain.lv-look.has-art .lv-top > .lv-top-art,
+.srv-curtain.lv-look.has-art .lv-hero-img { filter: var(--cold-art); }
+.srv-curtain.lv-look.has-art .lv-top > .lv-top-scrim {
+  background:
+    linear-gradient(90deg, rgba(var(--char-rgb),0.92) 0%, rgba(var(--char-rgb),0.6) 38%, rgba(var(--char-rgb),0.72) 100%),
+    linear-gradient(90deg, rgba(0,0,0,0.35) 0 2px, transparent 2px) 0 0 / 132px 100%;
+}
+/* the side cards over the band: concrete plates, the flag a faded print */
+.srv-curtain.lv-look .lv-score,
+.srv-curtain.lv-look .lv-tug { background: rgba(var(--char-rgb),0.9); }
+.srv-curtain.lv-look .lv-score::before { opacity: 0.55; filter: saturate(0.55) brightness(0.9); }
+.srv-curtain.lv-look .lv-score-id strong { background: rgba(var(--deep2-rgb),0.88); }
+
+/* PageHeader: a strip of the wall, the striped band along its foot */
+.srv-curtain.lv-look .page-header.lv-pagehead {
+  --post-a: 94%; --post-b: 80%; --lamp-a: 86%; --lamp-b: 58%;
+  background:
+    linear-gradient(90deg, rgba(var(--char-rgb),0.92) 0%, rgba(var(--char-rgb),0.62) 45%, rgba(var(--char-rgb),0.2) 100%),
+    var(--curtain-scene) !important;
+  border-bottom: none;
+}
+.srv-curtain.lv-look .page-header.lv-pagehead::after {
+  display: block; content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; opacity: 1;
+  background: var(--stripe-band);
+}
+.srv-curtain.lv-look .page-header.lv-pagehead::before { opacity: 0.06; }
+/* with art: the picture cold under the scrim, drawn in the band's ::before
+   so the filter touches the picture alone */
+.srv-curtain.lv-look.has-art .page-header.lv-pagehead { background: var(--concrete) !important; }
+.srv-curtain.lv-look.has-art .page-header.lv-pagehead::before {
+  opacity: 1; mix-blend-mode: normal; z-index: 0;
+  background:
+    linear-gradient(90deg, rgba(var(--char-rgb),0.92) 0%, rgba(var(--char-rgb),0.6) 45%, rgba(var(--char-rgb),0.35) 100%),
+    var(--campaign-art) center 38% / cover no-repeat;
+  filter: var(--cold-art);
+}
+.srv-curtain.lv-look .lv-pagehead-sub,
+.srv-curtain.lv-look .lv-round { color: var(--chalk-2); }
+.srv-curtain.lv-look .lv-round b { color: var(--post); }
+
+/* ═══ the sign-in page: the card a plate in the floodlight ═══ */
+.srv-curtain.lv-look .dash-login-art {
+  --post-a: 18%; --post-b: 82%; --lamp-a: 50%; --lamp-b: 50%;
+  background: radial-gradient(ellipse 60% 70% at 50% 45%, transparent 25%, rgba(var(--char-rgb),0.85) 100%), var(--curtain-scene);
+}
+.srv-curtain.lv-look.has-art .dash-login-art {
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 45%, rgba(var(--char-rgb),0.2) 20%, rgba(var(--char-rgb),0.9) 100%),
+    linear-gradient(180deg, rgba(var(--char-rgb),0.45), rgba(var(--char-rgb),0.7)),
+    var(--campaign-art) center 40% / cover no-repeat;
+  filter: var(--cold-art);
+}
+.srv-curtain.lv-look .dash-login-card { border-top: 6px solid var(--post-ink) !important; }
+.srv-curtain.lv-look .dash-login-card::before {
+  content: ''; position: absolute; top: -6px; left: -1px; right: -1px; height: 6px; pointer-events: none;
+  background: var(--stripe-band);
+}
+.srv-curtain.lv-look .dash-login-card > .ds-tape { top: -18px; }
+
+/* the campaign's own picture (its profile's art: Germany '91's face-off,
+   scripts/germany91_art.py) is cold and floodlit already: shown as it is,
+   under a lighter scrim, so the jets read through the concrete */
+.srv-curtain.lv-look.art-own .lv-top > .lv-top-art,
+.srv-curtain.lv-look.art-own .lv-hero-img,
+.srv-curtain.lv-look.art-own .page-header.lv-pagehead::before,
+.srv-curtain.lv-look.art-own .dash-login-art { filter: none; }
+.srv-curtain.lv-look.art-own .lv-top > .lv-top-scrim {
+  background: linear-gradient(90deg, rgba(var(--char-rgb),0.85) 0%, rgba(var(--char-rgb),0.4) 40%, rgba(var(--char-rgb),0.55) 100%);
+}
+.srv-curtain.lv-look.art-own .lv-hero-scrim {
+  background:
+    linear-gradient(180deg, transparent 0%, transparent 55%, rgba(var(--char-rgb),0.7) 85%, var(--char) 100%),
+    linear-gradient(90deg, rgba(var(--char-rgb),0.75) 0%, rgba(var(--char-rgb),0.15) 50%, transparent 100%);
+}
+.srv-curtain.lv-look.art-own .page-header.lv-pagehead::before {
+  background:
+    linear-gradient(90deg, rgba(var(--char-rgb),0.9) 0%, rgba(var(--char-rgb),0.5) 45%, rgba(var(--char-rgb),0.2) 100%),
+    var(--campaign-art) center 42% / cover no-repeat;
+}
+
+/* ═══ phones ═══ */
+@media (max-width: 860px) {
+  .srv-curtain.lv-look .page-header.lv-pagehead { --post-a: 96%; --post-b: 86%; }
+}

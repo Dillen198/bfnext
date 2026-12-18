@@ -50,6 +50,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Lock,
+  Rocket,
 } from '@icons'
 
 // ── Nav config ────────────────────────────────────────────────────────────────
@@ -78,6 +79,8 @@ const OPS_NAV: NavItem[] = [
   // Public: losses are reported to all; each side's stock is classified by
   // bfdb, not by the menu.
   { to: '/oob',         icon: Aircraft,        label: 'ORDER OF BATTLE' },
+  // Public: what each airframe may load under this campaign's era rules.
+  { to: '/armory',      icon: Rocket,          label: 'ARMORY'     },
 ]
 const COALITION_NAV: NavItem[] = [
   { to: '/briefing', icon: Briefing,   label: 'BRIEFING'     },
@@ -404,7 +407,7 @@ export default function Layout() {
     ],
   ].filter(g => g.length > 0)
 
-  // The modern campaign's look: this is its dashboard (lib/look).
+  // The campaign's own look: Levant Ablaze's desert, or Germany '91's Iron Curtain when that is the server (lib/look).
   const dashLook = useDashLook()
   const look = dashLook.profile
 
@@ -421,7 +424,7 @@ export default function Layout() {
 
 
   return (
-    <div className={dashLook.className || undefined} style={{ display: 'contents' }}>
+    <div className={dashLook.className || undefined} style={{ ...dashLook.style, display: 'contents' }}>
       <Backdrop />
     <div className="vs-shell" style={{ display: 'flex', flexDirection: 'column', height: '100dvh', overflow: 'hidden' }}>
 

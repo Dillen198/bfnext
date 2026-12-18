@@ -92,3 +92,30 @@
 .ta-air circle, .ta-air line { fill: none; stroke: #a0307a; stroke-width: 0.9; }
 .ta-sua { fill: rgba(160,48,122,0.08); stroke: #a0307a; stroke-width: 0.9; stroke-dasharray: 5 2 1 2; }
 .ta-sua-lbl { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 5.5px; font-weight: 600; fill: #a0307a; letter-spacing: 0.08em; }
+
+/* ── curtain: Germany '91's Iron Curtain, the border at night ── */
+.tile-curtain {
+  --t-bg: #1d1f21; --t-ink: #e7e5df; --t-muted: #b8b7b1; --t-line: #383c41; --t-accent: #e8b923;
+  --t-display: 'Saira Stencil One', 'Bebas Neue', sans-serif; --t-body: 'Saira', system-ui, sans-serif; --t-mono: 'Saira Condensed', 'Arial Narrow', sans-serif;
+  --red: #d6402f; --yellow: #e8b923;
+  background-image: linear-gradient(180deg, #25282b, #1d1f21 60%);
+}
+.tile-curtain .tile-title { text-transform: uppercase; font-weight: 400; color: #f4f1e6; text-shadow: 0 0 18px rgba(244,241,230,0.22); }
+.tile-curtain .tile-label, .tile-curtain .tile-era, .tile-curtain .tile-meta, .tile-curtain .tile-cta { font-weight: 600; }
+/* The page's map in a strip, the striped pole under it, and a sign off the fence. */
+.tile-curtain .tile-art { overflow: hidden; background: #161819; }
+.tile-curtain .ta-map { --gm-hold-opacity: 0.15; }
+.ta-posts { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: repeating-linear-gradient(-45deg, #e8b923 0 8px, #121212 8px 16px); }
+.ta-sign {
+  position: absolute; left: 12px; top: 10px; display: grid; padding: 3px 10px 2px; text-align: center;
+  font-family: 'Saira Condensed', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 0.625rem; letter-spacing: 0.16em; text-transform: uppercase;
+  color: #fff; background: #b8281c; border: 2px solid #fff; outline: 1.5px solid #b8281c; box-shadow: 0 4px 10px -4px rgba(0,0,0,0.8);
+}
+.ta-sign b { font-family: 'Saira Stencil One', 'Bebas Neue', sans-serif; font-weight: 400; font-size: 0.82rem; letter-spacing: 0.06em; }
+
+/* Announced, not running yet. */
+.tile-soon {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; padding: 2px 7px;
+  font-family: var(--t-mono); font-size: 0.62rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--t-accent); border: 1px dashed color-mix(in srgb, var(--t-accent) 55%, transparent);
+}

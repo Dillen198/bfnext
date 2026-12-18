@@ -129,16 +129,34 @@ server that has been running all along and its rounds, kills and pilot stats
 stay exactly where they are. The `id` itself can be anything; it is the
 `"default"` key that decides, not the literal string `default`.
 
-### A campaign with its own look: `theme` and `brand_name`
+### A campaign with its own look: `theme`, `brand_name` and `art`
 
 The third entry above is the Red Storm Rising campaign (1985, NATO against the
-Soviet Union on the Caucasus map). Two keys make it its own campaign rather than
-one more Vector Strike server:
+Soviet Union on the Caucasus map). These keys make a server its own campaign
+rather than one more Vector Strike server:
 
 | Key | Unset | Set |
 |---|---|---|
-| `theme` | the Vector Strike look, and the war diary's usual present-day wire voice | `"redstorm"` is the only theme today. The dashboard takes its colours, fonts and names from it; the war diary is written twice a day, as a 1985 Western wire dispatch and as a Soviet front communiqué spinning the same facts; and the diary's pictures use 1985 equipment, uniforms and film |
-| `brand_name` | the bfdb-wide campaign name | what the dashboard masthead and the Discord posts call this campaign. `label` still names the server in the selector |
+| `theme` | the look of the server's profile in `shared/servers/profiles.ts`, else Levant Ablaze's desert; the war diary's usual present-day wire voice | `"desert"` (Levant Ablaze) or `"curtain"` (Germany '91: the Iron Curtain, concrete, wire and striped border posts): the dashboard wears that look on this server. `"redstorm"` sends the dashboard to Red Storm's own app, and writes the war diary twice a day, as a 1985 Western wire dispatch and as a Soviet front communiqué spinning the same facts, with pictures of 1985 equipment, uniforms and film |
+| `brand_name` | the profile's title, else the server's `label` | what the dashboard masthead, its login page and the Discord posts call this campaign. `label` still names the server in the selector |
+| `art` | the theme's own (the desert's battle picture; the Iron Curtain draws its wall without one) | the picture behind the dashboard's mastheads, About hero and login: a path bfweb serves (`/media/germany91.jpg`, from `bfweb/public/media/`) or an http(s) URL. Anything else (quotes, brackets, spaces, other schemes) is ignored |
+
+So a new campaign, on its own story and its own map, needs no code to look
+like itself on the dashboard:
+
+```json
+{ "id": "germany91", "label": "Germany '91", "theme": "curtain",
+  "brand_name": "Germany '91", "art": "/media/germany91.jpg",
+  "blue_faction": "NATO", "red_faction": "the Warsaw Pact" }
+```
+
+The story itself needs no dashboard work either: the engine sends its story
+events with the campaign config, and the dashboard shows them as they fire.
+What does need code: a new palette (a `ServerTheme` in
+`shared/servers/profiles.ts`, its block in `shared/servers/themes.css`, and
+the dashboard's `bfweb/src/components/dash-<theme>.css` filling in the names
+`dash-themes.css` lists), and the public site page and wiki guide, which read
+the campaign's briefing from `shared/servers/<campaign>.ts`.
 
 The faction keys (`blue_faction`, `red_faction`, `blue_adjective`,
 `red_adjective`) name the sides in the diary, and both voices use them: set them

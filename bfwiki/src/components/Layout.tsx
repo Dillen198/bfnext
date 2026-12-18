@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext'
 import { ThemeToggle } from '@shared/web/theme'
 import ServerSelect from './ServerSelect'
 import { useServerLook } from '../context/ServerLookContext'
-import { THEME_CLASS, type ServerTheme } from '@shared/servers/profiles'
+import { THEME_CLASS } from '@shared/servers/profiles'
 import { FONTS, useFonts } from '@shared/servers/fonts'
 import '@shared/servers/themes.css'
 import './wiki-themes.css'
@@ -24,11 +24,16 @@ import { ErrorBoundary } from '@shared/web/ErrorBoundary'
 import { LogoMark } from '@shared/web/LogoMark'
 import { useOffline, useOfflineText } from '@shared/web/snapshot'
 
-/** The strip under the top bar while the wiki wears a server's look. */
-const BANNER: Record<ServerTheme, string> = {
-  desert: 'Levant Ablaze · Operation Bronze Helm · NATO v RSII',
-  staff: 'Secret · Southern Flank 1985 · Red Storm Rising',
-  chart: 'Range control · Mariana Islands · 13°N 145°E',
+/**
+ * The strip under the top bar while the wiki wears a server's look, by slug:
+ * the words belong to the server, not its theme, so two servers could share a
+ * look and still say their own. Unlisted: its title.
+ */
+const BANNER: Record<string, string> = {
+  syria: 'Levant Ablaze · Operation Bronze Helm · NATO v RSII',
+  'southern-flank': 'Secret · Southern Flank 1985 · Red Storm Rising',
+  'germany-91': "Halt! Grenzgebiet · Germany '91 · The Central Front · NATO v Pact",
+  range: 'Range control · Mariana Islands · 13°N 145°E',
 }
 
 function groupBySection(pages: WikiPageMeta[]) {
@@ -128,7 +133,7 @@ export default function Layout() {
 
       {server && (
         <div className="wiki-theme-banner" role="note">
-          <span className="wiki-theme-banner-text">{BANNER[server.theme]}</span>
+          <span className="wiki-theme-banner-text">{BANNER[server.slug] ?? server.title}</span>
           <NavLink to={`/servers/${server.slug}`} className="wiki-theme-banner-link">Field guide</NavLink>
           <button type="button" className="wiki-theme-banner-x" onClick={() => choose(undefined)} aria-label="Back to the plain wiki">
             <X size={13} />

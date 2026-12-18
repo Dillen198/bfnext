@@ -422,6 +422,8 @@ a { color: inherit; }
 .status.tone-ok .dot { animation: vs-pulse 1.6s ease-in-out infinite; }
 .status.tone-warn { color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 45%, transparent); background: color-mix(in srgb, var(--yellow) 10%, transparent); }
 .status.tone-bad  { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, transparent); }
+.status.tone-soon { color: var(--accent); border-style: dashed; border-color: var(--accent-border); }
+.status.tone-soon .dot { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
 
 /* ── territory bar ── */
 .terr { display: flex; height: 6px; overflow: hidden; background: var(--border-light); }

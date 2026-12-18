@@ -2,12 +2,24 @@ import type { ServerProfile } from './profiles'
 import { ANDERSEN, MARIANAS, TINIAN_RANGE, islandPath } from './marianas'
 import { OBJECTIVES, THEATRE_SIZE, project } from './caucasus'
 import { ObjSymbol, TheatreBase } from './CaucasusMap'
+import { GermanyMap } from './GermanyMap'
 
 // A server tile's picture: a small piece of its server's page, for the
-// site's tiles and the wiki's. Styles are in tiles.css beside this.
+// site's tiles and the wiki's. Styles are in tiles.css beside this. The
+// theme gives the tile its colours and type; the picture goes by the
+// server, so a theme two servers share can still show each its own.
 
 /** The tile's picture: a small piece of its server's page. */
 export function TileArt({ p }: { p: ServerProfile }) {
+  if (p.slug === 'germany-91') {
+    return (
+      <div className="tile-art" aria-hidden="true">
+        <GermanyMap mini className="ta-map" />
+        <span className="ta-sign"><b>Halt! Grenzgebiet</b>Stop · Border zone</span>
+        <span className="ta-posts" />
+      </div>
+    )
+  }
   if (p.theme === 'desert') {
     return (
       <div className="tile-art" aria-hidden="true">

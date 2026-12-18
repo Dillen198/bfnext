@@ -26,6 +26,7 @@ export default function LoginPage() {
   const [first, ...rest] = campaign.name.split(' ')
   return (
     <div className={look.className || undefined} style={{
+      ...look.style,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       height: '100%', position: 'relative',
     }}>

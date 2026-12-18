@@ -445,7 +445,7 @@ export default function Dashboard() {
   const shownRound = rounds.find(r => r.id === roundId)
   const look = useDashLook()
   // Each campaign with a look of its own gets SITREP laid out in it (Levant
-  // Ablaze in the desert, Southern Flank on staff paper).
+  // Ablaze in the desert, Germany '91 at the Iron Curtain).
   const masthead = look.onCampaign ? look.profile : undefined
 
   const blueDelta = useDelta(blueObj)
@@ -489,6 +489,7 @@ export default function Dashboard() {
     <>
       <GlitchFx paused={drawer != null} />
       <LevantSitrep
+        mastheadLabel={look.mastheadLabel}
         profile={masthead} round={shownRound} roundId={roundId}
         online={online} objectives={objectives} fronts={fronts} attention={attention}
         kills={kills} feed={feed} now={now} pilots={pilots} nameMap={nameMap} stats={stats}

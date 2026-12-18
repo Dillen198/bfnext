@@ -5,9 +5,10 @@ import { VS_URLS } from '@shared/web/urls'
  * The campaigns whose dashboard is not this one: Levant Ablaze lives on the
  * main dashboard (bfweb). The round selector lists them under "Other
  * servers", and picking one hands the viewer over to it, as the main
- * dashboard hands Red Storm over to this one.
+ * dashboard hands Red Storm over to this one. A server announced but not
+ * running yet (Germany '91, `upcoming`) is not offered, as on the main one.
  */
-export const OTHER_SERVERS = SERVERS.filter(s => s.instanceId && s.site.url !== VS_URLS.redstorm)
+export const OTHER_SERVERS = SERVERS.filter(s => s.instanceId && !s.upcoming && s.site.url !== VS_URLS.redstorm)
 
 /** That campaign's dashboard, for an instance id; undefined for this one's own. */
 export function elsewhere(instanceId: string | undefined): string | undefined {

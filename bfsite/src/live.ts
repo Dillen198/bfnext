@@ -38,7 +38,7 @@ export function useTheatres() {
           redLabel: profile?.redLabel ?? i.red_label ?? 'REDFOR',
         }
       })
-    : CAMPAIGNS.map(p => ({
+    : CAMPAIGNS.filter(p => !p.upcoming).map(p => ({
         key: p.instanceId,
         profile: p,
         instance: undefined,
