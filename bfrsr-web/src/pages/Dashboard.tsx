@@ -182,10 +182,10 @@ function Holdings({ objectives, roundId }: { objectives: Objective[]; roundId: n
           {neu > 0 && <span style={{ color: 'var(--text-dim)' }}>NEUTRAL {neu}</span>}
           <span style={{ color: 'var(--red)' }}>{Math.round(red / total * 100)}% {campaign.redLabel.toUpperCase()}</span>
         </div>
-        <div style={{ display: 'flex', height: 12, background: 'var(--bg-input)', border: '1px solid var(--border)' }} aria-hidden="true">
-          <div className="health-fill" style={{ width: `${blue / total * 100}%`, background: 'var(--blue)' }} />
-          <div className="health-fill" style={{ width: `${neu / total * 100}%`, background: 'repeating-linear-gradient(45deg, var(--border-light) 0 3px, transparent 3px 6px)' }} />
-          <div className="health-fill" style={{ width: `${red / total * 100}%`, background: 'var(--red)' }} />
+        <div style={{ position: 'relative', height: 12, background: 'var(--bg-input)', border: '1px solid var(--border)' }} aria-hidden="true">
+          {neu > 0 && <div className="vs-seg" style={{ background: 'repeating-linear-gradient(45deg, var(--border-light) 0 3px, transparent 3px 6px)' }} />}
+          <div className="health-fill vs-seg" style={{ transform: `scaleX(${blue / total})`, background: 'var(--blue)' }} />
+          <div className="health-fill vs-seg vs-end" style={{ transform: `scaleX(${red / total})`, background: 'var(--red)' }} />
         </div>
       </div>
       <TerritoryTrend roundId={roundId} />

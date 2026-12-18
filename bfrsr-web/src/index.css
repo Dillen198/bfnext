@@ -640,7 +640,7 @@ body {
 /* ═══════════════════════════════════════════════════════════════
    HEALTH BAR
    ═══════════════════════════════════════════════════════════════ */
-.health-fill { transition: width 0.4s ease; }
+.health-fill { transform-origin: left center; transition: transform 0.4s ease; }
 
 /* ═══════════════════════════════════════════════════════════════
    RANK BADGES

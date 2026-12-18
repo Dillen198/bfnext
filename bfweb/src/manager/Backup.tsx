@@ -132,7 +132,7 @@ export function JobPanel({ job, remote, onCancel }: { job: BackupJob; remote?: s
         {(job.running || job.total_bytes > 0) && (
           <div>
             <div style={{ height: 8, background: 'var(--bg-input)', borderRadius: 2, overflow: 'hidden', border: '1px solid var(--border)' }}>
-              <div style={{ width: `${pct}%`, height: '100%', background: failed ? RED : 'var(--accent)', transition: 'width 0.5s' }} />
+              <div style={{ height: '100%', background: failed ? RED : 'var(--accent)', transform: `scaleX(${pct / 100})`, transformOrigin: 'left center', transition: 'transform 0.5s' }} />
             </div>
             <div className="flex gap-3" style={{ fontSize: '0.62rem', color: 'var(--text-dim)', marginTop: 4, ...MONO }}>
               <span>{fmtBytes(job.done_bytes)} / {fmtBytes(job.total_bytes)}</span>

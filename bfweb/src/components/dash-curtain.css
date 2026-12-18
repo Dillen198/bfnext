@@ -194,7 +194,7 @@
 
 /* the map's popup and the front's marker */
 .srv-curtain.lv-look.dash-themed .leaflet-popup-content-wrapper { border-top-color: var(--post) !important; }
-.srv-curtain.lv-look .fx > .front { background: var(--flood); }
+.srv-curtain.lv-look .fx .front { background: var(--flood); }
 
 /* ═══ the bands: the wall, or the server's art, cold ═══ */
 

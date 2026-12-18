@@ -325,8 +325,11 @@
 .gw-stat small { font-size: 13px; color: var(--gw-dim); }
 .gw-power { min-width: 200px; flex-shrink: 1; }
 .gw-power span { display: block; font: 8.5px var(--font-mono); letter-spacing: 0.14em; color: var(--gw-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gw-power div { display: flex; height: 5px; margin-top: 5px; background: rgba(0, 0, 0, 0.5); gap: 1px; }
-.gw-power i { display: block; height: 100%; transition: width 0.6s; }
+.gw-power div { position: relative; height: 5px; margin-top: 5px; background: rgba(0, 0, 0, 0.5); }
+/* two layers scaled from opposite edges, each 1px short of the far edge, so a
+   1px gap always parts them at the split */
+.gw-power i { position: absolute; top: 0; bottom: 0; left: 0; right: 1px; transform-origin: left center; transition: transform 0.6s; }
+.gw-power i + i { left: 1px; right: 0; transform-origin: right center; }
 .gw-hud-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .gw-seg { display: flex; border: 1px solid var(--gw-line-hi); }
 .gw-seg button {
@@ -492,7 +495,7 @@
 .gw-gauge { display: grid; grid-template-columns: 26px 1fr 22px; gap: 6px; align-items: center; margin: 3px 0; }
 .gw-gauge span { font: 700 8.5px var(--font-mono); letter-spacing: 0.08em; color: var(--gw-dim); }
 .gw-gauge div { height: 5px; background: rgba(0, 0, 0, 0.55); outline: 1px solid rgba(255, 255, 255, 0.05); }
-.gw-gauge i { display: block; height: 100%; transition: width 0.6s; }
+.gw-gauge i { display: block; height: 100%; transform-origin: left center; transition: transform 0.6s; }
 .gw-gauge b { font: 700 10px var(--font-mono); text-align: right; }
 .gw-str { display: flex; align-items: center; gap: 2px; }
 .gw-str i { flex: 1; max-width: 11px; height: 6px; background: rgba(255, 255, 255, 0.09); }

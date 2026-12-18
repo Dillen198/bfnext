@@ -21,7 +21,7 @@ export default function HealthBar({ value, showLabel = true, height = 6 }: Props
   if (look.profile) {
     return (
       <div className={`ob-hb ${band(value)}`}>
-        <div className="ob-hb-track" style={{ height: Math.max(4, height - 1) }}><i style={{ width: `${pct}%` }} /></div>
+        <div className="ob-hb-track" style={{ height: Math.max(4, height - 1) }}><i style={{ transform: `scaleX(${pct / 100})` }} /></div>
         {showLabel && <b>{value}%</b>}
       </div>
     )
@@ -36,7 +36,7 @@ export default function HealthBar({ value, showLabel = true, height = 6 }: Props
         <div
           className="h-full rounded-full health-fill"
           style={{
-            width: `${pct}%`,
+            transform: `scaleX(${pct / 100})`,
             background: `linear-gradient(90deg, ${solid}cc, ${solid})`,
             boxShadow: pct <= 33 ? `0 0 6px ${glow}` : 'none',
           }}

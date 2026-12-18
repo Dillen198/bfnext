@@ -123,11 +123,11 @@ function Tug({ objectives, roundId }: { objectives: Objective[]; roundId: number
         <span className="r">{Math.round(r)}%</span>
       </div>
       <div className="lv-tug-bar fx" role="img" aria-label={`${campaign.blueLabel} ${blue}, ${campaign.redLabel} ${red}, neutral ${neu}`}>
-        <i className="b" style={{ width: `${b}%` }} />
-        <i className="n" style={{ width: `${nn}%` }} />
-        <i className="r" style={{ width: `${r}%` }} />
+        <i className="n" style={{ transform: `scaleX(${(b + nn) / 100})` }} />
+        <i className="b" style={{ transform: `scaleX(${b / 100})` }} />
+        <i className="r" style={{ transform: `scaleX(${r / 100})` }} />
         <span className="mid" />
-        <span className="front" style={{ left: `${b}%` }} />
+        <span className="front-rail" style={{ transform: `translateX(${b}%)` }}><span className="front" /></span>
       </div>
       <Trend roundId={roundId} total={total} />
     </div>

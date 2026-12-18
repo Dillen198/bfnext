@@ -466,7 +466,7 @@
 .rp-open-bad { color: var(--red); }
 .rp-loading { width: min(420px, 90%); display: flex; flex-direction: column; gap: 8px; }
 .rp-progress { height: 4px; background: var(--border-light); overflow: hidden; }
-.rp-progress > div { height: 100%; background: var(--accent); transition: width 0.2s; }
+.rp-progress > div { height: 100%; background: var(--accent); transform-origin: left center; transition: transform 0.2s; }
 
 /* telemetry charts (Tacview's charts window) */
 .rp-chart canvas { width: 100%; display: block; cursor: crosshair; }

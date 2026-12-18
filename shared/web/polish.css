@@ -33,6 +33,12 @@
   :where(input[type="checkbox"], input[type="radio"]) { width: 20px; height: 20px; }
 }
 
+/* Bars that grow by transform (scaleX), so a changing figure never re-lays
+   out the page. A split bar stacks its sides as full-width layers: one grows
+   from the left edge, the other (.vs-end) from the right. */
+.vs-seg { position: absolute; inset: 0; transform-origin: left center; }
+.vs-seg.vs-end { transform-origin: right center; }
+
 /* Screen-reader-only text (the real value behind an animation). */
 .vs-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
