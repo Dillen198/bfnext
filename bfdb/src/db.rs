@@ -4649,6 +4649,13 @@ impl StatsDb {
                 include_str!("../seed_wiki/getting-started/cockpit-overlay.md"),
             ),
             (
+                "getting-started/radio-and-voice",
+                "Talking on the Radio (SRS)",
+                "Getting Started",
+                4,
+                include_str!("../seed_wiki/getting-started/radio-and-voice.md"),
+            ),
+            (
                 "playbooks/first-sortie",
                 "Your First Sortie",
                 "Playbooks",
@@ -4978,10 +4985,17 @@ impl StatsDb {
                 include_str!("../seed_wiki/reference/tips.md"),
             ),
             (
+                "reference/airfield-navaids",
+                "Airfield Navaids",
+                "Reference",
+                6,
+                include_str!("../seed_wiki/reference/airfield-navaids.md"),
+            ),
+            (
                 "reference/changelog",
                 "Changelog",
                 "Reference",
-                6,
+                7,
                 include_str!("../seed_wiki/reference/changelog.md"),
             ),
             (

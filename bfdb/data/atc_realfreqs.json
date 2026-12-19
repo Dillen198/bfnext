@@ -1,16 +1,14 @@
 {
- "_about": "Real-world VHF frequencies campaign ATC puts first on each position. Generated from data/atc_frequencies by scripts/atc_freqdb.py --engine-out; do not edit by hand.",
- "_built": "2026-12-13",
+ "_about": "Campaign ATC's frequencies by field and position: Tower on DCS's own tower radio (VHF, UHF), the other positions' real-world VHF ones, put ahead of the field's UHF block frequency. 'researched' is which positions the research lists for a field: Ground and Clearance are staffed only there. 'tower_vhf' is each field's DCS tower VHF: the engine makes a Tower left without a VHF (shared, or on a campaign channel) a free one near it. Generated from data/atc_frequencies by scripts/atc_freqdb.py --engine-out; do not edit by hand.",
+ "_built": "2026-12-14",
  "fields": {
   "Adana Sakirpasa": {
-   "approach": [
-    120.2
-   ],
    "atis": [
     119.225
    ],
    "tower": [
-    121.1
+    121.1,
+    251.25
    ]
   },
   "Akrotiri": {
@@ -23,16 +21,33 @@
    "final": [
     125.7
    ],
-   "ground": [
-    122.1
-   ],
    "tower": [
-    130.075
+    128.0,
+    252.0
+   ]
+  },
+  "Al Dumayr": {
+   "tower": [
+    120.3,
+    253.35
+   ]
+  },
+  "Al Qusayr": {
+   "tower": [
+    119.2,
+    251.8
    ]
   },
   "Aleppo": {
    "tower": [
-    119.1
+    119.1,
+    251.1
+   ]
+  },
+  "An Nasiriyah": {
+   "tower": [
+    122.3,
+    252.3
    ]
   },
   "Anapa-Vityazevo": {
@@ -40,7 +55,13 @@
     118.7
    ],
    "tower": [
-    119.8
+    121.0,
+    250.0
+   ]
+  },
+  "Bassel Al Assad": {
+   "tower": [
+    250.6
    ]
   },
   "Batumi": {
@@ -48,50 +69,43 @@
     124.425
    ],
    "tower": [
-    118.6
+    131.0,
+    260.0
    ]
   },
   "Beirut-Rafic Hariri": {
-   "approach": [
-    120.3
-   ],
-   "atis": [
-    120.6
-   ],
-   "ground": [
-    121.9
-   ],
    "tower": [
-    118.9
+    118.9,
+    253.2
    ]
   },
   "Ben Gurion": {
    "approach": [
-    120.5,
+    131.1,
     119.5
    ],
    "atis": [
     132.5,
     132.8
    ],
-   "clearance": [
-    118.3
-   ],
    "ground": [
-    129.2,
-    118.05
+    129.2
    ],
    "tower": [
     134.6,
-    132.1
+    250.7
    ]
   },
   "Beslan": {
+   "approach": [
+    121.2
+   ],
    "atis": [
     118.5
    ],
    "tower": [
-    118.1
+    141.0,
+    270.0
    ]
   },
   "Chukurova": {
@@ -100,6 +114,14 @@
    ],
    "ground": [
     121.75
+   ],
+   "tower": [
+    245.0
+   ]
+  },
+  "Deir ez-Zor": {
+   "tower": [
+    251.95
    ]
   },
   "Diyarbakir": {
@@ -121,7 +143,13 @@
     118.35
    ],
    "tower": [
-    120.45
+    252.25
+   ]
+  },
+  "Eyn Shemer": {
+   "tower": [
+    123.4,
+    250.05
    ]
   },
   "Gaziantep": {
@@ -132,7 +160,8 @@
     119.275
    ],
    "tower": [
-    118.5
+    120.1,
+    250.1
    ]
   },
   "Gazipasa": {
@@ -143,13 +172,48 @@
     121.8
    ],
    "tower": [
-    119.25
+    119.25,
+    251.9
+   ]
+  },
+  "Gecitkale": {
+   "tower": [
+    120.0,
+    252.35
    ]
   },
   "Gelendzhik": {
    "tower": [
-    121.0,
-    122.7
+    126.0,
+    255.0
+   ]
+  },
+  "Gudauta": {
+   "tower": [
+    130.0,
+    259.0
+   ]
+  },
+  "H3": {
+   "tower": [
+    122.0,
+    252.5
+   ]
+  },
+  "H3 Northwest": {
+   "tower": [
+    252.55
+   ]
+  },
+  "H3 Southwest": {
+   "tower": [
+    122.4,
+    252.6
+   ]
+  },
+  "H4 Emergency": {
+   "tower": [
+    250.0
    ]
   },
   "Haifa": {
@@ -157,8 +221,14 @@
     135.4
    ],
    "tower": [
-    133.0,
-    127.8
+    127.8,
+    250.2
+   ]
+  },
+  "Hama": {
+   "tower": [
+    118.05,
+    250.25
    ]
   },
   "Hatay": {
@@ -169,12 +239,25 @@
     121.25
    ],
    "tower": [
-    128.525
+    128.5,
+    250.3
+   ]
+  },
+  "Hatzor": {
+   "tower": [
+    125.75,
+    250.75
    ]
   },
   "Herzliya": {
    "tower": [
-    122.2
+    122.2,
+    253.05
+   ]
+  },
+  "Jirah": {
+   "tower": [
+    250.35
    ]
   },
   "Kahramanmaras": {
@@ -185,15 +268,57 @@
     118.75
    ]
   },
+  "Kedem": {
+   "tower": [
+    119.0,
+    256.0
+   ]
+  },
+  "Khalkhalah": {
+   "tower": [
+    122.5,
+    250.4
+   ]
+  },
+  "King Abdullah II": {
+   "tower": [
+    253.0
+   ]
+  },
+  "King Hussein Air College": {
+   "tower": [
+    118.3,
+    250.45
+   ]
+  },
+  "KingsField": {
+   "tower": [
+    252.05
+   ]
+  },
+  "Kiryat Shmona": {
+   "tower": [
+    250.55
+   ]
+  },
+  "Kobuleti": {
+   "tower": [
+    133.0,
+    262.0
+   ]
+  },
   "Konya": {
    "atis": [
     124.325
    ],
    "ground": [
     121.65
-   ],
+   ]
+  },
+  "Krasnodar-Center": {
    "tower": [
-    118.625
+    122.0,
+    251.0
    ]
   },
   "Krasnodar-Pashkovsky": {
@@ -203,7 +328,14 @@
     121.3
    ],
    "tower": [
-    118.2
+    128.0,
+    257.0
+   ]
+  },
+  "Krymsk": {
+   "tower": [
+    124.0,
+    253.0
    ]
   },
   "Kutaisi": {
@@ -211,7 +343,13 @@
     127.1
    ],
    "tower": [
-    125.5
+    134.0,
+    263.0
+   ]
+  },
+  "Kuweires": {
+   "tower": [
+    251.35
    ]
   },
   "Larnaca": {
@@ -228,7 +366,13 @@
     119.4
    ],
    "tower": [
-    121.2
+    121.2,
+    252.15
+   ]
+  },
+  "Marj Ruhayyil": {
+   "tower": [
+    250.9
    ]
   },
   "Marka": {
@@ -236,7 +380,30 @@
     128.9
    ],
    "tower": [
-    118.1
+    253.1
+   ]
+  },
+  "Maykop-Khanskaya": {
+   "tower": [
+    125.0,
+    254.0
+   ]
+  },
+  "Megiddo": {
+   "tower": [
+    250.95
+   ]
+  },
+  "Mezzeh": {
+   "tower": [
+    120.7,
+    251.0
+   ]
+  },
+  "Minakh": {
+   "tower": [
+    120.6,
+    251.05
    ]
   },
   "Mineralnye Vody": {
@@ -251,7 +418,19 @@
     121.9
    ],
    "tower": [
-    128.0
+    135.0,
+    264.0
+   ]
+  },
+  "Mozdok": {
+   "tower": [
+    137.0,
+    266.0
+   ]
+  },
+  "Muwaffaq Salti": {
+   "tower": [
+    253.15
    ]
   },
   "Nalchik": {
@@ -259,20 +438,35 @@
     126.9
    ],
    "tower": [
-    118.3
+    136.0,
+    265.0
+   ]
+  },
+  "Palmachim": {
+   "tower": [
+    118.25,
+    250.8
+   ]
+  },
+  "Palmyra": {
+   "tower": [
+    121.9,
+    251.15
    ]
   },
   "Paphos": {
    "atis": [
     127.325
-   ],
-   "tower": [
-    119.9
    ]
   },
   "Prince Hassan": {
    "tower": [
-    122.6
+    252.95
+   ]
+  },
+  "Qabr as Sitt": {
+   "tower": [
+    251.2
    ]
   },
   "Ramat David": {
@@ -280,22 +474,30 @@
     125.8
    ],
    "tower": [
-    118.6
+    118.6,
+    251.3
    ]
   },
   "Rayak": {
    "tower": [
-    124.4
+    124.4,
+    251.4
    ]
   },
   "Rene Mouawad": {
    "tower": [
-    121.0
+    251.45
    ]
   },
   "Rosh Pina": {
    "tower": [
-    118.45
+    118.45,
+    251.5
+   ]
+  },
+  "Ruwayshid": {
+   "tower": [
+    252.65
    ]
   },
   "Sanliurfa": {
@@ -306,7 +508,24 @@
     128.25
    ],
    "tower": [
-    118.4
+    252.7
+   ]
+  },
+  "Sayqal": {
+   "tower": [
+    120.4,
+    251.55
+   ]
+  },
+  "Senaki-Kolkhi": {
+   "tower": [
+    132.0,
+    261.0
+   ]
+  },
+  "Shayrat": {
+   "tower": [
+    251.6
    ]
   },
   "Sochi-Adler": {
@@ -321,7 +540,25 @@
     132.7
    ],
    "tower": [
-    135.8
+    127.0,
+    256.0
+   ]
+  },
+  "Sukhumi-Babushara": {
+   "tower": [
+    129.0,
+    258.0
+   ]
+  },
+  "Tabqa": {
+   "tower": [
+    251.65
+   ]
+  },
+  "Taftanaz": {
+   "tower": [
+    122.8,
+    251.7
    ]
   },
   "Tbilisi-Lochini": {
@@ -332,8 +569,299 @@
     132.8
    ],
    "tower": [
-    119.0
+    138.0,
+    267.0
+   ]
+  },
+  "Tel Nof": {
+   "tower": [
+    128.1,
+    250.65
+   ]
+  },
+  "Tha'lah": {
+   "tower": [
+    118.0,
+    252.8
+   ]
+  },
+  "Tiyas": {
+   "tower": [
+    251.75
+   ]
+  },
+  "Vaziani": {
+   "tower": [
+    140.0,
+    269.0
+   ]
+  },
+  "Wujah Al Hajar": {
+   "tower": [
+    251.85
    ]
   }
+ },
+ "researched": {
+  "Adana Sakirpasa": [
+   "tower",
+   "ground",
+   "approach",
+   "atis"
+  ],
+  "Akrotiri": [
+   "tower",
+   "ground",
+   "approach",
+   "final",
+   "atis"
+  ],
+  "Aleppo": [
+   "tower"
+  ],
+  "Anapa-Vityazevo": [
+   "tower",
+   "ground",
+   "approach"
+  ],
+  "Bassel Al Assad": [
+   "tower"
+  ],
+  "Batumi": [
+   "tower",
+   "approach"
+  ],
+  "Beirut-Rafic Hariri": [
+   "tower",
+   "ground",
+   "approach",
+   "atis"
+  ],
+  "Ben Gurion": [
+   "tower",
+   "ground",
+   "clearance",
+   "approach",
+   "atis"
+  ],
+  "Beslan": [
+   "tower",
+   "approach",
+   "atis"
+  ],
+  "Chukurova": [
+   "tower",
+   "ground",
+   "approach",
+   "atis"
+  ],
+  "Deir ez-Zor": [
+   "tower"
+  ],
+  "Diyarbakir": [
+   "tower",
+   "ground",
+   "approach",
+   "atis"
+  ],
+  "Ercan": [
+   "tower",
+   "approach",
+   "atis"
+  ],
+  "Gaziantep": [
+   "tower",
+   "ground",
+   "approach",
+   "atis"
+  ],
+  "Gazipasa": [
+   "tower",
+   "ground",
+   "atis"
+  ],
+  "Gelendzhik": [
+   "tower"
+  ],
+  "Haifa": [
+   "tower",
+   "atis"
+  ],
+  "Hatay": [
+   "tower",
+   "ground",
+   "approach",
+   "atis"
+  ],
+  "Herzliya": [
+   "tower"
+  ],
+  "Kahramanmaras": [
+   "tower",
+   "ground"
+  ],
+  "Konya": [
+   "tower",
+   "ground",
+   "approach",
+   "atis"
+  ],
+  "Krasnodar-Pashkovsky": [
+   "tower",
+   "ground",
+   "approach"
+  ],
+  "Kutaisi": [
+   "tower",
+   "approach"
+  ],
+  "Larnaca": [
+   "tower",
+   "ground",
+   "clearance",
+   "approach",
+   "atis"
+  ],
+  "Marka": [
+   "tower",
+   "ground",
+   "approach"
+  ],
+  "Mineralnye Vody": [
+   "tower",
+   "ground",
+   "approach",
+   "atis"
+  ],
+  "Nalchik": [
+   "tower",
+   "approach"
+  ],
+  "Paphos": [
+   "tower",
+   "ground",
+   "atis"
+  ],
+  "Prince Hassan": [
+   "tower"
+  ],
+  "Ramat David": [
+   "tower",
+   "approach"
+  ],
+  "Rayak": [
+   "tower"
+  ],
+  "Rene Mouawad": [
+   "tower"
+  ],
+  "Rosh Pina": [
+   "tower"
+  ],
+  "Sanliurfa": [
+   "tower",
+   "ground",
+   "approach",
+   "atis"
+  ],
+  "Sochi-Adler": [
+   "tower",
+   "ground",
+   "clearance",
+   "approach",
+   "atis"
+  ],
+  "Tbilisi-Lochini": [
+   "tower",
+   "approach",
+   "atis"
+  ]
+ },
+ "tower_vhf": {
+  "Adana Sakirpasa": 121.1,
+  "Akrotiri": 128.0,
+  "Al Dumayr": 120.3,
+  "Al Qusayr": 119.2,
+  "Aleppo": 119.1,
+  "An Nasiriyah": 122.3,
+  "Anapa-Vityazevo": 121.0,
+  "Bassel Al Assad": 118.1,
+  "Batumi": 131.0,
+  "Beirut-Rafic Hariri": 118.9,
+  "Ben Gurion": 134.6,
+  "Beslan": 141.0,
+  "Chukurova": 120.8,
+  "Deir ez-Zor": 118.1,
+  "Diyarbakir": 132.4,
+  "Ercan": 120.2,
+  "Eyn Shemer": 123.4,
+  "Gaziantep": 120.1,
+  "Gazipasa": 119.25,
+  "Gecitkale": 120.0,
+  "Gelendzhik": 126.0,
+  "Gudauta": 130.0,
+  "H3": 122.0,
+  "H3 Northwest": 122.1,
+  "H3 Southwest": 122.4,
+  "H4 Emergency": 118.5,
+  "Haifa": 127.8,
+  "Hama": 118.05,
+  "Hatay": 128.5,
+  "Hatzor": 125.75,
+  "Herzliya": 122.2,
+  "Jirah": 118.1,
+  "Kahramanmaras": 118.75,
+  "Kedem": 119.0,
+  "Khalkhalah": 122.5,
+  "King Abdullah II": 118.4,
+  "King Hussein Air College": 118.3,
+  "KingsField": 121.0,
+  "Kiryat Shmona": 118.4,
+  "Kobuleti": 133.0,
+  "Konya": 132.4,
+  "Krasnodar-Center": 122.0,
+  "Krasnodar-Pashkovsky": 128.0,
+  "Krymsk": 124.0,
+  "Kutaisi": 134.0,
+  "Kuweires": 120.5,
+  "Larnaca": 121.2,
+  "Marj Ruhayyil": 120.8,
+  "Marka": 118.1,
+  "Maykop-Khanskaya": 125.0,
+  "Megiddo": 119.9,
+  "Mezzeh": 120.7,
+  "Minakh": 120.6,
+  "Mineralnye Vody": 135.0,
+  "Mozdok": 137.0,
+  "Muwaffaq Salti": 120.5,
+  "Nalchik": 136.0,
+  "Nevatim": 132.4,
+  "Palmachim": 118.25,
+  "Palmyra": 121.9,
+  "Paphos": 119.9,
+  "Prince Hassan": 122.6,
+  "Qabr as Sitt": 122.6,
+  "Ramat David": 118.6,
+  "Rayak": 124.4,
+  "Rene Mouawad": 121.0,
+  "Rosh Pina": 118.45,
+  "Ruwayshid": 122.1,
+  "Sanliurfa": 118.4,
+  "Sayqal": 120.4,
+  "Senaki-Kolkhi": 132.0,
+  "Shayrat": 120.2,
+  "Sochi-Adler": 127.0,
+  "Sukhumi-Babushara": 129.0,
+  "T2": 123.5,
+  "Tabqa": 118.5,
+  "Taftanaz": 122.8,
+  "Tbilisi-Lochini": 138.0,
+  "Tel Nof": 128.1,
+  "Teyman": 123.5,
+  "Tha'lah": 118.0,
+  "Tiyas": 120.5,
+  "Vaziani": 140.0,
+  "Wujah Al Hajar": 120.5,
+  "Zarqa": 119.9
  }
 }

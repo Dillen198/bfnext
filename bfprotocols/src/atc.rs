@@ -46,7 +46,8 @@ pub struct AtcAirfield {
     pub lon: f64,
     /// Field elevation, feet MSL.
     pub elev_ft: i32,
-    /// "airbase", "farp" or "carrier" — they get different phraseology.
+    /// "airbase", "fob" or "carrier" — they get different phraseology. A FOB
+    /// has no runways.
     pub kind: String,
 
     // ── runways ────────────────────────────────────────────────────────────

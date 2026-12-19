@@ -1,10 +1,51 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.19**. Each update
+What changed for players, newest first. Current version: **v3.20**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
+
+## v3.20 — December 17, 2026
+
+**ATC Tower on the field's own frequencies**
+- A field's Tower answers on the field's DCS tower frequencies, VHF and UHF,
+  the same "Tower Frequencies" your ATIS panel shows. Where two fields on the
+  map share a VHF, or it is one of the campaign's own channels, Tower gets a
+  made-up VHF close to it, so every Tower has a VHF and a UHF.
+- Clearance and Ground are staffed only at fields that really have them (Ben
+  Gurion, Beirut, Akrotiri and others). Everywhere else call Tower for your
+  clearance and taxi.
+
+**A Tower at every FOB**
+- Every FOB your side holds has a Tower for helicopters on one frequency
+  (3xx.3, on the ATC RADIO page). It approves start-up and clears you to lift
+  and to land. See [Military ATC](../gameplay/atc.md).
+
+**ATC procedures to the US military rulebook (FAA 7110.65)**
+- **In trail on the approach.** Approach keeps arrivals 3 miles apart, 5
+  behind a heavy: it slows you ("reduce speed to 210"), turns you out for
+  sequencing and back in. The ILS and TACAN clearance gives the turn to join,
+  "maintain ... until established", who you follow and "resume normal speed".
+- **Runway change** is broadcast on Tower and Approach, and arrivals are told
+  to expect the new runway. A departure behind a heavy waits two minutes.
+- **Formations.** Players of one flight close together are worked as one
+  ("Viper 1-1 flight"): what the lead is cleared for, the flight is. Section
+  takeoffs and formation landings are fine.
+- **Approaches from DCS's navaids.** Approach offers an ILS only where DCS has
+  a localizer and a TACAN approach only where there is a TACAN, and names the
+  frequency or channel. Say "full procedure" to fly it yourself. With three on
+  the approach or the runway closed, you are held at the field's TACAN or VOR
+  with an expect further clearance time. Every field's navaids are on the new
+  [Airfield Navaids](airfield-navaids.md) page.
+- **Helicopters** at an airfield air-taxi, take off from their ramp clear of
+  the runway and land on a ramp. At a FOB, Tower keeps the pads to one at a
+  time: hold on the pad, continue, or number 2.
+
+**New: Talking on the Radio**
+- One page on how the voice controllers work, setting up SRS (no renaming
+  needed in the jet), your callsign, and how to call. See
+  [Talking on the Radio](../getting-started/radio-and-voice.md).
 
 ## v3.19 — December 17, 2026
 
