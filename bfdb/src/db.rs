@@ -2452,9 +2452,12 @@ impl StatsDb {
     /// (bflib appends its mission sortie name to `netidx_base` before
     /// publishing anything -- see `Task::CfgLoaded` in bflib/src/bg/mod.rs).
     /// No-op if bfdb wasn't started with --base. Each update from the
-    /// publisher carries the *entire* accumulated log content (not just the
-    /// new line), so we track how much we've already seen and only forward
-    /// the newly-appended lines. Waits for the sortie to become known via
+    /// publisher is one log line (logpub sends every line on its own, and a
+    /// new subscriber the file's tail line by line), so every update is
+    /// forwarded whole. It used to be taken for the whole log so far and
+    /// sliced from the previous update's length: that cut the front off
+    /// every line longer than the one before, and panicked when the cut
+    /// fell inside a multi-byte character such as '→'. Waits for the sortie to become known via
     /// Stat::NewRound, and resubscribes if it changes (new mission/round).
     async fn engine_log_loop(self, inst: Arc<InstanceState>) -> Result<()> {
         use futures::{channel::mpsc, StreamExt};
@@ -2475,7 +2478,6 @@ impl StatsDb {
             let dval = subscriber.subscribe(base.append(&sortie).append("log"));
             let (tx, mut rx) = mpsc::channel(10);
             dval.updates(UpdatesFlags::empty(), tx);
-            let mut seen_len = 0usize;
             while let Some(batch) = rx.next().await {
                 // Resubscribe when the live sortie moves (new mission/round,
                 // or discovery correcting a wrong configured name).
@@ -2485,11 +2487,7 @@ impl StatsDb {
                 for (_id, ev) in batch.iter() {
                     let Event::Update(Value::String(chars)) = ev else { continue };
                     let full: &str = chars.as_ref();
-                    // publisher truncated/restarted (new mission) — resend everything as new
-                    let start = if full.len() >= seen_len { seen_len } else { 0 };
-                    let new_part = &full[start..];
-                    seen_len = full.len();
-                    for line in new_part.lines().filter(|l| !l.is_empty()) {
+                    for line in full.lines().filter(|l| !l.is_empty()) {
                         let line = std::string::String::from(line);
                         let mut hist = inst.engine_log_history.lock().unwrap();
                         if hist.len() >= ENGINE_LOG_HISTORY_CAP {
