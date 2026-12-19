@@ -1,0 +1,54 @@
+/* QuoteCard: an order's price, line by line. Reads the command map's
+   palette where it is inside it (--gw-*) and the dashboard's elsewhere. */
+.qt {
+  --qt-ink: var(--gw-ink, var(--text));
+  --qt-dim: var(--gw-dim, var(--text-dim));
+  --qt-line: var(--gw-line, var(--border));
+  --qt-hi: var(--gw-pencil, var(--accent));
+  font: 11px var(--font-mono);
+  color: var(--qt-ink);
+  background: rgba(127, 127, 127, 0.05);
+  border: 1px solid var(--qt-line);
+  border-left: 3px solid var(--qt-hi);
+  padding: 8px 10px 7px;
+}
+.qt-title { font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; }
+.qt-lines { width: 100%; border-collapse: collapse; }
+.qt-lines td { padding: 2px 0; vertical-align: baseline; }
+.qt-lines td + td { padding-left: 8px; }
+.qt-group td {
+  padding-top: 6px;
+  font-size: 0.82em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--qt-dim);
+}
+.qt-n { width: 1%; white-space: nowrap; color: var(--qt-dim); text-align: right; }
+.qt-what { overflow-wrap: anywhere; }
+.qt-label { margin-right: 6px; }
+.qt-basis {
+  display: inline-block;
+  font-size: 0.82em;
+  letter-spacing: 0.04em;
+  padding: 0 5px;
+  border: 1px solid var(--qt-line);
+  color: var(--qt-dim);
+  white-space: nowrap;
+}
+.qt-fixed { border-color: var(--qt-hi); color: var(--qt-hi); }
+.qt-each { width: 1%; white-space: nowrap; color: var(--qt-dim); text-align: right; }
+.qt-sum { width: 1%; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.qt-total td { border-top: 1px solid var(--qt-line); padding-top: 5px; font-weight: 700; letter-spacing: 0.14em; }
+.qt-total .qt-sum { color: var(--qt-hi); font-size: 1.15em; letter-spacing: 0; }
+.qt-after {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 5px;
+  font-size: 0.9em;
+  color: var(--qt-dim);
+}
+.qt-after b { color: var(--qt-ink); }
+.qt-short { color: var(--gw-warn, var(--red)); font-weight: 700; }
+.qt-compact { font-size: 9.5px; padding: 6px 8px 5px; }

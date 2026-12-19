@@ -1,0 +1,31 @@
+/* The Southern Flank's map (CaucasusMap.tsx). Colours from whoever draws it:
+   --cm-land, --cm-sea, --cm-ink, --cm-blue, --cm-red and --cm-paper. */
+
+.cm-hold { opacity: var(--cm-hold-opacity, 0.2); }
+.cm-hold.b circle { fill: var(--cm-hold-blue, var(--cm-blue)); }
+.cm-hold.r circle { fill: var(--cm-hold-red, var(--cm-red)); }
+.cm-hold.n circle { fill: var(--cm-ink); }
+.cm-hold circle { transition: fill 0.4s ease; }
+
+.cm-sea { fill: var(--cm-sea); }
+.cm-coast { fill: none; stroke: color-mix(in srgb, var(--cm-ink) 55%, var(--cm-sea)); stroke-width: 0.9; stroke-linejoin: round; }
+.cm-river { fill: none; stroke: color-mix(in srgb, var(--cm-sea) 55%, var(--cm-ink)); stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; }
+.cm-ridge { fill: none; stroke: color-mix(in srgb, var(--cm-ink) 55%, var(--cm-land)); stroke-width: 1; stroke-linejoin: round; }
+.cm-ridge-hatch { fill: none; stroke: color-mix(in srgb, var(--cm-ink) 35%, var(--cm-land)); stroke-width: 7; stroke-dasharray: 0.8 3.2; stroke-linejoin: round; }
+.cm-peak { fill: color-mix(in srgb, var(--cm-ink) 70%, var(--cm-land)); }
+.cm-rail path, .cm-road path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.cm-rail path { stroke: var(--cm-ink); stroke-width: 1.1; opacity: 0.75; }
+.cm-rail .cm-rail-ties { stroke-width: 3.6; stroke-dasharray: 0.9 5; stroke-linecap: butt; }
+.cm-road path { stroke: var(--cm-ink); stroke-width: 1.1; stroke-dasharray: 5 2.5; opacity: 0.7; }
+
+.cm-sym rect, .cm-sym > path { stroke-width: 1.2; stroke-linejoin: round; }
+.cm-sym.b rect { fill: color-mix(in srgb, var(--cm-blue) 18%, var(--cm-paper)); stroke: var(--cm-blue); }
+.cm-sym.r > path { fill: color-mix(in srgb, var(--cm-red) 18%, var(--cm-paper)); stroke: var(--cm-red); }
+.cm-sym.n rect { fill: var(--cm-paper); stroke: var(--cm-ink); stroke-dasharray: 2 1.5; }
+.cm-mark { fill: none; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.cm-sym.b .cm-mark { stroke: var(--cm-blue); }
+.cm-sym.r .cm-mark { stroke: var(--cm-red); }
+.cm-sym.n .cm-mark { stroke: var(--cm-ink); }
+.cm-sym.b .cm-mark.fill { fill: var(--cm-blue); }
+.cm-sym.r .cm-mark.fill { fill: var(--cm-red); }
+.cm-sym.n .cm-mark.fill { fill: var(--cm-ink); }

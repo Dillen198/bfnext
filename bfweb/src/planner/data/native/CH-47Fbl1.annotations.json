@@ -1,0 +1,180 @@
+{
+  "code": "CH-47Fbl1",
+  "label": "CH-47F Chinook (DCS DTC)",
+  "pathSyntax": "Dot-separated keys of the .dtc \"data\" object. \"[]\" = any array index, \"{}\" = any object key, each as its own segment (e.g. NAV.[].waypoints.[].lat, CMDS.CMDSProgramSettings.{}.Priority). An array/object is user-extensible only when its section has a \"template\"; \"maxItems\"/\"fixedLength\" bound it (\"fixedLength\" on an object = number of keys, all required). \"{index}\" in itemLabel is 1-based. \"itemLabels\" (array) names fixed array slots in order; \"keyLabels\" names object keys. A field with \"optional\": true is absent from a fresh cartridge (Lua nil) and may stay absent. Sections marked hidden cover a whole derived/internal subtree. \"display\" = {unit, factor, decimals}: shown value = stored value * factor. For kind string, \"maxLength\"/\"pattern\" constrain the text.",
+  "source": "DCS 2.9.34.31316 CoreMods/aircraft/CH-47F/DTC (CH-47Fbl1_DTC.lua returnData/setData, COMM/*.lua, NAV/*.lua, MM/ACP_LIST.lua, MM/FPLN.lua)",
+  "sections": [
+    {
+      "path": "",
+      "label": "CH-47F Chinook cartridge",
+      "help": "Root of data. Four ME tabs: COMM (UHF/VHF/FM/HF), NAV (VOR/ILS, ADF, TACAN, IFF), ACP LIST (up to 89 air control points) and FPLN (10 flight plans of up to 125 points). No terrain key: the cartridge loads on any map, so a route belongs to the map it was planned on."
+    },
+    {
+      "path": "COMM",
+      "label": "Radios (UHF / VHF / FM / HF)",
+      "help": "Preset frequencies in MHz per radio. Each radio has a do_not_upload flag; a radio with presets set here is uploaded."
+    },
+    {
+      "path": "NAV",
+      "label": "Navigation and IFF",
+      "help": "VOR/ILS and ADF preset lists, TACAN, and IFF modes and codes."
+    },
+    {
+      "path": "ACPC",
+      "label": "Air control points (ACP LIST)",
+      "managed": "route",
+      "help": "The route's points, in order: ACP number, ident (up to 9 characters), DCS map position (x north, y east, metres) and elevation in metres."
+    },
+    {
+      "path": "FPLN",
+      "label": "Flight plans (FPLN)",
+      "help": "Ten flight plans. The exporter writes your route as plan 1 from its ACPs (altitude in feet MSL, ground speed in knots) and makes it the active plan."
+    },
+    {
+      "path": "FPLN.plans",
+      "label": "Flight plans",
+      "managed": "route",
+      "fixedLength": 10,
+      "itemLabel": "FPLN {index}"
+    }
+  ],
+  "fields": [
+    {
+      "path": "COMM.UHF",
+      "label": "UHF presets",
+      "fixedLength": 20,
+      "keyLabels": {
+        "PRESET_1": "Preset 1",
+        "PRESET_2": "Preset 2",
+        "PRESET_3": "Preset 3",
+        "PRESET_4": "Preset 4",
+        "PRESET_5": "Preset 5",
+        "PRESET_6": "Preset 6",
+        "PRESET_7": "Preset 7",
+        "PRESET_8": "Preset 8",
+        "PRESET_9": "Preset 9",
+        "PRESET_10": "Preset 10",
+        "PRESET_11": "Preset 11",
+        "PRESET_12": "Preset 12",
+        "PRESET_13": "Preset 13",
+        "PRESET_14": "Preset 14",
+        "PRESET_15": "Preset 15",
+        "PRESET_16": "Preset 16",
+        "PRESET_17": "Preset 17",
+        "PRESET_18": "Preset 18",
+        "PRESET_19": "Preset 19",
+        "PRESET_20": "Preset 20"
+      }
+    },
+    {
+      "path": "COMM.VHF",
+      "label": "VHF presets",
+      "fixedLength": 20,
+      "keyLabels": {
+        "PRESET_1": "Preset 1",
+        "PRESET_2": "Preset 2",
+        "PRESET_3": "Preset 3",
+        "PRESET_4": "Preset 4",
+        "PRESET_5": "Preset 5",
+        "PRESET_6": "Preset 6",
+        "PRESET_7": "Preset 7",
+        "PRESET_8": "Preset 8",
+        "PRESET_9": "Preset 9",
+        "PRESET_10": "Preset 10",
+        "PRESET_11": "Preset 11",
+        "PRESET_12": "Preset 12",
+        "PRESET_13": "Preset 13",
+        "PRESET_14": "Preset 14",
+        "PRESET_15": "Preset 15",
+        "PRESET_16": "Preset 16",
+        "PRESET_17": "Preset 17",
+        "PRESET_18": "Preset 18",
+        "PRESET_19": "Preset 19",
+        "PRESET_20": "Preset 20"
+      }
+    },
+    {
+      "path": "COMM.FM",
+      "label": "FM presets",
+      "fixedLength": 20,
+      "keyLabels": {
+        "PRESET_1": "Preset 1",
+        "PRESET_2": "Preset 2",
+        "PRESET_3": "Preset 3",
+        "PRESET_4": "Preset 4",
+        "PRESET_5": "Preset 5",
+        "PRESET_6": "Preset 6",
+        "PRESET_7": "Preset 7",
+        "PRESET_8": "Preset 8",
+        "PRESET_9": "Preset 9",
+        "PRESET_10": "Preset 10",
+        "PRESET_11": "Preset 11",
+        "PRESET_12": "Preset 12",
+        "PRESET_13": "Preset 13",
+        "PRESET_14": "Preset 14",
+        "PRESET_15": "Preset 15",
+        "PRESET_16": "Preset 16",
+        "PRESET_17": "Preset 17",
+        "PRESET_18": "Preset 18",
+        "PRESET_19": "Preset 19",
+        "PRESET_20": "Preset 20"
+      }
+    },
+    {
+      "path": "COMM.UHF.{}.freq",
+      "label": "Frequency",
+      "display": {
+        "unit": "MHz",
+        "factor": 1,
+        "decimals": 3
+      }
+    },
+    {
+      "path": "COMM.VHF.{}.freq",
+      "label": "Frequency",
+      "display": {
+        "unit": "MHz",
+        "factor": 1,
+        "decimals": 3
+      }
+    },
+    {
+      "path": "COMM.FM.{}.freq",
+      "label": "Frequency",
+      "display": {
+        "unit": "MHz",
+        "factor": 1,
+        "decimals": 3
+      }
+    },
+    {
+      "path": "COMM.HF_ADRS",
+      "hidden": true
+    },
+    {
+      "path": "COMM.ALE",
+      "hidden": true
+    },
+    {
+      "path": "NAV.M3A_code",
+      "label": "Mode 3/A code",
+      "maxLength": 4,
+      "pattern": "^[0-7]{4}$"
+    },
+    {
+      "path": "NAV.M1_code",
+      "label": "Mode 1 code",
+      "maxLength": 2
+    },
+    {
+      "path": "NAV.M2_code",
+      "label": "Mode 2 code",
+      "maxLength": 4,
+      "pattern": "^[0-7]{4}$"
+    }
+  ],
+  "derived": [
+    "ACPC.ACPS and FPLN.plans[0]: written from the route",
+    "FPLN.active: 1 when the route fills plan 1"
+  ]
+}
