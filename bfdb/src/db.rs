@@ -1448,14 +1448,26 @@ fn jsonl_cursor_after(live: &Path, after: &Path) -> JsonlCursor {
     JsonlCursor::default()
 }
 
-/// Parse the complete lines of `path` from byte `pos`. Returns the offset
-/// after the last complete line, and the stats. Lines that won't parse are
+/// The most stats one reader step hands back. A `(DateTime, Stat)` is about
+/// 4.6 KB, and a step used to collect everything from the cursor to the end
+/// of the file: on a server whose cursor was far behind (16.7 million stats
+/// queued, Dec 19) that one Vec grew to 78 GB, the doubling to 156 GB
+/// failed, and bfdb aborted ("memory allocation of 156229435392 bytes
+/// failed") before the cursor was ever saved -- so every restart re-read the
+/// same stretch and died the same way. Capped, each batch is applied and its
+/// cursor persisted before the next is read.
+const JSONL_BATCH: usize = 10_000;
+
+/// Parse the complete lines of `path` from byte `pos`, at most `max` stats.
+/// Returns the offset after the last line consumed, the stats, and whether
+/// it stopped at `max` (more is waiting). Lines that won't parse are
 /// counted, reported once, and skipped.
 fn read_jsonl_lines(
     inst: &dyn std::fmt::Display,
     path: &Path,
     pos: u64,
-) -> Result<(u64, Vec<(DateTime<Utc>, Stat)>)> {
+    max: usize,
+) -> Result<(u64, Vec<(DateTime<Utc>, Stat)>, bool)> {
     use std::io::{BufRead, Seek};
     let file = std::fs::File::open(path)?;
     let mut reader = std::io::BufReader::new(file);
@@ -1473,6 +1485,7 @@ fn read_jsonl_lines(
     let mut first_unparsed: Option<std::string::String> = None;
     let mut undecodable = 0u64;
     let mut first_undecodable: Option<std::string::String> = None;
+    let mut full = false;
     while reader.read_line(&mut line)? > 0 {
         // A last line with no newline is one the engine is still writing.
         // Leave the cursor before it and read it whole next pass -- advancing
@@ -1513,6 +1526,10 @@ fn read_jsonl_lines(
             }
         }
         line.clear();
+        if stats.len() >= max {
+            full = true;
+            break;
+        }
     }
     if let Some(first) = first_unparsed {
         error!(
@@ -1527,7 +1544,7 @@ fn read_jsonl_lines(
              a known Stat (bflib/bfdb schema mismatch); first: {first}"
         );
     }
-    Ok((new_pos, stats))
+    Ok((new_pos, stats, full))
 }
 
 /// One step of the JSONL reader from `cur`, following the engine's rotation
@@ -1614,7 +1631,14 @@ fn jsonl_step(
         Some(file) => {
             // A rotated file is final: read it to the end and move on. A last
             // line without a newline is a torn record and is lost.
-            let (pos, stats) = read_jsonl_lines(inst, &file, cur.pos)?;
+            let (pos, stats, full) = read_jsonl_lines(inst, &file, cur.pos, JSONL_BATCH)?;
+            if full {
+                // Stay in this rotated file; the next step carries on from
+                // `pos`. Its own fingerprint, so an offset-only cursor (no
+                // fp) is not taken for one into the live file next time.
+                let fp = jsonl_fingerprint(&file).ok().flatten().or(cur.fp);
+                return step(JsonlStepKind::Read, stats, JsonlCursor { pos, fp }, true);
+            }
             let len = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(pos);
             if pos < len {
                 warn!(
@@ -1647,8 +1671,8 @@ fn jsonl_step(
                     false,
                 );
             }
-            let (pos, stats) = read_jsonl_lines(inst, live, cur.pos)?;
-            step(JsonlStepKind::Read, stats, JsonlCursor { pos, fp }, false)
+            let (pos, stats, full) = read_jsonl_lines(inst, live, cur.pos, JSONL_BATCH)?;
+            step(JsonlStepKind::Read, stats, JsonlCursor { pos, fp }, full)
         }
     }
 }
@@ -8974,6 +8998,30 @@ mod jsonl_tail_tests {
         append(&live, &["f"]);
         assert_eq!(drain(&live, &mut cur), ["f"]);
         assert_eq!(drain(&live, &mut cur), Vec::<std::string::String>::new());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A long backlog comes in capped batches, each with a cursor that resumes
+    /// exactly after it -- in the live file and inside a rotated one.
+    #[test]
+    fn backlog_is_read_in_capped_batches() {
+        let (dir, live) = scratch("batches");
+        let names: Vec<std::string::String> =
+            (0..JSONL_BATCH * 2 + 7).map(|i| format!("s{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
+        append(&live, &refs);
+        let first = jsonl_step(&"test", &live, jsonl_start_cursor(&live)).unwrap();
+        assert_eq!(first.stats.len(), JSONL_BATCH);
+        assert!(first.more, "a full batch asks for another step");
+        let mut cur = jsonl_start_cursor(&live);
+        assert_eq!(drain(&live, &mut cur), names);
+        // a backlog inside a rotated file, cursor near its start
+        append(&live, &refs);
+        std::fs::rename(&live, dir.join("stats-20261025T120000Z.jsonl")).unwrap();
+        append(&live, &["tail"]);
+        let mut want = names.clone();
+        want.push("tail".into());
+        assert_eq!(drain(&live, &mut cur), want);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
