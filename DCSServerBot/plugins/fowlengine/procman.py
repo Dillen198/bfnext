@@ -60,6 +60,9 @@ BFDB_SHUTDOWN_PATH = "/api/admin/shutdown"
 DEFAULT_WORKER_LISTEN = "127.0.0.1:8890"
 # A worker that died is relaunched at most this often.
 WORKER_RESTART_COOLDOWN_SECS = 30.0
+# Restoring the DB on its own when bfdb says its files are damaged: at most
+# once in this long, so a backup that is damaged too does not loop.
+AUTO_DB_RESTORE_COOLDOWN_SECS = 3600.0
 # The secrets only the worker needs once it runs the model and voice calls.
 _WORKER_ONLY_ENV = ("BFDB_NEWS_LLM_KEY", "BFDB_ATC_LLM_KEY", "BFDB_ATC_TTS_KEY", "BFDB_NEWS_IMAGE_KEY")
 
@@ -545,6 +548,7 @@ class Procman:
         # relaunched, and how the last one ended.
         self.started_at: Optional[float] = None
         self.relaunches = 0
+        self._last_auto_db_restore = 0.0
         self.last_exit_code: Optional[int] = None
 
         # A freshly swapped bfdb.exe is on probation until it has answered
@@ -1278,6 +1282,17 @@ class Procman:
             # asked for a bfdb cycle a few seconds apart.
             p["exits"] = p.get("exits", 0) + 1
             self._save_probation()
+            # A database bfdb cannot open is the files on disk, not the new
+            # build: rolling back put the previous exe on the pre-swap DB and
+            # marked a good release bad (Dec 21: v3.23 was thrown out that way
+            # and the box went back to a build with the stats-backlog crash).
+            # Restore a good copy and keep the new exe; once only, so a build
+            # that really does break the DB still gets rolled back next exit.
+            if not p.get("db_restored") and self._boot_says_db_damaged() and self.db_restore_candidates():
+                p["db_restored"] = True
+                self._save_probation()
+                await self._safe_notify(await self.restore_db(admin_password))
+                return True
             why = f"the new bfdb.exe exited (code {self.last_exit_code})"
             await self._safe_notify(await self.rollback_bfdb(admin_password, why))
             return True
@@ -2446,6 +2461,15 @@ class Procman:
             return
         self._missing_exe_noted = False
 
+        if not self.is_running() and self._boot_says_db_damaged() and self.db_restore_candidates() \
+                and time.time() - self._last_auto_db_restore >= AUTO_DB_RESTORE_COOLDOWN_SECS:
+            # Relaunching onto a database it cannot open only fails again.
+            self._last_auto_db_restore = time.time()
+            self._fail_count = 0
+            self._first_fail = None
+            await self._safe_notify(await self.restore_db(admin_password))
+            return
+
         why = "hung" if self.is_running() else "not running"
         self.log.error(f"FowlEngine/procman: bfdb {why} -- relaunching")
         self._fail_count = 0
@@ -2455,6 +2479,21 @@ class Procman:
         await self._safe_notify(
             f"{icon('warning')} **bfdb was {why}** at `{self.api_url}` -- the bot relaunched it."
         )
+
+    def _boot_says_db_damaged(self) -> bool:
+        """bfdb's last boot output says its database files are damaged (the
+        message bfdb prints when sled cannot open them). The boot log is
+        rewritten on every launch, so this is about the latest one."""
+        if not self.home:
+            return False
+        try:
+            with open(os.path.join(self.home, "procman-bfdb-boot.log"), "rb") as fh:
+                fh.seek(0, os.SEEK_END)
+                fh.seek(max(0, fh.tell() - 8192))
+                tail = fh.read().decode("utf-8", "replace")
+        except OSError:
+            return False
+        return "database files are damaged" in tail
 
     async def _safe_notify(self, msg: str) -> None:
         try:
