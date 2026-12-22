@@ -3,7 +3,7 @@
 One frequency card per coalition. Blue and red share **no working channel**,
 only guard. Your live card, with the stations that are actually up marked, is
 on **F10 → Info → Situation → 6. Comms**, on the dashboard under
-**BRIEFING → Situation → Comms Card**, and in the kneeboard PDF.
+**BRIEFING → Sitrep → Comms Card**, and in the kneeboard PDF.
 
 The tables below are the engine's built-in plan, with this server's numbers
 filled in where it sets its own. If they ever disagree with the in-game Comms

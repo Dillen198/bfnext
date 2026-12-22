@@ -17,6 +17,7 @@ import { campaign } from '../config/campaign'
 import PageHeader from '../components/PageHeader'
 import QueryState from '../components/QueryState'
 import { useRound } from '../context/RoundContext'
+import OobFields from './OobFields'
 import { oobByRole, oobEmpty, oobStrength, oobTotals, useOrderOfBattle, type OobTotals } from '../lib/oob'
 
 type SideKey = 'blue' | 'red'
@@ -163,6 +164,8 @@ export default function OobPage() {
       <div className="vs-page">
         <QueryState what="order of battle" isLoading={q.isLoading} isError={q.isError} error={q.error} onRetry={q.refetch} />
         {q.data && <OrderOfBattleView oob={q.data} />}
+        {/* Today's round only: the fields are the live picture. */}
+        {selectedRound == null && <OobFields />}
       </div>
     </div>
   )

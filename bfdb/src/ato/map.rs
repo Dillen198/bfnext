@@ -341,6 +341,8 @@ mod tests {
                 modifier: String::new(),
                 link,
                 open: true,
+                aircraft: String::new(),
+                default_plan_id: None,
             },
             dtc: None,
             drafted_by: None,

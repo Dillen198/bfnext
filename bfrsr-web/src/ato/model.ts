@@ -45,6 +45,12 @@ export interface Sortie {
   link?: TaskLink | null
   /** Anyone on the side may claim a free seat; may have nobody in it yet. */
   open?: boolean
+  /** The airframe, a Planner aircraft id ("F-16C_50"), or '': what a new
+   *  plan for the flight starts on. */
+  aircraft?: string
+  /** The route the Air Tasking Cell drafted with the flight: "Default plan"
+   *  goes back to it. bfdb keeps it; what a save sends is ignored. */
+  default_plan_id?: string | null
 }
 
 /** A sortie as `/api/ato` returns it. */
@@ -79,6 +85,14 @@ export interface StoredSortie {
   ai_status?: string
   /** Nobody claimed it by its window: the Cell asked the HQ's AI to fly it. */
   handed_to_ai?: { at: string; ok: boolean; message: string } | null
+}
+
+/** The ATO asking the Planner for a flight's route: `plan` to open one, or
+ *  none for a new plan started from the flight. `n` changes each time. */
+export interface PlanRequest {
+  n: number
+  flight: StoredSortie
+  plan?: string
 }
 
 /** What the list says about a flight's cartridge; the file is fetched apart. */
@@ -174,7 +188,7 @@ export function newSortie(now = new Date()): Sortie {
   return {
     callsign: '', number: 1, task: '', notes: '', plan_id: null,
     start: start.toISOString(), end: end.toISOString(), members: [],
-    role: '', role2: '', modifier: '', link: null, open: false,
+    role: '', role2: '', modifier: '', link: null, open: false, aircraft: '',
   }
 }
 

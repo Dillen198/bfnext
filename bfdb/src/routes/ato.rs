@@ -297,7 +297,9 @@ pub(crate) async fn api_ato_save(
                     )
                     .into());
                 }
-                s.sortie = sortie;
+                // the Cell's route stays the flight's default, whatever was sent
+                s.sortie =
+                    ato::Sortie { default_plan_id: s.sortie.default_plan_id, ..sortie };
                 s.updated = now;
                 s
             }
@@ -332,7 +334,21 @@ pub(crate) async fn api_ato_save(
         if let Some(why) = ato::conflict(&stored, &all) {
             return Err(websec::bad_request(why).into());
         }
-        db.ato().prune(&inst.id, now)?;
+        // The Cell's routes of flights gone off the ATO go with them; a
+        // pilot's own plans stay theirs.
+        for old in db.ato().prune(&inst.id, now)? {
+            for pid in
+                [old.sortie.plan_id, old.sortie.default_plan_id].into_iter().flatten()
+            {
+                if db
+                    .flight_plans()
+                    .get(&inst.id, &pid)?
+                    .is_some_and(|p| p.by == crate::ato_gen::BY)
+                {
+                    db.flight_plans().delete(&inst.id, &pid)?;
+                }
+            }
+        }
         db.ato().put(&inst.id, &stored)?;
         Ok(stored)
     })?;
@@ -425,10 +441,13 @@ pub(crate) async fn api_ato_claim(
             return Err(websec::bad_request(why).into());
         }
         // Taking over a flight the cell drafted takes its route too, so the
-        // new lead can change it in the Planner.
-        if let (true, Some(pid)) =
-            (drafted && s.by != crate::ato_gen::BY, s.sortie.plan_id)
-        {
+        // new lead can change it in the Planner. A flight that keeps the
+        // Cell's route as its default leaves it the Cell's: the Planner
+        // changes a copy, and "Default plan" can go back to it.
+        if let (true, Some(pid)) = (
+            drafted && s.by != crate::ato_gen::BY && s.sortie.default_plan_id.is_none(),
+            s.sortie.plan_id,
+        ) {
             if let Some(mut p) = db.flight_plans().get(&inst.id, &pid)? {
                 if p.by == crate::ato_gen::BY {
                     p.by = s.by.clone();
