@@ -285,7 +285,7 @@ fn repair_state(db: &Db, oid: &ObjectiveId, obj: &Objective) -> CompactString {
             cfg.repair_supply_cost
         );
     }
-    if obj.logi() == 0 {
+    if obj.logi() == 0 && !obj.kind().is_special_sam_site() {
         return CompactString::from("stalled -- logistics defense destroyed");
     }
     let pulse = db.repair_pulse_secs(obj).max(1.0);
@@ -317,7 +317,11 @@ fn repair_outlook(db: &Db, oid: &ObjectiveId, obj: &Objective) -> CompactString 
     if obj.health() >= 100 {
         return CompactString::from("at full strength");
     }
-    if obj.health() == 0 && obj.owner() != Side::Neutral {
+    // (a special SAM site never falls Neutral, it rebuilds from nothing)
+    if obj.health() == 0
+        && obj.owner() != Side::Neutral
+        && !obj.kind().is_special_sam_site()
+    {
         return CompactString::from(
             "garrison wiped -- base will fall to NEUTRAL, then must be retaken with troops",
         );
@@ -391,11 +395,10 @@ fn capture_state(
         };
     }
     if obj.kind().is_special_sam_site() {
-        return if obj.health() == 0 {
-            CompactString::from("eligible NOW -- SAM destroyed, capture is instant")
-        } else {
-            format_compact!("destroy the site first (health {}%)", obj.health())
-        };
+        return CompactString::from(
+            "eligible NOW at any health -- land capture troops; until it is taken \
+             the site keeps rebuilding",
+        );
     }
     if obj.kind().is_carrier_group() {
         return if obj.logi() == 0 {

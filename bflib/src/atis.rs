@@ -1537,6 +1537,30 @@ pub fn publish_weather(lua: MizLua, ctx: &mut Context) -> Result<()> {
     Ok(())
 }
 
+/// How long a land field's weather, runways and geometry are reused in the ATC
+/// picture before they are read from DCS again. Reading them costs about 10 to
+/// 40 ms a field, so rebuilding every field on each query (bfdb asks every few
+/// seconds per side) stalled the server for 1 to 4 s with ~90 fields held.
+const ATC_FIELD_TTL: std::time::Duration = std::time::Duration::from_secs(60);
+/// Fields rebuilt per query once warm, so the cached entries go stale at
+/// different moments instead of all falling due together.
+const ATC_REFRESH_PER_QUERY: usize = 6;
+
+/// A land field's last built ATC entry, checked against the objective it came
+/// from (name and position) so a new mission's objective reusing the id is
+/// never served the old field.
+struct AtcFieldCache {
+    built: std::time::Instant,
+    name: std::string::String,
+    pos: (f64, f64),
+    entry: bfprotocols::atc::AtcAirfield,
+}
+
+thread_local! {
+    static ATC_FIELDS: std::cell::RefCell<HashMap<std::string::String, AtcFieldCache>> =
+        std::cell::RefCell::new(HashMap::new());
+}
+
 /// Build one coalition's ATC picture: every field it holds, with the same
 /// weather and active-runway figures the text ATIS reports, plus its aircraft.
 ///
@@ -1568,6 +1592,7 @@ pub(crate) fn query_atc(
     };
 
     let mut airfields: Vec<AtcAirfield> = vec![];
+    let mut refreshes = ATC_REFRESH_PER_QUERY;
     for (oid, obj) in &db.persisted.objectives {
         if obj.owner != side {
             continue;
@@ -1577,6 +1602,31 @@ pub(crate) fn query_atc(
         let is_fob = matches!(obj.kind(), ObjectiveKind::Fob);
         if !obj.kind().is_airbase() && !is_carrier && !is_fob {
             continue;
+        }
+        // A land field doesn't move and its weather drifts slowly: reuse its
+        // last entry, with the objective's own state (logistics, health,
+        // threat) always read fresh. Carriers steam, so they're built live.
+        let key = format_compact!("{oid}").to_string();
+        if !is_carrier {
+            let p = obj.pos();
+            let cached = ATC_FIELDS.with_borrow(|c| {
+                c.get(&key)
+                    .filter(|f| f.name == obj.name() && f.pos == (p.x, p.y))
+                    .map(|f| (f.built.elapsed() < ATC_FIELD_TTL, f.entry.clone()))
+            });
+            if let Some((fresh, mut entry)) = cached {
+                if fresh || refreshes == 0 {
+                    entry.logi = obj.logi();
+                    entry.health = obj.health();
+                    entry.supply = obj.supply();
+                    entry.fuel = obj.fuel();
+                    entry.threatened = obj.threatened();
+                    entry.open = obj.logi() > 0 && obj.health() > 0;
+                    airfields.push(entry);
+                    continue;
+                }
+                refreshes -= 1;
+            }
         }
         let mut pos = obj.pos();
         // A carrier is where its recovery deck is now, not where the task
@@ -1652,8 +1702,8 @@ pub(crate) fn query_atc(
         let base_agl_m = (wx.cloud_base_m - wx.ground_elev_m).max(0.0);
         let dewpoint_c = wx.temp_c - (base_agl_m * M_TO_FT / 1000.0) * 4.4 / 2.5;
 
-        airfields.push(AtcAirfield {
-            id: format_compact!("{oid}").to_string(),
+        let entry = AtcAirfield {
+            id: key.clone(),
             name: obj.name().to_string(),
             lat,
             lon,
@@ -1705,7 +1755,21 @@ pub(crate) fn query_atc(
             // A field with its logistics flattened can't turn aircraft round,
             // so ATIS calls it closed rather than pretending otherwise.
             open: obj.logi() > 0 && obj.health() > 0,
-        });
+        };
+        if !is_carrier {
+            ATC_FIELDS.with_borrow_mut(|c| {
+                c.insert(
+                    key,
+                    AtcFieldCache {
+                        built: std::time::Instant::now(),
+                        name: obj.name().to_string(),
+                        pos: (pos.x, pos.y),
+                        entry: entry.clone(),
+                    },
+                )
+            });
+        }
+        airfields.push(entry);
     }
 
     // Aircraft on this side, with the field each is nearest to.

@@ -4,7 +4,7 @@ import { Comms, Download, ExternalLink, Plus, Save, Search, Trash2 as Trash, Upl
 import { api, type PilotName, type SituationReport } from '../api'
 import Panel from '../components/Panel'
 import { download } from '../planner/exports'
-import { aircraftDef, type NativeType, type StoredPlan } from '../planner/types'
+import { AIRCRAFT, aircraftDef, type NativeType, type StoredPlan } from '../planner/types'
 import { buildNative } from '../planner/native'
 import { loadModel, targetsFor } from '../planner/targets'
 import type { Overrides } from '../planner/model'
@@ -20,8 +20,11 @@ import AtoTable from '@shared/ato/AtoTable'
 import {
   addMember, compactJson, dtcLabel, dtcProblem, flightCallsign, fromLocalInput, MAX_MEMBERS, memberCallsign, moveMember, newSortie,
   normaliseCallsign, removeMember, searchPilots, sortieProblem, spokenCallsign, toLocalInput,
-  windowLabel, windowState, type AtoList, type Sortie, type StoredSortie,
+  windowLabel, windowState, type AtoList, type PlanRequest, type Sortie, type StoredSortie,
 } from './model'
+
+/** The aircraft picker's groups, in order. */
+const GROUPS = [...new Set(AIRCRAFT.map(a => a.group))]
 
 type Side = 'Blue' | 'Red'
 
@@ -29,8 +32,8 @@ interface Props {
   side: Side
   /** Pass `side` to the API: an admin with no in-game side picking one. */
   adminSide: boolean
-  /** Show a flight plan in the Planner tab. */
-  onOpenPlan?: (id: string) => void
+  /** Take the flight to the Planner: its plan, or a new one. */
+  onPlan?: (req: Omit<PlanRequest, 'n'>) => void
   /** A flight to start from (the Tasking list's "Plan flight"), or one to
    *  open; `n` changes each time it is asked for. */
   draft?: { n: number; link?: TaskLink; role?: string; task?: string; open?: string }
@@ -72,7 +75,7 @@ const STATE_COLOR = { active: 'var(--accent)', upcoming: 'var(--text-dim)', done
  * is open the AI AWACS calls each of you by it ("Viper 1-2, Magic, ...")
  * instead of your pilot name, and knows who is calling when you say it.
  */
-export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView = 'list', situation }: Props) {
+export default function AtoTab({ side, adminSide, onPlan, draft, defaultView = 'list', situation }: Props) {
   const qc = useQueryClient()
   const apiSide = adminSide ? side : undefined
   const [ed, setEd] = useState<Editing>(fresh)
@@ -260,6 +263,15 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
   const current = ed.id ? sorties.find(s => s.id === ed.id) : undefined
   const mayShare = !!current && (current.mine || current.position != null)
   const linkedPlan = sortie.plan_id && planName(sortie.plan_id) ? sortie.plan_id : null
+  // The Cell's route, while it is still on file.
+  const defaultPlan = sortie.default_plan_id && planName(sortie.default_plan_id) ? sortie.default_plan_id : null
+  const onDefault = !!defaultPlan && sortie.plan_id === defaultPlan
+  /** Off to the Planner, once unsaved changes here are dealt with. */
+  const toPlanner = (plan?: string) => {
+    if (!current || !onPlan) return
+    if (ed.dirty && !readOnly && !window.confirm('Leave without saving the changes to this sortie?')) return
+    onPlan({ flight: current, plan })
+  }
 
   return (
     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -512,28 +524,7 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                   value={toLocalInput(sortie.end)}
                   onChange={e => { const v = fromLocalInput(e.target.value); if (v) edit(s => ({ ...s, end: v })) }} />
               </Field>
-              <Field name="Flight plan" grow={2} min={170}>
-                <select className="vs-input" style={input} disabled={readOnly} value={sortie.plan_id ?? ''}
-                  onChange={e => edit(s => ({ ...s, plan_id: e.target.value || null }))}>
-                  <option value="">None</option>
-                  {plans.map(p => <option key={p.id} value={p.id}>{p.plan.name} ({p.by_name})</option>)}
-                </select>
-              </Field>
             </div>
-            {linkedPlan && onOpenPlan && (
-              <button type="button" className="vs-btn-ghost"
-                style={{ ...input, alignSelf: 'flex-start', display: 'flex', gap: 5, alignItems: 'center' }}
-                title="Show this flight plan in the Planner"
-                onClick={() => {
-                  if (ed.dirty && !readOnly && !window.confirm('Leave without saving the changes to this sortie?')) return
-                  onOpenPlan(linkedPlan)
-                }}>
-                <ExternalLink size={11} /> Open “{planName(linkedPlan)}” in the Planner
-              </button>
-            )}
-            {sortie.plan_id && !planName(sortie.plan_id) && (
-              <div style={{ ...dim, color: '#e0a030' }}>The linked flight plan has been deleted.</div>
-            )}
             <div style={dim}>
               The AWACS uses the callsign from 30 minutes before the window until an hour after it.
             </div>
@@ -542,6 +533,17 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
 
         <Panel title="Flight" size="sm" count={`${sortie.members.length}/${MAX_MEMBERS}`}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 10 }}>
+            <Field name="Aircraft">
+              <select className="vs-input" style={input} disabled={readOnly} value={sortie.aircraft ?? ''}
+                onChange={e => edit(s => ({ ...s, aircraft: e.target.value }))}>
+                <option value="">Not set</option>
+                {GROUPS.map(g => (
+                  <optgroup key={g} label={g}>
+                    {AIRCRAFT.filter(a => a.group === g).map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </Field>
             <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: '0.7rem' }}>
               <input type="checkbox" disabled={readOnly} checked={!!sortie.open}
                 onChange={e => edit(s => ({ ...s, open: e.target.checked }))} />
@@ -592,6 +594,63 @@ export default function AtoTab({ side, adminSide, onOpenPlan, draft, defaultView
                 )}
               </div>
             )}
+
+            {/* ── The flight's route ─────────────────────────────────── */}
+            <div style={{ borderTop: '1px solid var(--border)', marginTop: 6, paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ ...label, flexDirection: 'row' }}>Flight plan</span>
+              <Field name="Load plan">
+                <select className="vs-input" style={input} disabled={readOnly} value={sortie.plan_id ?? ''}
+                  onChange={e => {
+                    const id = e.target.value || null
+                    const p = plans.find(x => x.id === id)
+                    // a flight with no type yet takes the plan's
+                    edit(s => ({ ...s, plan_id: id, aircraft: s.aircraft || p?.plan.aircraft || '' }))
+                  }}>
+                  <option value="">None</option>
+                  {plans.map(p => (
+                    <option key={p.id} value={p.id}>
+                      {p.id === sortie.default_plan_id ? 'Default: ' : ''}{p.plan.name} ({p.by_name})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {onPlan && (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {!readOnly && (
+                    <button type="button" className="vs-btn-ghost" disabled={!current}
+                      style={{ ...input, display: 'flex', gap: 4, alignItems: 'center' }}
+                      title={current ? 'A new plan in the Planner, started from this flight' : 'Save the flight first'}
+                      onClick={() => toPlanner()}>
+                      <Plus size={11} /> New plan
+                    </button>
+                  )}
+                  {defaultPlan && !onDefault && !readOnly && (
+                    <button type="button" className="vs-btn-ghost" style={input}
+                      title="Go back to the route the Air Tasking Cell drafted with this flight"
+                      onClick={() => edit(s => ({ ...s, plan_id: defaultPlan }))}>
+                      Default plan
+                    </button>
+                  )}
+                  {linkedPlan && (
+                    <button type="button" className="vs-btn" disabled={!current}
+                      style={{ ...input, display: 'flex', gap: 4, alignItems: 'center' }}
+                      title={current ? `Open “${planName(linkedPlan)}” in the Planner to change it` : 'Save the flight first'}
+                      onClick={() => toPlanner(linkedPlan)}>
+                      <ExternalLink size={11} /> {readOnly ? 'View plan' : 'Modify plan'}
+                    </button>
+                  )}
+                </div>
+              )}
+              {onDefault && (
+                <div style={dim}>
+                  The Air Tasking Cell&apos;s route. Modify plan opens it in the Planner; your changes save as your
+                  own plan and Default plan brings this one back.
+                </div>
+              )}
+              {sortie.plan_id && !planName(sortie.plan_id) && (
+                <div style={{ ...dim, color: '#e0a030' }}>The linked flight plan has been deleted.</div>
+              )}
+            </div>
           </div>
         </Panel>
 

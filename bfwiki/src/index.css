@@ -231,7 +231,8 @@ body {
 }
 .wiki-nav-item {
   display: block; padding: 7px 18px; font-size: 0.8rem; color: var(--text-muted);
-  text-decoration: none; border-left: 2px solid transparent; transition: all 0.15s;
+  text-decoration: none; border-left: 2px solid transparent;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
 }
 .wiki-nav-item:hover { color: var(--text); background: rgba(106,171,31,0.04); }
 .wiki-nav-item.active {

@@ -155,6 +155,10 @@ pub(super) fn default_sam_capture_radius() -> f64 {
     609.6 // 2000 ft
 }
 
+pub(super) fn default_special_sam_repair_time() -> u32 {
+    7200 // 2 hours
+}
+
 pub(super) fn default_red_country() -> Country {
     Country::CJTF_RED
 }

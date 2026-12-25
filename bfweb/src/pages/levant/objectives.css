@@ -43,7 +43,7 @@
   grid-column: 1 / -1; position: relative; display: flex; height: 18px; margin-top: 2px;
   background: var(--char-3); border: 1px solid var(--line);
 }
-.lv-look .ob-tug-bar i { display: block; height: 100%; transition: width 0.4s ease; }
+.lv-look .ob-tug-bar i { position: absolute; inset: 0; transform-origin: left center; }
 .lv-look .ob-tug-bar i.b { background: linear-gradient(90deg, color-mix(in srgb, var(--blue) 65%, #000), var(--blue)); }
 .lv-look .ob-tug-bar i.n { background: var(--edge); }
 .lv-look .ob-tug-bar i.r { background: linear-gradient(90deg, var(--red), color-mix(in srgb, var(--red) 65%, #000)); }
@@ -226,7 +226,7 @@
 
 .lv-look .ob-hb { display: flex; align-items: center; gap: 8px; }
 .lv-look .ob-hb-track { flex: 1; min-width: 44px; height: 5px; background: var(--char-3); box-shadow: inset 0 0 0 1px rgba(var(--line-rgb),0.6); }
-.lv-look .ob-hb-track i { display: block; height: 100%; background: var(--sand-2); transition: width 0.4s ease; }
+.lv-look .ob-hb-track i { display: block; height: 100%; background: var(--sand-2); transform-origin: left center; transition: transform 0.4s ease; }
 .lv-look .ob-hb.mid .ob-hb-track i { background: var(--yellow); }
 .lv-look .ob-hb.low .ob-hb-track i { background: var(--red); }
 .lv-look .ob-hb b {

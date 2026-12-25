@@ -371,6 +371,7 @@ pub(crate) async fn tacmap_poller(db: StatsDb, inst: Inst, state: TacState) {
                                                // Consecutive failures per side, so an instance that is simply switched off
                                                // backs off to a heartbeat instead of a steady warning stream.
     let mut fail_streak: [u32; 2] = [0; 2];
+    let mut down_since: [Option<chrono::DateTime<chrono::Utc>>; 2] = [None; 2];
     loop {
         tick.tick().await;
         for (i, side) in ["blue", "red"].into_iter().enumerate() {
@@ -403,13 +404,21 @@ pub(crate) async fn tacmap_poller(db: StatsDb, inst: Inst, state: TacState) {
             let now = chrono::Utc::now();
             if kind == 0 {
                 fail_streak[i] = 0;
+                down_since[i] = None;
             } else {
                 fail_streak[i] = fail_streak[i].saturating_add(1);
+                down_since[i].get_or_insert(now);
             }
             // An instance whose engine is down fails forever; after the first
-            // minute of that, drop to one line every 10 minutes. A state change
-            // still reports immediately, so recovery is never delayed.
-            let interval = if fail_streak[i] > 30 { 600 } else { 30 };
+            // minute of that, drop to one line every 10 minutes, and to one an
+            // hour after the first hour. A state change still reports
+            // immediately, so recovery is never delayed.
+            let down = down_since[i].map_or(0, |t| (now - t).num_seconds().max(0) as u64);
+            let interval = if fail_streak[i] > 30 {
+                crate::logs::outage_repeat_secs(down, 600) as i64
+            } else {
+                30
+            };
             // While the engine is down the breaker (1) and the probe that gets
             // through every 10s and times out (2) alternate; that is one state,
             // not a change, or every probe re-reports it (~5,400 WARNs in one

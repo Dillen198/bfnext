@@ -804,10 +804,7 @@ fn start(s: Setup) -> (Arc<Ctx>, Option<stt::Stt>) {
                             .await
                         {
                             Ok(Ok(t)) if !t.trim().is_empty() => t,
-                            Ok(Err(e)) => {
-                                log::debug!("milatc: whisper failed: {e:#}");
-                                return;
-                            }
+                            // (a failure is logged by `Stt::transcribe`)
                             _ => return,
                         };
                     let audio = keep.and_then(|p| store_audio(&ctx.inst_id, &p));

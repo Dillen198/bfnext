@@ -351,6 +351,10 @@ mission-editor trigger zone of their own to derive one from) — set it once
 via the top-level `special_sam_capture_radius_m` config field, not per
 site.
 
+**Rebuild time** is shared too: a damaged site rebuilds one destroyed group
+every `special_sam_repair_time` seconds (default 7200, 2 hours) while no enemy
+is near it. Bases use `repair_time`.
+
 ### Things to double-check before merging
 
 - **One group per site.** If a site's units end up spread across more than

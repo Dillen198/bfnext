@@ -193,6 +193,15 @@ pub(crate) struct Sortie {
     /// drafted with nobody in it yet.
     #[serde(default)]
     pub(crate) open: bool,
+    /// The airframe the flight flies, a Planner aircraft id ("F-16C_50"),
+    /// or empty: what a new plan for the flight starts on.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) aircraft: String,
+    /// The route the Air Tasking Cell drafted with the flight, kept as the
+    /// Cell's own so "Default plan" can go back to it. Set by bfdb only: a
+    /// save keeps the stored one whatever the browser sends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) default_plan_id: Option<Uuid>,
 }
 
 impl Sortie {
@@ -724,6 +733,8 @@ pub(crate) fn validate(s: Sortie, now: DateTime<Utc>) -> Result<Sortie> {
         modifier,
         link,
         open: s.open,
+        aircraft: clean(&s.aircraft, 32, "the aircraft")?,
+        default_plan_id: None,
     })
 }
 
@@ -1240,8 +1251,13 @@ impl Ato {
         Ok(())
     }
 
-    /// Drop sorties whose window closed more than a day before `now`.
-    pub(crate) fn prune(&self, instance: &str, now: DateTime<Utc>) -> Result<usize> {
+    /// Drop sorties whose window closed more than a day before `now`, and
+    /// return them.
+    pub(crate) fn prune(
+        &self,
+        instance: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Vec<Stored>> {
         let old: Vec<_> = self
             .list(instance, None)?
             .into_iter()
@@ -1250,7 +1266,7 @@ impl Ato {
         for s in &old {
             self.delete(instance, &s.id)?;
         }
-        Ok(old.len())
+        Ok(old)
     }
 
     /// Refuse a new sortie past the per-author or per-side cap (open ones).
@@ -1307,6 +1323,8 @@ mod tests {
             modifier: String::new(),
             link: None,
             open: false,
+            aircraft: String::new(),
+            default_plan_id: None,
         }
     }
 
@@ -1508,6 +1526,22 @@ mod tests {
     }
 
     #[test]
+    fn validate_keeps_the_aircraft_but_not_a_default_plan() {
+        let s = validate(
+            Sortie {
+                aircraft: " F-16C_50 ".into(),
+                default_plan_id: Some(Uuid::new_v4()),
+                ..sortie()
+            },
+            t(0),
+        )
+        .unwrap();
+        assert_eq!(s.aircraft, "F-16C_50");
+        // only bfdb sets it: a browser cannot point a flight at another route
+        assert_eq!(s.default_plan_id, None);
+    }
+
+    #[test]
     fn validate_normalises() {
         let s = validate(sortie(), t(0)).unwrap();
         assert_eq!(s.callsign, "Viper");
@@ -1687,8 +1721,8 @@ mod tests {
         assert_eq!(ato.list("main", Some("Blue")).unwrap()[0].id, a.id);
         assert!(ato.get("other", &b.id).unwrap().is_none());
         assert!(ato.check_quota("main", "Blue", "1", t(0)).is_ok());
-        assert_eq!(ato.prune("main", t(3 + KEEP_AFTER_HOURS - 1)).unwrap(), 0);
-        assert_eq!(ato.prune("main", t(3 + KEEP_AFTER_HOURS + 1)).unwrap(), 2);
+        assert_eq!(ato.prune("main", t(3 + KEEP_AFTER_HOURS - 1)).unwrap().len(), 0);
+        assert_eq!(ato.prune("main", t(3 + KEEP_AFTER_HOURS + 1)).unwrap().len(), 2);
         assert!(ato.list("main", None).unwrap().is_empty());
         assert_eq!(ato.list("other", None).unwrap().len(), 1);
     }

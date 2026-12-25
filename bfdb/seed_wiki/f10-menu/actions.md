@@ -231,7 +231,9 @@ A flight sent to a mark leaves its own marks on your side's F10 map: an orbit
 point for fighters, attackers, SEAD, drones, recon and cruise missile
 platforms, or two race-track points 30 km either side of the mark for AWACS
 and tankers (laid across the line to the nearest enemy objective). Each one is
-labelled with the group id and its **responsible party**:
+labelled with the group id and its **responsible party**. A SEAD flight's mark
+is its target: it holds about 40 km short of it, on the side it came from, and
+attacks the air defences within 15 km of the mark from there:
 
 ```dcsmessage
 5012 race point 1

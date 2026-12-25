@@ -140,11 +140,11 @@ function DesertTerritory({ counts, total }: { counts: Record<'Blue' | 'Red' | 'N
       </div>
       <div className="ob-tug-bar fx" role="img"
         aria-label={`${campaign.blueLabel} ${counts.Blue}, ${campaign.redLabel} ${counts.Red}, neutral ${counts.Neutral}`}>
-        <i className="b" style={{ width: `${b}%` }} />
-        <i className="n" style={{ width: `${n}%` }} />
-        <i className="r" style={{ width: `${r}%` }} />
+        <i className="n" style={{ transform: `scaleX(${(b + n) / 100})` }} />
+        <i className="b" style={{ transform: `scaleX(${b / 100})` }} />
+        <i className="r" style={{ transform: `scaleX(${r / 100})` }} />
         <span className="mid" />
-        <span className="front" style={{ left: `${b}%` }} />
+        <span className="front-rail" style={{ transform: `translateX(${b}%)` }}><span className="front" /></span>
       </div>
     </section>
   )
@@ -562,10 +562,10 @@ export default function Objectives() {
                 <span style={{ color: 'var(--text-dim)' }}>{Math.round(neutralPct)}% Neutral</span>
               </div>
             </div>
-            <div style={{ height: 8, overflow: 'hidden', display: 'flex', background: 'var(--bg-elevated)', borderRadius: 2 }}>
-              <div className="health-fill" style={{ width: `${bluePct}%`, height: '100%', background: 'var(--blue)' }} />
-              <div className="health-fill" style={{ width: `${neutralPct}%`, height: '100%', background: 'var(--border-light)' }} />
-              <div className="health-fill" style={{ width: `${redPct}%`, height: '100%', background: 'var(--red)' }} />
+            <div style={{ position: 'relative', height: 8, overflow: 'hidden', background: 'var(--bg-elevated)', borderRadius: 2 }}>
+              {neutralPct > 0 && <div className="vs-seg" style={{ background: 'var(--border-light)' }} />}
+              <div className="health-fill vs-seg" style={{ transform: `scaleX(${bluePct / 100})`, background: 'var(--blue)' }} />
+              <div className="health-fill vs-seg vs-end" style={{ transform: `scaleX(${redPct / 100})`, background: 'var(--red)' }} />
             </div>
           </div>
         )}

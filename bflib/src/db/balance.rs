@@ -88,13 +88,13 @@ pub(super) fn repair_speed_mult(
 }
 
 /// Seconds between auto-repair pulses for `obj`: `repair_time` scaled by its
-/// logistics (special SAM sites have none and run the flat `repair_time`),
+/// logistics (special SAM sites have none and run on `special_sam_repair_time`),
 /// divided by the undefended speed-up. Infinite for a base with no logistics
 /// left, which never self-repairs. `maybe_do_repairs` and every repair ETA
 /// shown to players go through this, so the text can't drift from the rule.
 pub(crate) fn repair_pulse_secs(cfg: &Cfg, obj: &Objective, speed_mult: f64) -> f64 {
     let base = if obj.kind().is_special_sam_site() {
-        cfg.repair_time as f64
+        cfg.special_sam_repair_time as f64
     } else {
         cfg.repair_time as f64 / (obj.logi() as f64 / 100.)
     };
@@ -157,5 +157,41 @@ impl Db {
             s.push_str(&format_compact!(", repairs run {} faster", fmt_mult(rep)));
         }
         Some(s)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn objective(kind: &str, logi: u8) -> Objective {
+        serde_json::from_value(serde_json::json!({
+            "id": 1, "name": "X", "owner": "Red", "kind": kind, "groups": {},
+            "health": 0, "logi": logi, "threatened": false,
+            "last_threatened_ts": "2026-12-25T00:00:00Z",
+            "last_change_ts": "2026-12-25T00:00:00Z",
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn sam_sites_rebuild_on_their_own_clock() {
+        let cfg =
+            Cfg { repair_time: 1800, special_sam_repair_time: 7200, ..Cfg::default() };
+        let site = objective("SpecialSamSite", 0);
+        assert_eq!(repair_pulse_secs(&cfg, &site, 1.), 7200.);
+        assert_eq!(repair_pulse_secs(&cfg, &site, 2.), 3600.);
+        // bases keep theirs, slower with less logistics
+        assert_eq!(repair_pulse_secs(&cfg, &objective("Fob", 100), 1.), 1800.);
+        assert_eq!(repair_pulse_secs(&cfg, &objective("Fob", 50), 1.), 3600.);
+    }
+
+    /// The servers' configs don't have the key yet.
+    #[test]
+    fn a_config_without_the_sam_repair_time_gets_two_hours() {
+        let mut v = serde_json::to_value(Cfg::default()).unwrap();
+        v.as_object_mut().unwrap().remove("special_sam_repair_time").unwrap();
+        let cfg: Cfg = serde_json::from_value(v).unwrap();
+        assert_eq!(cfg.special_sam_repair_time, 7200);
     }
 }

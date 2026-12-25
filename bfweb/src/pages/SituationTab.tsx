@@ -191,10 +191,9 @@ function HotspotRow({ h, side: ourSide }: { h: Hotspot; side: Side }) {
 
 export default function SituationTab({ report, ato }: { report: SituationReport; ato?: TaskingAto }) {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
-  // The map is supporting material; the tasking list is what the page is
-  // for. Folded by default so the list gets the height, on every screen --
-  // open it when you need to see where something is.
-  const [mapOpen, setMapOpen] = useState(false)
+  // Open to start with: pilots read the tasking against where it is.
+  // Folding it gives the list the full width.
+  const [mapOpen, setMapOpen] = useState(true)
   const p = report.posture
   const a = report.air
   const l = report.logistics

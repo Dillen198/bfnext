@@ -1024,6 +1024,25 @@ mod tests {
     }
 
     #[test]
+    fn a_shot_down_flight_keeps_its_wreck_a_withdrawn_one_does_not() {
+        let (mut db, ..) = db(None);
+        // One of the pair survives: the flight is being taken away.
+        let gid = flight(&mut db, Side::Red, "MiG-29S", 2, 0.);
+        let uids = units_of(&db, gid);
+        kill(&mut db, uids[0]);
+        db.delete_group(&gid).unwrap();
+        assert!(db.ephemeral.spawn_pending_gids().contains(&gid), "despawned now");
+        // Both shot down: nothing is despawned yet, and the db is rid of it.
+        let gid = flight(&mut db, Side::Red, "MiG-29S", 2, 0.);
+        for uid in units_of(&db, gid) {
+            kill(&mut db, uid);
+        }
+        db.delete_group(&gid).unwrap();
+        assert!(!db.ephemeral.spawn_pending_gids().contains(&gid));
+        assert!(db.persisted.groups.get(&gid).is_none());
+    }
+
+    #[test]
     fn config_absent_is_the_old_behaviour() {
         let (mut db, mozdok, ..) = db(None);
         assert!(need(&db, &[("Tu-22M3", 2)]).is_none());

@@ -1,12 +1,12 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.20**. Each update
+What changed for players, newest first. Current version: **v3.26**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
-## v3.20 — December 17, 2026
+## v3.26 — December 25, 2026
 
 **ATC Tower on the field's own frequencies**
 - A field's Tower answers on the field's DCS tower frequencies, VHF and UHF,
@@ -46,6 +46,26 @@ a linked page says otherwise, the later one is right.
 - One page on how the voice controllers work, setting up SRS (no renaming
   needed in the jet), your callsign, and how to call. See
   [Talking on the Radio](../getting-started/radio-and-voice.md).
+
+## v3.25 — December 25, 2026
+
+**Shot down aircraft fall**
+- An AI flight's last aircraft no longer blinks out of the sky the moment it is
+  killed. It falls, burns and leaves its wreck.
+- When you are shot down or eject you stay with your aircraft for 20 seconds
+  before you go to spectators. Picking a slot yourself is as quick as before.
+
+**AI SEAD stands off**
+- AI SEAD flights hold about 40 km short of their target and attack from
+  there, instead of flying to an orbit on top of the SAM.
+
+**SAM sites**
+- A destroyed special SAM site takes **2 hours** to start rebuilding, up from
+  the 30 to 40 minutes a base takes, so a strike on one lasts.
+- The Capture Advisor, the Base Detail card and the in-game help now say what
+  the engine does: a special SAM site can be captured at any health, and
+  rebuilds itself until it is. See
+  [Special SAM sites](../gameplay/capturing-objectives.md#special-sam-sites).
 
 ## v3.19 — December 17, 2026
 

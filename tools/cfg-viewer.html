@@ -178,7 +178,7 @@ const SECTIONS = [
     ["groundwar", "Ground war & HQ", ["ground_war", "smart_commander", "campaign_events", "ai_fill", "war_will",
       "frontline", "objective_start_points", "capture_consolidation_secs"]],
     ["story", "Story", ["story"]],
-    ["airdef", "Air defence & sensors", ["special_sam_sites", "special_sam_wake_distance", "special_sam_capture_radius_m",
+    ["airdef", "Air defence & sensors", ["special_sam_sites", "special_sam_wake_distance", "special_sam_capture_radius_m", "special_sam_repair_time",
       "iadn", "elint", "radar_physics", "ground_radar_ewrs", "ewr_mode", "ewr_delay", "jtac_priority", "modern_war"]],
     ["map", "Garrisons & map", ["garrison_layouts", "unit_cull_distance", "ground_vehicle_cull_distance", "cull_after"]],
     ["units", "Unit data & paint", ["unit_classification", "ground_liveries"]],
@@ -478,7 +478,7 @@ VIEWS.airdef = () => {
     { h: "Red units", f: r => (r.red_units || []).length + (r.red_defence?.length ? ` + ${r.red_defence.length} def` : ""), cls: "num" },
     { h: "Blue units", f: r => (r.blue_units || []).length + (r.blue_defence?.length ? ` + ${r.blue_defence.length} def` : ""), cls: "num" },
     { h: "Red types", f: r => `<span class="chips">${types(r.red_units).map(t => `<span>${esc(t)}</span>`).join("")}</span>` }], s);
-  return h + rest(["special_sam_wake_distance", "special_sam_capture_radius_m", "iadn", "elint", "radar_physics", "ground_radar_ewrs", "ewr_mode", "ewr_delay", "jtac_priority", "modern_war"], []);
+  return h + rest(["special_sam_wake_distance", "special_sam_capture_radius_m", "special_sam_repair_time", "iadn", "elint", "radar_physics", "ground_radar_ewrs", "ewr_mode", "ewr_delay", "jtac_priority", "modern_war"], []);
 };
 
 VIEWS.map = () => {

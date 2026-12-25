@@ -119,7 +119,8 @@ class CoalitionMixin:
                             self.log.warning(f"FowlEngine: {side} briefing for {server.name} paused, "
                                              f"engine not answering: {ex}")
                     except Exception as ex:
-                        self.log.error(f"FowlEngine: {side} briefing for {server.name}: {ex}")
+                        if not self._bfdb_failed(api_url, f"{side} briefing for {server.name}", ex):
+                            self.log.error(f"FowlEngine: {side} briefing for {server.name}: {ex}")
             except Exception as ex:
                 self.log.error(f"FowlEngine: briefing tick for {server.name}: {ex}")
 
@@ -206,6 +207,7 @@ class CoalitionMixin:
         # failure anywhere makes this whole pass grant-only.
         failed = False
         for server in self.bot.servers.values():
+            config = {}
             try:
                 config = self.get_config(server) or {}
                 cr = self._coalition_roles_cfg(config)
@@ -237,8 +239,10 @@ class CoalitionMixin:
                     g["sides"].setdefault(ucid, set()).add(side)
             except Exception as ex:
                 failed = True
-                self.log.error(f"FowlEngine: {kind['label']} role sync for {server.name}: "
-                               f"{type(ex).__name__}: {ex}")
+                where = f"{kind['label']} role sync for {server.name}"
+                api_url = config.get("api_url", "http://localhost:8880")
+                if not self._bfdb_failed(api_url, where, ex):
+                    self.log.error(f"FowlEngine: {where}: {type(ex).__name__}: {ex}")
         if failed:
             for g in groups.values():
                 g["complete"] = False

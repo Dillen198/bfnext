@@ -509,6 +509,7 @@
   },
 
   "special_sam_sites": [],
+  "special_sam_repair_time": 7200,
 
   "garrison_layouts": {
     "red_country": "CJTF_RED",

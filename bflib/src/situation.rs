@@ -583,7 +583,11 @@ fn repair_outlook(
     if obj.health() >= 100 {
         return CompactString::from("at full strength");
     }
-    if obj.health() == 0 && obj.owner() != Side::Neutral {
+    // (a special SAM site never falls Neutral, it rebuilds from nothing)
+    if obj.health() == 0
+        && obj.owner() != Side::Neutral
+        && !obj.kind().is_special_sam_site()
+    {
         return CompactString::from(
             "garrison wiped -- will fall to NEUTRAL, then needs troops",
         );

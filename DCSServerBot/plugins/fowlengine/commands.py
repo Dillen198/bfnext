@@ -1669,7 +1669,9 @@ class FowlEngine(EventsMixin, CoalitionMixin, PlayerCommandsMixin,
                 await self._upsert_embed(self.info_msg_ids, self._embed_key(self.info_msg_ids, server), channel, embed,
                                          "server-info embed")
             except Exception as ex:
-                self.log.error(f"FowlEngine: failed to post the server-info embed: {ex}")
+                if not self._bfdb_failed(config.get("api_url", "http://localhost:8880"),
+                                         f"server-info embed for {server.name}", ex):
+                    self.log.error(f"FowlEngine: failed to post the server-info embed: {ex}")
 
     @update_server_info.before_loop
     async def before_update_server_info(self):

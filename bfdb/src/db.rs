@@ -1082,13 +1082,17 @@ impl InstanceState {
                 );
             } else if g.0 > RPC_FAIL_THRESHOLD {
                 // Once open, only the probes land here (one per RPC_PROBE_SECS),
-                // so this is a reminder every ~5 minutes while it stays down.
-                let every = (300 / RPC_PROBE_SECS).max(1) as u32;
-                if (g.0 - RPC_FAIL_THRESHOLD).is_multiple_of(every) {
+                // so this is a reminder every ~5 minutes while it stays down,
+                // then hourly.
+                let probes = g.0 - RPC_FAIL_THRESHOLD;
+                let down = probes as u64 * RPC_PROBE_SECS;
+                let every =
+                    (crate::logs::outage_repeat_secs(down, 300) / RPC_PROBE_SECS).max(1);
+                if (probes as u64).is_multiple_of(every) {
                     warn!(
                         "[{}] engine RPCs still unanswered (~{}m, breaker open)",
                         self.id,
-                        (g.0 - RPC_FAIL_THRESHOLD) as u64 * RPC_PROBE_SECS / 60
+                        down / 60
                     );
                 }
             }
@@ -1448,14 +1452,26 @@ fn jsonl_cursor_after(live: &Path, after: &Path) -> JsonlCursor {
     JsonlCursor::default()
 }
 
-/// Parse the complete lines of `path` from byte `pos`. Returns the offset
-/// after the last complete line, and the stats. Lines that won't parse are
+/// The most stats one reader step hands back. A `(DateTime, Stat)` is about
+/// 4.6 KB, and a step used to collect everything from the cursor to the end
+/// of the file: on a server whose cursor was far behind (16.7 million stats
+/// queued, Dec 19) that one Vec grew to 78 GB, the doubling to 156 GB
+/// failed, and bfdb aborted ("memory allocation of 156229435392 bytes
+/// failed") before the cursor was ever saved -- so every restart re-read the
+/// same stretch and died the same way. Capped, each batch is applied and its
+/// cursor persisted before the next is read.
+const JSONL_BATCH: usize = 10_000;
+
+/// Parse the complete lines of `path` from byte `pos`, at most `max` stats.
+/// Returns the offset after the last line consumed, the stats, and whether
+/// it stopped at `max` (more is waiting). Lines that won't parse are
 /// counted, reported once, and skipped.
 fn read_jsonl_lines(
     inst: &dyn std::fmt::Display,
     path: &Path,
     pos: u64,
-) -> Result<(u64, Vec<(DateTime<Utc>, Stat)>)> {
+    max: usize,
+) -> Result<(u64, Vec<(DateTime<Utc>, Stat)>, bool)> {
     use std::io::{BufRead, Seek};
     let file = std::fs::File::open(path)?;
     let mut reader = std::io::BufReader::new(file);
@@ -1473,6 +1489,7 @@ fn read_jsonl_lines(
     let mut first_unparsed: Option<std::string::String> = None;
     let mut undecodable = 0u64;
     let mut first_undecodable: Option<std::string::String> = None;
+    let mut full = false;
     while reader.read_line(&mut line)? > 0 {
         // A last line with no newline is one the engine is still writing.
         // Leave the cursor before it and read it whole next pass -- advancing
@@ -1513,6 +1530,10 @@ fn read_jsonl_lines(
             }
         }
         line.clear();
+        if stats.len() >= max {
+            full = true;
+            break;
+        }
     }
     if let Some(first) = first_unparsed {
         error!(
@@ -1527,7 +1548,7 @@ fn read_jsonl_lines(
              a known Stat (bflib/bfdb schema mismatch); first: {first}"
         );
     }
-    Ok((new_pos, stats))
+    Ok((new_pos, stats, full))
 }
 
 /// One step of the JSONL reader from `cur`, following the engine's rotation
@@ -1614,7 +1635,14 @@ fn jsonl_step(
         Some(file) => {
             // A rotated file is final: read it to the end and move on. A last
             // line without a newline is a torn record and is lost.
-            let (pos, stats) = read_jsonl_lines(inst, &file, cur.pos)?;
+            let (pos, stats, full) = read_jsonl_lines(inst, &file, cur.pos, JSONL_BATCH)?;
+            if full {
+                // Stay in this rotated file; the next step carries on from
+                // `pos`. Its own fingerprint, so an offset-only cursor (no
+                // fp) is not taken for one into the live file next time.
+                let fp = jsonl_fingerprint(&file).ok().flatten().or(cur.fp);
+                return step(JsonlStepKind::Read, stats, JsonlCursor { pos, fp }, true);
+            }
             let len = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(pos);
             if pos < len {
                 warn!(
@@ -1647,8 +1675,8 @@ fn jsonl_step(
                     false,
                 );
             }
-            let (pos, stats) = read_jsonl_lines(inst, live, cur.pos)?;
-            step(JsonlStepKind::Read, stats, JsonlCursor { pos, fp }, false)
+            let (pos, stats, full) = read_jsonl_lines(inst, live, cur.pos, JSONL_BATCH)?;
+            step(JsonlStepKind::Read, stats, JsonlCursor { pos, fp }, full)
         }
     }
 }
@@ -2350,10 +2378,12 @@ impl StatsDb {
         // instance says so clearly at startup instead of once every poll.
         let mut complained: Option<Scenario> = None;
         let mut absent_since: Option<std::time::Instant> = None;
+        let mut absent_warned: Option<std::time::Instant> = None;
         loop {
             match Self::discover_sortie(&resolver, &base).await {
                 Ok(Some(found)) => {
                     absent_since = None;
+                    absent_warned = None;
                     let changed = {
                         let mut cur = inst.discovered_sortie.lock().unwrap();
                         if cur.as_ref() == Some(&found) {
@@ -2395,7 +2425,10 @@ impl StatsDb {
                     // it would make every RPC fail with "no active sortie"
                     // during a routine mission reload.
                     let since = *absent_since.get_or_insert_with(std::time::Instant::now);
-                    if since.elapsed() > std::time::Duration::from_secs(300)
+                    let down = since.elapsed().as_secs();
+                    let every = crate::logs::outage_repeat_secs(down, 300);
+                    if down > 300
+                        && absent_warned.is_none_or(|t| t.elapsed().as_secs() > every)
                         && inst.discovered_sortie.lock().unwrap().is_none()
                     {
                         warn!(
@@ -2403,7 +2436,7 @@ impl StatsDb {
                              `netidx_base` does not match this instance's `base`",
                             inst.id, base
                         );
-                        absent_since = Some(std::time::Instant::now());
+                        absent_warned = Some(std::time::Instant::now());
                     }
                 }
                 Err(e) => debug!("[{}] sortie discovery failed: {e:?}", inst.id),
@@ -2452,9 +2485,12 @@ impl StatsDb {
     /// (bflib appends its mission sortie name to `netidx_base` before
     /// publishing anything -- see `Task::CfgLoaded` in bflib/src/bg/mod.rs).
     /// No-op if bfdb wasn't started with --base. Each update from the
-    /// publisher carries the *entire* accumulated log content (not just the
-    /// new line), so we track how much we've already seen and only forward
-    /// the newly-appended lines. Waits for the sortie to become known via
+    /// publisher is one log line (logpub sends every line on its own, and a
+    /// new subscriber the file's tail line by line), so every update is
+    /// forwarded whole. It used to be taken for the whole log so far and
+    /// sliced from the previous update's length: that cut the front off
+    /// every line longer than the one before, and panicked when the cut
+    /// fell inside a multi-byte character such as '→'. Waits for the sortie to become known via
     /// Stat::NewRound, and resubscribes if it changes (new mission/round).
     async fn engine_log_loop(self, inst: Arc<InstanceState>) -> Result<()> {
         use futures::{channel::mpsc, StreamExt};
@@ -2475,7 +2511,6 @@ impl StatsDb {
             let dval = subscriber.subscribe(base.append(&sortie).append("log"));
             let (tx, mut rx) = mpsc::channel(10);
             dval.updates(UpdatesFlags::empty(), tx);
-            let mut seen_len = 0usize;
             while let Some(batch) = rx.next().await {
                 // Resubscribe when the live sortie moves (new mission/round,
                 // or discovery correcting a wrong configured name).
@@ -2485,11 +2520,7 @@ impl StatsDb {
                 for (_id, ev) in batch.iter() {
                     let Event::Update(Value::String(chars)) = ev else { continue };
                     let full: &str = chars.as_ref();
-                    // publisher truncated/restarted (new mission) — resend everything as new
-                    let start = if full.len() >= seen_len { seen_len } else { 0 };
-                    let new_part = &full[start..];
-                    seen_len = full.len();
-                    for line in new_part.lines().filter(|l| !l.is_empty()) {
+                    for line in full.lines().filter(|l| !l.is_empty()) {
                         let line = std::string::String::from(line);
                         let mut hist = inst.engine_log_history.lock().unwrap();
                         if hist.len() >= ENGINE_LOG_HISTORY_CAP {
@@ -3057,9 +3088,10 @@ impl StatsDb {
             let read_result =
                 task::block_in_place(|| jsonl_step(&inst.id, &jsonl_path, cur));
             let quiet_for = quiet_since.elapsed().as_secs();
-            // Say it once, then at most once every JSONL_QUIET_WARN_SECS.
-            let warn_due = last_quiet_warn
-                .is_none_or(|t| t.elapsed().as_secs() >= JSONL_QUIET_WARN_SECS);
+            // Say it once, then at most once every JSONL_QUIET_WARN_SECS, and
+            // hourly once it has been an hour.
+            let every = crate::logs::outage_repeat_secs(quiet_for, JSONL_QUIET_WARN_SECS);
+            let warn_due = last_quiet_warn.is_none_or(|t| t.elapsed().as_secs() >= every);
             let step = match read_result {
                 Ok(step) => step,
                 Err(e) => {
@@ -8990,6 +9022,30 @@ mod jsonl_tail_tests {
         append(&live, &["f"]);
         assert_eq!(drain(&live, &mut cur), ["f"]);
         assert_eq!(drain(&live, &mut cur), Vec::<std::string::String>::new());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A long backlog comes in capped batches, each with a cursor that resumes
+    /// exactly after it -- in the live file and inside a rotated one.
+    #[test]
+    fn backlog_is_read_in_capped_batches() {
+        let (dir, live) = scratch("batches");
+        let names: Vec<std::string::String> =
+            (0..JSONL_BATCH * 2 + 7).map(|i| format!("s{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
+        append(&live, &refs);
+        let first = jsonl_step(&"test", &live, jsonl_start_cursor(&live)).unwrap();
+        assert_eq!(first.stats.len(), JSONL_BATCH);
+        assert!(first.more, "a full batch asks for another step");
+        let mut cur = jsonl_start_cursor(&live);
+        assert_eq!(drain(&live, &mut cur), names);
+        // a backlog inside a rotated file, cursor near its start
+        append(&live, &refs);
+        std::fs::rename(&live, dir.join("stats-20261025T120000Z.jsonl")).unwrap();
+        append(&live, &["tail"]);
+        let mut want = names.clone();
+        want.push("tail".into());
+        assert_eq!(drain(&live, &mut cur), want);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

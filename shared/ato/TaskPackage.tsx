@@ -78,6 +78,14 @@ export default function TaskPackage({
                 YOU: {s.number}-{f.position}
               </span>
             )}
+            {/* Claimed: the next step is the flight itself, in the ATO. */}
+            {f.position != null && onOpen && !f.ai && (
+              <button type="button" className="vs-btn" style={small}
+                title="Open your flight in the ATO: aircraft, flight plan, cartridge"
+                onClick={() => onOpen(f.id)}>
+                ATO
+              </button>
+            )}
           </div>
         )
       })}

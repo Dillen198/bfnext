@@ -674,6 +674,8 @@ pub(crate) fn draft(
                     modifier: fl.modifier.into(),
                     link: Some(link.clone()),
                     open: true,
+                    aircraft: aircraft.into(),
+                    default_plan_id: Some(plan.id),
                 },
                 dtc: None,
                 drafted_by: None,
@@ -720,6 +722,8 @@ fn free_callsign(
                 modifier: String::new(),
                 link: None,
                 open: true,
+                aircraft: String::new(),
+                default_plan_id: None,
             };
             let s = Stored {
                 id: Uuid::nil(),
@@ -1080,6 +1084,9 @@ mod tests {
         assert_eq!((s.by.as_str(), s.cycle), (BY, Some(t(4, 0))));
         assert!(s.sortie.open && s.sortie.members.is_empty());
         assert_eq!(s.sortie.plan_id, Some(first.plan.id));
+        // the route is the flight's default too, and the flight flies its type
+        assert_eq!(s.sortie.default_plan_id, Some(first.plan.id));
+        assert_eq!(s.sortie.aircraft, first.plan.plan.aircraft);
         assert_eq!(s.sortie.start, t(4, 40) - Duration::minutes(45));
         assert_eq!((s.sortie.callsign.as_str(), s.sortie.number), ("Hawg", 1));
         assert!(

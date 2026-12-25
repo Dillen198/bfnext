@@ -411,6 +411,9 @@ pub struct Ephemeral {
     pub(super) logistics_stage: LogiStage,
     spawnq: VecDeque<GroupId>,
     despawnq: VecDeque<(GroupId, Despawn)>,
+    /// Shot down AI flights still falling or burning, by when to clear away
+    /// whatever DCS has left of them. See `push_wreck`.
+    wrecks: BTreeMap<DateTime<Utc>, SmallVec<[(GroupId, std::string::String); 2]>>,
     /// Groups that should be linked to a carrier unit when spawned.
     /// Maps GroupId to DCS unit ID of the carrier to link to.
     pub(super) carrier_linked_groups: FxHashMap<GroupId, String>,
@@ -729,6 +732,7 @@ impl Default for Ephemeral {
             fuel_fixed_templates: FxHashSet::default(),
             spawnq: VecDeque::default(),
             despawnq: VecDeque::default(),
+            wrecks: BTreeMap::default(),
             carrier_linked_groups: FxHashMap::default(),
             sync_warehouse: Vec::default(),
             msgs: MsgQ::default(),
@@ -802,6 +806,14 @@ const ETA_BUCKET_SECS: i64 = 15;
 const AIRBASE_GONE_RETRY_MIN: i64 = 10;
 
 pub(super) const RAMP_BLOCK_SECS: i64 = 30 * 60;
+
+/// How long a shot down AI flight is left to DCS: enough to fall from high
+/// altitude and burn for a while. See `Ephemeral::push_wreck`.
+const WRECK_SECS: i64 = 180;
+
+/// How long after dying or ejecting a pilot is moved to spectators, which
+/// takes their aircraft out of the world.
+const DEATH_SPECTATE_SECS: i64 = 20;
 
 /// Whether an objective of this kind is meant to have a DCS airbase a flight
 /// can start from: an airfield, a FARP or FOB pad, or a carrier deck. Hubs,
@@ -1454,6 +1466,39 @@ impl Ephemeral {
         }
     }
 
+    /// The last aircraft of an AI flight was shot down, and its group is gone
+    /// from the db. DCS keeps the falling aircraft, its fire and its wreck
+    /// only as long as nobody destroys the group, and despawning it at once
+    /// made the aircraft blink out of the sky the moment it was hit. Leave it
+    /// alone and clear up after `WRECK_SECS`, for the airframe that never
+    /// comes down (the crew ejected and it flies on).
+    pub(super) fn push_wreck(&mut self, gid: GroupId, name: std::string::String) {
+        let queued = self.spawnq.len();
+        self.spawnq.retain(|sp_gid| sp_gid != &gid);
+        if self.spawnq.len() != queued {
+            return; // never made it into DCS
+        }
+        if let Some(id) = self.object_id_by_gid.remove(&gid) {
+            self.gid_by_object_id.remove(&id);
+        }
+        let at = self.now() + chrono::Duration::seconds(WRECK_SECS);
+        self.wrecks.entry(at).or_default().push((gid, name));
+    }
+
+    /// Queue the wrecks whose time is up for despawning.
+    fn clear_wrecks(&mut self, now: DateTime<Utc>) {
+        while let Some((at, _)) = self.wrecks.first_key_value() {
+            if now < *at {
+                break;
+            }
+            if let Some((_, wrecks)) = self.wrecks.pop_first() {
+                for (gid, name) in wrecks {
+                    self.push_despawn(gid, Despawn::GroupByName(name));
+                }
+            }
+        }
+    }
+
     pub fn push_spawn(&mut self, gid: GroupId) {
         let mut queued_despawn = false;
         self.despawnq.retain(|(ds_gid, _)| {
@@ -1502,6 +1547,7 @@ impl Ephemeral {
         for gid in delayed {
             self.push_spawn(gid)
         }
+        self.clear_wrecks(now);
         // Both ride this pass because it is the per-tick hook that has a Lua
         // handle and runs whether or not anything is queued.
         self.apply_airbase_coalitions(spctx.lua());
@@ -1978,6 +2024,7 @@ impl Ephemeral {
         per: &Persisted,
         slot: &SlotId,
         expected_ucid: Option<Ucid>,
+        spectators_after: chrono::Duration,
     ) -> Option<(UnitId, Ucid)> {
         if let Some(ucid) = self.players_by_slot.swap_remove(slot) {
             if let Some(expected_ucid) = expected_ucid
@@ -1993,7 +2040,8 @@ impl Ephemeral {
                 && !player.jtac_or_spectators
             {
                 info!("queuing force player {ucid} to spectators");
-                self.force_to_spectators.entry(self.now()).or_default().push(ucid);
+                let at = self.now() + spectators_after;
+                self.force_player_to_spectators_at(&ucid, at);
             }
             self.cargo.remove(slot);
             if let Some(id) = self.object_id_by_slot.remove(slot) {
@@ -2022,7 +2070,15 @@ impl Ephemeral {
     ) -> Option<(UnitId, Option<Ucid>)> {
         self.ca_drivers.remove(id);
         let (uid, ucid) = match self.slot_by_object_id.remove(id) {
-            Some(slot) => match self.player_deslot(per, &slot, None) {
+            // Moving the pilot to spectators takes their aircraft out of the
+            // world, so let it fall first. Picking a slot in the meantime
+            // cancels the move (`cancel_force_to_spectators`).
+            Some(slot) => match self.player_deslot(
+                per,
+                &slot,
+                None,
+                chrono::Duration::seconds(DEATH_SPECTATE_SECS),
+            ) {
                 Some((uid, ucid)) => (uid, Some(ucid)),
                 None => return None,
             },
@@ -3828,6 +3884,34 @@ mod airfield_kind_tests {
         assert!(!kind_has_dcs_airfield(&ObjectiveKind::CommandCenter));
         assert!(kind_has_dcs_airfield(&ObjectiveKind::Airbase));
         assert!(kind_has_dcs_airfield(&ObjectiveKind::Fob));
+    }
+}
+
+#[cfg(test)]
+mod death_tests {
+    use super::*;
+    use chrono::Duration;
+
+    #[test]
+    fn a_wreck_is_left_alone_then_cleared() {
+        let mut e = Ephemeral::default();
+        let t0 = e.now();
+        let gid = GroupId::from(7);
+        e.push_wreck(gid, "Bandit".into());
+        e.clear_wrecks(t0 + Duration::seconds(WRECK_SECS - 5));
+        assert!(e.despawnq.is_empty(), "still falling");
+        e.clear_wrecks(e.now() + Duration::seconds(WRECK_SECS + 1));
+        assert_eq!(e.despawnq, [(gid, Despawn::GroupByName("Bandit".into()))]);
+        assert!(e.wrecks.is_empty());
+    }
+
+    #[test]
+    fn a_flight_lost_before_it_spawned_leaves_no_wreck() {
+        let mut e = Ephemeral::default();
+        let gid = GroupId::from(7);
+        e.push_spawn(gid);
+        e.push_wreck(gid, "Bandit".into());
+        assert!(e.spawnq.is_empty() && e.wrecks.is_empty());
     }
 }
 

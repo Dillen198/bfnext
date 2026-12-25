@@ -162,7 +162,8 @@
 .lv-tug-head .b { color: var(--blue); }
 .lv-tug-head .r { color: var(--red); }
 .lv-tug-bar { position: relative; display: flex; height: 12px; background: var(--char-3); border: 1px solid var(--line); }
-.lv-tug-bar i { display: block; height: 100%; transition: width 0.4s ease; }
+.lv-tug-bar i { position: absolute; inset: 0; transform-origin: left center; }
+.lv-tug-bar i.r { transform-origin: right center; }
 .lv-tug-bar i.b { background: linear-gradient(90deg, color-mix(in srgb, var(--blue) 70%, #000), var(--blue)); }
 .lv-tug-bar i.n { background: var(--edge); }
 .lv-tug-bar i.r { background: linear-gradient(90deg, var(--red), color-mix(in srgb, var(--red) 70%, #000)); }
@@ -172,31 +173,34 @@
 .lv-trend .recharts-responsive-container { height: 30px !important; }
 
 /* ── front-line bars in motion (SITREP's Tug, Objectives' territory) ──
-   The fills' widths come from lib/countUp, so they run out from their own
-   edges on load and glide to each new split. The red side is pinned to the
+   The fills' scales come from lib/countUp, so they run out from their own
+   edges on load and glide to each new split. Each fill is a full-width layer
+   scaled from its edge, and the front rides a full-width rail by translateX,
+   so the glide never re-lays out the page. The red side is pinned to the
    right edge, so the two meet at the front. A slow light sweeps along each
    side and the front itself, where the blue ground ends, glows. Every loop
    here moves by transform or opacity only, so it never repaints the bar. */
 .lv-look .fx { position: relative; overflow: visible; }
-.lv-look .fx > i { position: relative; overflow: hidden; transition: none; }
-.lv-look .fx > i.r { margin-left: auto; }
+.lv-look .fx > i { position: absolute; inset: 0; overflow: hidden; transition: none; transform-origin: left center; }
+.lv-look .fx > i.r { transform-origin: right center; }
+.lv-look .fx > .front-rail { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .lv-look .fx > i.b::after, .lv-look .fx > i.r::after {
   content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%;
   background: linear-gradient(90deg, transparent, rgba(255,245,225,0.28), transparent);
   transform: translateX(-100%);
 }
-.lv-look .fx > .front {
+.lv-look .fx .front {
   position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; z-index: 2; pointer-events: none;
   background: var(--sand); box-shadow: 0 0 0 1px rgba(var(--char-rgb),0.8);
 }
-.lv-look .fx > .front::after {
+.lv-look .fx .front::after {
   content: ''; position: absolute; inset: -2px -6px; pointer-events: none;
   background: radial-gradient(closest-side, rgba(var(--rust2-rgb),0.85), transparent); opacity: 0.4;
 }
 @media (prefers-reduced-motion: no-preference) {
   .lv-look .fx > i.b::after { animation: fx-sweep 4.2s ease-in-out 1.3s infinite; }
   .lv-look .fx > i.r::after { animation: fx-sweep-r 4.2s ease-in-out 3.4s infinite; }
-  .lv-look .fx > .front::after { animation: fx-front 2.4s ease-in-out 1.2s infinite; }
+  .lv-look .fx .front::after { animation: fx-front 2.4s ease-in-out 1.2s infinite; }
 }
 /* the light crosses the fill (250% of its own 40% width) and waits */
 @keyframes fx-sweep { 0% { transform: translateX(-100%); } 55%, 100% { transform: translateX(260%); } }

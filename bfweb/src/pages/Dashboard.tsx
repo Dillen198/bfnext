@@ -107,10 +107,10 @@ function TerritoryBar({ objectives }: { objectives: Objective[] }) {
         </span>
       </div>
       {/* Bar */}
-      <div style={{ display: 'flex', height: 10, background: 'var(--bg-elevated)', overflow: 'hidden' }}>
-        <div className="health-fill" style={{ width: `${bluePct}%`, height: '100%', background: `linear-gradient(90deg, ${campaign.blueColor}cc, ${campaign.blueColor})` }} />
-        <div className="health-fill" style={{ width: `${neuPct}%`,  height: '100%', background: 'var(--border-light)' }} />
-        <div className="health-fill" style={{ width: `${redPct}%`,  height: '100%', background: `linear-gradient(90deg, ${campaign.redColor}, ${campaign.redColor}cc)` }} />
+      <div style={{ position: 'relative', height: 10, background: 'var(--bg-elevated)', overflow: 'hidden' }}>
+        {neuPct > 0 && <div className="vs-seg" style={{ background: 'var(--border-light)' }} />}
+        <div className="health-fill vs-seg" style={{ transform: `scaleX(${bluePct / 100})`, background: `linear-gradient(90deg, ${campaign.blueColor}cc, ${campaign.blueColor})` }} />
+        <div className="health-fill vs-seg vs-end" style={{ transform: `scaleX(${redPct / 100})`, background: `linear-gradient(90deg, ${campaign.redColor}, ${campaign.redColor}cc)` }} />
       </div>
       {/* Mini tick marks */}
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 3 }}>

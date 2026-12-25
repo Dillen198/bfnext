@@ -569,6 +569,98 @@ def test_bfdb_probation_exit_triggers_rollback(world):
     assert called and "exited" in called[0]
 
 
+DAMAGED_BOOT = (b"could not open the stats database at C:\\x\\bfdb: the database files are damaged "
+                b"(sled panicked while opening them: tried to serialize Uninitialized)\n")
+
+
+def test_bfdb_probation_damaged_db_restores_instead_of_rollback(world):
+    # Dec 21: v3.23 could not open a damaged DB, was rolled back and marked
+    # bad. A damaged DB is the files, not the build: restore a copy, keep the
+    # exe -- once; a second exit on probation rolls back as before.
+    pm = world.cog.procman
+    pm.probation = {"tag": "engine-z", "swapped_at": time.time(), "healthy_at": None, "exits": 0,
+                    "backup": None, "db_snapshot": None}
+    Path(pm.home, "procman-bfdb-boot.log").write_bytes(DAMAGED_BOOT)
+    os.makedirs(os.path.join(pm.backups_dir, "db-1"), exist_ok=True)
+    rolled, restored = [], []
+
+    async def fake_rb(pw, why):
+        rolled.append(why)
+        return "rolled"
+
+    async def fake_restore(pw, prefer="newest"):
+        restored.append(prefer)
+        return "restored"
+    pm.rollback_bfdb = fake_rb
+    pm.restore_db = fake_restore
+
+    class _Exited:
+        returncode = 1
+
+        def poll(self):
+            return 1
+    pm._bfdb = _Exited()
+    assert asyncio.run(pm._probation_tick(False, "pw"))
+    assert restored == ["newest"] and not rolled
+    assert pm.probation["db_restored"]
+    assert asyncio.run(pm._probation_tick(False, "pw"))
+    assert restored == ["newest"] and rolled
+
+
+def test_bfdb_damaged_db_without_copy_still_rolls_back(world):
+    pm = world.cog.procman
+    pm.probation = {"tag": "engine-z", "swapped_at": time.time(), "healthy_at": None, "exits": 0,
+                    "backup": None, "db_snapshot": None}
+    Path(pm.home, "procman-bfdb-boot.log").write_bytes(DAMAGED_BOOT)
+    pm.db_restore_candidates = lambda: []
+    rolled = []
+
+    async def fake_rb(pw, why):
+        rolled.append(why)
+        return "rolled"
+    pm.rollback_bfdb = fake_rb
+
+    class _Exited:
+        returncode = 1
+
+        def poll(self):
+            return 1
+    pm._bfdb = _Exited()
+    assert asyncio.run(pm._probation_tick(False, "pw"))
+    assert rolled
+
+
+def test_bfdb_supervise_restores_damaged_db_once(world):
+    pm = world.cog.procman
+    pm.probation = None
+    pm.cfg["health_failures"] = 1
+    pm.cfg["restart_cooldown"] = 0
+    Path(pm.home, "procman-bfdb-boot.log").write_bytes(DAMAGED_BOOT)
+    os.makedirs(os.path.join(pm.backups_dir, "db-1"), exist_ok=True)
+    restored, restarts = [], []
+
+    async def fake_restore(pw, prefer="newest"):
+        restored.append(prefer)
+        return "restored"
+
+    async def fake_restart(pw):
+        restarts.append(pw)
+
+    async def unhealthy():
+        return False
+    pm.restore_db = fake_restore
+    pm.restart = fake_restart
+    pm.health_ok = unhealthy
+    pm.is_running = lambda: False
+    pm._bfdb = None
+    pm._last_restart = 0
+    asyncio.run(pm.supervise_tick("pw"))
+    assert restored == ["newest"] and not restarts
+    # within the cooldown: a plain relaunch, not another restore
+    asyncio.run(pm.supervise_tick("pw"))
+    assert restored == ["newest"] and restarts == ["pw"]
+
+
 def test_bfdb_probation_ignores_our_own_stop(world):
     # procman's own stop leaves _bfdb None; that is a restart in progress, not
     # the new build crashing -- it used to roll the live box back.
@@ -1538,6 +1630,8 @@ def test_an_unreadable_roster_makes_the_pass_grant_only():
     sync = _sync_role_kind_fn()
     cmd = _Role(5)
     applied = []
+    errors = []
+    quiet = types.SimpleNamespace(error=errors.append)
 
     async def fetch(cog, server, config):
         if server.name == "vs1":
@@ -1548,7 +1642,8 @@ def test_an_unreadable_roster_makes_the_pass_grant_only():
         applied.append(dict(g))
     servers = {n: types.SimpleNamespace(name=n) for n in ("vs1", "redstorm")}
     cog = types.SimpleNamespace(
-        bot=types.SimpleNamespace(servers=servers), log=log,
+        bot=types.SimpleNamespace(servers=servers), log=quiet,
+        _bfdb_failed=lambda url, where, ex: isinstance(ex, TimeoutError),
         get_config=lambda s: {"coalition_roles": {"commander": "Commander"}},
         _coalition_roles_cfg=lambda c: c["coalition_roles"],
         _is_range=lambda s: False,
@@ -1560,6 +1655,16 @@ def test_an_unreadable_roster_makes_the_pass_grant_only():
     asyncio.run(sync(cog, kind))
     assert len(applied) == 1 and applied[0]["complete"] is False
     assert applied[0]["sides"] == {"u1": {"Commander"}}  # still granted from what was read
+    assert errors == []  # bfdb being down is said once, by _bfdb_failed
+
+    # anything else is still an error, and still grant-only
+    async def broken(cog, server, config):
+        raise ValueError("bad roster")
+    kind["fetch"] = broken
+    applied.clear()
+    asyncio.run(sync(cog, kind))
+    assert len(errors) == 2 and "bad roster" in errors[0]
+    assert all(g["complete"] is False for g in applied)
 
     # every roster read: complete
     async def fine(cog, server, config):

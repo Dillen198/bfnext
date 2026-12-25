@@ -19,7 +19,7 @@ export default function HealthBar({ value, showLabel = true, height = 6 }: Props
         <div
           className="h-full rounded-full health-fill"
           style={{
-            width: `${pct}%`,
+            transform: `scaleX(${pct / 100})`,
             background: `linear-gradient(90deg, ${solid}cc, ${solid})`,
             boxShadow: pct <= 33 ? `0 0 6px ${glow}` : 'none',
           }}

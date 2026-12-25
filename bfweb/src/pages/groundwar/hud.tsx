@@ -24,7 +24,7 @@ export function Gauge({ label, pct, warn = 50, bad = 25, title }: { label: strin
   return (
     <div className="gw-gauge" title={title ?? `${label} ${Math.round(v)}%`}>
       <span>{label}</span>
-      <div><i style={{ width: `${v}%`, background: col }} /></div>
+      <div><i style={{ transform: `scaleX(${v / 100})`, background: col }} /></div>
       <b style={{ color: col }}>{Math.round(v)}</b>
     </div>
   )
@@ -132,8 +132,8 @@ export function TopHud({
         <div className="gw-power" title={`Our combat power ${Math.round(ourPower)}; spotted enemy about ${Math.round(theirPower)} (estimated from ${spottedVeh} vehicles in sight)`}>
           <span>STRENGTH · OURS {Math.round(ourPower)} / SPOTTED ~{Math.round(theirPower)}</span>
           <div>
-            <i style={{ width: `${share * 100}%`, background: SIDE_COLOR[side] }} />
-            <i style={{ width: `${(1 - share) * 100}%`, background: SIDE_COLOR[other(side)] }} />
+            <i style={{ transform: `scaleX(${share})`, background: SIDE_COLOR[side] }} />
+            <i style={{ transform: `scaleX(${1 - share})`, background: SIDE_COLOR[other(side)] }} />
           </div>
         </div>
       </div>

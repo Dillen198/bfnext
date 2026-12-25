@@ -496,6 +496,7 @@ pub(crate) async fn run(
     let mut side_state: HashMap<&'static str, SideState> = HashMap::new();
     let mut tick: u64 = 0;
     let mut engine_ok = true; // start optimistic so the first failure warns once
+    let mut down_beats: u64 = 0; // minutes the engine has been unreachable
     let heartbeat_ticks = (60 / cfg.poll_secs.max(1)).max(1);
     let mut poll = tokio::time::interval(Duration::from_secs(cfg.poll_secs.max(1)));
     poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -649,6 +650,7 @@ pub(crate) async fn run(
             log::info!("gci: engine reachable again");
         } else if !any_ok && engine_ok {
             engine_ok = false;
+            down_beats = 0;
             log::warn!(
                 "gci: engine unreachable, no calls until query-gci works ({})",
                 last_err.as_deref().unwrap_or("unknown")
@@ -657,8 +659,9 @@ pub(crate) async fn run(
         if tick.is_multiple_of(heartbeat_ticks) {
             // Once a minute at info was 6% of the log; keep one every 30
             // minutes at info and the rest at debug. The not-answering warning
-            // repeats every 5 minutes -- still hard to miss, not a flood.
+            // repeats every 5 minutes for the first hour, then hourly.
             let beat = tick / heartbeat_ticks;
+            down_beats = if engine_ok { 0 } else { down_beats + 1 };
             if engine_ok {
                 if beat.is_multiple_of(30) {
                     log::info!(
@@ -669,7 +672,9 @@ pub(crate) async fn run(
                         "gci: alive — {total_flights} airborne flight(s), {flights_in_combat} with contacts"
                     );
                 }
-            } else if beat.is_multiple_of(5) {
+            } else if down_beats.is_multiple_of(
+                crate::logs::outage_repeat_secs(down_beats * 60, 300) / 60,
+            ) {
                 // Keep saying it — a one-time warning is easy to miss when the
                 // RPC channel is down for a whole mission.
                 log::warn!(
@@ -2969,11 +2974,8 @@ async fn stt_worker(
         let pcm = std::mem::take(&mut tr.pcm);
         let text = match tokio::task::spawn_blocking(move || s.transcribe(&pcm)).await {
             Ok(Ok(t)) => t,
-            Ok(Err(e)) => {
-                log::debug!("gci: whisper failed: {e}");
-                continue;
-            }
-            Err(_) => continue,
+            // (a failure is logged by `Stt::transcribe`)
+            Ok(Err(_)) | Err(_) => continue,
         };
         if text.is_empty() {
             continue;

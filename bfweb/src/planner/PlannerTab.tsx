@@ -14,6 +14,8 @@ import DtcCard from './dtc/DtcCard'
 import { commsFromCard, type MissionData } from './dtc/mission'
 import { mockTacPicture } from '../pages/briefingMocks'
 import { targetsFor } from './targets'
+import { planFromFlight } from './fromFlight'
+import { flightCallsign, type PlanRequest, type StoredSortie } from '../ato/model'
 import {
   AIRCRAFT, aircraftDef, MAX_CHANNELS, MAX_WAYPOINTS, newPlan,
   type AircraftDef, type Plan, type PlanChannel, type PlanWaypoint, type StoredPlan,
@@ -46,11 +48,17 @@ interface Props {
   report?: SituationReport
   /** Navaids for the cartridges' "from the mission" fills. */
   briefing?: Briefing
-  /** Open this plan: the ATO tab's link to a flight's plan. `n` counts the
-   *  requests, so asking for the same plan again opens it again. */
-  open?: { id: string; n: number } | null
+  /** The ATO sending a flight here: its plan to open, or a new plan for it. */
+  request?: PlanRequest | null
   /** The side's ATO, for the CAP stations on the airspace overlay. */
   flights?: AcoFlight[]
+  /** The pilot's own next flight on the ATO, if they claimed one: a new plan
+   *  starts from it. */
+  myFlight?: StoredSortie
+  /** The route and its radios, or the cartridge, the final review and the
+   *  downloads (the Briefing's DTC tab). One editor for both. */
+  section?: 'route' | 'dtc'
+  onSection?: (s: 'route' | 'dtc') => void
 }
 
 interface Editing {
@@ -61,6 +69,11 @@ interface Editing {
   mine: boolean
   by?: string
   dirty: boolean
+  /** The ATO flight this plan is for: saving makes it the flight's plan. */
+  forFlight?: StoredSortie
+  /** Set when the pilot asked for it from the ATO; otherwise a save only
+   *  fills a flight with no plan of its own yet. */
+  linkAlways?: boolean
 }
 
 const fresh = (): Editing => ({ plan: newPlan(), mine: true, dirty: false })
@@ -89,7 +102,9 @@ function Field({ name, children, grow = 1 }: { name: string; children: ReactNode
  * its aircraft), a native DCS cartridge for the F-16C and F/A-18C, and a
  * kneeboard route card.
  */
-export default function PlannerTab({ side, adminSide, report, briefing, open, flights }: Props) {
+export default function PlannerTab({
+  side, adminSide, report, briefing, request, flights, myFlight, section = 'route', onSection,
+}: Props) {
   const qc = useQueryClient()
   const [airspace, setAirspace] = useState(false)
   const apiSide = adminSide ? side : undefined
@@ -103,20 +118,47 @@ export default function PlannerTab({ side, adminSide, report, briefing, open, fl
     refetchInterval: 60_000,
   })
 
-  // A plan asked for from outside (the ATO tab) opens once the list has it.
+  const clock = report ? { mission_time: report.mission_time, generated: report.generated } : undefined
+  /** A new plan for a flight: its type, callsign and window. */
+  const forFlight = (f: StoredSortie, linkAlways: boolean): Editing =>
+    ({ plan: planFromFlight(f.sortie, clock), mine: true, dirty: false, forFlight: f, linkAlways })
+
+  // The ATO sent a flight: open its plan once the list has it, or start one.
   // Set while rendering, React's pattern for state that follows a prop.
   const [openedN, setOpenedN] = useState(0)
-  if (open && open.n !== openedN) {
-    const s = plans.find(p => p.id === open.id)
-    if (s) {
-      setOpenedN(open.n)
-      setEd({ id: s.id, plan: s.plan, mine: s.mine, by: s.by_name, dirty: false })
+  if (request && request.n !== openedN) {
+    const f = request.flight
+    const s = request.plan ? plans.find(p => p.id === request.plan) : undefined
+    if (!request.plan) {
+      setOpenedN(request.n)
+      setEd(forFlight(f, true))
+      setSel(null)
+      setMsg({ kind: 'ok', text: `A new plan for ${flightCallsign(f.sortie)}: lay down the route, then save. It becomes the flight's plan.` })
+    } else if (s && !s.mine && f.mine) {
+      // Someone else's route (the Air Tasking Cell's default): change a copy
+      // of it, which becomes the flight's plan when saved.
+      setOpenedN(request.n)
+      setEd({ plan: s.plan, mine: true, dirty: false, forFlight: f, linkAlways: true })
+      setSel(null)
+      setMsg({ kind: 'ok', text: `${s.by_name}'s route for ${flightCallsign(f.sortie)}. Change what you like and save: it is kept as your own plan, and Default plan in the ATO goes back to this one.` })
+    } else if (s) {
+      setOpenedN(request.n)
+      setEd({ id: s.id, plan: s.plan, mine: s.mine, by: s.by_name, dirty: false, forFlight: f, linkAlways: true })
       setSel(null)
       setMsg(null)
     } else if (plansLoaded) {
-      setOpenedN(open.n)
+      setOpenedN(request.n)
       setMsg({ kind: 'warn', text: 'That flight plan has been deleted.' })
     }
+  }
+
+  // Claimed a seat and came straight here: the blank plan starts as that
+  // flight -- its type, name, callsign and start. Once per flight, and only
+  // over an untouched blank plan.
+  const [prefilled, setPrefilled] = useState<string | null>(null)
+  if (myFlight && prefilled !== myFlight.id && !ed.id && !ed.dirty && !ed.forFlight && ed.plan.waypoints.length === 0) {
+    setPrefilled(myFlight.id)
+    setEd(forFlight(myFlight, false))
   }
 
   const plan = ed.plan
@@ -199,22 +241,48 @@ export default function PlannerTab({ side, adminSide, report, briefing, open, fl
 
   const startNew = () => {
     if (ed.dirty && !confirm('Discard unsaved changes to this plan?')) return
-    setEd(fresh())
+    setEd(myFlight ? forFlight(myFlight, false) : fresh())
     setSel(null)
     setMsg(null)
   }
 
   const copy = () => {
-    setEd(e => ({ plan: { ...e.plan, name: `${e.plan.name} (copy)`.slice(0, 60) }, mine: true, dirty: true }))
+    setEd(e => ({ plan: { ...e.plan, name: `${e.plan.name} (copy)`.slice(0, 60) }, mine: true, dirty: true, forFlight: e.forFlight, linkAlways: e.linkAlways }))
     setMsg({ kind: 'ok', text: 'Copied. Save to keep your own version.' })
   }
 
   const save = useMutation({
-    mutationFn: () => api.plans.save({ id: ed.id, plan }, apiSide),
-    onSuccess: s => {
-      setEd({ id: s.id, plan: s.plan, mine: s.mine, by: s.by_name, dirty: false })
-      setMsg({ kind: 'ok', text: `Saved and shared with ${side}.` })
+    mutationFn: async () => {
+      const s = await api.plans.save({ id: ed.id, plan }, apiSide)
+      // The flight it was made for takes it as its plan: the lead's to set.
+      const f = ed.forFlight && ((flights as StoredSortie[] | undefined)?.find(x => x.id === ed.forFlight!.id) ?? ed.forFlight)
+      let linked: string | null = null
+      let unlinked: string | null = null
+      if (f && f.sortie.plan_id !== s.id
+        && (ed.linkAlways || !f.sortie.plan_id || f.sortie.plan_id === f.sortie.default_plan_id)) {
+        if (f.mine) {
+          try {
+            await api.ato.save({
+              id: f.id,
+              sortie: { ...f.sortie, plan_id: s.id, aircraft: f.sortie.aircraft || s.plan.aircraft },
+            }, apiSide)
+            linked = flightCallsign(f.sortie)
+          } catch (e) {
+            unlinked = `Saved, but not set as ${flightCallsign(f.sortie)}'s plan: ${(e as Error).message}`
+          }
+        } else if (ed.linkAlways) {
+          unlinked = `Saved and shared with ${side}. ${f.by_name} leads ${flightCallsign(f.sortie)}: ask them to load it in the ATO.`
+        }
+      }
+      return { s, linked, unlinked }
+    },
+    onSuccess: ({ s, linked, unlinked }) => {
+      setEd(e => ({ id: s.id, plan: s.plan, mine: s.mine, by: s.by_name, dirty: false, forFlight: e.forFlight, linkAlways: e.linkAlways }))
+      setMsg(unlinked
+        ? { kind: 'warn', text: unlinked }
+        : { kind: 'ok', text: linked ? `Saved, shared with ${side} and set as ${linked}'s flight plan.` : `Saved and shared with ${side}.` })
       qc.invalidateQueries({ queryKey: ['plans', side] })
+      if (linked) qc.invalidateQueries({ queryKey: ['ato', side] })
     },
     onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
   })
@@ -328,6 +396,99 @@ export default function PlannerTab({ side, adminSide, report, briefing, open, fl
 
   const msgColor = msg?.kind === 'err' ? '#f04747' : msg?.kind === 'warn' ? '#f0a030' : 'var(--accent)'
 
+  const status = msg && <div role="status" style={{ fontSize: '0.68rem', color: msgColor, lineHeight: 1.5 }}>{msg.text}</div>
+
+  // ── The Briefing's DTC tab: the cartridge, a last look, the downloads ──
+  if (section === 'dtc') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, maxWidth: 1100 }}>
+        <Panel
+          title="Cartridge for"
+          size="sm"
+          right={
+            <div style={{ display: 'flex', gap: 6 }}>
+              {onSection && (
+                <button type="button" className="vs-btn-ghost" style={input} onClick={() => onSection('route')}>
+                  ← Route in the Planner
+                </button>
+              )}
+              {!readOnly && (
+                <button type="button" className="vs-btn" disabled={!canSave} onClick={() => save.mutate()}
+                  title={canSave ? `Save the plan and its cartridge settings, shared with ${side}` : 'Name the plan and add a waypoint first'}
+                  style={{ ...input, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  <Save size={11} /> {save.isPending ? 'Saving…' : ed.dirty || !ed.id ? 'Save' : 'Saved'}
+                </button>
+              )}
+            </div>
+          }
+        >
+          <div style={{ padding: 10, fontSize: '0.72rem', display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {plan.waypoints.length || ed.id ? (
+              <>
+                <div>
+                  <b>{plan.name || 'Unnamed plan'}</b>
+                  <span style={{ color: 'var(--text-dim)' }}>
+                    {' '}· {def.label} · {plan.waypoints.length} wpts{plan.callsign ? ` · ${plan.callsign}` : ''}
+                    {plan.start_time ? ` · start ${plan.start_time}` : ''}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.64rem', color: 'var(--text-dim)' }}>
+                  {readOnly ? `${ed.by ? `${ed.by}'s plan` : 'Read only'}: copy it in the Planner to change the cartridge.`
+                    : ed.dirty || !ed.id ? 'Not saved yet: Save in the Planner keeps the cartridge settings with the plan.'
+                      : `Saved and shared with ${side}.`}
+                  {ed.forFlight ? ` For ${flightCallsign(ed.forFlight.sortie)}.` : ''}
+                </div>
+              </>
+            ) : (
+              <span style={{ color: 'var(--text-dim)' }}>
+                No route yet. Lay one down in the Planner, or open one of your side&apos;s plans there, then come back
+                for the cartridge.
+              </span>
+            )}
+          </div>
+        </Panel>
+        <DtcCard
+          plan={plan}
+          readOnly={readOnly}
+          onSystems={(key, next) => edit(p => {
+            const systems = { ...(p.systems ?? {}) }
+            if (Object.keys(next).length) systems[key] = next
+            else delete systems[key]
+            return { ...p, systems }
+          })}
+          tosSeconds={tosSeconds}
+          tosText={tosText}
+          side={side}
+          onWaypoints={w => edit(p => ({ ...p, waypoints: w }))}
+          onComms={(comm1, comm2) => edit(p => ({ ...p, comm1, comm2, include_comms: true }))}
+          homeMap={homeMap}
+          mission={mission}
+        />
+
+        <Panel title="Route & kneeboard" size="sm">
+          <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button type="button" className="vs-btn-outline" disabled={!plan.waypoints.length} onClick={exportCard}
+                style={{ ...input, display: 'flex', gap: 5, alignItems: 'center' }}>
+                <Download size={11} /> Kneeboard card
+              </button>
+              <button type="button" className="vs-btn-outline" disabled={!plan.waypoints.length} onClick={exportDcsDtc}
+                title="CombatFlite XML route: DCS-DTC's waypoint page imports it for any aircraft, and other planners read it"
+                style={{ ...input, display: 'flex', gap: 5, alignItems: 'center' }}>
+                <Download size={11} /> Route XML (CombatFlite)
+              </button>
+            </div>
+            <div style={{ fontSize: '0.62rem', color: 'var(--text-dim)', lineHeight: 1.6 }}>
+              The card and route work for every aircraft. Cartridges load nav points only on the map they were planned on
+              {map ? ` (${map.terrain.name})` : ''}.
+            </div>
+            {status}
+          </div>
+        </Panel>
+      </div>
+    )
+  }
+
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'stretch', minHeight: 0 }}>
       {/* ── Map ─────────────────────────────────────────────────────── */}
@@ -394,6 +555,13 @@ export default function PlannerTab({ side, adminSide, report, briefing, open, fl
                   <Save size={11} /> {save.isPending ? 'Saving…' : ed.dirty || !ed.id ? 'Save' : 'Saved'}
                 </button>
               )}
+              {onSection && (
+                <button type="button" className="vs-btn-ghost" style={input} disabled={!plan.waypoints.length}
+                  title="On to the cartridge, the last look and the downloads"
+                  onClick={() => onSection('dtc')}>
+                  DTC →
+                </button>
+              )}
             </div>
           }
         >
@@ -434,6 +602,13 @@ export default function PlannerTab({ side, adminSide, report, briefing, open, fl
             {plan.start_time && start == null && (
               <div style={{ fontSize: '0.64rem', color: '#f0a030' }}>Start time is HH:MM or HH:MM:SS.</div>
             )}
+            {ed.forFlight && (
+              <div style={{ fontSize: '0.64rem', color: 'var(--text-dim)' }}>
+                For {flightCallsign(ed.forFlight.sortie)} on the ATO: saving makes it the flight&apos;s plan
+                {ed.forFlight.mine ? '' : ` once ${ed.forFlight.by_name} loads it`}.
+              </div>
+            )}
+            {status}
           </div>
         </Panel>
 
@@ -537,45 +712,6 @@ export default function PlannerTab({ side, adminSide, report, briefing, open, fl
               <textarea className="vs-input" style={{ ...input, minHeight: 50, resize: 'vertical' }} disabled={readOnly} maxLength={2000}
                 value={plan.notes} onChange={e => edit(p => ({ ...p, notes: e.target.value }))} />
             </Field>
-          </div>
-        </Panel>
-
-        <DtcCard
-          plan={plan}
-          readOnly={readOnly}
-          onSystems={(key, next) => edit(p => {
-            const systems = { ...(p.systems ?? {}) }
-            if (Object.keys(next).length) systems[key] = next
-            else delete systems[key]
-            return { ...p, systems }
-          })}
-          tosSeconds={tosSeconds}
-          tosText={tosText}
-          side={side}
-          onWaypoints={w => edit(p => ({ ...p, waypoints: w }))}
-          onComms={(comm1, comm2) => edit(p => ({ ...p, comm1, comm2, include_comms: true }))}
-          homeMap={homeMap}
-          mission={mission}
-        />
-
-        <Panel title="Route & kneeboard" size="sm">
-          <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button type="button" className="vs-btn-outline" disabled={!plan.waypoints.length} onClick={exportCard}
-                style={{ ...input, display: 'flex', gap: 5, alignItems: 'center' }}>
-                <Download size={11} /> Kneeboard card
-              </button>
-              <button type="button" className="vs-btn-outline" disabled={!plan.waypoints.length} onClick={exportDcsDtc}
-                title="CombatFlite XML route: DCS-DTC's waypoint page imports it for any aircraft, and other planners read it"
-                style={{ ...input, display: 'flex', gap: 5, alignItems: 'center' }}>
-                <Download size={11} /> Route XML (CombatFlite)
-              </button>
-            </div>
-            <div style={{ fontSize: '0.62rem', color: 'var(--text-dim)', lineHeight: 1.6 }}>
-              The card and route work for every aircraft. Cartridges load nav points only on the map they were planned on
-              {map ? ` (${map.terrain.name})` : ''}.
-            </div>
-            {msg && <div role="status" style={{ fontSize: '0.68rem', color: msgColor, lineHeight: 1.5 }}>{msg.text}</div>}
           </div>
         </Panel>
 

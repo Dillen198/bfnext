@@ -41,7 +41,7 @@ export default function LocalReplayPage() {
       {file && !error && (
         <div className="rp-loading">
           <div>Reading {file.name} ({(file.size / 1e6).toFixed(1)} MB)…</div>
-          <div className="rp-progress"><div style={{ width: `${Math.round(progress * 100)}%` }} /></div>
+          <div className="rp-progress"><div style={{ transform: `scaleX(${progress})` }} /></div>
         </div>
       )}
       {error && (
