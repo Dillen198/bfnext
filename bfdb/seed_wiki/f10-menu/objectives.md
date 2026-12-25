@@ -112,7 +112,6 @@ The blockers you can see:
 | `clear the infantry defenders` (and, once health is at 20% or less, `(12% still alive)`) | Hunt the infantry. Every one must die. |
 | `destroy 50% of the defending units first (now 31%)` | Only on servers that set a minimum share of the garrison destroyed. |
 | `sink the SUPPLY ship first (logi must reach 0%, now 100%)` | Carrier groups only. See [Carrier Operations](../gameplay/carrier-ops.md). |
-| `destroy the SAM site first (health 60%)` | Special SAM sites only. This line is out of date: the engine lets troops take a special SAM site at any health. See [Capturing Objectives](../gameplay/capturing-objectives.md#special-sam-sites). |
 
 **COOLDOWN** appears when the base changed hands (or fell Neutral) in the last
 {{cfg:campaign_events.capture_cooldown_secs|120}} seconds: `COOLDOWN: base

@@ -704,6 +704,12 @@ pub struct Cfg {
     /// no mission-editor trigger zone of their own to derive one from)
     #[serde(default = "default_sam_capture_radius")]
     pub special_sam_capture_radius_m: f64,
+    /// How often a damaged special SAM site rebuilds one destroyed group
+    /// (seconds), in place of `repair_time`. Sites have no logistics to bomb
+    /// and never fall Neutral, so on the bases' clock a strike on one bought
+    /// barely half an hour.
+    #[serde(default = "default_special_sam_repair_time")]
+    pub special_sam_repair_time: u32,
     /// Weather effects on gameplay
     #[serde(default)]
     pub weather_effects: Option<WeatherEffectsCfg>,

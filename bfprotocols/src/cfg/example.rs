@@ -2512,6 +2512,7 @@ impl Default for Cfg {
             garrison_layouts: None,
             ground_liveries: FxHashMap::default(),
             special_sam_capture_radius_m: 609.6, // 2000 ft
+            special_sam_repair_time: 7200,       // 2 hours
             special_sam_wake_distance: FxHashMap::default(),
             weather_effects: None,
             time_of_day_effects: None,

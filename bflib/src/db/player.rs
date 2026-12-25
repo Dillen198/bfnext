@@ -490,7 +490,12 @@ impl Db {
             player.flight = None;
             player.provisional_points = 0;
             if let Some((slot, _)) = player.current_slot.take() {
-                let _ = self.ephemeral.player_deslot(&self.persisted, &slot, Some(*ucid));
+                let _ = self.ephemeral.player_deslot(
+                    &self.persisted,
+                    &slot,
+                    Some(*ucid),
+                    Duration::zero(),
+                );
             }
             // Close the sortie this slot session opened. Only a session that
             // ended on the ground counts as landed -- a pilot who died,

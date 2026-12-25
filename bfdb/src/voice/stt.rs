@@ -25,8 +25,8 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     process::Command,
-    sync::{Arc, RwLock},
-    time::Duration,
+    sync::{Arc, Mutex, RwLock},
+    time::{Duration, Instant},
 };
 
 /// Brevity and procedure words every position shares. Position-specific words
@@ -49,6 +49,39 @@ pub(crate) struct Stt {
     backend: Backend,
     /// Initial prompt handed to the decoder — the words we expect to hear.
     vocabulary: Arc<RwLock<String>>,
+    /// Shared by every clone, so an outage is reported once.
+    outage: Arc<Mutex<Outage>>,
+}
+
+/// Whether the recogniser is failing. A dead whisper-server only ever showed
+/// at debug level, so to the pilots the controllers simply stopped answering,
+/// with nothing in the log to say why.
+#[derive(Default)]
+struct Outage {
+    since: Option<Instant>,
+    logged: Option<Instant>,
+    lost: u32,
+}
+
+impl Outage {
+    /// Another call was lost. Some(calls lost so far) when it is time to say
+    /// so: at once, then every five minutes, hourly once it is an hour old.
+    fn failed(&mut self, now: Instant) -> Option<u32> {
+        let down = now.duration_since(*self.since.get_or_insert(now)).as_secs();
+        self.lost += 1;
+        let every = crate::logs::outage_repeat_secs(down, 300);
+        if self.logged.is_some_and(|t| now.duration_since(t).as_secs() < every) {
+            return None;
+        }
+        self.logged = Some(now);
+        Some(self.lost)
+    }
+
+    /// A call got through. Some(calls lost) if that ends an outage.
+    fn recovered(&mut self) -> Option<u32> {
+        self.since?;
+        Some(std::mem::take(self).lost)
+    }
 }
 
 impl Stt {
@@ -75,6 +108,7 @@ impl Stt {
         Some(Stt {
             backend,
             vocabulary: Arc::new(RwLock::new(BASE_VOCABULARY.to_string())),
+            outage: Arc::default(),
         })
     }
 
@@ -114,10 +148,30 @@ impl Stt {
     /// Transcribe 16 kHz mono `i16` PCM to lowercased text. Blocking.
     pub(crate) fn transcribe(&self, pcm: &[i16]) -> Result<String> {
         let pcm = normalize(pcm);
-        match &self.backend {
+        let res = match &self.backend {
             Backend::Cli { exe, model } => self.transcribe_cli(exe, model, &pcm),
             Backend::Server { url, http } => self.transcribe_server(url, http, &pcm),
+        };
+        let mut outage = self.outage.lock().unwrap_or_else(|e| e.into_inner());
+        match &res {
+            Ok(_) => {
+                if let Some(lost) = outage.recovered() {
+                    log::info!(
+                        "speech recognition is working again ({lost} radio call(s) went unheard)"
+                    );
+                }
+            }
+            Err(e) => {
+                if let Some(lost) = outage.failed(Instant::now()) {
+                    log::warn!(
+                        "speech recognition is failing, controllers cannot answer players \
+                         ({lost} radio call(s) unheard so far, {}): {e:#}",
+                        self.describe()
+                    );
+                }
+            }
         }
+        res
     }
 
     fn transcribe_cli(&self, exe: &Path, model: &Path, pcm: &[i16]) -> Result<String> {
@@ -427,5 +481,33 @@ fn parse_bullseye(t: &str) -> Option<(u16, u32)> {
     match nums.as_slice() {
         [b, r, ..] => Some(((*b as u16) % 360, *r)),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod outage_tests {
+    use super::*;
+
+    #[test]
+    fn an_outage_is_reported_at_once_then_now_and_then() {
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let mut o = Outage::default();
+        assert_eq!(o.recovered(), None, "nothing was wrong");
+        assert_eq!(o.failed(at(0)), Some(1));
+        assert_eq!(o.failed(at(10)), None);
+        assert_eq!(o.failed(at(310)), Some(3));
+        assert_eq!(o.recovered(), Some(3));
+        assert_eq!(o.recovered(), None);
+        // the next outage is news again
+        assert_eq!(o.failed(at(320)), Some(1));
+    }
+
+    #[test]
+    fn a_recogniser_that_cannot_run_is_an_error_not_silence() {
+        let nowhere = PathBuf::from("no-such-whisper-cli.exe");
+        let stt = Stt::from_cfg(Some(&nowhere), Some(&nowhere), None).unwrap();
+        assert!(stt.transcribe(&[0; 160]).is_err());
+        assert_eq!(stt.outage.lock().unwrap().lost, 1);
     }
 }

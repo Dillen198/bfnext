@@ -660,6 +660,23 @@ enum StrikeAim {
     Carpet(Vector2),
 }
 
+/// How far short of its target a SEAD flight holds. It used to orbit over the
+/// target itself, i.e. on top of the SAM it was sent to kill.
+const SEAD_STANDOFF_M: f64 = 40_000.;
+
+/// Air defences this close to the ordered point are the flight's target.
+const SEAD_TARGET_RADIUS_M: f64 = 15_000.;
+
+/// Where a SEAD flight coming from `from` holds to work on `target`: on the
+/// line it arrives along, `SEAD_STANDOFF_M` short. One that is already closer
+/// goes back out along the same line.
+fn sead_hold(from: Vector2, target: Vector2) -> Vector2 {
+    let away = from - target;
+    let dist = away.norm();
+    let dir = if dist < 1. { Vector2::new(1., 0.) } else { away / dist };
+    target + dir * SEAD_STANDOFF_M
+}
+
 fn group_airborne(lua: MizLua, name: &str) -> bool {
     Group::get_by_name(lua, name)
         .and_then(|g| g.get_unit(1))
@@ -1729,30 +1746,43 @@ impl Db {
             },
             _ => (None, None, None),
         };
-        let main_task = Task::EngageTargets {
-            target_types: vec![
-                // Radar-guided SAM systems
-                Attribute::SAM_SR,             // SAM Search Radar
-                Attribute::SAM_TR,             // SAM Tracking Radar
-                Attribute::SAM_LL,             // SAM Launcher
-                Attribute::SAM_CC,             // SAM Command Center
-                Attribute::SR_SAM,             // Short Range SAM
-                Attribute::MR_SAM,             // Medium Range SAM
-                Attribute::LR_SAM,             // Long Range SAM
-                Attribute::SAMElements,        // SAM elements
-                Attribute::SAM,                // General SAM
-                Attribute::SAMRelated,         // SAM related
-                Attribute::AirDefence,         // Air Defence
-                Attribute::ArmedAirDefence,    // Armed Air Defence
-                Attribute::AirDefenceVehicles, // Air Defence vehicles
-                // EWR (Early Warning Radar) systems
-                Attribute::EWR, // Early Warning Radar
-                // Static and Mobile AAA that might have radar
-                Attribute::StaticAAA, // Static AAA
-                Attribute::MobileAAA, // Mobile AAA
-            ],
+        let target = args.pos;
+        let hold = sead_hold(spawn_pos, target);
+        let target_types = vec![
+            // Radar-guided SAM systems
+            Attribute::SAM_SR,             // SAM Search Radar
+            Attribute::SAM_TR,             // SAM Tracking Radar
+            Attribute::SAM_LL,             // SAM Launcher
+            Attribute::SAM_CC,             // SAM Command Center
+            Attribute::SR_SAM,             // Short Range SAM
+            Attribute::MR_SAM,             // Medium Range SAM
+            Attribute::LR_SAM,             // Long Range SAM
+            Attribute::SAMElements,        // SAM elements
+            Attribute::SAM,                // General SAM
+            Attribute::SAMRelated,         // SAM related
+            Attribute::AirDefence,         // Air Defence
+            Attribute::ArmedAirDefence,    // Armed Air Defence
+            Attribute::AirDefenceVehicles, // Air Defence vehicles
+            // EWR (Early Warning Radar) systems
+            Attribute::EWR, // Early Warning Radar
+            // Static and Mobile AAA that might have radar
+            Attribute::StaticAAA, // Static AAA
+            Attribute::MobileAAA, // Mobile AAA
+        ];
+        // The air defences at the target, from however far out the flight's
+        // weapons reach: `EngageTargets` counts from the flight's own route,
+        // which now ends short of them.
+        let at_target = Task::EngageTargetsInZone {
+            point: LuaVec2(target),
+            zone_radius: SEAD_TARGET_RADIUS_M,
+            target_types: target_types.clone(),
+            priority: Some(0),
+        };
+        // And whatever turns up close to the way there.
+        let en_route = Task::EngageTargets {
+            target_types,
             max_dist: Some(15_000.), // Same range as Attackers
-            priority: None,
+            priority: Some(1),
         };
         let init_task = Task::ComboTask({
             let mut tasks = vec![Task::WrappedCommand(Command::SetUnlimitedFuel(true))];
@@ -1769,10 +1799,13 @@ impl Db {
             if let Some(t) = callsign {
                 tasks.push(t);
             }
-            tasks.push(main_task.clone());
+            tasks.push(at_target.clone());
+            tasks.push(en_route.clone());
             tasks
         });
-        self.ai_loiter_point_mission(
+        // The group keeps the target as its station (a restart or a held
+        // order rebuilds the mission from it); only the orbit moves.
+        let mut mission = self.ai_loiter_point_mission(
             side,
             ucid,
             args,
@@ -1780,8 +1813,23 @@ impl Db {
             spawn_pos,
             |k| matches!(k, ActionKind::Sead(_)),
             move || init_task.clone(),
-            move || vec![main_task.clone()],
-        )
+            std::vec::Vec::new,
+        )?;
+        if let Some(wpt) = mission.last_mut() {
+            wpt.pos = LuaVec2(hold);
+            *wpt.task = Task::ComboTask(vec![
+                Task::Orbit {
+                    pattern: OrbitPattern::Circle,
+                    point: Some(LuaVec2(hold)),
+                    point2: None,
+                    speed: Some(wpt.speed),
+                    altitude: Some(wpt.alt),
+                },
+                at_target,
+                en_route,
+            ]);
+        }
+        Ok(mission)
     }
 
     fn move_ai_attackers(
@@ -4879,9 +4927,13 @@ impl Db {
             | ActionKind::Attackers(_)
             | ActionKind::Sead(_) => {
                 let SpawnLoc::InAir { pos, .. } = loc else { return None };
-                let near = self
-                    .group_center(gid)
-                    .is_ok_and(|c| (c - *pos).magnitude() <= 15_000.);
+                // SEAD works from a hold short of its station
+                let reach = match &spec.kind {
+                    ActionKind::Sead(_) => SEAD_STANDOFF_M + 15_000.,
+                    _ => 15_000.,
+                };
+                let near =
+                    self.group_center(gid).is_ok_and(|c| (c - *pos).magnitude() <= reach);
                 Some((*pos, if near { "On station" } else { "Flying to station" }))
             }
             // Delivered (`advance_actions` takes the destination): on the
@@ -5393,6 +5445,20 @@ mod tests {
         assert_eq!(move_cost(5500., 1000, 0), 0);
         assert_eq!(move_cost(5500., 0, 10), 55_000);
         assert_eq!(move_cost(1e12, 1, u32::MAX), u32::MAX);
+    }
+
+    #[test]
+    fn sead_holds_short_of_the_sam_on_its_own_side() {
+        let sam = Vector2::new(100_000., 50_000.);
+        // From 200 km south: 40 km south of the site, not over it.
+        let hold = sead_hold(Vector2::new(-100_000., 50_000.), sam);
+        assert!((hold - Vector2::new(60_000., 50_000.)).norm() < 1., "{hold:?}");
+        // Already inside the hold (sent on to a site it is next to): back out.
+        let hold = sead_hold(Vector2::new(100_000., 60_000.), sam);
+        assert!((hold - Vector2::new(100_000., 90_000.)).norm() < 1., "{hold:?}");
+        // Right on top of it still gives a real point.
+        let hold = sead_hold(sam, sam);
+        assert!(((hold - sam).norm() - SEAD_STANDOFF_M).abs() < 1.);
     }
 
     #[test]

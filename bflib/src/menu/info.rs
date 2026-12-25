@@ -492,9 +492,10 @@ as deployable crates. Warehouse stock and supply lines transfer to you and
 logistics/services get one repair step. A freshly-taken base is a soft
 target you have to invest in.
 
-Special SAM sites work differently: they're always eligible once fully
-destroyed (Health 0), and capture there is INSTANT once your troops are in
-the zone -- no timer.
+Special SAM sites work differently: they can be captured at any Health, with
+the normal timer once your troops are in the zone. Destroying one only buys
+time: it rebuilds itself until you capture it, so knock it out, then land
+troops before it is back up.
 
 F10 map icons: tent = FOB, \"H\" = FARP, hexagon = Logistics Hub, factory
 silhouette = Factory, star = Command Center, anchor = Naval Base, ship hull

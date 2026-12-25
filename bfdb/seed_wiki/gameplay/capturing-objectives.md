@@ -309,12 +309,12 @@ or infantry requirement. Get capture troops into its zone and the normal
 capture timer runs (divided by squads, 30 s minimum), followed by the normal
 consolidation hold. Its launchers and radars are still live while you do it.
 
-Two in-game texts are out of date here. The Capture Advisor still lists
-`destroy the SAM site first (health 60%)`, the Base Detail card says
-`eligible NOW -- SAM destroyed, capture is instant`, and `Info → Help →
-Objectives & Capturing` says capture is instant. The dashboard's capture report
-has it right: `A special SAM site can be captured at any time: get capture
-troops into the zone.`
+**Destroying a site only buys time.** Unlike a base, a flattened SAM site does
+not go Neutral: it rebuilds itself, a whole group at a time,
+{{cfg:special_sam_repair_time|7200}} seconds after the last hit or the last time you were
+seen near it. It pays for each group out of its own stock, which nothing
+resupplies, but that stock lasts for many rebuilds. The way to be rid of a site
+is to capture it: knock it out, then land troops before it is back up.
 
 A captured SAM site re-arms under its new owner. If a Command Center is
 destroyed or captured, the SAM sites linked to it lose their networking; see

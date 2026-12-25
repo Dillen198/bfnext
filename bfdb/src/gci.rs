@@ -2974,11 +2974,8 @@ async fn stt_worker(
         let pcm = std::mem::take(&mut tr.pcm);
         let text = match tokio::task::spawn_blocking(move || s.transcribe(&pcm)).await {
             Ok(Ok(t)) => t,
-            Ok(Err(e)) => {
-                log::debug!("gci: whisper failed: {e}");
-                continue;
-            }
-            Err(_) => continue,
+            // (a failure is logged by `Stt::transcribe`)
+            Ok(Err(_)) | Err(_) => continue,
         };
         if text.is_empty() {
             continue;

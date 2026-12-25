@@ -2571,7 +2571,7 @@ impl Db {
             }
             // Special SAM sites have no logistics units, so the logi-scaled
             // clock would divide by zero (logi == 0) and never fire; they
-            // rebuild on the flat repair_time instead (see repair_pulse_secs,
+            // rebuild on special_sam_repair_time instead (see repair_pulse_secs,
             // which also applies the undefended-side speed-up).
             let speed = super::balance::repair_speed_mult(
                 &self.ephemeral,
@@ -3551,15 +3551,8 @@ impl Db {
         let obj_eligible = if obj.in_capture_hold() {
             true
         } else if obj.kind.is_special_sam_site() {
-            if obj.health == 0 {
-                true
-            } else {
-                obj_blockers.push(format_compact!(
-                    "destroy the SAM site first (health {}%)",
-                    obj.health
-                ));
-                false
-            }
+            // Open to capture at any health; it only stays dead once taken.
+            true
         } else if obj.kind.is_carrier_group() {
             if obj.logi == 0 {
                 true

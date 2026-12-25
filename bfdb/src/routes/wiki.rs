@@ -80,6 +80,7 @@ pub(crate) const WIKI_FACT_KEYS: &[&str] = &[
     "one_player_per_ip",
     "side_switches",
     "repair_time",
+    "special_sam_repair_time",
     "repair_supply_cost",
     "deploy_supply_cost",
     "repair_crate",

@@ -681,6 +681,13 @@ impl Db {
             .units
             .into_iter()
             .all(|uid| self.persisted.units.get(uid).map(|u| u.dead).unwrap_or(true));
+        // A flight that was shot down, rather than one being taken away.
+        let shot_down = killed
+            && group.units.into_iter().any(|uid| {
+                self.persisted.units.get(uid).is_some_and(|u| {
+                    u.tags.0.intersects(UnitTag::Aircraft | UnitTag::Helicopter)
+                })
+            });
         self.persisted.groups_by_name.remove_cow(&group.name);
         self.persisted.groups_by_side.get_mut_cow(&group.side).map(|m| m.remove_cow(gid));
         match &group.origin {
@@ -777,6 +784,9 @@ impl Db {
                         self.ephemeral.push_despawn(*gid, Despawn::Static(unit.clone()))
                     }
                 }
+            }
+            Some(_) if shot_down => {
+                self.ephemeral.push_wreck(*gid, group.name.to_string());
             }
             Some(_) => {
                 // it's a normal group
