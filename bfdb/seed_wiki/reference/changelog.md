@@ -1,12 +1,12 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.20**. Each update
+What changed for players, newest first. Current version: **v3.25**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
 
-## v3.20 — December 25, 2026
+## v3.25 — December 25, 2026
 
 **Shot down aircraft fall**
 - An AI flight's last aircraft no longer blinks out of the sky the moment it is
