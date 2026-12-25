@@ -36,7 +36,7 @@ export interface AtcRow {
   key: string
   mhz: number | null
   modulation?: string
-  /** "override", "real-world", "block", "default" or "off". */
+  /** "override", "real-world", "made-up", "block", "default" or "off". */
   source: string
   callsign?: string | null
 }
@@ -286,7 +286,7 @@ export function readRows(server: string, cfg: Json | null, info: Partial<FreqsIn
       callsign: str(a.callsign) || (isControl ? '' : a.field), value: a.field,
       where: isControl ? `gci.json › campaignAtc.control.${(a.side ?? '').toLowerCase()}Freqs` : `gci.json › campaignAtc.fields["${a.field}"].positions.${a.key}`,
       source: `live ATC plan (${a.source})`, orig: mhzText(a.mhz),
-      notes: a.source === 'real-world' ? 'Real-world frequency of the field.' : a.source === 'block' ? 'From the field\'s block (base + step × slot).' : a.source === 'off' ? 'No controllers at this field.' : '',
+      notes: a.source === 'real-world' ? 'Real-world frequency of the field.' : a.source === 'made-up' ? 'Made-up Tower VHF: DCS\'s is shared with another field or on a campaign channel.' : a.source === 'block' ? 'From the field\'s block (base + step × slot).' : a.source === 'off' ? 'No controllers at this field.' : '',
     }))
   }
   for (const f of FIXED) out.push(row({ ...f, server, editable: false, source: 'code', orig: mhzText(f.mhz ?? null) }))
