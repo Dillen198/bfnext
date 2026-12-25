@@ -1,0 +1,6925 @@
+{
+ "_about": "Every campaign airfield's radio frequencies by source. Built by scripts/atc_freqdb.py; DCS = the terrain's own airfield radio (via pydcs), published = OurAirports (public domain), research = hand research. Campaign ATC uses only what --engine-out distils from it.",
+ "_built": "2026-12-13",
+ "fields": [
+  {
+   "name": "Adana Sakirpasa",
+   "file": "adana_sakirpasa.json",
+   "icao": "LTAF",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Adana Sakirpasa",
+    "dcs_id": 2,
+    "uhf": 251.25,
+    "vhf_hi": 121.1,
+    "vhf_lo": 39.7,
+    "hf": 4.4
+   },
+   "ourairports": {
+    "ident": "LTAF",
+    "name": "Adana Şakirpaşa Airport",
+    "country": "TR",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 36.982201,
+    "lon": 35.280399
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "INCIRLIK APP",
+     "mhz": 126.5,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "",
+     "mhz": 119.225,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "",
+     "mhz": 121.9,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 121.1,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Adana Sakirpasa",
+    "code": "LTAF",
+    "channels": {
+     "ATIS": [
+      251.775
+     ],
+     "Approach": [
+      251.675
+     ],
+     "Arrival ATIS": [
+      251.875
+     ],
+     "Clearance": [
+      251.475
+     ],
+     "Departure": [
+      251.575
+     ],
+     "Departure ATIS": [
+      251.975
+     ],
+     "Ground": [
+      251.375
+     ],
+     "Tower": [
+      251.25
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 121.1,
+     "desc": "Adana Tower",
+     "source": "DHMI AIP LT AD 2 LTAF (dhmi.gov.tr/AIPDocuments/LT_AD_2_LTAF_en.pdf), via search excerpt; LA/SV comment agree",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "TWR",
+     "mhz": 131.1,
+     "desc": "Adana Tower (second channel)",
+     "source": "DHMI AIP LT AD 2 LTAF via search excerpt; SkyVector user comment",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 119.225,
+     "desc": "Adana Information, H24",
+     "source": "DHMI AIP LT AD 2 LTAF via search excerpt; https://skyvector.com/airport/LTAF",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.9,
+     "desc": "Adana Ground",
+     "source": "https://www.learn-atc.com/tools/aerodrome/ltaf",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 120.2,
+     "desc": "Incirlik Approach",
+     "source": "https://skyvector.com/airport/LTAF; DHMI AIP LTAF",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "APP",
+     "mhz": 357.5,
+     "desc": "Incirlik Approach UHF",
+     "source": "https://skyvector.com/airport/LTAF; DHMI AIP LTAF",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "APP",
+     "mhz": 362.3,
+     "desc": "Incirlik Approach UHF",
+     "source": "https://skyvector.com/airport/LTAF; DHMI AIP LTAF",
+     "as_of": "",
+     "confidence": "high"
+    }
+   ],
+   "notes": "LTAF closed to commercial traffic Aug 2024 (moved to Cukurova); still in DHMI AIP. Approach service is Incirlik APP. OurAirports 126.5 APP not confirmed by AIP (AIP says 120.2/357.5/362.3), omitted. Couldn't open dhmi.gov.tr directly (timeouts); AIP values came from search-result excerpts."
+  },
+  {
+   "name": "Akrotiri",
+   "file": "akrotiri.json",
+   "icao": "LCRA",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Akrotiri",
+    "dcs_id": 44,
+    "uhf": 252.0,
+    "vhf_hi": 128.0,
+    "vhf_lo": 40.45,
+    "hf": 4.775
+   },
+   "ourairports": {
+    "ident": "LCRA",
+    "name": "RAF Akrotiri",
+    "country": "CY",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 34.590401,
+    "lon": 32.9879
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "APP",
+     "mhz": 122.1,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "ATIS",
+     "mhz": 28.82,
+     "source": "ourairports"
+    },
+    {
+     "type": "DIR",
+     "desc": "DIRECTOR",
+     "mhz": 122.1,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "GND",
+     "mhz": 26.1,
+     "source": "ourairports"
+    },
+    {
+     "type": "OPS",
+     "desc": "OPS",
+     "mhz": 23.405,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 122.1,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Akrotiri",
+    "code": "LCRA",
+    "channels": {
+     "ATIS": [
+      125
+     ],
+     "Approach": [
+      235.05,
+      123.6
+     ],
+     "Clearance": [
+      240.1,
+      122.1
+     ],
+     "Departure": [
+      235.05,
+      123.6
+     ],
+     "Ground": [
+      240.1,
+      122.1
+     ],
+     "Tower": [
+      339.85,
+      130.075,
+      125.7,
+      355
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 130.075,
+     "desc": "Akrotiri Tower VHF",
+     "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+     "as_of": "AIRAC 03/26, 19 MAR 26",
+     "confidence": "high"
+    },
+    {
+     "type": "TWR",
+     "mhz": 339.85,
+     "desc": "Akrotiri Tower UHF",
+     "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+     "as_of": "AIRAC 03/26",
+     "confidence": "high"
+    },
+    {
+     "type": "GND",
+     "mhz": 122.1,
+     "desc": "Akrotiri Ground VHF",
+     "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+     "as_of": "AIRAC 03/26",
+     "confidence": "high"
+    },
+    {
+     "type": "GND",
+     "mhz": 240.1,
+     "desc": "Akrotiri Ground UHF",
+     "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+     "as_of": "AIRAC 03/26",
+     "confidence": "high"
+    },
+    {
+     "type": "APP",
+     "mhz": 123.6,
+     "desc": "Akrotiri Approach/Director VHF (also ICF)",
+     "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+     "as_of": "AIRAC 03/26",
+     "confidence": "high"
+    },
+    {
+     "type": "APP",
+     "mhz": 235.05,
+     "desc": "Akrotiri Approach/Director UHF",
+     "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+     "as_of": "AIRAC 03/26",
+     "confidence": "high"
+    },
+    {
+     "type": "PAR",
+     "mhz": 125.7,
+     "desc": "Akrotiri Talkdown VHF",
+     "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+     "as_of": "AIRAC 03/26",
+     "confidence": "high"
+    },
+    {
+     "type": "PAR",
+     "mhz": 355.0,
+     "desc": "Akrotiri Talkdown UHF",
+     "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+     "as_of": "AIRAC 03/26",
+     "confidence": "high"
+    },
+    {
+     "type": "OPS",
+     "mhz": 234.05,
+     "desc": "Flamingo Ops (visitors call 100-200nm out)",
+     "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+     "as_of": "AIRAC 03/26",
+     "confidence": "high"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 125.0,
+     "desc": "Akrotiri ATIS (published as 125.0)",
+     "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+     "as_of": "AIRAC 03/26",
+     "confidence": "high"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 125.5,
+     "desc": "Nicosia Radar (relay if TWR/APP interference); 126.3 alternate",
+     "source": "UK Mil AIP LCRA AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRA-Akrotiri-Textual.pdf)",
+     "as_of": "AIRAC 03/26",
+     "confidence": "high"
+    }
+   ],
+   "notes": "Full UK Mil AIP table. OurAirports errors: ATIS 28.82 is really 125.0; GND 26.1 is really 122.1 (VHF) / 240.1 (UHF); OPS 23.405 is 234.05 UHF; APP 122.1 and DIR 122.1 are wrong (APP/Director 123.6/235.05; 122.1 is Ground); TWR 122.1 wrong (Tower is 130.075/339.85). 125.5/126.3 are Nicosia Radar relay."
+  },
+  {
+   "name": "Al Dumayr",
+   "file": "al_dumayr.json",
+   "icao": "OS61",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Al-Dumayr",
+    "dcs_id": 9,
+    "uhf": 253.35,
+    "vhf_hi": 120.3,
+    "vhf_lo": 41.8,
+    "hf": 4.85
+   },
+   "ourairports": {
+    "ident": "OS61",
+    "name": "Dumayr Air Base",
+    "country": "SY",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 33.60960006713867,
+    "lon": 36.749000549316406
+   },
+   "published": [],
+   "atlas": {
+    "name": "Al-Dumayr",
+    "code": "ATLAS-SYRIA-009",
+    "channels": {
+     "ATIS": [
+      254.225
+     ],
+     "Approach": [
+      254.2
+     ],
+     "Arrival ATIS": [
+      254.25
+     ],
+     "Clearance": [
+      254.15
+     ],
+     "Departure": [
+      254.175
+     ],
+     "Departure ATIS": [
+      254.275
+     ],
+     "Ground": [
+      254.125
+     ],
+     "Tower": [
+      253.35
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military; no public frequencies found. DCS-only data."
+  },
+  {
+   "name": "Al Qusayr",
+   "file": "al_qusayr.json",
+   "icao": "OS70",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Al Qusayr",
+    "dcs_id": 3,
+    "uhf": 251.8,
+    "vhf_hi": 119.2,
+    "vhf_lo": 40.25,
+    "hf": 4.675
+   },
+   "ourairports": {
+    "ident": "OS70",
+    "name": "Al Qusayr Air Base",
+    "country": "SY",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 34.56909942626953,
+    "lon": 36.57279968261719
+   },
+   "published": [],
+   "atlas": {
+    "name": "Al Qusayr",
+    "code": "ATLAS-SYRIA-003",
+    "channels": {
+     "ATIS": [
+      252.375
+     ],
+     "Approach": [
+      252.275
+     ],
+     "Arrival ATIS": [
+      252.45
+     ],
+     "Clearance": [
+      252.025
+     ],
+     "Departure": [
+      252.175
+     ],
+     "Departure ATIS": [
+      252.475
+     ],
+     "Ground": [
+      251.825
+     ],
+     "Tower": [
+      251.8
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military; nothing public found."
+  },
+  {
+   "name": "Aleppo",
+   "file": "aleppo.json",
+   "icao": "OSAP",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Aleppo",
+    "dcs_id": 27,
+    "uhf": 251.1,
+    "vhf_hi": 119.1,
+    "vhf_lo": 39.55,
+    "hf": 4.325
+   },
+   "ourairports": {
+    "ident": "OSAP",
+    "name": "Aleppo International Airport",
+    "country": "SY",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 36.181262,
+    "lon": 37.226869
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "APP",
+     "mhz": 119.1,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 119.1,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Aleppo",
+    "code": "OSAP",
+    "channels": {
+     "ATIS": [
+      246.925
+     ],
+     "Approach": [
+      246.95
+     ],
+     "Arrival ATIS": [
+      246.9
+     ],
+     "Clearance": [
+      247
+     ],
+     "Departure": [
+      246.975
+     ],
+     "Departure ATIS": [
+      256.725
+     ],
+     "Ground": [
+      247.025
+     ],
+     "Tower": [
+      251.1
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 119.1,
+     "desc": "Aleppo Tower",
+     "source": "https://skyvector.com/airport/OSAP (also OurAirports)",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 120.0,
+     "desc": "Approach (listed under DAM Approach, likely Damascus-based)",
+     "source": "https://skyvector.com/airport/OSAP",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "No Syrian AIP reachable. TWR 119.1 per SkyVector/OurAirports; OurAirports APP 119.1 duplicates tower so omitted. SkyVector APP 120.0 appears to be a shared Damascus-region approach (same figure on OSLK), low confidence. Airport may be unstaffed."
+  },
+  {
+   "name": "An Nasiriyah",
+   "file": "an_nasiriyah.json",
+   "icao": "OS64",
+   "terrain": "syria",
+   "dcs": {
+    "name": "An Nasiriyah",
+    "dcs_id": 4,
+    "uhf": 252.3,
+    "vhf_hi": 122.3,
+    "vhf_lo": 40.75,
+    "hf": 4.925
+   },
+   "ourairports": {
+    "ident": "OS64",
+    "name": "An Nasiriyah Air Base",
+    "country": "SY",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 33.91899871826172,
+    "lon": 36.866600036621094
+   },
+   "published": [],
+   "atlas": {
+    "name": "An Nasiriyah",
+    "code": "ATLAS-SYRIA-004",
+    "channels": {
+     "ATIS": [
+      252.825
+     ],
+     "Approach": [
+      252.775
+     ],
+     "Arrival ATIS": [
+      252.9
+     ],
+     "Clearance": [
+      252.675
+     ],
+     "Departure": [
+      252.75
+     ],
+     "Departure ATIS": [
+      253.025
+     ],
+     "Ground": [
+      252.575
+     ],
+     "Tower": [
+      252.3
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military; nothing public found."
+  },
+  {
+   "name": "Anapa-Vityazevo",
+   "file": "anapa_vityazevo.json",
+   "icao": "URKA",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Anapa-Vityazevo",
+    "dcs_id": 12,
+    "uhf": 250.0,
+    "vhf_hi": 121.0,
+    "vhf_lo": 38.4,
+    "hf": 3.75
+   },
+   "ourairports": {
+    "ident": "URKA",
+    "name": "Anapa Vityazevo Airport",
+    "country": "RU",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 45.002102,
+    "lon": 37.347301
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "ANAPA APP",
+     "mhz": 118.7,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "ANAPA KRUG",
+     "mhz": 119.8,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Anapa-Vityazevo",
+    "code": "URKA",
+    "channels": {
+     "ATIS": [
+      125.4
+     ],
+     "Approach": [
+      118.7
+     ],
+     "Clearance": [
+      119.8
+     ],
+     "Departure": [
+      118.7
+     ],
+     "Ground": [
+      119.8
+     ],
+     "Tower": [
+      119.8
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "ATIS",
+     "mhz": 135.9,
+     "desc": "Anapa ATIS",
+     "source": "https://vatrus.info/airport/URKA (VATSIM Russia); also SkyVector URKA",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 125.4,
+     "desc": "Anapa ATIS (alt)",
+     "source": "https://skyvector.com/airport/URKA/Anapa-Vityazevo-Airport",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "GND",
+     "mhz": 119.0,
+     "desc": "Anapa Ground",
+     "source": "https://skyvector.com/airport/URKA/Anapa-Vityazevo-Airport; vatrus URKA",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 118.9,
+     "desc": "Anapa Apron",
+     "source": "https://skyvector.com/airport/URKA/Anapa-Vityazevo-Airport",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "TWR",
+     "mhz": 119.8,
+     "desc": "Anapa Start (Tower)",
+     "source": "https://skyvector.com/airport/URKA/Anapa-Vityazevo-Airport; OurAirports; vatrus",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 118.7,
+     "desc": "Anapa Krug (Approach/Radar)",
+     "source": "https://skyvector.com/airport/URKA/Anapa-Vityazevo-Airport; OurAirports; vatrus",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "OurAirports APP 118.7 / TWR 119.8 confirmed by SkyVector and VATSIM Russia. Added ground, apron, ATIS from the same. Civil service reportedly halted Feb 2022. No Russian AIP page reached."
+  },
+  {
+   "name": "Bassel Al Assad",
+   "file": "bassel_al_assad.json",
+   "icao": "OSLK",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Bassel Al-Assad",
+    "dcs_id": 21,
+    "uhf": 250.6,
+    "vhf_hi": 118.1,
+    "vhf_lo": 39.05,
+    "hf": 4.075
+   },
+   "ourairports": {
+    "ident": "OSLK",
+    "name": "Latakia International Airport",
+    "country": "SY",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 35.4011,
+    "lon": 35.9487
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "APP",
+     "mhz": 120.0,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 118.1,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Bassel Al-Assad",
+    "code": "OSLK",
+    "channels": {
+     "ATIS": [
+      247.975
+     ],
+     "Approach": [
+      248
+     ],
+     "Arrival ATIS": [
+      247.95
+     ],
+     "Clearance": [
+      248.05
+     ],
+     "Departure": [
+      248.025
+     ],
+     "Departure ATIS": [
+      247.925
+     ],
+     "Ground": [
+      248.075
+     ],
+     "Tower": [
+      250.6
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.1,
+     "desc": "Bassel Al-Assad Tower",
+     "source": "https://skyvector.com/airport/OSLK; learn-atc.com/tools/aerodrome/oslk",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 120.0,
+     "desc": "Approach",
+     "source": "https://skyvector.com/airport/OSLK",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "TWR 118.1 and APP 120.0 from SkyVector; Syrian AIP not obtained. One X-Plane-oriented source lists 121.9/129.6, treated as unreliable."
+  },
+  {
+   "name": "Batumi",
+   "file": "batumi.json",
+   "icao": "UGSB",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Batumi",
+    "dcs_id": 22,
+    "uhf": 260.0,
+    "vhf_hi": 131.0,
+    "vhf_lo": 40.4,
+    "hf": 4.25
+   },
+   "ourairports": {
+    "ident": "UGSB",
+    "name": "Alexander Kartveli Batumi International Airport",
+    "country": "GE",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 41.60939,
+    "lon": 41.600315
+   },
+   "published": [
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 120.0,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Batumi",
+    "code": "UGSB",
+    "channels": {
+     "ATIS": [
+      129.5
+     ],
+     "Approach": [
+      124.425
+     ],
+     "Clearance": [
+      118.6
+     ],
+     "Departure": [
+      124.425
+     ],
+     "Ground": [
+      118.6
+     ],
+     "Tower": [
+      118.6
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.6,
+     "desc": "Batumi Tower",
+     "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGSB-en-GB.html",
+     "as_of": "AIRAC 2024-03-07",
+     "confidence": "high"
+    },
+    {
+     "type": "APP",
+     "mhz": 124.425,
+     "desc": "Batumi Approach",
+     "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGSB-en-GB.html",
+     "as_of": "AIRAC 2024-03-07",
+     "confidence": "high"
+    }
+   ],
+   "notes": "Georgian eAIP AD 2.18: TWR 118.600, APP 124.425, both H24, no ATIS. OurAirports TWR 120.0 is wrong (not in the eAIP), so excluded."
+  },
+  {
+   "name": "Beirut-Rafic Hariri",
+   "file": "beirut_rafic_hariri.json",
+   "icao": "OLBA",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Beirut-Rafic Hariri",
+    "dcs_id": 6,
+    "uhf": 253.2,
+    "vhf_hi": 118.9,
+    "vhf_lo": 41.65,
+    "hf": 4.325
+   },
+   "ourairports": {
+    "ident": "OLBA",
+    "name": "Beirut Rafic Hariri International Airport",
+    "country": "LB",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 33.819833,
+    "lon": 35.487443
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "APP",
+     "mhz": 120.3,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "ATIS",
+     "mhz": 120.6,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "GND",
+     "mhz": 121.9,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 118.9,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Beirut-Rafic Hariri",
+    "code": "OLBA",
+    "channels": {
+     "ATIS": [
+      253.725
+     ],
+     "Approach": [
+      253.625
+     ],
+     "Arrival ATIS": [
+      253.825
+     ],
+     "Clearance": [
+      253.45
+     ],
+     "Departure": [
+      253.475
+     ],
+     "Departure ATIS": [
+      253.9
+     ],
+     "Ground": [
+      253.375
+     ],
+     "Tower": [
+      253.2
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.9,
+     "desc": "Beirut Hariri Tower",
+     "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+     "as_of": "AIP 2021",
+     "confidence": "high"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.9,
+     "desc": "Beirut Hariri Ground (SMC)",
+     "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+     "as_of": "AIP 2021",
+     "confidence": "high"
+    },
+    {
+     "type": "APP",
+     "mhz": 120.3,
+     "desc": "Beirut Approach",
+     "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+     "as_of": "AIP 2021",
+     "confidence": "high"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 120.6,
+     "desc": "Beirut ATIS (DATIS)",
+     "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+     "as_of": "AIP 2021",
+     "confidence": "high"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 119.3,
+     "desc": "Beirut Control (ACC)",
+     "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+     "as_of": "AIP 2021",
+     "confidence": "high"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 121.5,
+     "desc": "Emergency",
+     "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+     "as_of": "AIP 2021",
+     "confidence": "high"
+    }
+   ],
+   "notes": "All OurAirports values (TWR 118.9, GND 121.9, APP 120.3, ATIS 120.6) confirmed by Lebanon AIP AD 2.18 dated 2021. The AIP table text is garbled in PDF extraction; mapping ATIS 120.6 / SMC 121.9 follows the order and matches SkyVector. Another aggregator's ATIS 112.6 and a SkyVector comment claiming tower 122.7 are unsupported."
+  },
+  {
+   "name": "Ben Gurion",
+   "file": "ben_gurion.json",
+   "icao": "LLBG",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Ben Gurion",
+    "dcs_id": 221,
+    "uhf": 250.7,
+    "vhf_hi": 134.6,
+    "vhf_lo": 39.15,
+    "hf": 4.125
+   },
+   "ourairports": {
+    "ident": "LLBG",
+    "name": "Ben Gurion International Airport",
+    "country": "IL",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 32.011398,
+    "lon": 34.8867
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "Ben Gurion Approach",
+     "mhz": 120.5,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "ATIS",
+     "mhz": 132.5,
+     "source": "ourairports"
+    },
+    {
+     "type": "CTR",
+     "desc": "Tel Aviv Control",
+     "mhz": 121.4,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "Ben Gurion Ground",
+     "mhz": 118.05,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "Ben Gurion Ground/Delivery",
+     "mhz": 129.2,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "Ben Gurion Tower",
+     "mhz": 134.6,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Ben Gurion",
+    "code": "LLBG",
+    "channels": {
+     "ATIS": [
+      251.175
+     ],
+     "Approach": [
+      251.075
+     ],
+     "Arrival ATIS": [
+      251.325
+     ],
+     "Clearance": [
+      250.875
+     ],
+     "Departure": [
+      250.975
+     ],
+     "Departure ATIS": [
+      251.425
+     ],
+     "Ground": [
+      250.775
+     ],
+     "Tower": [
+      250.7
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "ATIS",
+     "mhz": 132.5,
+     "desc": "ATIS (Tel Aviv information)",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; OurAirports; learn-atc.com",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 132.8,
+     "desc": "ATIS (second broadcast, departure info)",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; learn-atc.com",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "DEL",
+     "mhz": 118.3,
+     "desc": "Clearance Delivery",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "DEL",
+     "mhz": 129.2,
+     "desc": "Clearance / Pre-Taxi (OurAirports: Ground/Delivery)",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "GND",
+     "mhz": 118.05,
+     "desc": "Ground (primary)",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; OurAirports",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "GND",
+     "mhz": 129.2,
+     "desc": "Ground (second, shared with pre-taxi clearance)",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 134.6,
+     "desc": "Tower (primary)",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; OurAirports; learn-atc.com",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "TWR",
+     "mhz": 132.1,
+     "desc": "Tower (secondary)",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 120.5,
+     "desc": "Approach (Tel Aviv Approach)",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; OurAirports; learn-atc.com",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "APP",
+     "mhz": 131.1,
+     "desc": "Approach (secondary)",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 119.5,
+     "desc": "TMA / Tel Aviv Approach",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; learn-atc.com",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 121.4,
+     "desc": "Tel Aviv Control (area)",
+     "source": "OurAirports; learn-atc.com (also listed for Haifa)",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 121.5,
+     "desc": "Emergency (guard)",
+     "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport",
+     "as_of": "",
+     "confidence": "high"
+    }
+   ],
+   "notes": "Real AIP (gov.il eAIP) not reachable (403). SkyVector gives the richest list and agrees with OurAirports on APP 120.5, ATIS 132.5, GND 118.05, TWR 134.6, GND/DEL 129.2. Extras (118.3 delivery, 132.1 tower, 131.1 approach, 132.8 ATIS) are SkyVector-only, so medium. learn-atc.com showed 121.55/121.75/121.95 delivery/ground and 122.85 ACC; these look like sim-community values and were omitted. VATIL/IVAO sources not readable. OurAirports CTR 121.4 kept as OTHER (Tel Aviv Control)."
+  },
+  {
+   "name": "Beslan",
+   "file": "beslan.json",
+   "icao": "URMO",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Beslan",
+    "dcs_id": 32,
+    "uhf": 270.0,
+    "vhf_hi": 141.0,
+    "vhf_lo": 42.4,
+    "hf": 4.75
+   },
+   "ourairports": {
+    "ident": "URMO",
+    "name": "Vladikavkaz Beslan International Airport",
+    "country": "RU",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 43.205101,
+    "lon": 44.606602
+   },
+   "published": [
+    {
+     "type": "MISC",
+     "desc": "TRANSIT",
+     "mhz": 118.0,
+     "source": "ourairports"
+    },
+    {
+     "type": "RDR",
+     "desc": "KRUG",
+     "mhz": 125.2,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "START",
+     "mhz": 118.1,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Beslan",
+    "code": "URMO",
+    "channels": {
+     "ATIS": [
+      118.5
+     ],
+     "Approach": [
+      121.2
+     ],
+     "Clearance": [
+      121.2
+     ],
+     "Departure": [
+      121.2
+     ],
+     "Ground": [
+      121.2
+     ],
+     "Tower": [
+      121.2
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "ATIS",
+     "mhz": 118.5,
+     "desc": "Vladikavkaz ATIS",
+     "source": "https://skyvector.com/airport/URMO; vatrus URMO",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 118.1,
+     "desc": "Vladikavkaz Start (Tower)",
+     "source": "https://skyvector.com/airport/URMO; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "RADAR",
+     "mhz": 121.2,
+     "desc": "Vladikavkaz Krug (Radar/Approach)",
+     "source": "https://skyvector.com/airport/URMO; vatrus URMO",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "Vladikavkaz (URMO). OurAirports KRUG 125.2 is not confirmed (SkyVector and VATRUS both say 121.2), so excluded. 118.0 'TRANSIT' unconfirmed, excluded. SkyVector also lists 124.0 as tower/radar/control (unclear)."
+  },
+  {
+   "name": "Chukurova",
+   "file": "chukurova.json",
+   "icao": "LTDB",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Chukurova",
+    "dcs_id": 90,
+    "uhf": 245.0,
+    "vhf_hi": 120.8,
+    "vhf_lo": 38.4,
+    "hf": 4.25
+   },
+   "ourairports": {
+    "ident": "LTDB",
+    "name": "Çukurova International Airport",
+    "country": "TR",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 36.891478,
+    "lon": 35.071235
+   },
+   "published": [],
+   "atlas": {
+    "name": "Chukurova",
+    "code": "LTDB",
+    "channels": {
+     "ATIS": [
+      245.5
+     ],
+     "Approach": [
+      245.4
+     ],
+     "Arrival ATIS": [
+      245.6
+     ],
+     "Clearance": [
+      245.2
+     ],
+     "Departure": [
+      245.3
+     ],
+     "Departure ATIS": [
+      245.7
+     ],
+     "Ground": [
+      245.1
+     ],
+     "Tower": [
+      245
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 120.8,
+     "desc": "Cukurova Tower",
+     "source": "https://www.learn-atc.com/tools/aerodrome/LTDB",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 123.225,
+     "desc": "Cukurova Information",
+     "source": "https://www.learn-atc.com/tools/aerodrome/LTDB",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.75,
+     "desc": "Cukurova Ground",
+     "source": "https://www.learn-atc.com/tools/aerodrome/LTDB",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.8,
+     "desc": "Cukurova Ground",
+     "source": "https://www.learn-atc.com/tools/aerodrome/LTDB",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 120.2,
+     "desc": "Incirlik Approach",
+     "source": "https://www.learn-atc.com/tools/aerodrome/LTDB",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "Opened Aug 2024. Only aggregator (learn-atc) data; DHMI AIP LT_AD_2_LTDB_en.pdf exists but wasn't reachable. SkyVector's 119.22 ATIS under LTDB is leftover Adana data."
+  },
+  {
+   "name": "Deir ez-Zor",
+   "file": "deir_ez_zor.json",
+   "icao": "OSDZ",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Deir ez-Zor",
+    "dcs_id": 42,
+    "uhf": 251.95,
+    "vhf_hi": 118.1,
+    "vhf_lo": 40.4,
+    "hf": 4.75
+   },
+   "ourairports": {
+    "ident": "OSDZ",
+    "name": "Deir ez-Zor Airport",
+    "country": "SY",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 35.2854,
+    "lon": 40.175999
+   },
+   "published": [
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 118.1,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Deir ez-Zor",
+    "code": "OSDZ",
+    "channels": {
+     "ATIS": [
+      251.525
+     ],
+     "Approach": [
+      253.075
+     ],
+     "Arrival ATIS": [
+      253.775
+     ],
+     "Clearance": [
+      251.625
+     ],
+     "Departure": [
+      252.875
+     ],
+     "Departure ATIS": [
+      253.875
+     ],
+     "Ground": [
+      251.725
+     ],
+     "Tower": [
+      251.95
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.1,
+     "desc": "Deir ez-Zor Tower",
+     "source": "https://skyvector.com/airport/OSDZ",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "TWR 118.1 per SkyVector/OurAirports; no AIP confirmation."
+  },
+  {
+   "name": "Diyarbakir",
+   "file": "diyarbakir.json",
+   "icao": "LTCC",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Diyarbakir",
+    "dcs_id": 217,
+    "uhf": 225.0,
+    "vhf_hi": 132.4,
+    "vhf_lo": 38.9,
+    "hf": 3.8
+   },
+   "ourairports": {
+    "ident": "LTCC",
+    "name": "Diyarbakır Airport",
+    "country": "TR",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 37.893902,
+    "lon": 40.201
+   },
+   "published": [
+    {
+     "type": "ACP",
+     "desc": "MAC ALCE",
+     "mhz": 123.2,
+     "source": "ourairports"
+    },
+    {
+     "type": "APP",
+     "desc": "APP",
+     "mhz": 122.1,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "ATIS",
+     "mhz": 122.425,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "GND",
+     "mhz": 122.1,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 118.1,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Diyarbakir",
+    "code": "LTCC",
+    "channels": {
+     "ATIS": [
+      225.55
+     ],
+     "Approach": [
+      225.45
+     ],
+     "Arrival ATIS": [
+      225.65
+     ],
+     "Clearance": [
+      225.25
+     ],
+     "Departure": [
+      225.35
+     ],
+     "Departure ATIS": [
+      225.75
+     ],
+     "Ground": [
+      225.15
+     ],
+     "Tower": [
+      225.05
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.1,
+     "desc": "Diyarbakir Tower",
+     "source": "https://skyvector.com/airport/LTCC; https://www.learn-atc.com/tools/aerodrome/LTCC",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 122.1,
+     "desc": "Diyarbakir Tower (alt)",
+     "source": "https://skyvector.com/airport/LTCC",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "TWR",
+     "mhz": 257.8,
+     "desc": "Diyarbakir Tower UHF",
+     "source": "https://skyvector.com/airport/LTCC",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.625,
+     "desc": "Diyarbakir Ground",
+     "source": "https://skyvector.com/airport/LTCC; https://www.learn-atc.com/tools/aerodrome/LTCC",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 118.675,
+     "desc": "Diyarbakir ATIS",
+     "source": "https://skyvector.com/airport/LTCC; https://www.learn-atc.com/tools/aerodrome/LTCC",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 293.85,
+     "desc": "ATIS UHF",
+     "source": "https://skyvector.com/airport/LTCC",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 119.45,
+     "desc": "Diyarbakir Approach",
+     "source": "https://skyvector.com/airport/LTCC; https://www.learn-atc.com/tools/aerodrome/LTCC",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 362.3,
+     "desc": "Approach UHF",
+     "source": "https://skyvector.com/airport/LTCC",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "SkyVector/learn-atc agree on 118.1/118.675/121.625/119.45. OurAirports APP/GND 122.1 and ATIS 122.425 and ACP 123.2 not confirmed; ATIS 122.425 likely wrong. 122.1 shown by SkyVector only as an extra tower channel."
+  },
+  {
+   "name": "Ercan",
+   "file": "ercan.json",
+   "icao": "LCEN",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Ercan",
+    "dcs_id": 49,
+    "uhf": 252.25,
+    "vhf_hi": 120.2,
+    "vhf_lo": 40.7,
+    "hf": 4.9
+   },
+   "ourairports": {
+    "ident": "LCEN",
+    "name": "Ercan International Airport",
+    "country": "CY",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 35.153064,
+    "lon": 33.507352
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "Ercan Approach R",
+     "mhz": 126.9,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "",
+     "mhz": 118.35,
+     "source": "ourairports"
+    },
+    {
+     "type": "RADAR",
+     "desc": "Ercan Radar",
+     "mhz": 126.7,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "Ercan Tower",
+     "mhz": 120.2,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Ercan",
+    "code": "LCEN",
+    "channels": {
+     "ATIS": [
+      254.35
+     ],
+     "Approach": [
+      254.325
+     ],
+     "Arrival ATIS": [
+      254.375
+     ],
+     "Clearance": [
+      250.675
+     ],
+     "Departure": [
+      254.3
+     ],
+     "Departure ATIS": [
+      254.4
+     ],
+     "Ground": [
+      251.275
+     ],
+     "Tower": [
+      252.25
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "ATIS",
+     "mhz": 118.35,
+     "desc": "Ercan ATIS",
+     "source": "DHMI Ercan IAC chart (dhmi.gov.tr .../ercan%20IAC10.pdf); https://www.learn-atc.com/tools/aerodrome/LCEN; OurAirports",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "TWR",
+     "mhz": 120.45,
+     "desc": "Ercan Tower main",
+     "source": "DHMI Ercan IAC chart; https://www.learn-atc.com/tools/aerodrome/LCEN",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 120.25,
+     "desc": "Ercan Tower alt",
+     "source": "DHMI Ercan IAC chart (range 120.450/120.250/120.375) via search excerpt",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "TWR",
+     "mhz": 120.375,
+     "desc": "Ercan Tower alt",
+     "source": "DHMI Ercan IAC chart via search excerpt",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "TWR",
+     "mhz": 120.2,
+     "desc": "Ercan Tower",
+     "source": "airportguide/metarcentral/OurAirports (older data, conflicts with DHMI chart)",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "APP",
+     "mhz": 127.75,
+     "desc": "Ercan Approach",
+     "source": "DHMI Ercan IAC chart; https://www.learn-atc.com/tools/aerodrome/LCEN",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 126.9,
+     "desc": "Ercan Approach R",
+     "source": "OurAirports/airportguide (older, conflicts with DHMI)",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "RADAR",
+     "mhz": 126.7,
+     "desc": "Ercan Radar",
+     "source": "OurAirports/airportguide (older)",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "DHMI chart (official) gives ATIS 118.35, TWR 120.450 (120.250/120.375 variants), APP 127.75. OurAirports TWR 120.2, APP 126.9, RADAR 126.7 come from older data; kept only as low."
+  },
+  {
+   "name": "Eyn Shemer",
+   "file": null,
+   "icao": null,
+   "terrain": "syria",
+   "dcs": {
+    "name": "Eyn Shemer",
+    "dcs_id": 10,
+    "uhf": 250.05,
+    "vhf_hi": 123.4,
+    "vhf_lo": 38.45,
+    "hf": 3.775
+   },
+   "published": [],
+   "atlas": {
+    "name": "Eyn Shemer",
+    "code": "LLES",
+    "channels": {
+     "ATIS": [
+      250.575
+     ],
+     "Approach": [
+      250.475
+     ],
+     "Arrival ATIS": [
+      250.525
+     ],
+     "Clearance": [
+      250.275
+     ],
+     "Departure": [
+      250.375
+     ],
+     "Departure ATIS": [
+      250.425
+     ],
+     "Ground": [
+      250.175
+     ],
+     "Tower": [
+      250.05
+     ]
+    }
+   },
+   "research": [],
+   "notes": "No frequency found (civil/IAF-gliding airfield; learn-atc, SkyVector offered none)."
+  },
+  {
+   "name": "Gaziantep",
+   "file": "gaziantep.json",
+   "icao": "LTAJ",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Gaziantep",
+    "dcs_id": 11,
+    "uhf": 250.1,
+    "vhf_hi": 120.1,
+    "vhf_lo": 38.5,
+    "hf": 3.8
+   },
+   "ourairports": {
+    "ident": "LTAJ",
+    "name": "Gaziantep Oğuzeli International Airport",
+    "country": "TR",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 36.947201,
+    "lon": 37.478699
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "APP",
+     "mhz": 120.1,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "",
+     "mhz": 119.275,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 120.1,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Gaziantep",
+    "code": "LTAJ",
+    "channels": {
+     "ATIS": [
+      250.025
+     ],
+     "Approach": [
+      250.075
+     ],
+     "Arrival ATIS": [
+      249.975
+     ],
+     "Clearance": [
+      250.325
+     ],
+     "Departure": [
+      250.125
+     ],
+     "Departure ATIS": [
+      249.95
+     ],
+     "Ground": [
+      250.225
+     ],
+     "Tower": [
+      250.1
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.5,
+     "desc": "Gaziantep Tower",
+     "source": "https://skyvector.com/airport/LTAJ; https://www.learn-atc.com/tools/aerodrome/LTAJ",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 128.2,
+     "desc": "Gaziantep Tower (alt)",
+     "source": "https://skyvector.com/airport/LTAJ",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "TWR",
+     "mhz": 362.3,
+     "desc": "Gaziantep Tower UHF",
+     "source": "https://skyvector.com/airport/LTAJ",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.9,
+     "desc": "Gaziantep Ground",
+     "source": "https://skyvector.com/airport/LTAJ; https://www.learn-atc.com/tools/aerodrome/LTAJ",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 119.275,
+     "desc": "Gaziantep Information",
+     "source": "https://skyvector.com/airport/LTAJ; https://www.learn-atc.com/tools/aerodrome/LTAJ; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 119.825,
+     "desc": "Gaziantep Approach",
+     "source": "https://skyvector.com/airport/LTAJ (119.82); https://www.learn-atc.com/tools/aerodrome/LTAJ (119.825)",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "OurAirports TWR/APP 120.1 not confirmed (118.5 tower, 119.825 approach per SkyVector/learn-atc); omitted. ATIS 119.275 confirmed."
+  },
+  {
+   "name": "Gazipasa",
+   "file": "gazipasa.json",
+   "icao": "LTFG",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Gazipasa",
+    "dcs_id": 41,
+    "uhf": 251.9,
+    "vhf_hi": 119.25,
+    "vhf_lo": 40.35,
+    "hf": 4.725
+   },
+   "ourairports": {
+    "ident": "LTFG",
+    "name": "Gazipaşa-Alanya Airport",
+    "country": "TR",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 36.298832,
+    "lon": 32.297017
+   },
+   "published": [
+    {
+     "type": "TOWER",
+     "desc": "",
+     "mhz": 119.25,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Gazipasa",
+    "code": "LTFG",
+    "channels": {
+     "ATIS": [
+      254.475
+     ],
+     "Approach": [
+      254.45
+     ],
+     "Arrival ATIS": [
+      254.5
+     ],
+     "Clearance": [
+      249.9
+     ],
+     "Departure": [
+      254.425
+     ],
+     "Departure ATIS": [
+      254.525
+     ],
+     "Ground": [
+      249.925
+     ],
+     "Tower": [
+      251.9
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 119.25,
+     "desc": "Gazipasa Tower",
+     "source": "https://skyvector.com/airport/LTFG; https://www.learn-atc.com/tools/aerodrome/LTFG; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 122.8,
+     "desc": "Gazipasa Tower (alt)",
+     "source": "https://skyvector.com/airport/LTFG",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "TWR",
+     "mhz": 370.75,
+     "desc": "Gazipasa Tower UHF",
+     "source": "https://skyvector.com/airport/LTFG",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.8,
+     "desc": "Gazipasa Ground",
+     "source": "https://skyvector.com/airport/LTFG; https://www.learn-atc.com/tools/aerodrome/LTFG",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 120.95,
+     "desc": "Gazipasa ATIS",
+     "source": "https://skyvector.com/airport/LTFG; https://www.learn-atc.com/tools/aerodrome/LTFG",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "Single-source family (SkyVector/learn-atc) but consistent with OurAirports tower."
+  },
+  {
+   "name": "Gecitkale",
+   "file": "gecitkale.json",
+   "icao": "LCGK",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Gecitkale",
+    "dcs_id": 50,
+    "uhf": 252.35,
+    "vhf_hi": 120.0,
+    "vhf_lo": 40.8,
+    "hf": 4.95
+   },
+   "ourairports": {
+    "ident": "LCGK",
+    "name": "Geçitkale Airbase",
+    "country": "CY",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 35.23591,
+    "lon": 33.720088
+   },
+   "published": [],
+   "atlas": {
+    "name": "Gecitkale",
+    "code": "LCGK",
+    "channels": {
+     "ATIS": [
+      254.65
+     ],
+     "Approach": [
+      254.625
+     ],
+     "Arrival ATIS": [
+      254.675
+     ],
+     "Clearance": [
+      254.575
+     ],
+     "Departure": [
+      254.6
+     ],
+     "Departure ATIS": [
+      254.7
+     ],
+     "Ground": [
+      254.55
+     ],
+     "Tower": [
+      252.35
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 120.375,
+     "desc": "Gecitkale Tower",
+     "source": "https://www.learn-atc.com/tools/aerodrome/LCGK",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "APP",
+     "mhz": 127.75,
+     "desc": "Gecitkale Approach (same as Ercan APP)",
+     "source": "https://www.learn-atc.com/tools/aerodrome/LCGK",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 118.35,
+     "desc": "Gecitkale ATIS (identical to Ercan ATIS, probably copied)",
+     "source": "https://www.learn-atc.com/tools/aerodrome/LCGK",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "Turkish Air Force field; only learn-atc entries, ATIS identical to Ercan so suspect. No official source found."
+  },
+  {
+   "name": "Gelendzhik",
+   "file": null,
+   "icao": "URKN",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Gelendzhik",
+    "dcs_id": 17,
+    "uhf": 255.0,
+    "vhf_hi": 126.0,
+    "vhf_lo": 39.4,
+    "hf": 4.0
+   },
+   "ourairports": {
+    "ident": "RU-0369",
+    "name": "Gelendzhik Seaplane Base",
+    "country": "RU",
+    "type": "seaplane_base",
+    "matched_by": "name",
+    "lat": 44.57,
+    "lon": 38.038611
+   },
+   "published": [],
+   "atlas": {
+    "name": "Gelendzhik",
+    "code": "URKG",
+    "channels": {
+     "ATIS": [
+      134.875
+     ],
+     "Approach": [
+      122.7
+     ],
+     "Clearance": [
+      121
+     ],
+     "Departure": [
+      122.7
+     ],
+     "Ground": [
+      121
+     ],
+     "Tower": [
+      121
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 121.0,
+     "desc": "Gelendzhik Start (Tower)",
+     "source": "https://skyvector.com/airport/URKG/Gelendzhik-Airport; vatrus URKG",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 122.7,
+     "desc": "Gelendzhik Tower/Radar",
+     "source": "https://skyvector.com/airport/URKG/Gelendzhik-Airport; vatrus URKG",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 124.42,
+     "desc": "Gelendzhik Krug",
+     "source": "https://skyvector.com/airport/URKG/Gelendzhik-Airport",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 133.375,
+     "desc": "Gelendzhik ATIS",
+     "source": "https://skyvector.com/airport/URKG/Gelendzhik-Airport; vatrus URKG",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "DCS field is Gelendzhik Airport URKG (not the seaplane base URKN that OurAirports matched, which has no data). SkyVector/VATRUS only; also 134.87 ATIS alt and 119.0/121.5 emergency on SkyVector."
+  },
+  {
+   "name": "Gudauta",
+   "file": null,
+   "icao": "UGSG",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Gudauta",
+    "dcs_id": 21,
+    "uhf": 259.0,
+    "vhf_hi": 130.0,
+    "vhf_lo": 40.2,
+    "hf": 4.2
+   },
+   "ourairports": {
+    "ident": "UG0U",
+    "name": "Gudauta Air Base",
+    "country": "GE",
+    "type": "medium_airport",
+    "matched_by": "name",
+    "lat": 43.104,
+    "lon": 40.5793
+   },
+   "published": [],
+   "atlas": {
+    "name": "Gudauta",
+    "code": "UG23",
+    "channels": {
+     "ATIS": [
+      259.5
+     ],
+     "Approach": [
+      259.4
+     ],
+     "Arrival ATIS": [
+      259.6
+     ],
+     "Clearance": [
+      259.2
+     ],
+     "Departure": [
+      259.3
+     ],
+     "Departure ATIS": [
+      259.7
+     ],
+     "Ground": [
+      259.1
+     ],
+     "Tower": [
+      259
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military/Abkhazia, no published frequencies found."
+  },
+  {
+   "name": "H3",
+   "file": "h3.json",
+   "icao": null,
+   "terrain": "syria",
+   "dcs": {
+    "name": "H3",
+    "dcs_id": 53,
+    "uhf": 252.5,
+    "vhf_hi": 122.0,
+    "vhf_lo": 40.95,
+    "hf": 4.725
+   },
+   "published": [],
+   "atlas": {
+    "name": "H3",
+    "code": "ATLAS-SYRIA-053",
+    "channels": {
+     "ATIS": [
+      254.825
+     ],
+     "Approach": [
+      254.8
+     ],
+     "Arrival ATIS": [
+      254.85
+     ],
+     "Clearance": [
+      254.75
+     ],
+     "Departure": [
+      254.775
+     ],
+     "Departure ATIS": [
+      254.875
+     ],
+     "Ground": [
+      254.725
+     ],
+     "Tower": [
+      252.5
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Iraqi H-3 Air Base (Al Walid complex), western Iraq, former Iraqi AF base. No public frequency data found anywhere (OurAirports empty, Iraq AIP not retrievable, no charts). Do not invent."
+  },
+  {
+   "name": "H3 Northwest",
+   "file": "h3_northwest.json",
+   "icao": "IQ-0020",
+   "terrain": "syria",
+   "dcs": {
+    "name": "H3 Northwest",
+    "dcs_id": 54,
+    "uhf": 252.55,
+    "vhf_hi": 122.1,
+    "vhf_lo": 41.0,
+    "hf": 4.825
+   },
+   "ourairports": {
+    "ident": "IQ-0020",
+    "name": "H3 Northwest AFB",
+    "country": "IQ",
+    "type": "medium_airport",
+    "matched_by": "name",
+    "lat": 33.07456970214844,
+    "lon": 39.59961700439453
+   },
+   "published": [],
+   "atlas": {
+    "name": "H3 Northwest",
+    "code": "ATLAS-SYRIA-054",
+    "channels": {
+     "ATIS": [
+      255.05
+     ],
+     "Approach": [
+      254.975
+     ],
+     "Arrival ATIS": [
+      255.075
+     ],
+     "Clearance": [
+      254.925
+     ],
+     "Departure": [
+      254.95
+     ],
+     "Departure ATIS": [
+      255.1
+     ],
+     "Ground": [
+      254.9
+     ],
+     "Tower": [
+      252.55
+     ]
+    }
+   },
+   "research": [],
+   "notes": "H-3 Northwest dispersal airfield (Iraq), disused/former military. No public frequencies found."
+  },
+  {
+   "name": "H3 Southwest",
+   "file": null,
+   "icao": "IQ-0021",
+   "terrain": "syria",
+   "dcs": {
+    "name": "H3 Southwest",
+    "dcs_id": 55,
+    "uhf": 252.6,
+    "vhf_hi": 122.4,
+    "vhf_lo": 41.05,
+    "hf": 4.775
+   },
+   "ourairports": {
+    "ident": "IQ-0021",
+    "name": "H3 Southwest Air Base",
+    "country": "IQ",
+    "type": "medium_airport",
+    "matched_by": "name",
+    "lat": 32.74492645263672,
+    "lon": 39.59955596923828
+   },
+   "published": [],
+   "atlas": {
+    "name": "H3 Southwest",
+    "code": "ATLAS-SYRIA-055",
+    "channels": {
+     "ATIS": [
+      255.225
+     ],
+     "Approach": [
+      255.2
+     ],
+     "Arrival ATIS": [
+      255.25
+     ],
+     "Clearance": [
+      255.15
+     ],
+     "Departure": [
+      255.175
+     ],
+     "Departure ATIS": [
+      255.275
+     ],
+     "Ground": [
+      255.125
+     ],
+     "Tower": [
+      252.6
+     ]
+    }
+   },
+   "research": [],
+   "notes": "H-3 Southwest dispersal airfield (Iraq), former military. Aggregators say 'no frequency data available'. Nothing found."
+  },
+  {
+   "name": "H4 Emergency",
+   "file": null,
+   "icao": null,
+   "terrain": "syria",
+   "dcs": {
+    "name": "H4 Emergency",
+    "dcs_id": 61,
+    "uhf": 250.0,
+    "vhf_hi": 118.5,
+    "vhf_lo": 40.0,
+    "hf": 4.5
+   },
+   "published": [],
+   "atlas": {
+    "name": "H4 Emergency",
+    "code": "ATLAS-SYRIA-061",
+    "channels": {
+     "ATIS": [
+      249.6
+     ],
+     "Approach": [
+      249.625
+     ],
+     "Arrival ATIS": [
+      249.575
+     ],
+     "Clearance": [
+      249.675
+     ],
+     "Departure": [
+      249.65
+     ],
+     "Departure ATIS": [
+      249.55
+     ],
+     "Ground": [
+      249.7
+     ],
+     "Tower": [
+      250
+     ]
+    }
+   },
+   "research": [],
+   "notes": "DCS-only name; H-4 is a pumping station/strip in western Iraq on the Kirkuk-Haifa pipeline, no ICAO and no known published frequencies. Nothing found."
+  },
+  {
+   "name": "Haifa",
+   "file": "haifa.json",
+   "icao": "LLHA",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Haifa",
+    "dcs_id": 13,
+    "uhf": 250.2,
+    "vhf_hi": 127.8,
+    "vhf_lo": 38.6,
+    "hf": 3.85
+   },
+   "ourairports": {
+    "ident": "LLHA",
+    "name": "Uri Michaeli Haifa International Airport",
+    "country": "IL",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 32.810219,
+    "lon": 35.043719
+   },
+   "published": [
+    {
+     "type": "ATIS",
+     "desc": "ATIS",
+     "mhz": 135.4,
+     "source": "ourairports"
+    },
+    {
+     "type": "Tower Primary",
+     "desc": "Haifa Tower",
+     "mhz": 133.0,
+     "source": "ourairports"
+    },
+    {
+     "type": "Tower Secondary",
+     "desc": "Haifa Tower",
+     "mhz": 127.8,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Haifa",
+    "code": "LLHA",
+    "channels": {
+     "ATIS": [
+      249.4
+     ],
+     "Approach": [
+      249.425
+     ],
+     "Arrival ATIS": [
+      249.375
+     ],
+     "Clearance": [
+      249.475
+     ],
+     "Departure": [
+      249.45
+     ],
+     "Departure ATIS": [
+      249.35
+     ],
+     "Ground": [
+      249.525
+     ],
+     "Tower": [
+      250.2
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "ATIS",
+     "mhz": 135.4,
+     "desc": "Haifa ATIS",
+     "source": "https://skyvector.com/airport/LLHA; learn-atc.com; OurAirports",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "TWR",
+     "mhz": 133.0,
+     "desc": "Tower (primary)",
+     "source": "https://skyvector.com/airport/LLHA; learn-atc.com; OurAirports",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "TWR",
+     "mhz": 127.8,
+     "desc": "Tower (secondary)",
+     "source": "https://skyvector.com/airport/LLHA; OurAirports",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 121.5,
+     "desc": "Emergency (guard)",
+     "source": "https://skyvector.com/airport/LLHA",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 121.4,
+     "desc": "Tel Aviv Control (area, adjacent)",
+     "source": "https://www.learn-atc.com/tools/aerodrome/LLHA",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 124.3,
+     "desc": "Tel Aviv (area, adjacent)",
+     "source": "https://www.learn-atc.com/tools/aerodrome/LLHA",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "All three sources agree on ATIS 135.4, TWR 133.0 and 127.8. No ground/approach published (Tel Aviv Control handles it)."
+  },
+  {
+   "name": "Hama",
+   "file": "hama.json",
+   "icao": "OS58",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Hama",
+    "dcs_id": 14,
+    "uhf": 250.25,
+    "vhf_hi": 118.05,
+    "vhf_lo": 38.65,
+    "hf": 3.875
+   },
+   "ourairports": {
+    "ident": "OS58",
+    "name": "Hamah Air Base",
+    "country": "SY",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 35.11819839477539,
+    "lon": 36.71120071411133
+   },
+   "published": [],
+   "atlas": {
+    "name": "Hama",
+    "code": "ATLAS-SYRIA-014",
+    "channels": {
+     "ATIS": [
+      249.225
+     ],
+     "Approach": [
+      249.25
+     ],
+     "Arrival ATIS": [
+      249.2
+     ],
+     "Clearance": [
+      249.3
+     ],
+     "Departure": [
+      249.275
+     ],
+     "Departure ATIS": [
+      249.175
+     ],
+     "Ground": [
+      249.325
+     ],
+     "Tower": [
+      250.25
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military; nothing public found."
+  },
+  {
+   "name": "Hatay",
+   "file": "hatay.json",
+   "icao": "LTDA",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Hatay",
+    "dcs_id": 15,
+    "uhf": 250.3,
+    "vhf_hi": 128.5,
+    "vhf_lo": 38.7,
+    "hf": 3.9
+   },
+   "ourairports": {
+    "ident": "LTDA",
+    "name": "Hatay Airport",
+    "country": "TR",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 36.36079,
+    "lon": 36.285589
+   },
+   "published": [],
+   "atlas": {
+    "name": "Hatay",
+    "code": "LTDA",
+    "channels": {
+     "ATIS": [
+      249.05
+     ],
+     "Approach": [
+      249.075
+     ],
+     "Arrival ATIS": [
+      249.025
+     ],
+     "Clearance": [
+      249.125
+     ],
+     "Departure": [
+      249.1
+     ],
+     "Departure ATIS": [
+      248.975
+     ],
+     "Ground": [
+      249.15
+     ],
+     "Tower": [
+      250.3
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 128.525,
+     "desc": "Hatay Tower",
+     "source": "https://skyvector.com/airport/LTDA (128.52); https://www.learn-atc.com/tools/aerodrome/LTDA",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 338.95,
+     "desc": "Hatay Tower UHF",
+     "source": "https://skyvector.com/airport/LTDA",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.7,
+     "desc": "Hatay Ground",
+     "source": "https://skyvector.com/airport/LTDA; https://www.learn-atc.com/tools/aerodrome/LTDA",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 121.25,
+     "desc": "Hatay ATIS",
+     "source": "https://skyvector.com/airport/LTDA; https://www.learn-atc.com/tools/aerodrome/LTDA",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 118.725,
+     "desc": "Hatay Approach",
+     "source": "https://skyvector.com/airport/LTDA; https://www.learn-atc.com/tools/aerodrome/LTDA",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "OurAirports has nothing; SkyVector/learn-atc data. Airport damaged/reopened after 2023 quake, values may have changed."
+  },
+  {
+   "name": "Hatzor",
+   "file": "hatzor.json",
+   "icao": "LLHS",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Hatzor",
+    "dcs_id": 222,
+    "uhf": 250.75,
+    "vhf_hi": 125.75,
+    "vhf_lo": 39.2,
+    "hf": 4.15
+   },
+   "ourairports": {
+    "ident": "LLHS",
+    "name": "Hatzor Air Base",
+    "country": "IL",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 31.762501,
+    "lon": 34.7272
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "TEL AVIV APP",
+     "mhz": 120.9,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Hatzor",
+    "code": "LLHS",
+    "channels": {
+     "ATIS": [
+      248.85
+     ],
+     "Approach": [
+      248.875
+     ],
+     "Arrival ATIS": [
+      248.825
+     ],
+     "Clearance": [
+      248.925
+     ],
+     "Departure": [
+      248.9
+     ],
+     "Departure ATIS": [
+      248.8
+     ],
+     "Ground": [
+      248.95
+     ],
+     "Tower": [
+      250.75
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military base, no public frequencies found. OurAirports lists 'TEL AVIV APP 120.9' on Hatzor, Nevatim, Palmachim, Tel Nof and Teyman identically; this looks like a generic area frequency, not field-specific, and could not be confirmed anywhere, so omitted."
+  },
+  {
+   "name": "Herzliya",
+   "file": null,
+   "icao": "LLHZ",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Herzliya",
+    "dcs_id": 66,
+    "uhf": 253.05,
+    "vhf_hi": 122.2,
+    "vhf_lo": 41.5,
+    "hf": 4.6
+   },
+   "ourairports": {
+    "ident": "LLHZ",
+    "name": "Herzliya Airport",
+    "country": "IL",
+    "type": "small_airport",
+    "matched_by": "name",
+    "lat": 32.180599,
+    "lon": 34.834702
+   },
+   "published": [
+    {
+     "type": "Tower Primary",
+     "desc": "Herzlia",
+     "mhz": 122.2,
+     "source": "ourairports"
+    },
+    {
+     "type": "Tower Secondary",
+     "desc": "Herzlia",
+     "mhz": 129.4,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Herzliya",
+    "code": "LLHZ",
+    "channels": {
+     "ATIS": [
+      255.4
+     ],
+     "Approach": [
+      255.375
+     ],
+     "Arrival ATIS": [
+      255.425
+     ],
+     "Clearance": [
+      255.325
+     ],
+     "Departure": [
+      255.35
+     ],
+     "Departure ATIS": [
+      255.45
+     ],
+     "Ground": [
+      255.3
+     ],
+     "Tower": [
+      253.05
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 122.2,
+     "desc": "Tower (primary)",
+     "source": "https://www.skyvector.com/airport/LLHZ/Herzlia-Airport; OurAirports",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "TWR",
+     "mhz": 129.4,
+     "desc": "Tower (secondary, per OurAirports)",
+     "source": "OurAirports; flightplandatabase.com (also lists clearance 130.85)",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "TWR",
+     "mhz": 124.5,
+     "desc": "Tower (secondary, per SkyVector)",
+     "source": "https://www.skyvector.com/airport/LLHZ/Herzlia-Airport",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "DEL",
+     "mhz": 130.85,
+     "desc": "Clearance",
+     "source": "flightplandatabase.com/airport/LLHZ (via search snippet)",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "122.2 confirmed by both. 129.4 (OurAirports) and 124.5 (SkyVector) conflict for the second tower frequency; neither confirmed by AIP. Clearance 130.85 from one aggregator only."
+  },
+  {
+   "name": "Jirah",
+   "file": "jirah.json",
+   "icao": "OS62",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Jirah",
+    "dcs_id": 17,
+    "uhf": 250.35,
+    "vhf_hi": 118.1,
+    "vhf_lo": 38.8,
+    "hf": 3.95
+   },
+   "ourairports": {
+    "ident": "OS62",
+    "name": "Jirah Air Base",
+    "country": "SY",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 36.096699,
+    "lon": 37.936501
+   },
+   "published": [
+    {
+     "type": "TWR",
+     "desc": "DEIR ZZOR TWR",
+     "mhz": 118.1,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Jirah",
+    "code": "ATLAS-SYRIA-017",
+    "channels": {
+     "ATIS": [
+      248.675
+     ],
+     "Approach": [
+      248.7
+     ],
+     "Arrival ATIS": [
+      248.65
+     ],
+     "Clearance": [
+      248.75
+     ],
+     "Departure": [
+      248.725
+     ],
+     "Departure ATIS": [
+      248.625
+     ],
+     "Ground": [
+      248.775
+     ],
+     "Tower": [
+      250.35
+     ]
+    }
+   },
+   "research": [],
+   "notes": "OurAirports TWR 118.1 is labelled 'DEIR ZZOR TWR' (copy of Deir ez-Zor), believed wrong; omitted."
+  },
+  {
+   "name": "Kahramanmaras",
+   "file": "kahramanmaras.json",
+   "icao": "LTCN",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Kahramanmaras",
+    "dcs_id": 75,
+    "uhf": 225.0,
+    "vhf_hi": 118.75,
+    "vhf_lo": 38.4,
+    "hf": 3.75
+   },
+   "ourairports": {
+    "ident": "LTCN",
+    "name": "Kahramanmaraş Airport",
+    "country": "TR",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 37.5388259888,
+    "lon": 36.9535217285
+   },
+   "published": [
+    {
+     "type": "EMR",
+     "desc": "SAR",
+     "mhz": 123.1,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 118.75,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Kahramanmaras",
+    "code": "LTCN",
+    "channels": {
+     "ATIS": [
+      225.525
+     ],
+     "Approach": [
+      225.425
+     ],
+     "Arrival ATIS": [
+      225.625
+     ],
+     "Clearance": [
+      225.225
+     ],
+     "Departure": [
+      225.325
+     ],
+     "Departure ATIS": [
+      225.725
+     ],
+     "Ground": [
+      225.125
+     ],
+     "Tower": [
+      225.025
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.75,
+     "desc": "Kahramanmaras Tower",
+     "source": "https://skyvector.com/airport/LTCN; https://www.learn-atc.com/tools/aerodrome/LTCN; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 120.6,
+     "desc": "Kahramanmaras Tower (alt)",
+     "source": "https://skyvector.com/airport/LTCN",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.55,
+     "desc": "Kahramanmaras Ground",
+     "source": "https://skyvector.com/airport/LTCN; https://www.learn-atc.com/tools/aerodrome/LTCN",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 118.75,
+     "desc": "Kahramanmaras Approach (same as tower)",
+     "source": "https://skyvector.com/airport/LTCN",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "118.75 tower confirmed; SAR 123.1 not confirmed (omitted)."
+  },
+  {
+   "name": "Kedem",
+   "file": null,
+   "icao": null,
+   "terrain": "syria",
+   "dcs": {
+    "name": "Kedem",
+    "dcs_id": 88,
+    "uhf": 256.0,
+    "vhf_hi": 119.0,
+    "vhf_lo": 41.9,
+    "hf": 3.75
+   },
+   "published": [],
+   "atlas": {
+    "name": "Kedem",
+    "code": "ATLAS-SYRIA-088",
+    "channels": {
+     "ATIS": [
+      256.5
+     ],
+     "Approach": [
+      256.4
+     ],
+     "Arrival ATIS": [
+      256.6
+     ],
+     "Clearance": [
+      256.2
+     ],
+     "Departure": [
+      256.3
+     ],
+     "Departure ATIS": [
+      256.7
+     ],
+     "Ground": [
+      256.1
+     ],
+     "Tower": [
+      256
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Not a real-world published airfield (no ICAO/coordinates); nothing found."
+  },
+  {
+   "name": "Khalkhalah",
+   "file": "khalkhalah.json",
+   "icao": "OS69",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Khalkhalah",
+    "dcs_id": 18,
+    "uhf": 250.4,
+    "vhf_hi": 122.5,
+    "vhf_lo": 38.85,
+    "hf": 3.975
+   },
+   "ourairports": {
+    "ident": "OS69",
+    "name": "Khalkhalah Air Base",
+    "country": "SY",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 33.077301025390625,
+    "lon": 36.55820846557617
+   },
+   "published": [],
+   "atlas": {
+    "name": "Khalkhalah",
+    "code": "ATLAS-SYRIA-018",
+    "channels": {
+     "ATIS": [
+      248.5
+     ],
+     "Approach": [
+      248.525
+     ],
+     "Arrival ATIS": [
+      248.475
+     ],
+     "Clearance": [
+      248.575
+     ],
+     "Departure": [
+      248.55
+     ],
+     "Departure ATIS": [
+      248.45
+     ],
+     "Ground": [
+      248.6
+     ],
+     "Tower": [
+      250.4
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military; nothing public found."
+  },
+  {
+   "name": "King Abdullah II",
+   "file": "king_abdullah_ii.json",
+   "icao": "OJKA",
+   "terrain": "syria",
+   "dcs": {
+    "name": "King Abdullah II",
+    "dcs_id": 65,
+    "uhf": 253.0,
+    "vhf_hi": 118.4,
+    "vhf_lo": 41.45,
+    "hf": 3.9
+   },
+   "ourairports": {
+    "ident": "JO-0001",
+    "name": "King Abdullah II Air Base",
+    "country": "JO",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 32.005455,
+    "lon": 36.22373
+   },
+   "published": [],
+   "atlas": {
+    "name": "King Abdullah II",
+    "code": "ATLAS-SYRIA-065",
+    "channels": {
+     "ATIS": [
+      255.75
+     ],
+     "Approach": [
+      255.725
+     ],
+     "Arrival ATIS": [
+      255.775
+     ],
+     "Clearance": [
+      255.675
+     ],
+     "Departure": [
+      255.7
+     ],
+     "Departure ATIS": [
+      255.8
+     ],
+     "Ground": [
+      255.65
+     ],
+     "Tower": [
+      253
+     ]
+    }
+   },
+   "research": [],
+   "notes": "OJKA, King Abdullah II Air Base, Marka/Zarqa area, Royal Jordanian AF (RJAF special ops/helicopters, heliport per some listings). Universal Weather has tower/ground/ATIS fields but behind paywall; OurAirports, airportguide have none. Nothing public found."
+  },
+  {
+   "name": "King Hussein Air College",
+   "file": "king_hussein_air_college.json",
+   "icao": "OJMF",
+   "terrain": "syria",
+   "dcs": {
+    "name": "King Hussein Air College",
+    "dcs_id": 19,
+    "uhf": 250.45,
+    "vhf_hi": 118.3,
+    "vhf_lo": 38.9,
+    "hf": 4.0
+   },
+   "ourairports": {
+    "ident": "OJMF",
+    "name": "King Hussein Air College",
+    "country": "JO",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 32.3564,
+    "lon": 36.259201
+   },
+   "published": [],
+   "atlas": {
+    "name": "King Hussein Air College",
+    "code": "OJMF",
+    "channels": {
+     "ATIS": [
+      248.325
+     ],
+     "Approach": [
+      248.35
+     ],
+     "Arrival ATIS": [
+      248.3
+     ],
+     "Clearance": [
+      248.4
+     ],
+     "Departure": [
+      248.375
+     ],
+     "Departure ATIS": [
+      248.275
+     ],
+     "Ground": [
+      248.425
+     ],
+     "Tower": [
+      250.45
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Mafraq, King Hussein Air Base / King Hussein Air College (OJMF, also listed as OJKH by Universal Weather), RJAF flight academy. OurAirports page states 'No communications frequencies known' (updated 2016). Universal Weather frequencies paywalled. Nothing public found."
+  },
+  {
+   "name": "KingsField",
+   "file": null,
+   "icao": "LCRE",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Kingsfield",
+    "dcs_id": 45,
+    "uhf": 252.05,
+    "vhf_hi": 121.0,
+    "vhf_lo": 40.5,
+    "hf": 4.8
+   },
+   "ourairports": {
+    "ident": "CY-0004",
+    "name": "Kingsfield Air Base",
+    "country": "CY",
+    "type": "small_airport",
+    "matched_by": "name",
+    "lat": 35.014275,
+    "lon": 33.715851
+   },
+   "published": [],
+   "atlas": {
+    "name": "Kingsfield",
+    "code": "LCRE",
+    "channels": {
+     "ATIS": [
+      255.925
+     ],
+     "Approach": [
+      255.9
+     ],
+     "Arrival ATIS": [
+      255.95
+     ],
+     "Clearance": [
+      255.85
+     ],
+     "Departure": [
+      255.875
+     ],
+     "Departure ATIS": [
+      255.975
+     ],
+     "Ground": [
+      255.825
+     ],
+     "Tower": [
+      252.05
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "OTHER",
+     "mhz": 130.1,
+     "desc": "Kingsfield DZ para drop frequency",
+     "source": "UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+     "as_of": "AIRAC 10/23, 05 OCT 23",
+     "confidence": "high"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 121.2,
+     "desc": "Larnaca APP (KingsField works under Larnaca): Larnaca Approach (contact for Kingsfield, in LCLK CTR)",
+     "source": "UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+     "as_of": "AIRAC 10/23",
+     "confidence": "medium"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 119.4,
+     "desc": "Larnaca GND (KingsField works under Larnaca): Larnaca Ground",
+     "source": "UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+     "as_of": "AIRAC 10/23",
+     "confidence": "medium"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 126.55,
+     "desc": "Larnaca ATIS (KingsField works under Larnaca): Larnaca ATIS",
+     "source": "UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+     "as_of": "AIRAC 10/23",
+     "confidence": "medium"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 121.5,
+     "desc": "Emergency",
+     "source": "UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+     "as_of": "AIRAC 10/23",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "Skydiving DZ strip in Larnaca CTR; no own tower. Drop frequency 130.100; otherwise uses Larnaca. Table's tower value (121.0?) was garbled in extraction so omitted. [Edited 2026-12-13: Larnaca's own Approach/Ground/ATIS retyped OTHER, so they stay Larnaca's in campaign ATC; KingsField's own entry is the 130.1 drop-zone frequency.]"
+  },
+  {
+   "name": "Kiryat Shmona",
+   "file": "kiryat_shmona.json",
+   "icao": "LLKS",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Kiryat Shmona",
+    "dcs_id": 20,
+    "uhf": 250.55,
+    "vhf_hi": 118.4,
+    "vhf_lo": 39.0,
+    "hf": 4.05
+   },
+   "ourairports": {
+    "ident": "LLKS",
+    "name": "Kiryat Shmona Airport",
+    "country": "IL",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 33.216275,
+    "lon": 35.59622
+   },
+   "published": [
+    {
+     "type": "CTAF",
+     "desc": "",
+     "mhz": 126.9,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Kiryat Shmona",
+    "code": "LLKS",
+    "channels": {
+     "ATIS": [
+      248.15
+     ],
+     "Approach": [
+      248.175
+     ],
+     "Arrival ATIS": [
+      248.125
+     ],
+     "Clearance": [
+      248.225
+     ],
+     "Departure": [
+      248.2
+     ],
+     "Departure ATIS": [
+      248.1
+     ],
+     "Ground": [
+      248.25
+     ],
+     "Tower": [
+      250.55
+     ]
+    }
+   },
+   "research": [],
+   "notes": "OurAirports CTAF 126.9 could not be confirmed by any other source (SkyVector page not served); omitted. Small airfield, probably CTAF/air-ground only."
+  },
+  {
+   "name": "Kobuleti",
+   "file": null,
+   "icao": "GE-0006",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Kobuleti",
+    "dcs_id": 24,
+    "uhf": 262.0,
+    "vhf_hi": 133.0,
+    "vhf_lo": 40.8,
+    "hf": 4.35
+   },
+   "ourairports": {
+    "ident": "GE-0006",
+    "name": "Kobuleti Airfield",
+    "country": "GE",
+    "type": "small_airport",
+    "matched_by": "name",
+    "lat": 41.840599,
+    "lon": 41.799461
+   },
+   "published": [],
+   "atlas": {
+    "name": "Kobuleti",
+    "code": "UG5X",
+    "channels": {
+     "ATIS": [
+      262.5
+     ],
+     "Approach": [
+      262.4
+     ],
+     "Arrival ATIS": [
+      262.6
+     ],
+     "Clearance": [
+      262.2
+     ],
+     "Departure": [
+      262.3
+     ],
+     "Departure ATIS": [
+      262.7
+     ],
+     "Ground": [
+      262.1
+     ],
+     "Tower": [
+      262,
+      133
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Georgian military/ex-Soviet field, no published frequencies found."
+  },
+  {
+   "name": "Konya",
+   "file": "konya.json",
+   "icao": "LTAN",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Konya",
+    "dcs_id": 218,
+    "uhf": 225.0,
+    "vhf_hi": 132.4,
+    "vhf_lo": 38.9,
+    "hf": 3.8
+   },
+   "ourairports": {
+    "ident": "LTAN",
+    "name": "Konya Airport",
+    "country": "TR",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 37.979,
+    "lon": 32.561901
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "Emergency",
+     "mhz": 121.5,
+     "source": "ourairports"
+    },
+    {
+     "type": "APP",
+     "desc": "Main APP",
+     "mhz": 122.1,
+     "source": "ourairports"
+    },
+    {
+     "type": "APP",
+     "desc": "Emergency",
+     "mhz": 243.0,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "ATIS",
+     "mhz": 233.4,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "GND",
+     "mhz": 122.1,
+     "source": "ourairports"
+    },
+    {
+     "type": "HAVAS",
+     "desc": "Handling Services",
+     "mhz": 131.425,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "Main TWR",
+     "mhz": 122.1,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "Sub-Tower",
+     "mhz": 257.8,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Konya",
+    "code": "LTAN",
+    "channels": {
+     "ATIS": [
+      225.575
+     ],
+     "Approach": [
+      225.475
+     ],
+     "Arrival ATIS": [
+      225.675
+     ],
+     "Clearance": [
+      225.275
+     ],
+     "Departure": [
+      225.375
+     ],
+     "Departure ATIS": [
+      225.775
+     ],
+     "Ground": [
+      225.175
+     ],
+     "Tower": [
+      225.075
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.625,
+     "desc": "Konya Tower",
+     "source": "https://skyvector.com/airport/LTAN (118.62); https://www.learn-atc.com/tools/aerodrome/LTAN",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 257.8,
+     "desc": "Konya Tower UHF",
+     "source": "https://skyvector.com/airport/LTAN; OurAirports (Sub-Tower)",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.65,
+     "desc": "Konya Ground",
+     "source": "https://skyvector.com/airport/LTAN",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 124.325,
+     "desc": "Konya ATIS",
+     "source": "https://skyvector.com/airport/LTAN; https://www.learn-atc.com/tools/aerodrome/LTAN",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 233.4,
+     "desc": "Konya ATIS UHF",
+     "source": "https://skyvector.com/airport/LTAN; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 122.1,
+     "desc": "Konya Approach",
+     "source": "https://skyvector.com/airport/LTAN; https://www.learn-atc.com/tools/aerodrome/LTAN; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 362.3,
+     "desc": "Konya Approach UHF",
+     "source": "https://skyvector.com/airport/LTAN",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "Shared mil/civil. OurAirports 122.1 'Main TWR' and GND 122.1 not confirmed as tower/ground (SkyVector shows 122.1 as approach); ATIS 233.4 confirmed (UHF). Emergency 121.5/243.0 omitted. HAVAS 131.425 not confirmed."
+  },
+  {
+   "name": "Krasnodar-Center",
+   "file": null,
+   "icao": null,
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Krasnodar-Center",
+    "dcs_id": 13,
+    "uhf": 251.0,
+    "vhf_hi": 122.0,
+    "vhf_lo": 38.6,
+    "hf": 3.8
+   },
+   "published": [],
+   "atlas": {
+    "name": "Krasnodar-Center",
+    "code": "URKL",
+    "channels": {
+     "ATIS": [
+      251.5
+     ],
+     "Approach": [
+      251.4
+     ],
+     "Arrival ATIS": [
+      251.6
+     ],
+     "Clearance": [
+      251.2
+     ],
+     "Departure": [
+      251.3
+     ],
+     "Departure ATIS": [
+      251.7
+     ],
+     "Ground": [
+      251.1
+     ],
+     "Tower": [
+      251
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military (Krasnodar-Tsentralny, URKL), nothing public found."
+  },
+  {
+   "name": "Krasnodar-Pashkovsky",
+   "file": null,
+   "icao": "URKK",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Krasnodar-Pashkovsky",
+    "dcs_id": 19,
+    "uhf": 257.0,
+    "vhf_hi": 128.0,
+    "vhf_lo": 39.8,
+    "hf": 4.1
+   },
+   "ourairports": {
+    "ident": "URKK",
+    "name": "Krasnodar Pashkovsky International Airport",
+    "country": "RU",
+    "type": "large_airport",
+    "matched_by": "name",
+    "lat": 45.034465,
+    "lon": 39.174215
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "KRASNODAR APP",
+     "mhz": 129.6,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "KRASNODRA ATIS",
+     "mhz": 121.8,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "KRASNODAR TAXIING",
+     "mhz": 119.0,
+     "source": "ourairports"
+    },
+    {
+     "type": "RDR",
+     "desc": "KRASNODAR KRUG",
+     "mhz": 121.3,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "KRASNODAR TWR",
+     "mhz": 118.2,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Krasnodar-Pashkovsky",
+    "code": "URKK",
+    "channels": {
+     "ATIS": [
+      122.45
+     ],
+     "Approach": [
+      127.7,
+      129.6,
+      121.3
+     ],
+     "Clearance": [
+      119
+     ],
+     "Departure": [
+      127.7,
+      129.6
+     ],
+     "Ground": [
+      119
+     ],
+     "Tower": [
+      118.2
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.2,
+     "desc": "Krasnodar Tower",
+     "source": "https://skyvector.com/airport/URKK/Krasnodar-Pashkovsky-Airport; OurAirports; vatrus",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "GND",
+     "mhz": 119.0,
+     "desc": "Krasnodar Ground/Taxiing",
+     "source": "https://skyvector.com/airport/URKK/Krasnodar-Pashkovsky-Airport; vatrus",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 127.7,
+     "desc": "Krasnodar Approach",
+     "source": "https://skyvector.com/airport/URKK/Krasnodar-Pashkovsky-Airport; vatrus",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 129.6,
+     "desc": "Krasnodar Approach (alt)",
+     "source": "https://skyvector.com/airport/URKK/Krasnodar-Pashkovsky-Airport; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "RADAR",
+     "mhz": 121.3,
+     "desc": "Krasnodar Krug (Radar)",
+     "source": "https://skyvector.com/airport/URKK/Krasnodar-Pashkovsky-Airport; vatrus",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 121.8,
+     "desc": "Krasnodar ATIS",
+     "source": "https://vatrus.info/airport/URKK; OurAirports (SkyVector says 122.45)",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "OurAirports all matched at least one source. ATIS: OurAirports and VATRUS say 121.8, SkyVector says 122.45 - kept 121.8, low. Tower 121.3 per OurAirports is 'KRUG' (radar) not tower."
+  },
+  {
+   "name": "Krymsk",
+   "file": null,
+   "icao": "RU-0089",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Krymsk",
+    "dcs_id": 15,
+    "uhf": 253.0,
+    "vhf_hi": 124.0,
+    "vhf_lo": 39.0,
+    "hf": 3.9
+   },
+   "ourairports": {
+    "ident": "RU-0089",
+    "name": "Krymsk Air Base",
+    "country": "RU",
+    "type": "medium_airport",
+    "matched_by": "name",
+    "lat": 44.962905,
+    "lon": 37.999071
+   },
+   "published": [],
+   "atlas": {
+    "name": "Krymsk",
+    "code": "URKW",
+    "channels": {
+     "ATIS": [
+      253.5
+     ],
+     "Approach": [
+      253.4
+     ],
+     "Arrival ATIS": [
+      253.6
+     ],
+     "Clearance": [
+      253.2
+     ],
+     "Departure": [
+      253.3
+     ],
+     "Departure ATIS": [
+      253.7
+     ],
+     "Ground": [
+      253.1
+     ],
+     "Tower": [
+      253
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military air base, no published frequencies found."
+  },
+  {
+   "name": "Kutaisi",
+   "file": "kutaisi.json",
+   "icao": "UGKO",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Kutaisi",
+    "dcs_id": 25,
+    "uhf": 263.0,
+    "vhf_hi": 134.0,
+    "vhf_lo": 41.0,
+    "hf": 4.4
+   },
+   "ourairports": {
+    "ident": "UGKO",
+    "name": "David the Builder Kutaisi International Airport",
+    "country": "GE",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 42.177448,
+    "lon": 42.485353
+   },
+   "published": [
+    {
+     "type": "TWR",
+     "desc": "KUTAISI TWR",
+     "mhz": 125.5,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Kutaisi",
+    "code": "UGKO",
+    "channels": {
+     "ATIS": [
+      119.95
+     ],
+     "Approach": [
+      127.1
+     ],
+     "Clearance": [
+      125.5
+     ],
+     "Departure": [
+      127.1
+     ],
+     "Ground": [
+      125.5
+     ],
+     "Tower": [
+      125.5
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 125.5,
+     "desc": "Kutaisi Tower",
+     "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGKO-en-GB.html",
+     "as_of": "AIRAC 2024-03-07",
+     "confidence": "high"
+    },
+    {
+     "type": "APP",
+     "mhz": 127.1,
+     "desc": "Kutaisi Approach",
+     "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGKO-en-GB.html",
+     "as_of": "AIRAC 2024-03-07",
+     "confidence": "high"
+    }
+   ],
+   "notes": "Georgian eAIP AD 2.18 confirms OurAirports TWR 125.5; APP 127.1 added."
+  },
+  {
+   "name": "Kuweires",
+   "file": "kuweires.json",
+   "icao": "OS66",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Kuweires",
+    "dcs_id": 31,
+    "uhf": 251.35,
+    "vhf_hi": 120.5,
+    "vhf_lo": 39.8,
+    "hf": 4.45
+   },
+   "ourairports": {
+    "ident": "OS66",
+    "name": "Rasm Al-Abboud Air Base",
+    "country": "SY",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 36.187099,
+    "lon": 37.583199
+   },
+   "published": [],
+   "atlas": {
+    "name": "Kuweires",
+    "code": "ATLAS-SYRIA-031",
+    "channels": {
+     "ATIS": [
+      257.275
+     ],
+     "Approach": [
+      246.275
+     ],
+     "Arrival ATIS": [
+      257.3
+     ],
+     "Clearance": [
+      246.325
+     ],
+     "Departure": [
+      246.3
+     ],
+     "Departure ATIS": [
+      257.325
+     ],
+     "Ground": [
+      246.35
+     ],
+     "Tower": [
+      251.35
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military (Rasm Al-Abboud); nothing public found."
+  },
+  {
+   "name": "Larnaca",
+   "file": "larnaca.json",
+   "icao": "LCLK",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Larnaca",
+    "dcs_id": 47,
+    "uhf": 252.15,
+    "vhf_hi": 121.2,
+    "vhf_lo": 40.6,
+    "hf": 4.85
+   },
+   "ourairports": {
+    "ident": "LCLK",
+    "name": "Larnaca International Airport",
+    "country": "CY",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 34.875099,
+    "lon": 33.624901
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "APP",
+     "mhz": 121.2,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "ATIS",
+     "mhz": 126.55,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 119.4,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Larnaca",
+    "code": "LCLK",
+    "channels": {
+     "ATIS": [
+      126.55
+     ],
+     "Approach": [
+      130.2,
+      130.205,
+      353.8
+     ],
+     "Clearance": [
+      120.575,
+      120.58
+     ],
+     "Departure": [
+      121.2,
+      121.205,
+      353.8
+     ],
+     "Ground": [
+      121.9,
+      121.905
+     ],
+     "Tower": [
+      121.2,
+      121.205,
+      353.8
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 121.2,
+     "desc": "Larnaca Tower",
+     "source": "https://skyvector.com/airport/LCLK; https://www.learn-atc.com/tools/aerodrome/LCLK (121.205)",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 353.8,
+     "desc": "Larnaca Tower UHF",
+     "source": "https://skyvector.com/airport/LCLK",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "GND",
+     "mhz": 119.4,
+     "desc": "Larnaca Ground",
+     "source": "https://skyvector.com/airport/LCLK; https://www.learn-atc.com/tools/aerodrome/LCLK; UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.9,
+     "desc": "Larnaca Ground alt",
+     "source": "https://skyvector.com/airport/LCLK; https://www.learn-atc.com/tools/aerodrome/LCLK",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "DEL",
+     "mhz": 120.575,
+     "desc": "Larnaca Delivery",
+     "source": "https://skyvector.com/airport/LCLK (120.57); https://www.learn-atc.com/tools/aerodrome/LCLK",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 126.55,
+     "desc": "Larnaca ATIS",
+     "source": "https://skyvector.com/airport/LCLK; https://www.learn-atc.com/tools/aerodrome/LCLK; UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf); OurAirports",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "APP",
+     "mhz": 121.2,
+     "desc": "Larnaca Approach",
+     "source": "https://skyvector.com/airport/LCLK; UK Mil AIP LCRE AD 2.18 (https://www.aidu.mod.uk/aip/pdf/ad/LCRE-Kingsfield-Textual.pdf)",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 130.2,
+     "desc": "Larnaca Approach alt",
+     "source": "https://skyvector.com/airport/LCLK; https://www.learn-atc.com/tools/aerodrome/LCLK",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "OurAirports TWR 119.4 is actually Ground per UK AIP and SkyVector; Tower is 121.2/130.2. APP 121.2 matches Approach. ATIS 126.55 confirmed by UK AIP. Cyprus eAIP not reachable. [Edited 2026-12-13: the TWR 130.2 'Tower alt' entry removed; 130.2 is Approach, as the ATLAS DCS plan (which uses published civil frequencies) and the APP entry here both have it.]"
+  },
+  {
+   "name": "Marj Ruhayyil",
+   "file": "marj_ruhayyil.json",
+   "icao": "OS63",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Marj Ruhayyil",
+    "dcs_id": 23,
+    "uhf": 250.9,
+    "vhf_hi": 120.8,
+    "vhf_lo": 39.35,
+    "hf": 4.225
+   },
+   "ourairports": {
+    "ident": "OS63",
+    "name": "Marj Ruhayyil Air Base",
+    "country": "SY",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 33.2864990234375,
+    "lon": 36.457401275634766
+   },
+   "published": [],
+   "atlas": {
+    "name": "Marj Ruhayyil",
+    "code": "ATLAS-SYRIA-023",
+    "channels": {
+     "ATIS": [
+      247.625
+     ],
+     "Approach": [
+      247.65
+     ],
+     "Arrival ATIS": [
+      247.6
+     ],
+     "Clearance": [
+      247.7
+     ],
+     "Departure": [
+      247.675
+     ],
+     "Departure ATIS": [
+      247.575
+     ],
+     "Ground": [
+      247.725
+     ],
+     "Tower": [
+      250.9
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military; nothing public found."
+  },
+  {
+   "name": "Marka",
+   "file": "marka.json",
+   "icao": "OJAM",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Marka",
+    "dcs_id": 67,
+    "uhf": 253.1,
+    "vhf_hi": 118.1,
+    "vhf_lo": 41.55,
+    "hf": 3.95
+   },
+   "ourairports": {
+    "ident": "OJAM",
+    "name": "Marka International (Amman Civil) Airport",
+    "country": "JO",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 31.9727,
+    "lon": 35.9916
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "AMMAN APP",
+     "mhz": 128.9,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "AMMAN GND",
+     "mhz": 121.7,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "AMMAN TWR",
+     "mhz": 118.1,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Marka",
+    "code": "OJAM",
+    "channels": {
+     "ATIS": [
+      253.6
+     ],
+     "Approach": [
+      253.5
+     ],
+     "Arrival ATIS": [
+      253.7
+     ],
+     "Clearance": [
+      253.325
+     ],
+     "Departure": [
+      253.4
+     ],
+     "Departure ATIS": [
+      253.8
+     ],
+     "Ground": [
+      253.225
+     ],
+     "Tower": [
+      253.1
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.1,
+     "desc": "Amman/Marka Tower (primary)",
+     "source": "Jordan CARC AIP AD 2 OJAM (via search summary); https://skyvector.com/airport/OJAM/Amman-Airport; https://www.learn-atc.com/tools/aerodrome/OJAM",
+     "as_of": "",
+     "confidence": "high"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.7,
+     "desc": "Amman Ground / surface movement (AIP lists 121.7 H24, remark 'for aircraft'; secondary TWR in some listings)",
+     "source": "https://skyvector.com/airport/OJAM/Amman-Airport; https://www.learn-atc.com/tools/aerodrome/OJAM",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 128.9,
+     "desc": "Amman Approach (single AMM_APP position covering OJAI and OJAM)",
+     "source": "https://www.learn-atc.com/tools/aerodrome/OJAM; VATIL-JorvACC LOA 2026 lists 128.900 for inbound Amman TMA (https://wiki.vatil.org.il/books/sop/page/vatil-jorvacc-loa)",
+     "as_of": "2026",
+     "confidence": "medium"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 128.5,
+     "desc": "Amman Control (OJAC CTR, ACC) - not Marka-specific",
+     "source": "https://wiki.vatil.org.il/books/sop/page/vatil-jorvacc-loa (VATSIM LOA)",
+     "as_of": "2026",
+     "confidence": "low"
+    }
+   ],
+   "notes": "Amman Civil / Marka International (OJAM, ADJ). OurAirports entries (TWR 118.1, GND 121.7, APP 128.9) confirmed by SkyVector, Learn-ATC and the CARC AIP summary. SkyVector also lists a second Amman Tower 121.6 which looks like a typo for 121.7 and was left out. ATIS: POSCON says no ATIS at OJAM; the CARC GEN 3.4 lists an ATIS service by phone/with no frequency; none recorded. Direct fetches of the carc.gov.jo AIP PDFs failed (connection refused), so AIP values come from search summaries and aggregators."
+  },
+  {
+   "name": "Maykop-Khanskaya",
+   "file": null,
+   "icao": null,
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Maykop-Khanskaya",
+    "dcs_id": 16,
+    "uhf": 254.0,
+    "vhf_hi": 125.0,
+    "vhf_lo": 39.2,
+    "hf": 3.95
+   },
+   "published": [],
+   "atlas": {
+    "name": "Maykop-Khanskaya",
+    "code": "URKH",
+    "channels": {
+     "ATIS": [
+      254.5
+     ],
+     "Approach": [
+      254.4
+     ],
+     "Arrival ATIS": [
+      254.6
+     ],
+     "Clearance": [
+      254.2
+     ],
+     "Departure": [
+      254.3
+     ],
+     "Departure ATIS": [
+      254.7
+     ],
+     "Ground": [
+      254.1
+     ],
+     "Tower": [
+      254
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military (URKH). Only navaids published (MA NDB 682 kHz); no comm frequencies."
+  },
+  {
+   "name": "Megiddo",
+   "file": "megiddo.json",
+   "icao": "LLMG",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Megiddo",
+    "dcs_id": 24,
+    "uhf": 250.95,
+    "vhf_hi": 119.9,
+    "vhf_lo": 39.4,
+    "hf": 4.25
+   },
+   "ourairports": {
+    "ident": "LLMG",
+    "name": "Megiddo Airport",
+    "country": "IL",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 32.597301,
+    "lon": 35.228802
+   },
+   "published": [
+    {
+     "type": "CTAF",
+     "desc": "",
+     "mhz": 124.4,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Megiddo",
+    "code": "LLMG",
+    "channels": {
+     "ATIS": [
+      247.45
+     ],
+     "Approach": [
+      247.475
+     ],
+     "Arrival ATIS": [
+      247.425
+     ],
+     "Clearance": [
+      247.525
+     ],
+     "Departure": [
+      247.5
+     ],
+     "Departure ATIS": [
+      247.4
+     ],
+     "Ground": [
+      247.55
+     ],
+     "Tower": [
+      250.95
+     ]
+    }
+   },
+   "research": [],
+   "notes": "OurAirports CTAF 124.4 appears on aggregators (sprinkle.com etc.) but those all derive from OurAirports, so not independently confirmed; omitted. The same aggregator listed ACC 124.3 and Tel Aviv control 132.05 (unverified). Megiddo is an IAF-used strip (Shachar 7)."
+  },
+  {
+   "name": "Mezzeh",
+   "file": "mezzeh.json",
+   "icao": "OS67",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Mezzeh",
+    "dcs_id": 25,
+    "uhf": 251.0,
+    "vhf_hi": 120.7,
+    "vhf_lo": 39.45,
+    "hf": 4.275
+   },
+   "ourairports": {
+    "ident": "OS67",
+    "name": "Mezzeh Airport",
+    "country": "SY",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 33.4775,
+    "lon": 36.2234
+   },
+   "published": [],
+   "atlas": {
+    "name": "Mezzeh",
+    "code": "ATLAS-SYRIA-025",
+    "channels": {
+     "ATIS": [
+      247.275
+     ],
+     "Approach": [
+      247.3
+     ],
+     "Arrival ATIS": [
+      247.25
+     ],
+     "Clearance": [
+      247.35
+     ],
+     "Departure": [
+      247.325
+     ],
+     "Departure ATIS": [
+      247.225
+     ],
+     "Ground": [
+      247.375
+     ],
+     "Tower": [
+      251
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military/closed; nothing public found. Damascus Intl (not in list) is reported at 118.075/121.9 by a secondary source."
+  },
+  {
+   "name": "Minakh",
+   "file": null,
+   "icao": null,
+   "terrain": "syria",
+   "dcs": {
+    "name": "Minakh",
+    "dcs_id": 26,
+    "uhf": 251.05,
+    "vhf_hi": 120.6,
+    "vhf_lo": 39.5,
+    "hf": 4.3
+   },
+   "published": [],
+   "atlas": {
+    "name": "Minakh",
+    "code": "ATLAS-SYRIA-026",
+    "channels": {
+     "ATIS": [
+      247.1
+     ],
+     "Approach": [
+      247.125
+     ],
+     "Arrival ATIS": [
+      247.075
+     ],
+     "Clearance": [
+      247.175
+     ],
+     "Departure": [
+      247.15
+     ],
+     "Departure ATIS": [
+      247.05
+     ],
+     "Ground": [
+      247.2
+     ],
+     "Tower": [
+      251.05
+     ]
+    }
+   },
+   "research": [],
+   "notes": "No ICAO, no data found."
+  },
+  {
+   "name": "Mineralnye Vody",
+   "file": "mineralnye_vody.json",
+   "icao": "URMM",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Mineralnye Vody",
+    "dcs_id": 26,
+    "uhf": 264.0,
+    "vhf_hi": 135.0,
+    "vhf_lo": 41.2,
+    "hf": 4.45
+   },
+   "ourairports": {
+    "ident": "URMM",
+    "name": "Mineralnye Vody Airport",
+    "country": "RU",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 44.225101,
+    "lon": 43.081902
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "APP",
+     "mhz": 119.3,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "ATIS",
+     "mhz": 127.4,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "TAXIING",
+     "mhz": 121.9,
+     "source": "ourairports"
+    },
+    {
+     "type": "RDR",
+     "desc": "KRUG",
+     "mhz": 120.7,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "START",
+     "mhz": 128.0,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Mineralnye Vody",
+    "code": "URMM",
+    "channels": {
+     "ATIS": [
+      125.25
+     ],
+     "Approach": [
+      125.9,
+      120.7
+     ],
+     "Clearance": [
+      121.9
+     ],
+     "Departure": [
+      120.7
+     ],
+     "Ground": [
+      121.9
+     ],
+     "Tower": [
+      128
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "ATIS",
+     "mhz": 127.4,
+     "desc": "Mineralnye Vody ATIS",
+     "source": "https://skyvector.com/airport/URMM; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.9,
+     "desc": "Taxiing",
+     "source": "https://skyvector.com/airport/URMM; OurAirports (vatrus says 121.8)",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 128.0,
+     "desc": "Start (Tower)",
+     "source": "https://skyvector.com/airport/URMM; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 119.3,
+     "desc": "Approach",
+     "source": "https://skyvector.com/airport/URMM; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "RADAR",
+     "mhz": 120.7,
+     "desc": "Krug (Radar)",
+     "source": "https://skyvector.com/airport/URMM; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "All OurAirports entries confirmed, except GND: OurAirports/SkyVector 121.9 vs VATRUS 121.8. SkyVector also lists 125.25 as a second ATIS."
+  },
+  {
+   "name": "Mozdok",
+   "file": "mozdok.json",
+   "icao": "XRMF",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Mozdok",
+    "dcs_id": 28,
+    "uhf": 266.0,
+    "vhf_hi": 137.0,
+    "vhf_lo": 41.6,
+    "hf": 4.55
+   },
+   "ourairports": {
+    "ident": "RU-0152",
+    "name": "Mozdok Air Base",
+    "country": "RU",
+    "type": "medium_airport",
+    "matched_by": "name",
+    "lat": 43.78499984741211,
+    "lon": 44.599998474121094
+   },
+   "published": [],
+   "atlas": {
+    "name": "Mozdok",
+    "code": "XRMF",
+    "channels": {
+     "ATIS": [
+      266.5
+     ],
+     "Approach": [
+      266.4
+     ],
+     "Arrival ATIS": [
+      266.6
+     ],
+     "Clearance": [
+      266.2
+     ],
+     "Departure": [
+      266.3
+     ],
+     "Departure ATIS": [
+      266.7
+     ],
+     "Ground": [
+      266.1
+     ],
+     "Tower": [
+      266
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military, nothing found. Only DCS forum material."
+  },
+  {
+   "name": "Muwaffaq Salti",
+   "file": "muwaffaq_salti.json",
+   "icao": "OJMS",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Muwaffaq Salti",
+    "dcs_id": 68,
+    "uhf": 253.15,
+    "vhf_hi": 120.5,
+    "vhf_lo": 41.6,
+    "hf": 4.45
+   },
+   "ourairports": {
+    "ident": "OJMS",
+    "name": "Muwaffaq Salti Air Base",
+    "country": "JO",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 31.8256,
+    "lon": 36.782001
+   },
+   "published": [],
+   "atlas": {
+    "name": "Muwaffaq Salti",
+    "code": "OJMS",
+    "channels": {
+     "ATIS": [
+      256.625
+     ],
+     "Approach": [
+      256.575
+     ],
+     "Arrival ATIS": [
+      256.65
+     ],
+     "Clearance": [
+      256.525
+     ],
+     "Departure": [
+      256.55
+     ],
+     "Departure ATIS": [
+      256.675
+     ],
+     "Ground": [
+      256.475
+     ],
+     "Tower": [
+      253.15
+     ]
+    }
+   },
+   "research": [],
+   "notes": "OJMS, RJAF base at Azraq (Azraq, east of Amman). Only navaid GHI VOT 113.80 published; no ATC frequencies in SkyVector/OurAirports/aggregators. Nothing public found."
+  },
+  {
+   "name": "Nalchik",
+   "file": "nalchik.json",
+   "icao": "URMN",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Nalchik",
+    "dcs_id": 27,
+    "uhf": 265.0,
+    "vhf_hi": 136.0,
+    "vhf_lo": 41.4,
+    "hf": 4.5
+   },
+   "ourairports": {
+    "ident": "URMN",
+    "name": "Nalchik Airport",
+    "country": "RU",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 43.512901,
+    "lon": 43.6366
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "APP",
+     "mhz": 126.9,
+     "source": "ourairports"
+    },
+    {
+     "type": "RDR",
+     "desc": "ASR",
+     "mhz": 126.9,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 118.3,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Nalchik",
+    "code": "URMN",
+    "channels": {
+     "Approach": [
+      126.9
+     ],
+     "Clearance": [
+      118.3
+     ],
+     "Departure": [
+      126.9
+     ],
+     "Ground": [
+      118.3
+     ],
+     "Tower": [
+      118.3
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.3,
+     "desc": "Nalchik Start (Tower)",
+     "source": "https://skyvector.com/airport/URMN; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 126.9,
+     "desc": "Nalchik Approach",
+     "source": "https://skyvector.com/airport/URMN; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "OurAirports confirmed by SkyVector and VATRUS. APP and ASR both 126.9 so one entry."
+  },
+  {
+   "name": "Nevatim",
+   "file": "nevatim.json",
+   "icao": "LLNV",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Nevatim",
+    "dcs_id": 62,
+    "uhf": 225.0,
+    "vhf_hi": 132.4,
+    "vhf_lo": 38.9,
+    "hf": 3.8
+   },
+   "ourairports": {
+    "ident": "LLNV",
+    "name": "Nevatim Air Base",
+    "country": "IL",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 31.208299636799996,
+    "lon": 35.012298584
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "TEL AVIV APP",
+     "mhz": 120.9,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Nevatim",
+    "code": "LLNV",
+    "channels": {
+     "ATIS": [
+      225.5
+     ],
+     "Approach": [
+      225.4
+     ],
+     "Arrival ATIS": [
+      225.6
+     ],
+     "Clearance": [
+      225.2
+     ],
+     "Departure": [
+      225.3
+     ],
+     "Departure ATIS": [
+      225.7
+     ],
+     "Ground": [
+      225.1
+     ],
+     "Tower": [
+      225
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "ATIS",
+     "mhz": 119.2,
+     "desc": "Negev ATIS",
+     "source": "https://skyvector.com/airport/LLNV",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.65,
+     "desc": "Negev Ground",
+     "source": "https://skyvector.com/airport/LLNV",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "TWR",
+     "mhz": 120.1,
+     "desc": "Negev Tower",
+     "source": "https://skyvector.com/airport/LLNV",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "TWR",
+     "mhz": 132.4,
+     "desc": "Negev Tower (secondary; matches DCS VHF 132.4)",
+     "source": "https://skyvector.com/airport/LLNV",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "SkyVector lists 'Negev' ATIS 119.2, Ground 121.65, Tower 120.1 and 132.4. Likely older Jeppesen/DAFIF data, hence low. 132.4 matches the DCS VHF value. OurAirports Tel Aviv APP 120.9 not confirmed; omitted."
+  },
+  {
+   "name": "Nicosia",
+   "file": "nicosia.json",
+   "icao": "LCNC",
+   "ourairports": {
+    "ident": "CY-0032",
+    "name": "UNFICYP Nicosia Airport Heliport",
+    "country": "CY",
+    "type": "heliport",
+    "matched_by": "icao",
+    "lat": 35.145962,
+    "lon": 33.283306
+   },
+   "published": [],
+   "atlas": {
+    "name": "Nicosia",
+    "code": "ATLAS-SYRIA-043",
+    "channels": {
+     "ATIS": [
+      350.5
+     ],
+     "Approach": [
+      350.4
+     ],
+     "Arrival ATIS": [
+      350.6
+     ],
+     "Clearance": [
+      350.2
+     ],
+     "Departure": [
+      350.3
+     ],
+     "Departure ATIS": [
+      350.7
+     ],
+     "Ground": [
+      350.1
+     ],
+     "Tower": [
+      350
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Old Nicosia International in UN buffer zone, disused; no published frequencies found."
+  },
+  {
+   "name": "Palmachim",
+   "file": "palmachim.json",
+   "icao": "LL59",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Palmachim",
+    "dcs_id": 223,
+    "uhf": 250.8,
+    "vhf_hi": 118.25,
+    "vhf_lo": 39.25,
+    "hf": 4.175
+   },
+   "ourairports": {
+    "ident": "LL59",
+    "name": "Palmahim Air Base",
+    "country": "IL",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 31.8979,
+    "lon": 34.6908
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "TEL AVIV APP",
+     "mhz": 120.9,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Palmachim",
+    "code": "ATLAS-SYRIA-223",
+    "channels": {
+     "ATIS": [
+      246.775
+     ],
+     "Approach": [
+      246.8
+     ],
+     "Arrival ATIS": [
+      246.75
+     ],
+     "Clearance": [
+      246.85
+     ],
+     "Departure": [
+      246.825
+     ],
+     "Departure ATIS": [
+      246.725
+     ],
+     "Ground": [
+      246.875
+     ],
+     "Tower": [
+      250.8
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military; nothing public found. OurAirports 120.9 unconfirmed; omitted."
+  },
+  {
+   "name": "Palmyra",
+   "file": "palmyra.json",
+   "icao": "OSPR",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Palmyra",
+    "dcs_id": 28,
+    "uhf": 251.15,
+    "vhf_hi": 121.9,
+    "vhf_lo": 39.6,
+    "hf": 4.35
+   },
+   "ourairports": {
+    "ident": "OSPR",
+    "name": "Palmyra Airport",
+    "country": "SY",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 34.5574,
+    "lon": 38.316898
+   },
+   "published": [
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 121.9,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Palmyra",
+    "code": "OSPR",
+    "channels": {
+     "ATIS": [
+      246.6
+     ],
+     "Approach": [
+      246.625
+     ],
+     "Arrival ATIS": [
+      256.75
+     ],
+     "Clearance": [
+      246.675
+     ],
+     "Departure": [
+      246.65
+     ],
+     "Departure ATIS": [
+      256.775
+     ],
+     "Ground": [
+      246.7
+     ],
+     "Tower": [
+      251.15
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 121.9,
+     "desc": "Palmyra Tower",
+     "source": "https://skyvector.com/airport/OSPR",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "TWR 121.9 from SkyVector/OurAirports only; 121.9 is a ground-type frequency, low confidence."
+  },
+  {
+   "name": "Paphos",
+   "file": "paphos.json",
+   "icao": "LCPH",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Paphos",
+    "dcs_id": 46,
+    "uhf": 252.1,
+    "vhf_hi": 119.9,
+    "vhf_lo": 40.55,
+    "hf": 4.825
+   },
+   "ourairports": {
+    "ident": "LCPH",
+    "name": "Paphos International Airport",
+    "country": "CY",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 34.717999,
+    "lon": 32.485699
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "APP",
+     "mhz": 120.8,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 119.9,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Paphos",
+    "code": "LCPH",
+    "channels": {
+     "ATIS": [
+      256.9
+     ],
+     "Approach": [
+      256.875
+     ],
+     "Arrival ATIS": [
+      256.925
+     ],
+     "Clearance": [
+      256.825
+     ],
+     "Departure": [
+      256.85
+     ],
+     "Departure ATIS": [
+      256.95
+     ],
+     "Ground": [
+      256.8
+     ],
+     "Tower": [
+      252.1
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 119.9,
+     "desc": "Pafos Tower",
+     "source": "https://skyvector.com/airport/LCPH; https://www.learn-atc.com/tools/aerodrome/LCPH (119.905); OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "GND",
+     "mhz": 120.8,
+     "desc": "Pafos Ground",
+     "source": "https://skyvector.com/airport/LCPH; https://www.learn-atc.com/tools/aerodrome/LCPH (120.805)",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 127.325,
+     "desc": "Pafos ATIS",
+     "source": "https://skyvector.com/airport/LCPH (127.32); https://www.learn-atc.com/tools/aerodrome/LCPH",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "OurAirports APP 120.8 is actually Ground (SkyVector, learn-atc); no separate approach frequency found (SkyVector lists conflicting 119.9). ATIS 127.325 only from aggregators."
+  },
+  {
+   "name": "Prince Hassan",
+   "file": "prince_hassan.json",
+   "icao": "OJPH",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Prince Hassan",
+    "dcs_id": 64,
+    "uhf": 252.95,
+    "vhf_hi": 122.6,
+    "vhf_lo": 41.4,
+    "hf": 4.3
+   },
+   "ourairports": {
+    "ident": "OJHF",
+    "name": "Prince Hassan Air Base",
+    "country": "JO",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 32.160702,
+    "lon": 37.149399
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "AMMAN APP",
+     "mhz": 128.9,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Prince Hassan",
+    "code": "OJPH",
+    "channels": {
+     "ATIS": [
+      257.075
+     ],
+     "Approach": [
+      257.05
+     ],
+     "Arrival ATIS": [
+      257.1
+     ],
+     "Clearance": [
+      257
+     ],
+     "Departure": [
+      257.025
+     ],
+     "Departure ATIS": [
+      257.125
+     ],
+     "Ground": [
+      256.975
+     ],
+     "Tower": [
+      252.95
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 122.6,
+     "desc": "Prince Hassan Tower (VHF)",
+     "source": "https://skyvector.com/airport/OJHF/Prince-Hassan-Airport (SkyVector lists the field as OJHF)",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 301.9,
+     "desc": "Prince Hassan Tower (UHF)",
+     "source": "https://skyvector.com/airport/OJHF/Prince-Hassan-Airport",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 128.9,
+     "desc": "Amman Approach (OurAirports lists as the only contact; PPR field)",
+     "source": "https://sprinkle.com/airport/OJPH (OurAirports data)",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "Prince Hassan Air Base = former H-5 (Safawi, Mafraq Gov.), RJAF; SkyVector uses ICAO OJHF, OurAirports OJPH. SkyVector tower 122.60 / 301.90 (UHF) taken at medium confidence (no AIRAC date given). OurAirports 'AMMAN APP 128.9' is likely just the Amman Approach centre and is low confidence; kept but flagged. PPR required."
+  },
+  {
+   "name": "Qabr as Sitt",
+   "file": "qabr_as_sitt.json",
+   "icao": null,
+   "terrain": "syria",
+   "dcs": {
+    "name": "Qabr as Sitt",
+    "dcs_id": 29,
+    "uhf": 251.2,
+    "vhf_hi": 122.6,
+    "vhf_lo": 39.65,
+    "hf": 4.375
+   },
+   "published": [],
+   "atlas": {
+    "name": "Qabr as Sitt",
+    "code": "ATLAS-SYRIA-029",
+    "channels": {
+     "ATIS": [
+      246.475
+     ],
+     "Approach": [
+      246.5
+     ],
+     "Arrival ATIS": [
+      257.15
+     ],
+     "Clearance": [
+      246.55
+     ],
+     "Departure": [
+      246.525
+     ],
+     "Departure ATIS": [
+      257.175
+     ],
+     "Ground": [
+      246.575
+     ],
+     "Tower": [
+      251.2
+     ]
+    }
+   },
+   "research": [],
+   "notes": "No ICAO, no data found."
+  },
+  {
+   "name": "Ramat David",
+   "file": "ramat_david.json",
+   "icao": "LLRD",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Ramat David",
+    "dcs_id": 30,
+    "uhf": 251.3,
+    "vhf_hi": 118.6,
+    "vhf_lo": 39.75,
+    "hf": 4.425
+   },
+   "ourairports": {
+    "ident": "LLRD",
+    "name": "Ramat David Air Base",
+    "country": "IL",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 32.6651,
+    "lon": 35.179501
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "TEL AVIV",
+     "mhz": 125.8,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 118.6,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Ramat David",
+    "code": "LLRD",
+    "channels": {
+     "ATIS": [
+      257.2
+     ],
+     "Approach": [
+      246.375
+     ],
+     "Arrival ATIS": [
+      257.225
+     ],
+     "Clearance": [
+      246.425
+     ],
+     "Departure": [
+      246.4
+     ],
+     "Departure ATIS": [
+      257.25
+     ],
+     "Ground": [
+      246.45
+     ],
+     "Tower": [
+      251.3
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.6,
+     "desc": "Tower",
+     "source": "OurAirports; multiple airport databases (sprinkle.com, airportguide.com listings)",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 125.8,
+     "desc": "Approach (Tel Aviv control)",
+     "source": "OurAirports; airport databases",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "TWR 118.6 and APP 125.8 (labelled Tel Aviv) repeated across multiple databases, but all trace to OurAirports/DAFIF-type data, so medium. One database also lists Tower 123.5 and 'Tel Aviv' 124.3, unconfirmed, omitted. NDB RMD 368 kHz (navaid only)."
+  },
+  {
+   "name": "Rayak",
+   "file": "rayak.json",
+   "icao": "OLRA",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Rayak",
+    "dcs_id": 32,
+    "uhf": 251.4,
+    "vhf_hi": 124.4,
+    "vhf_lo": 39.85,
+    "hf": 4.475
+   },
+   "ourairports": {
+    "ident": "OLRA",
+    "name": "Rayak Air Base",
+    "country": "LB",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 33.850799560546875,
+    "lon": 35.987701416015625
+   },
+   "published": [
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 119.7,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Rayak",
+    "code": "ATLAS-SYRIA-032",
+    "channels": {
+     "ATIS": [
+      257.375
+     ],
+     "Approach": [
+      257.35
+     ],
+     "Arrival ATIS": [
+      257.4
+     ],
+     "Clearance": [
+      246.225
+     ],
+     "Departure": [
+      246.2
+     ],
+     "Departure ATIS": [
+      257.425
+     ],
+     "Ground": [
+      246.25
+     ],
+     "Tower": [
+      251.4
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 124.4,
+     "desc": "Rayak Tower (Ministry of Defence)",
+     "source": "Lebanon AIP AD 2.OLRA AD 2.18 (https://lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLRA-en-GB.pdf); also skyvector.com/airport/OLRA",
+     "as_of": "AIP 25 MAR 2021",
+     "confidence": "high"
+    }
+   ],
+   "notes": "OurAirports TWR 119.7 (also on learn-atc, world-airport-codes) conflicts with the AIP, which gives Rayak Tower 124.400. AIP and SkyVector agree on 124.4; 119.7 believed wrong, omitted."
+  },
+  {
+   "name": "Rene Mouawad",
+   "file": "rene_mouawad.json",
+   "icao": "OLKA",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Rene Mouawad",
+    "dcs_id": 33,
+    "uhf": 251.45,
+    "vhf_hi": 121.0,
+    "vhf_lo": 39.9,
+    "hf": 4.5
+   },
+   "ourairports": {
+    "ident": "OLKA",
+    "name": "Rene Mouawad Air Base",
+    "country": "LB",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 34.589298,
+    "lon": 36.011299
+   },
+   "published": [
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 119.5,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Rene Mouawad",
+    "code": "OLKA",
+    "channels": {
+     "ATIS": [
+      257.475
+     ],
+     "Approach": [
+      257.45
+     ],
+     "Arrival ATIS": [
+      257.5
+     ],
+     "Clearance": [
+      246.15
+     ],
+     "Departure": [
+      246.125
+     ],
+     "Departure ATIS": [
+      257.525
+     ],
+     "Ground": [
+      246.175
+     ],
+     "Tower": [
+      251.45
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 121.0,
+     "desc": "Kleyate Tower (military aerodrome service, ATZ Class G)",
+     "source": "Lebanon AIP AD 2.OLKA AD 2.18 (https://lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLKA-en-GB.pdf)",
+     "as_of": "AIP 25 MAR 2021",
+     "confidence": "high"
+    }
+   ],
+   "notes": "OurAirports TWR 119.5 contradicts AIP (Kleyate Tower 121.000, military, Class G ATZ); 119.5 believed wrong, omitted."
+  },
+  {
+   "name": "Rosh Pina",
+   "file": "rosh_pina.json",
+   "icao": "LLIB",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Rosh Pina",
+    "dcs_id": 34,
+    "uhf": 251.5,
+    "vhf_hi": 118.45,
+    "vhf_lo": 39.95,
+    "hf": 4.525
+   },
+   "ourairports": {
+    "ident": "LLIB",
+    "name": "Rosh Pina Airport",
+    "country": "IL",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 32.980999,
+    "lon": 35.571899
+   },
+   "published": [
+    {
+     "type": "ATIS",
+     "desc": "ATIS",
+     "mhz": 132.45,
+     "source": "ourairports"
+    },
+    {
+     "type": "Tower Primary",
+     "desc": "Rosh Pina Tower",
+     "mhz": 118.45,
+     "source": "ourairports"
+    },
+    {
+     "type": "Tower Secondary",
+     "desc": "Rosh Pina Tower",
+     "mhz": 119.65,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Rosh Pina",
+    "code": "LLIB",
+    "channels": {
+     "ATIS": [
+      257.6
+     ],
+     "Approach": [
+      257.575
+     ],
+     "Arrival ATIS": [
+      257.625
+     ],
+     "Clearance": [
+      246.075
+     ],
+     "Departure": [
+      257.55
+     ],
+     "Departure ATIS": [
+      257.65
+     ],
+     "Ground": [
+      246.1
+     ],
+     "Tower": [
+      251.5
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.45,
+     "desc": "Tower (OurAirports; matches DCS 118.45)",
+     "source": "OurAirports; airport-lookup mirror",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 118.4,
+     "desc": "Tower (SkyVector value; likely same channel, 118.40 vs 118.45 rounding)",
+     "source": "https://skyvector.com/airport/LLIB",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "OurAirports 118.45 vs SkyVector 118.40: likely same 25 kHz channel rendered differently. OurAirports ATIS 132.45 and second tower 119.65 not confirmed elsewhere (a civil field this small is unlikely to have ATIS); omitted. VOR ROP 115.3."
+  },
+  {
+   "name": "Ruwayshid",
+   "file": "ruwayshid.json",
+   "icao": "IQ-0040",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Ruwayshid",
+    "dcs_id": 57,
+    "uhf": 252.65,
+    "vhf_hi": 122.1,
+    "vhf_lo": 41.1,
+    "hf": 4.4
+   },
+   "ourairports": {
+    "ident": "IQ-0040",
+    "name": "Ruwayshid Air Base",
+    "country": "IQ",
+    "type": "medium_airport",
+    "matched_by": "name",
+    "lat": 32.40611267089844,
+    "lon": 39.12361145019531
+   },
+   "published": [],
+   "atlas": {
+    "name": "Ruwayshid",
+    "code": "ATLAS-SYRIA-057",
+    "channels": {
+     "ATIS": [
+      257.775
+     ],
+     "Approach": [
+      257.75
+     ],
+     "Arrival ATIS": [
+      257.8
+     ],
+     "Clearance": [
+      257.7
+     ],
+     "Departure": [
+      257.725
+     ],
+     "Departure ATIS": [
+      257.825
+     ],
+     "Ground": [
+      257.675
+     ],
+     "Tower": [
+      252.65
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Ruwayshid Air Base, western Iraq near Jordanian border, minor former Iraqi AF dispersal field. No public frequency data found."
+  },
+  {
+   "name": "Sanliurfa",
+   "file": "sanliurfa.json",
+   "icao": "LTCS",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Sanliurfa",
+    "dcs_id": 58,
+    "uhf": 252.7,
+    "vhf_hi": 118.4,
+    "vhf_lo": 41.15,
+    "hf": 4.15
+   },
+   "ourairports": {
+    "ident": "LTCS",
+    "name": "Şanlıurfa GAP Airport",
+    "country": "TR",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 37.445663,
+    "lon": 38.895592
+   },
+   "published": [],
+   "atlas": {
+    "name": "Sanliurfa",
+    "code": "ATLAS-SYRIA-058",
+    "channels": {
+     "ATIS": [
+      257.95
+     ],
+     "Approach": [
+      257.925
+     ],
+     "Arrival ATIS": [
+      257.975
+     ],
+     "Clearance": [
+      257.875
+     ],
+     "Departure": [
+      257.9
+     ],
+     "Departure ATIS": [
+      258
+     ],
+     "Ground": [
+      257.85
+     ],
+     "Tower": [
+      252.7
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.4,
+     "desc": "Sanliurfa/GAP Tower",
+     "source": "https://skyvector.com/airport/LTCS; https://www.learn-atc.com/tools/aerodrome/LTCS",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 225.0,
+     "desc": "Sanliurfa/GAP Tower UHF",
+     "source": "https://skyvector.com/airport/LTCS",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "GND",
+     "mhz": 121.9,
+     "desc": "Sanliurfa/GAP Ground",
+     "source": "https://skyvector.com/airport/LTCS; https://www.learn-atc.com/tools/aerodrome/LTCS",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 128.25,
+     "desc": "Sanliurfa Information",
+     "source": "https://skyvector.com/airport/LTCS; https://www.learn-atc.com/tools/aerodrome/LTCS",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 118.85,
+     "desc": "Sanliurfa/GAP Approach",
+     "source": "https://skyvector.com/airport/LTCS; https://www.learn-atc.com/tools/aerodrome/LTCS; SkyVector comment 2018 says matches Turkish AIP",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "OurAirports empty; data from SkyVector/learn-atc."
+  },
+  {
+   "name": "Sayqal",
+   "file": null,
+   "icao": null,
+   "terrain": "syria",
+   "dcs": {
+    "name": "Sayqal",
+    "dcs_id": 35,
+    "uhf": 251.55,
+    "vhf_hi": 120.4,
+    "vhf_lo": 40.0,
+    "hf": 4.55
+   },
+   "published": [],
+   "atlas": {
+    "name": "Sayqal",
+    "code": "ATLAS-SYRIA-035",
+    "channels": {
+     "ATIS": [
+      258.025
+     ],
+     "Approach": [
+      245.975
+     ],
+     "Arrival ATIS": [
+      258.05
+     ],
+     "Clearance": [
+      246.025
+     ],
+     "Departure": [
+      246
+     ],
+     "Departure ATIS": [
+      258.075
+     ],
+     "Ground": [
+      246.05
+     ],
+     "Tower": [
+      251.55
+     ]
+    }
+   },
+   "research": [],
+   "notes": "No ICAO, military; nothing found."
+  },
+  {
+   "name": "Senaki-Kolkhi",
+   "file": null,
+   "icao": null,
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Senaki-Kolkhi",
+    "dcs_id": 23,
+    "uhf": 261.0,
+    "vhf_hi": 132.0,
+    "vhf_lo": 40.6,
+    "hf": 4.3
+   },
+   "published": [],
+   "atlas": {
+    "name": "Senaki-Kolkhi",
+    "code": "UGKS",
+    "channels": {
+     "ATIS": [
+      261.5
+     ],
+     "Approach": [
+      261.4
+     ],
+     "Arrival ATIS": [
+      261.6
+     ],
+     "Clearance": [
+      261.2
+     ],
+     "Departure": [
+      261.3
+     ],
+     "Departure ATIS": [
+      261.7
+     ],
+     "Ground": [
+      261.1
+     ],
+     "Tower": [
+      261,
+      132
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Only 132.00 tower found (flightplandatabase and a DCS forum list). It equals the DCS game value, so likely a sim artefact and excluded."
+  },
+  {
+   "name": "Shayrat",
+   "file": "shayrat.json",
+   "icao": "OS65",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Shayrat",
+    "dcs_id": 36,
+    "uhf": 251.6,
+    "vhf_hi": 120.2,
+    "vhf_lo": 40.05,
+    "hf": 4.575
+   },
+   "ourairports": {
+    "ident": "OS65",
+    "name": "Shayrat Air Base",
+    "country": "SY",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 34.490299,
+    "lon": 36.909004
+   },
+   "published": [],
+   "atlas": {
+    "name": "Shayrat",
+    "code": "ATLAS-SYRIA-036",
+    "channels": {
+     "ATIS": [
+      258.125
+     ],
+     "Approach": [
+      258.1
+     ],
+     "Arrival ATIS": [
+      258.15
+     ],
+     "Clearance": [
+      245.925
+     ],
+     "Departure": [
+      245.9
+     ],
+     "Departure ATIS": [
+      258.175
+     ],
+     "Ground": [
+      245.95
+     ],
+     "Tower": [
+      251.6
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military; nothing public found."
+  },
+  {
+   "name": "Sochi-Adler",
+   "file": "sochi_adler.json",
+   "icao": "URSS",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Sochi-Adler",
+    "dcs_id": 18,
+    "uhf": 256.0,
+    "vhf_hi": 127.0,
+    "vhf_lo": 39.6,
+    "hf": 4.05
+   },
+   "ourairports": {
+    "ident": "URSS",
+    "name": "Sochi International Airport",
+    "country": "RU",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 43.449902,
+    "lon": 39.9566
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "Apron",
+     "mhz": 118.8,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "ATIS",
+     "mhz": 129.375,
+     "source": "ourairports"
+    },
+    {
+     "type": "DELIVERY",
+     "desc": "Delivery",
+     "mhz": 132.7,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "Ground",
+     "mhz": 119.0,
+     "source": "ourairports"
+    },
+    {
+     "type": "HEL",
+     "desc": "AREA",
+     "mhz": 118.5,
+     "source": "ourairports"
+    },
+    {
+     "type": "PMSV",
+     "desc": "VOLMET",
+     "mhz": 129.375,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 118.3,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "KRUG",
+     "mhz": 119.7,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR RW 06/24",
+     "mhz": 121.2,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR RW 02/20",
+     "mhz": 135.8,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Sochi-Adler",
+    "code": "URSS",
+    "channels": {
+     "ATIS": [
+      129.375
+     ],
+     "Approach": [
+      124.6,
+      119.7
+     ],
+     "Clearance": [
+      132.7
+     ],
+     "Departure": [
+      124.6
+     ],
+     "Ground": [
+      119
+     ],
+     "Tower": [
+      121.2,
+      135.8
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "ATIS",
+     "mhz": 129.375,
+     "desc": "Sochi ATIS (English)",
+     "source": "https://skyvector.com/airport/URSS; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "ATIS",
+     "mhz": 126.2,
+     "desc": "Sochi ATIS (Russian)",
+     "source": "https://skyvector.com/airport/URSS",
+     "as_of": "",
+     "confidence": "low"
+    },
+    {
+     "type": "DEL",
+     "mhz": 132.7,
+     "desc": "Sochi Delivery",
+     "source": "https://skyvector.com/airport/URSS; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "GND",
+     "mhz": 119.0,
+     "desc": "Sochi Ground",
+     "source": "https://skyvector.com/airport/URSS; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 118.8,
+     "desc": "Sochi Apron",
+     "source": "https://skyvector.com/airport/URSS; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 121.2,
+     "desc": "Sochi Tower",
+     "source": "https://skyvector.com/airport/URSS; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "TWR",
+     "mhz": 135.8,
+     "desc": "Sochi Tower RWY 02/20",
+     "source": "https://skyvector.com/airport/URSS; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "RADAR",
+     "mhz": 119.7,
+     "desc": "Sochi Radar/Krug",
+     "source": "https://skyvector.com/airport/URSS; vatrus; OurAirports",
+     "as_of": "",
+     "confidence": "medium"
+    },
+    {
+     "type": "APP",
+     "mhz": 124.6,
+     "desc": "Sochi Approach",
+     "source": "https://skyvector.com/airport/URSS; vatrus",
+     "as_of": "",
+     "confidence": "medium"
+    }
+   ],
+   "notes": "OurAirports 'APP Apron 118.8' is actually the apron frequency; OurAirports TWR 118.3 and HEL 118.5 not confirmed (SkyVector shows 118.5 as 'Sochi Control'), excluded. 121.2 and 135.8 tower confirmed. SkyVector also shows 124.0 as approach/control/radar."
+  },
+  {
+   "name": "Sukhumi-Babushara",
+   "file": null,
+   "icao": null,
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Sukhumi-Babushara",
+    "dcs_id": 20,
+    "uhf": 258.0,
+    "vhf_hi": 129.0,
+    "vhf_lo": 40.0,
+    "hf": 4.15
+   },
+   "published": [],
+   "atlas": {
+    "name": "Sukhumi-Babushara",
+    "code": "UGSS",
+    "channels": {
+     "ATIS": [
+      258.5
+     ],
+     "Approach": [
+      258.4
+     ],
+     "Arrival ATIS": [
+      258.6
+     ],
+     "Clearance": [
+      258.2
+     ],
+     "Departure": [
+      258.3
+     ],
+     "Departure ATIS": [
+      258.7
+     ],
+     "Ground": [
+      258.1
+     ],
+     "Tower": [
+      258
+     ]
+    }
+   },
+   "research": [],
+   "notes": "No frequencies found (not in Georgian eAIP, VATRUS and SkyVector empty)."
+  },
+  {
+   "name": "T2",
+   "file": null,
+   "icao": null,
+   "terrain": "syria",
+   "dcs": {
+    "name": "T2",
+    "dcs_id": 225,
+    "uhf": 255.0,
+    "vhf_hi": 123.5,
+    "vhf_lo": 42.0,
+    "hf": 3.85
+   },
+   "published": [],
+   "atlas": {
+    "name": "T2",
+    "code": "ATLAS-SYRIA-225",
+    "channels": {
+     "ATIS": [
+      258.3
+     ],
+     "Approach": [
+      258.275
+     ],
+     "Arrival ATIS": [
+      258.325
+     ],
+     "Clearance": [
+      258.225
+     ],
+     "Departure": [
+      258.25
+     ],
+     "Departure ATIS": [
+      258.35
+     ],
+     "Ground": [
+      258.2
+     ],
+     "Tower": [
+      255.025
+     ]
+    }
+   },
+   "research": [],
+   "notes": "DCS-only name: T-2 pumping station airstrip (Iraq/Syria pipeline, Kirkuk-Haifa line) in the Levant/Iraq border area. No ICAO and no known published frequencies. Nothing found."
+  },
+  {
+   "name": "Tabqa",
+   "file": null,
+   "icao": "SY-0035",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Tabqa",
+    "dcs_id": 37,
+    "uhf": 251.65,
+    "vhf_hi": 118.5,
+    "vhf_lo": 40.1,
+    "hf": 4.6
+   },
+   "ourairports": {
+    "ident": "SY-0035",
+    "name": "Al Tabqah Airbase",
+    "country": "SY",
+    "type": "closed",
+    "matched_by": "name",
+    "lat": 35.7547,
+    "lon": 38.566799
+   },
+   "published": [
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 118.5,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Tabqa",
+    "code": "ATLAS-SYRIA-037",
+    "channels": {
+     "ATIS": [
+      258.525
+     ],
+     "Approach": [
+      245.775
+     ],
+     "Arrival ATIS": [
+      258.55
+     ],
+     "Clearance": [
+      245.825
+     ],
+     "Departure": [
+      245.8
+     ],
+     "Departure ATIS": [
+      258.575
+     ],
+     "Ground": [
+      245.85
+     ],
+     "Tower": [
+      251.65
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "TWR",
+     "mhz": 118.5,
+     "desc": "Tabqa Tower (OurAirports only, unconfirmed)",
+     "source": "ourairports.com SY-0035",
+     "as_of": "",
+     "confidence": "low"
+    }
+   ],
+   "notes": "OurAirports 118.5 could not be confirmed anywhere; kept as low confidence."
+  },
+  {
+   "name": "Taftanaz",
+   "file": "taftanaz.json",
+   "icao": "SY-0001",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Taftanaz",
+    "dcs_id": 38,
+    "uhf": 251.7,
+    "vhf_hi": 122.8,
+    "vhf_lo": 40.15,
+    "hf": 4.625
+   },
+   "ourairports": {
+    "ident": "SY-0001",
+    "name": "Taftanaz Airbase",
+    "country": "SY",
+    "type": "closed",
+    "matched_by": "name",
+    "lat": 35.974135,
+    "lon": 36.781241
+   },
+   "published": [],
+   "atlas": {
+    "name": "Taftanaz",
+    "code": "ATLAS-SYRIA-038",
+    "channels": {
+     "ATIS": [
+      258.6
+     ],
+     "Approach": [
+      245.65
+     ],
+     "Arrival ATIS": [
+      258.625
+     ],
+     "Clearance": [
+      245.725
+     ],
+     "Departure": [
+      245.675
+     ],
+     "Departure ATIS": [
+      258.65
+     ],
+     "Ground": [
+      245.75
+     ],
+     "Tower": [
+      251.7
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Nothing found."
+  },
+  {
+   "name": "Tbilisi-Lochini",
+   "file": "tbilisi_lochini.json",
+   "icao": "UGTB",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Tbilisi-Lochini",
+    "dcs_id": 29,
+    "uhf": 267.0,
+    "vhf_hi": 138.0,
+    "vhf_lo": 41.8,
+    "hf": 4.6
+   },
+   "ourairports": {
+    "ident": "UGTB",
+    "name": "Tbilisi International Airport",
+    "country": "GE",
+    "type": "large_airport",
+    "matched_by": "icao",
+    "lat": 41.669201,
+    "lon": 44.9547
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "APP",
+     "mhz": 127.2,
+     "source": "ourairports"
+    },
+    {
+     "type": "ATIS",
+     "desc": "ATIS",
+     "mhz": 132.8,
+     "source": "ourairports"
+    },
+    {
+     "type": "GND",
+     "desc": "GND",
+     "mhz": 119.0,
+     "source": "ourairports"
+    },
+    {
+     "type": "TWR",
+     "desc": "TWR",
+     "mhz": 128.0,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Tbilisi-Lochini",
+    "code": "UGTB",
+    "channels": {
+     "ATIS": [
+      132.8,
+      267.5
+     ],
+     "Approach": [
+      134.6,
+      127.2,
+      267.4
+     ],
+     "Arrival ATIS": [
+      132.8,
+      267.6
+     ],
+     "Clearance": [
+      119,
+      128,
+      138,
+      267,
+      267.2
+     ],
+     "Departure": [
+      134.6,
+      127.2,
+      267.3
+     ],
+     "Departure ATIS": [
+      132.8,
+      267.7
+     ],
+     "Ground": [
+      119,
+      128,
+      138,
+      267,
+      267.1
+     ],
+     "Tower": [
+      119,
+      128,
+      138,
+      267
+     ]
+    }
+   },
+   "research": [
+    {
+     "type": "ATIS",
+     "mhz": 132.8,
+     "desc": "Tbilisi ATIS",
+     "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGTB-en-GB.html",
+     "as_of": "AIRAC 2024-03-07",
+     "confidence": "high"
+    },
+    {
+     "type": "TWR",
+     "mhz": 119.0,
+     "desc": "Tbilisi Tower (primary)",
+     "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGTB-en-GB.html",
+     "as_of": "AIRAC 2024-03-07",
+     "confidence": "high"
+    },
+    {
+     "type": "TWR",
+     "mhz": 128.0,
+     "desc": "Tbilisi Tower (secondary)",
+     "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGTB-en-GB.html",
+     "as_of": "AIRAC 2024-03-07",
+     "confidence": "high"
+    },
+    {
+     "type": "APP",
+     "mhz": 134.6,
+     "desc": "Tbilisi Approach",
+     "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGTB-en-GB.html",
+     "as_of": "AIRAC 2024-03-07",
+     "confidence": "high"
+    },
+    {
+     "type": "OTHER",
+     "mhz": 124.15,
+     "desc": "Tbilisi Information (FIS)",
+     "source": "https://airnav.ge/eaip/2024-03-07-AIRAC/html/eAIP/UG-AD-2.UGTB-en-GB.html",
+     "as_of": "AIRAC 2024-03-07",
+     "confidence": "high"
+    }
+   ],
+   "notes": "eAIP: TWR 119.0 primary and 128.0 secondary, so OurAirports 'GND 119.0' is really the primary tower and TWR 128.0 the secondary. OurAirports APP 127.2 not in eAIP (134.6), excluded. No dedicated ground frequency."
+  },
+  {
+   "name": "Tel Nof",
+   "file": "tel_nof.json",
+   "icao": "LLEK",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Tel Nof",
+    "dcs_id": 220,
+    "uhf": 250.65,
+    "vhf_hi": 128.1,
+    "vhf_lo": 39.1,
+    "hf": 4.1
+   },
+   "ourairports": {
+    "ident": "LLEK",
+    "name": "Tel Nof Air Base",
+    "country": "IL",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 31.8395,
+    "lon": 34.8218
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "TEL AVIV APP",
+     "mhz": 120.9,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Tel Nof",
+    "code": "LLEK",
+    "channels": {
+     "ATIS": [
+      245.475
+     ],
+     "Approach": [
+      245.525
+     ],
+     "Arrival ATIS": [
+      245.45
+     ],
+     "Clearance": [
+      245.575
+     ],
+     "Departure": [
+      245.55
+     ],
+     "Departure ATIS": [
+      245.425
+     ],
+     "Ground": [
+      245.625
+     ],
+     "Tower": [
+      250.65
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military, nothing public found. OurAirports 120.9 unconfirmed; omitted."
+  },
+  {
+   "name": "Teyman",
+   "file": "teyman.json",
+   "icao": "LLBS",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Teyman",
+    "dcs_id": 91,
+    "uhf": 255.0,
+    "vhf_hi": 123.5,
+    "vhf_lo": 42.0,
+    "hf": 3.85
+   },
+   "ourairports": {
+    "ident": "LLBS",
+    "name": "Beersheba (Teyman) Airport",
+    "country": "IL",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 31.287000656128,
+    "lon": 34.722999572754
+   },
+   "published": [
+    {
+     "type": "APP",
+     "desc": "TEL AVIV APP",
+     "mhz": 120.9,
+     "source": "ourairports"
+    }
+   ],
+   "atlas": {
+    "name": "Teyman",
+    "code": "LLBS",
+    "channels": {
+     "ATIS": [
+      258.95
+     ],
+     "Approach": [
+      258.925
+     ],
+     "Arrival ATIS": [
+      258.975
+     ],
+     "Clearance": [
+      258.875
+     ],
+     "Departure": [
+      258.9
+     ],
+     "Departure ATIS": [
+      259.025
+     ],
+     "Ground": [
+      258.85
+     ],
+     "Tower": [
+      255
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Beersheba/Teyman, nothing public found. OurAirports 120.9 unconfirmed; omitted. Beer Sheba VOR BSA 114.3 (navaid)."
+  },
+  {
+   "name": "Tha'lah",
+   "file": null,
+   "icao": null,
+   "terrain": "syria",
+   "dcs": {
+    "name": "Tha'lah",
+    "dcs_id": 5,
+    "uhf": 252.8,
+    "vhf_hi": 118.0,
+    "vhf_lo": 41.25,
+    "hf": 3.925
+   },
+   "published": [],
+   "atlas": {
+    "name": "Tha'lah",
+    "code": "ATLAS-SYRIA-005",
+    "channels": {
+     "ATIS": [
+      253.275
+     ],
+     "Approach": [
+      253.175
+     ],
+     "Arrival ATIS": [
+      253.425
+     ],
+     "Clearance": [
+      252.975
+     ],
+     "Departure": [
+      253.125
+     ],
+     "Departure ATIS": [
+      253.525
+     ],
+     "Ground": [
+      252.925
+     ],
+     "Tower": [
+      252.8
+     ]
+    }
+   },
+   "research": [],
+   "notes": "No ICAO, nothing found."
+  },
+  {
+   "name": "Tiyas",
+   "file": "tiyas.json",
+   "icao": "OS72",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Tiyas",
+    "dcs_id": 39,
+    "uhf": 251.75,
+    "vhf_hi": 120.5,
+    "vhf_lo": 40.2,
+    "hf": 4.65
+   },
+   "ourairports": {
+    "ident": "OS72",
+    "name": "Tiyas Air Base",
+    "country": "SY",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 34.5225982666,
+    "lon": 37.629901886
+   },
+   "published": [],
+   "atlas": {
+    "name": "Tiyas",
+    "code": "ATLAS-SYRIA-039",
+    "channels": {
+     "ATIS": [
+      259.05
+     ],
+     "Approach": [
+      245.275
+     ],
+     "Arrival ATIS": [
+      259.075
+     ],
+     "Clearance": [
+      245.35
+     ],
+     "Departure": [
+      245.325
+     ],
+     "Departure ATIS": [
+      259.125
+     ],
+     "Ground": [
+      245.375
+     ],
+     "Tower": [
+      251.75
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Military (T4); nothing public found."
+  },
+  {
+   "name": "Vaziani",
+   "file": null,
+   "icao": "GE-0041",
+   "terrain": "caucasus",
+   "dcs": {
+    "name": "Vaziani",
+    "dcs_id": 31,
+    "uhf": 269.0,
+    "vhf_hi": 140.0,
+    "vhf_lo": 42.2,
+    "hf": 4.7
+   },
+   "ourairports": {
+    "ident": "GE-0041",
+    "name": "Vaziani Barracks Heliport",
+    "country": "GE",
+    "type": "heliport",
+    "matched_by": "name",
+    "lat": 41.67794,
+    "lon": 45.056194
+   },
+   "published": [],
+   "atlas": {
+    "name": "Vaziani",
+    "code": "UG27",
+    "channels": {
+     "ATIS": [
+      269.5
+     ],
+     "Approach": [
+      269.4
+     ],
+     "Arrival ATIS": [
+      269.6
+     ],
+     "Clearance": [
+      269.2
+     ],
+     "Departure": [
+      269.3
+     ],
+     "Departure ATIS": [
+      269.7
+     ],
+     "Ground": [
+      269.1
+     ],
+     "Tower": [
+      269
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Georgian military/heliport, nothing found."
+  },
+  {
+   "name": "Wujah Al Hajar",
+   "file": "wujah_al_hajar.json",
+   "icao": "Z19O",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Wujah Al Hajar",
+    "dcs_id": 40,
+    "uhf": 251.85,
+    "vhf_hi": 120.5,
+    "vhf_lo": 40.3,
+    "hf": 4.7
+   },
+   "ourairports": {
+    "ident": "Z19O",
+    "name": "Wujah Al Hajar Air Base",
+    "country": "LB",
+    "type": "medium_airport",
+    "matched_by": "icao",
+    "lat": 34.281226,
+    "lon": 35.680096
+   },
+   "published": [],
+   "atlas": {
+    "name": "Wujah Al Hajar",
+    "code": "ATLAS-SYRIA-040",
+    "channels": {
+     "ATIS": [
+      259.175
+     ],
+     "Approach": [
+      259.15
+     ],
+     "Arrival ATIS": [
+      259.225
+     ],
+     "Clearance": [
+      245.225
+     ],
+     "Departure": [
+      245.175
+     ],
+     "Departure ATIS": [
+      259.25
+     ],
+     "Ground": [
+      245.25
+     ],
+     "Tower": [
+      251.85
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Nothing found."
+  },
+  {
+   "name": "Zarqa",
+   "file": "zarqa.json",
+   "icao": "OJ38",
+   "terrain": "syria",
+   "dcs": {
+    "name": "Zarqa",
+    "dcs_id": 56,
+    "uhf": 252.1,
+    "vhf_hi": 119.9,
+    "vhf_lo": 40.55,
+    "hf": 4.825
+   },
+   "ourairports": {
+    "ident": "OJ38",
+    "name": "Zarqa Airport",
+    "country": "JO",
+    "type": "small_airport",
+    "matched_by": "icao",
+    "lat": 32.025299072265625,
+    "lon": 36.144798278808594
+   },
+   "published": [],
+   "atlas": {
+    "name": "Zarqa",
+    "code": "ATLAS-SYRIA-056",
+    "channels": {
+     "ATIS": [
+      259.425
+     ],
+     "Approach": [
+      259.375
+     ],
+     "Arrival ATIS": [
+      259.45
+     ],
+     "Clearance": [
+      259.325
+     ],
+     "Departure": [
+      259.35
+     ],
+     "Departure ATIS": [
+      259.475
+     ],
+     "Ground": [
+      259.275
+     ],
+     "Tower": [
+      252.125
+     ]
+    }
+   },
+   "research": [],
+   "notes": "Zarqa Airport OJ38 (OurAirports, small/minor field near Zarqa, Jordan). No tower frequency found in any source; not in CARC AIP results. Possibly uncontrolled; do not assume Amman frequencies."
+  }
+ ]
+}

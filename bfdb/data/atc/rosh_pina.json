@@ -1,0 +1,102 @@
+{
+ "icao": "LLIB",
+ "dcsName": "Rosh Pina",
+ "callsign": "Rosh Pina",
+ "source": "OpenStreetMap contributors (ODbL), aeroway=taxiway/runway/apron",
+ "runways": [
+  {
+   "name": "15",
+   "pair": "15/33",
+   "thrLat": 32.9865452,
+   "thrLon": 35.5681159,
+   "hdgTrue": 150.2,
+   "lengthM": 1017,
+   "widthM": 45
+  },
+  {
+   "name": "33",
+   "pair": "15/33",
+   "thrLat": 32.9786034,
+   "thrLon": 35.5735221,
+   "hdgTrue": 330.2,
+   "lengthM": 1017,
+   "widthM": 45
+  }
+ ],
+ "nodes": [
+  [
+   32.9791174,
+   35.5739856
+  ],
+  [
+   32.9796331,
+   35.5742694
+  ],
+  [
+   32.9785516,
+   35.5736742
+  ],
+  [
+   32.9792183,
+   35.5740411
+  ]
+ ],
+ "edges": [
+  {
+   "a": 1,
+   "b": 3,
+   "name": ""
+  },
+  {
+   "a": 3,
+   "b": 0,
+   "name": "",
+   "runway": "15/33"
+  },
+  {
+   "a": 0,
+   "b": 2,
+   "name": "",
+   "runway": "15/33"
+  }
+ ],
+ "holds": [
+  {
+   "node": 3,
+   "runway": "15/33",
+   "taxiway": "",
+   "nearEnd": "33",
+   "fromThrM": 35
+  },
+  {
+   "node": 3,
+   "runway": "15/33",
+   "taxiway": "",
+   "nearEnd": "15",
+   "fromThrM": 982
+  }
+ ],
+ "ramps": [
+  {
+   "name": "south ramp",
+   "lat": 32.9778419,
+   "lon": 35.5733158,
+   "areaM2": 17277
+  },
+  {
+   "name": "southeast ramp",
+   "lat": 32.9798062,
+   "lon": 35.5743539,
+   "areaM2": 6156
+  }
+ ],
+ "elevFt": 869,
+ "departure": {
+  "clearanceLimit": "the operating area",
+  "initialAltFt": 4000
+ },
+ "arrival": {
+  "patternAltFt": 2400,
+  "approachAltFt": 3500
+ }
+}

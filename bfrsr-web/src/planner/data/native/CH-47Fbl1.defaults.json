@@ -1,0 +1,990 @@
+{
+  "ACPC": {
+    "ACPS": [],
+    "do_not_upload_ACP_LIST": false
+  },
+  "COMM": {
+    "ALE": {
+      "NET_1": {
+        "member_1": {
+          "address": "ADRS1",
+          "group": true,
+          "is_default": false
+        },
+        "member_2": {
+          "address": "ADRS4",
+          "group": true,
+          "is_default": false
+        },
+        "member_3": {
+          "address": "ADRS5",
+          "group": false,
+          "is_default": true
+        },
+        "member_4": {
+          "address": "ADRS6",
+          "group": false,
+          "is_default": false
+        },
+        "member_5": {
+          "address": "ADRS7",
+          "group": false,
+          "is_default": false
+        },
+        "member_count": 5,
+        "name": "NET1"
+      },
+      "NET_10": {
+        "member_count": 0,
+        "name": "NET10"
+      },
+      "NET_11": {
+        "member_count": 0,
+        "name": "NET11"
+      },
+      "NET_12": {
+        "member_count": 0,
+        "name": "NET12"
+      },
+      "NET_13": {
+        "member_count": 0,
+        "name": "NET13"
+      },
+      "NET_14": {
+        "member_count": 0,
+        "name": "NET14"
+      },
+      "NET_15": {
+        "member_count": 0,
+        "name": "NET15"
+      },
+      "NET_16": {
+        "member_count": 0,
+        "name": "NET16"
+      },
+      "NET_17": {
+        "member_count": 0,
+        "name": "NET17"
+      },
+      "NET_18": {
+        "member_count": 0,
+        "name": "NET18"
+      },
+      "NET_19": {
+        "member_count": 0,
+        "name": "NET19"
+      },
+      "NET_2": {
+        "member_count": 0,
+        "name": "NET2"
+      },
+      "NET_20": {
+        "member_count": 0,
+        "name": "NET20"
+      },
+      "NET_3": {
+        "member_count": 0,
+        "name": "NET3"
+      },
+      "NET_4": {
+        "member_count": 0,
+        "name": "NET4"
+      },
+      "NET_5": {
+        "member_count": 0,
+        "name": "NET5"
+      },
+      "NET_6": {
+        "member_count": 0,
+        "name": "NET6"
+      },
+      "NET_7": {
+        "member_count": 0,
+        "name": "NET7"
+      },
+      "NET_8": {
+        "member_count": 0,
+        "name": "NET8"
+      },
+      "NET_9": {
+        "member_count": 0,
+        "name": "NET9"
+      },
+      "active_net": 1
+    },
+    "F1_IFM_mode": 3,
+    "F1_scan_mode": 1,
+    "F5_IFM_mode": 3,
+    "F5_scan_mode": 1,
+    "FM": {
+      "PRESET_1": {
+        "callsign": "",
+        "freq": 31.5,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_10": {
+        "callsign": "",
+        "freq": 39.9,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_11": {
+        "callsign": "",
+        "freq": 41.5,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_12": {
+        "callsign": "",
+        "freq": 75.7,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_13": {
+        "callsign": "",
+        "freq": 33,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_14": {
+        "callsign": "",
+        "freq": 38,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_15": {
+        "callsign": "",
+        "freq": 42,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_16": {
+        "callsign": "",
+        "freq": 51.5,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_17": {
+        "callsign": "",
+        "freq": 50,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_18": {
+        "callsign": "",
+        "freq": 79,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_19": {
+        "callsign": "",
+        "freq": 51.5,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_2": {
+        "callsign": "",
+        "freq": 45.7,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_20": {
+        "callsign": "",
+        "freq": 34.9,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_3": {
+        "callsign": "",
+        "freq": 57,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_4": {
+        "callsign": "",
+        "freq": 38,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_5": {
+        "callsign": "",
+        "freq": 30,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_6": {
+        "callsign": "",
+        "freq": 32,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_7": {
+        "callsign": "",
+        "freq": 40,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_8": {
+        "callsign": "",
+        "freq": 50,
+        "modulation": 1,
+        "scan": false
+      },
+      "PRESET_9": {
+        "callsign": "",
+        "freq": 55.5,
+        "modulation": 1,
+        "scan": false
+      }
+    },
+    "H4_alerts": 1,
+    "H4_inhibit_auto_retransmission": 1,
+    "H4_power": 1,
+    "HF": {
+      "PRESET_1": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 2,
+        "transmit_freq": 2
+      },
+      "PRESET_10": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 6.5,
+        "transmit_freq": 6.5
+      },
+      "PRESET_11": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 7,
+        "transmit_freq": 7
+      },
+      "PRESET_12": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 7.5,
+        "transmit_freq": 7.5
+      },
+      "PRESET_13": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 8,
+        "transmit_freq": 8
+      },
+      "PRESET_14": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 8.5,
+        "transmit_freq": 8.5
+      },
+      "PRESET_15": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 9,
+        "transmit_freq": 9
+      },
+      "PRESET_16": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 9.5,
+        "transmit_freq": 9.5
+      },
+      "PRESET_17": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 10,
+        "transmit_freq": 10
+      },
+      "PRESET_18": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 10.5,
+        "transmit_freq": 10.5
+      },
+      "PRESET_19": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 11,
+        "transmit_freq": 11
+      },
+      "PRESET_2": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 2.5,
+        "transmit_freq": 2.5
+      },
+      "PRESET_21": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 12,
+        "transmit_freq": 12
+      },
+      "PRESET_22": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 12.5,
+        "transmit_freq": 12.5
+      },
+      "PRESET_23": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 13,
+        "transmit_freq": 13
+      },
+      "PRESET_24": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 13.5,
+        "transmit_freq": 13.5
+      },
+      "PRESET_25": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 14,
+        "transmit_freq": 14
+      },
+      "PRESET_26": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 14.5,
+        "transmit_freq": 14.5
+      },
+      "PRESET_27": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 15,
+        "transmit_freq": 15
+      },
+      "PRESET_28": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 15.5,
+        "transmit_freq": 15.5
+      },
+      "PRESET_29": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 16,
+        "transmit_freq": 16
+      },
+      "PRESET_3": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 3,
+        "transmit_freq": 3
+      },
+      "PRESET_30": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 16.5,
+        "transmit_freq": 16.5
+      },
+      "PRESET_31": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 17,
+        "transmit_freq": 17
+      },
+      "PRESET_32": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 17.5,
+        "transmit_freq": 17.5
+      },
+      "PRESET_33": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 18,
+        "transmit_freq": 18
+      },
+      "PRESET_34": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 18.5,
+        "transmit_freq": 18.5
+      },
+      "PRESET_35": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 19,
+        "transmit_freq": 19
+      },
+      "PRESET_36": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 19.5,
+        "transmit_freq": 19.5
+      },
+      "PRESET_37": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 20,
+        "transmit_freq": 20
+      },
+      "PRESET_38": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 20.5,
+        "transmit_freq": 20.5
+      },
+      "PRESET_39": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 21,
+        "transmit_freq": 21
+      },
+      "PRESET_4": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 3.5,
+        "transmit_freq": 3.5
+      },
+      "PRESET_40": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 21.5,
+        "transmit_freq": 21.5
+      },
+      "PRESET_5": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 4,
+        "transmit_freq": 4
+      },
+      "PRESET_6": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 4.5,
+        "transmit_freq": 4.5
+      },
+      "PRESET_7": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 5,
+        "transmit_freq": 5
+      },
+      "PRESET_8": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 5.5,
+        "transmit_freq": 5.5
+      },
+      "PRESET_9": {
+        "callsign": "",
+        "emission_mode": 1,
+        "receive_freq": 6,
+        "transmit_freq": 6
+      }
+    },
+    "HF_ADRS": {
+      "ADRS_1": {
+        "address": "ADRS1",
+        "self": true
+      },
+      "ADRS_2": {
+        "address": "ADRS2",
+        "self": true
+      },
+      "ADRS_3": {
+        "address": "ADRS3",
+        "self": true
+      },
+      "ADRS_4": {
+        "address": "ADRS4",
+        "self": false
+      },
+      "ADRS_5": {
+        "address": "ADRS5",
+        "self": false
+      },
+      "ADRS_6": {
+        "address": "ADRS6",
+        "self": false
+      },
+      "ADRS_7": {
+        "address": "ADRS7",
+        "self": false
+      },
+      "ADRS_8": {
+        "address": "ADRS8",
+        "self": false
+      },
+      "count": 8
+    },
+    "U2_mode": 1,
+    "UHF": {
+      "PRESET_1": {
+        "callsign": "",
+        "freq": 250,
+        "modulation": 1
+      },
+      "PRESET_10": {
+        "callsign": "",
+        "freq": 259,
+        "modulation": 1
+      },
+      "PRESET_11": {
+        "callsign": "",
+        "freq": 260,
+        "modulation": 1
+      },
+      "PRESET_12": {
+        "callsign": "",
+        "freq": 261,
+        "modulation": 1
+      },
+      "PRESET_13": {
+        "callsign": "",
+        "freq": 262,
+        "modulation": 1
+      },
+      "PRESET_14": {
+        "callsign": "",
+        "freq": 263,
+        "modulation": 1
+      },
+      "PRESET_15": {
+        "callsign": "",
+        "freq": 264,
+        "modulation": 1
+      },
+      "PRESET_16": {
+        "callsign": "",
+        "freq": 265,
+        "modulation": 1
+      },
+      "PRESET_17": {
+        "callsign": "",
+        "freq": 266,
+        "modulation": 1
+      },
+      "PRESET_18": {
+        "callsign": "",
+        "freq": 267,
+        "modulation": 1
+      },
+      "PRESET_19": {
+        "callsign": "",
+        "freq": 268,
+        "modulation": 1
+      },
+      "PRESET_2": {
+        "callsign": "",
+        "freq": 251,
+        "modulation": 1
+      },
+      "PRESET_20": {
+        "callsign": "",
+        "freq": 269,
+        "modulation": 1
+      },
+      "PRESET_3": {
+        "callsign": "",
+        "freq": 252,
+        "modulation": 1
+      },
+      "PRESET_4": {
+        "callsign": "",
+        "freq": 253,
+        "modulation": 1
+      },
+      "PRESET_5": {
+        "callsign": "",
+        "freq": 254,
+        "modulation": 1
+      },
+      "PRESET_6": {
+        "callsign": "",
+        "freq": 255,
+        "modulation": 1
+      },
+      "PRESET_7": {
+        "callsign": "",
+        "freq": 256,
+        "modulation": 1
+      },
+      "PRESET_8": {
+        "callsign": "",
+        "freq": 257,
+        "modulation": 1
+      },
+      "PRESET_9": {
+        "callsign": "",
+        "freq": 258,
+        "modulation": 1
+      }
+    },
+    "V3_mode": 1,
+    "VHF": {
+      "PRESET_1": {
+        "callsign": "",
+        "freq": 127.5,
+        "modulation": 1
+      },
+      "PRESET_10": {
+        "callsign": "",
+        "freq": 133,
+        "modulation": 1
+      },
+      "PRESET_11": {
+        "callsign": "",
+        "freq": 130,
+        "modulation": 1
+      },
+      "PRESET_12": {
+        "callsign": "",
+        "freq": 129,
+        "modulation": 1
+      },
+      "PRESET_13": {
+        "callsign": "",
+        "freq": 123,
+        "modulation": 1
+      },
+      "PRESET_14": {
+        "callsign": "",
+        "freq": 131,
+        "modulation": 1
+      },
+      "PRESET_15": {
+        "callsign": "",
+        "freq": 134,
+        "modulation": 1
+      },
+      "PRESET_16": {
+        "callsign": "",
+        "freq": 132,
+        "modulation": 1
+      },
+      "PRESET_17": {
+        "callsign": "",
+        "freq": 138,
+        "modulation": 1
+      },
+      "PRESET_18": {
+        "callsign": "",
+        "freq": 122,
+        "modulation": 1
+      },
+      "PRESET_19": {
+        "callsign": "",
+        "freq": 124,
+        "modulation": 1
+      },
+      "PRESET_2": {
+        "callsign": "",
+        "freq": 135,
+        "modulation": 1
+      },
+      "PRESET_20": {
+        "callsign": "",
+        "freq": 137,
+        "modulation": 1
+      },
+      "PRESET_3": {
+        "callsign": "",
+        "freq": 136,
+        "modulation": 1
+      },
+      "PRESET_4": {
+        "callsign": "",
+        "freq": 127,
+        "modulation": 1
+      },
+      "PRESET_5": {
+        "callsign": "",
+        "freq": 125,
+        "modulation": 1
+      },
+      "PRESET_6": {
+        "callsign": "",
+        "freq": 121,
+        "modulation": 1
+      },
+      "PRESET_7": {
+        "callsign": "",
+        "freq": 141,
+        "modulation": 1
+      },
+      "PRESET_8": {
+        "callsign": "",
+        "freq": 128,
+        "modulation": 1
+      },
+      "PRESET_9": {
+        "callsign": "",
+        "freq": 126,
+        "modulation": 1
+      }
+    },
+    "do_not_upload_FM": false,
+    "do_not_upload_HF": false,
+    "do_not_upload_UHF": false,
+    "do_not_upload_VHF": false
+  },
+  "FPLN": {
+    "active": 0,
+    "alternate": 0,
+    "flight_director": {
+      "altitude": 0,
+      "flight_transfer": 1,
+      "heading_reference": 1,
+      "heading_track": 360,
+      "hover_altitude": 0,
+      "hover_speed": 0,
+      "radar_altitude_low": 0,
+      "speed": 0,
+      "speed_mode": 1,
+      "vertical_speed": 0
+    },
+    "plans": [
+      {
+        "FPPs": [],
+        "do_not_upload": false,
+        "name": "",
+        "sequencing": 1
+      },
+      {
+        "FPPs": [],
+        "do_not_upload": false,
+        "name": "",
+        "sequencing": 1
+      },
+      {
+        "FPPs": [],
+        "do_not_upload": false,
+        "name": "",
+        "sequencing": 1
+      },
+      {
+        "FPPs": [],
+        "do_not_upload": false,
+        "name": "",
+        "sequencing": 1
+      },
+      {
+        "FPPs": [],
+        "do_not_upload": false,
+        "name": "",
+        "sequencing": 1
+      },
+      {
+        "FPPs": [],
+        "do_not_upload": false,
+        "name": "",
+        "sequencing": 1
+      },
+      {
+        "FPPs": [],
+        "do_not_upload": false,
+        "name": "",
+        "sequencing": 1
+      },
+      {
+        "FPPs": [],
+        "do_not_upload": false,
+        "name": "",
+        "sequencing": 1
+      },
+      {
+        "FPPs": [],
+        "do_not_upload": false,
+        "name": "",
+        "sequencing": 1
+      },
+      {
+        "FPPs": [],
+        "do_not_upload": false,
+        "name": "",
+        "sequencing": 1
+      }
+    ],
+    "reference": {
+      "altimeter_units": 1,
+      "coordinates": 1,
+      "heading": 1
+    }
+  },
+  "NAV": {
+    "ADF": {
+      "PRESET_1": {
+        "callsign": "ADF 01",
+        "freq": 870
+      },
+      "PRESET_10": {
+        "callsign": "ADF 10",
+        "freq": 342
+      },
+      "PRESET_11": {
+        "callsign": "ADF 11",
+        "freq": 923
+      },
+      "PRESET_12": {
+        "callsign": "ADF 12",
+        "freq": 211
+      },
+      "PRESET_13": {
+        "callsign": "ADF 13",
+        "freq": 435
+      },
+      "PRESET_14": {
+        "callsign": "ADF 14",
+        "freq": 525
+      },
+      "PRESET_15": {
+        "callsign": "ADF 15",
+        "freq": 489
+      },
+      "PRESET_16": {
+        "callsign": "ADF 16",
+        "freq": 995
+      },
+      "PRESET_17": {
+        "callsign": "ADF 17",
+        "freq": 395
+      },
+      "PRESET_18": {
+        "callsign": "ADF 18",
+        "freq": 761
+      },
+      "PRESET_2": {
+        "callsign": "ADF 02",
+        "freq": 490
+      },
+      "PRESET_3": {
+        "callsign": "ADF 03",
+        "freq": 430
+      },
+      "PRESET_4": {
+        "callsign": "ADF 04",
+        "freq": 335
+      },
+      "PRESET_5": {
+        "callsign": "ADF 05",
+        "freq": 688
+      },
+      "PRESET_6": {
+        "callsign": "ADF 06",
+        "freq": 477
+      },
+      "PRESET_7": {
+        "callsign": "ADF 07",
+        "freq": 353
+      },
+      "PRESET_8": {
+        "callsign": "ADF 08",
+        "freq": 462
+      },
+      "PRESET_9": {
+        "callsign": "ADF 09",
+        "freq": 520
+      }
+    },
+    "ADF_default": 0,
+    "ADF_mode": 1,
+    "ADF_tone": 1,
+    "ILS_course": 360,
+    "M1_code": "00",
+    "M1_enable": false,
+    "M2_code": "0000",
+    "M2_enable": false,
+    "M3A_code": "1200",
+    "M3A_enable": true,
+    "M4_code": 2,
+    "M4_enable": true,
+    "MB_sensitivity": 1,
+    "MC_enable": true,
+    "MS_address": "00000001",
+    "MS_enable": false,
+    "MS_flight_id": "ENFLD 11",
+    "TCN_XY": 1,
+    "TCN_channel": 1,
+    "TCN_course": 360,
+    "TCN_distance_nm": 10,
+    "TCN_mode": 1,
+    "TCN_pairing": 1,
+    "TCN_radial": 360,
+    "VOR_ILS": {
+      "PRESET_1": {
+        "callsign": "ILS 01",
+        "freq": 111.5
+      },
+      "PRESET_10": {
+        "callsign": "VOR 10",
+        "freq": 115.8
+      },
+      "PRESET_11": {
+        "callsign": "ILS 11",
+        "freq": 110.5
+      },
+      "PRESET_12": {
+        "callsign": "VOR 12",
+        "freq": 117.1
+      },
+      "PRESET_13": {
+        "callsign": "ILS 13",
+        "freq": 109.3
+      },
+      "PRESET_14": {
+        "callsign": "ILS 14",
+        "freq": 109.35
+      },
+      "PRESET_15": {
+        "callsign": "ILS 15",
+        "freq": 110.1
+      },
+      "PRESET_16": {
+        "callsign": "ILS 16",
+        "freq": 110.15
+      },
+      "PRESET_17": {
+        "callsign": "ILS 17",
+        "freq": 110.9
+      },
+      "PRESET_18": {
+        "callsign": "ILS 18",
+        "freq": 109.9
+      },
+      "PRESET_2": {
+        "callsign": "ILS 02",
+        "freq": 110.3
+      },
+      "PRESET_3": {
+        "callsign": "ILS 03",
+        "freq": 108.9
+      },
+      "PRESET_4": {
+        "callsign": "VOR 04",
+        "freq": 113.6
+      },
+      "PRESET_5": {
+        "callsign": "ILS 05",
+        "freq": 109.75
+      },
+      "PRESET_6": {
+        "callsign": "VOR 06",
+        "freq": 113.7
+      },
+      "PRESET_7": {
+        "callsign": "ILS 07",
+        "freq": 108.75
+      },
+      "PRESET_8": {
+        "callsign": "ILS 08",
+        "freq": 111.1
+      },
+      "PRESET_9": {
+        "callsign": "VOR 09",
+        "freq": 114.3
+      }
+    },
+    "VOR_ILS_default": 0,
+    "VOR_course": 360,
+    "decision_height": 200,
+    "final_speed": 90,
+    "final_speed_format": 1
+  },
+  "name": "",
+  "type": "CH-47Fbl1"
+}

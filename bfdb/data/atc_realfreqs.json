@@ -1,0 +1,339 @@
+{
+ "_about": "Real-world VHF frequencies campaign ATC puts first on each position. Generated from data/atc_frequencies by scripts/atc_freqdb.py --engine-out; do not edit by hand.",
+ "_built": "2026-12-13",
+ "fields": {
+  "Adana Sakirpasa": {
+   "approach": [
+    120.2
+   ],
+   "atis": [
+    119.225
+   ],
+   "tower": [
+    121.1
+   ]
+  },
+  "Akrotiri": {
+   "approach": [
+    123.6
+   ],
+   "atis": [
+    125.0
+   ],
+   "final": [
+    125.7
+   ],
+   "ground": [
+    122.1
+   ],
+   "tower": [
+    130.075
+   ]
+  },
+  "Aleppo": {
+   "tower": [
+    119.1
+   ]
+  },
+  "Anapa-Vityazevo": {
+   "approach": [
+    118.7
+   ],
+   "tower": [
+    119.8
+   ]
+  },
+  "Batumi": {
+   "approach": [
+    124.425
+   ],
+   "tower": [
+    118.6
+   ]
+  },
+  "Beirut-Rafic Hariri": {
+   "approach": [
+    120.3
+   ],
+   "atis": [
+    120.6
+   ],
+   "ground": [
+    121.9
+   ],
+   "tower": [
+    118.9
+   ]
+  },
+  "Ben Gurion": {
+   "approach": [
+    120.5,
+    119.5
+   ],
+   "atis": [
+    132.5,
+    132.8
+   ],
+   "clearance": [
+    118.3
+   ],
+   "ground": [
+    129.2,
+    118.05
+   ],
+   "tower": [
+    134.6,
+    132.1
+   ]
+  },
+  "Beslan": {
+   "atis": [
+    118.5
+   ],
+   "tower": [
+    118.1
+   ]
+  },
+  "Chukurova": {
+   "atis": [
+    123.225
+   ],
+   "ground": [
+    121.75
+   ]
+  },
+  "Diyarbakir": {
+   "approach": [
+    119.45
+   ],
+   "atis": [
+    118.675
+   ],
+   "ground": [
+    121.625
+   ]
+  },
+  "Ercan": {
+   "approach": [
+    127.75
+   ],
+   "atis": [
+    118.35
+   ],
+   "tower": [
+    120.45
+   ]
+  },
+  "Gaziantep": {
+   "approach": [
+    119.825
+   ],
+   "atis": [
+    119.275
+   ],
+   "tower": [
+    118.5
+   ]
+  },
+  "Gazipasa": {
+   "atis": [
+    120.95
+   ],
+   "ground": [
+    121.8
+   ],
+   "tower": [
+    119.25
+   ]
+  },
+  "Gelendzhik": {
+   "tower": [
+    121.0,
+    122.7
+   ]
+  },
+  "Haifa": {
+   "atis": [
+    135.4
+   ],
+   "tower": [
+    133.0,
+    127.8
+   ]
+  },
+  "Hatay": {
+   "approach": [
+    118.725
+   ],
+   "atis": [
+    121.25
+   ],
+   "tower": [
+    128.525
+   ]
+  },
+  "Herzliya": {
+   "tower": [
+    122.2
+   ]
+  },
+  "Kahramanmaras": {
+   "ground": [
+    121.55
+   ],
+   "tower": [
+    118.75
+   ]
+  },
+  "Konya": {
+   "atis": [
+    124.325
+   ],
+   "ground": [
+    121.65
+   ],
+   "tower": [
+    118.625
+   ]
+  },
+  "Krasnodar-Pashkovsky": {
+   "approach": [
+    127.7,
+    129.6,
+    121.3
+   ],
+   "tower": [
+    118.2
+   ]
+  },
+  "Kutaisi": {
+   "approach": [
+    127.1
+   ],
+   "tower": [
+    125.5
+   ]
+  },
+  "Larnaca": {
+   "approach": [
+    130.2
+   ],
+   "atis": [
+    126.55
+   ],
+   "clearance": [
+    120.575
+   ],
+   "ground": [
+    119.4
+   ],
+   "tower": [
+    121.2
+   ]
+  },
+  "Marka": {
+   "approach": [
+    128.9
+   ],
+   "tower": [
+    118.1
+   ]
+  },
+  "Mineralnye Vody": {
+   "approach": [
+    119.3,
+    120.7
+   ],
+   "atis": [
+    127.4
+   ],
+   "ground": [
+    121.9
+   ],
+   "tower": [
+    128.0
+   ]
+  },
+  "Nalchik": {
+   "approach": [
+    126.9
+   ],
+   "tower": [
+    118.3
+   ]
+  },
+  "Paphos": {
+   "atis": [
+    127.325
+   ],
+   "tower": [
+    119.9
+   ]
+  },
+  "Prince Hassan": {
+   "tower": [
+    122.6
+   ]
+  },
+  "Ramat David": {
+   "approach": [
+    125.8
+   ],
+   "tower": [
+    118.6
+   ]
+  },
+  "Rayak": {
+   "tower": [
+    124.4
+   ]
+  },
+  "Rene Mouawad": {
+   "tower": [
+    121.0
+   ]
+  },
+  "Rosh Pina": {
+   "tower": [
+    118.45
+   ]
+  },
+  "Sanliurfa": {
+   "approach": [
+    118.85
+   ],
+   "atis": [
+    128.25
+   ],
+   "tower": [
+    118.4
+   ]
+  },
+  "Sochi-Adler": {
+   "approach": [
+    119.7,
+    124.6
+   ],
+   "atis": [
+    129.375
+   ],
+   "clearance": [
+    132.7
+   ],
+   "tower": [
+    135.8
+   ]
+  },
+  "Tbilisi-Lochini": {
+   "approach": [
+    134.6
+   ],
+   "atis": [
+    132.8
+   ],
+   "tower": [
+    119.0
+   ]
+  }
+ }
+}
