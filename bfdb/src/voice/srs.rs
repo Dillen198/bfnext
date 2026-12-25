@@ -25,7 +25,7 @@ use std::{
     collections::{HashMap, HashSet},
     io::{Read, Write},
     net::{TcpStream, UdpSocket},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Mutex,
@@ -199,14 +199,78 @@ unsafe impl Send for Opus {}
 // SAFETY: as for `Send`; `Opus` has no interior mutability.
 unsafe impl Sync for Opus {}
 
+/// Copy `src` next to bfdb.exe, named after its contents, and return the copy.
+///
+/// The configured path is normally the opus.dll inside the SRS install, and a
+/// loaded DLL cannot be overwritten: DCSServerBot's SRS update failed on that
+/// file ("Permission denied: ...\\ExternalAudio\\opus.dll") at every server start
+/// for as long as bfdb ran. The copy leaves SRS's own file free.
+fn private_copy(src: &Path, dir: &Path) -> Result<PathBuf> {
+    use sha2::{Digest, Sha256};
+    const PREFIX: &str = "bfdb-opus-";
+    static N: AtomicU64 = AtomicU64::new(0);
+    let bytes =
+        std::fs::read(src).with_context(|| format!("reading {}", src.display()))?;
+    let sum: String =
+        Sha256::digest(&bytes).iter().take(8).map(|b| format!("{b:02x}")).collect();
+    let name = format!("{PREFIX}{sum}.dll");
+    let dst = dir.join(&name);
+    let good = || std::fs::read(&dst).is_ok_and(|have| have == bytes);
+    if !good() {
+        // Written aside and renamed, so another thread or the worker process
+        // never loads half a file. Losing that race to an equal copy is fine.
+        let tmp = dir.join(format!(
+            "{PREFIX}{sum}.{}-{}.tmp",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        let put = std::fs::write(&tmp, &bytes).and_then(|()| std::fs::rename(&tmp, &dst));
+        if let Err(e) = put {
+            let _ = std::fs::remove_file(&tmp);
+            if !good() {
+                return Err(e).with_context(|| format!("writing {}", dst.display()));
+            }
+        }
+    }
+    // Copies of earlier SRS versions. One still loaded refuses to go: leave it.
+    for old in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let n = old.file_name();
+        let n = n.to_string_lossy();
+        if n.starts_with(PREFIX) && n.ends_with(".dll") && n != name.as_str() {
+            let _ = std::fs::remove_file(old.path());
+        }
+    }
+    Ok(dst)
+}
+
+/// The file to load for a configured opus.dll: our own copy, or the configured
+/// one when no copy could be made (SRS updates then fail while bfdb runs).
+fn loadable(configured: &Path) -> PathBuf {
+    let exe = std::env::current_exe().ok();
+    let Some(dir) = exe.as_deref().and_then(Path::parent) else {
+        return configured.to_path_buf();
+    };
+    if configured.parent() == Some(dir) {
+        return configured.to_path_buf();
+    }
+    private_copy(configured, dir).unwrap_or_else(|e| {
+        log::warn!(
+            "voice: loading {} in place ({e:#}) -- SRS cannot be updated while bfdb runs",
+            configured.display()
+        );
+        configured.to_path_buf()
+    })
+}
+
 impl Opus {
     /// Load `opus.dll` (or an explicit path). The library is leaked so the
     /// symbols stay valid for the life of the process.
     pub(crate) fn load(explicit: Option<&Path>) -> Result<Self> {
+        let explicit = explicit.map(loadable);
         // SAFETY: loading runs the library's initialisers; this is libopus
         // (the copy DCS-SRS ships), whose initialisers have no preconditions.
         let lib: &'static Library = Box::leak(Box::new(unsafe {
-            match explicit {
+            match &explicit {
                 Some(p) => {
                     Library::new(p).with_context(|| format!("loading {}", p.display()))?
                 }
@@ -1156,6 +1220,13 @@ fn manager_loop(c: Arc<Inner>) {
     // Those resets all follow a session the server may still hold under our
     // old GUID (after our own idle bail, or a server-side drop), and a client
     // that reconnects under the same GUID indefinitely cannot get out of that.
+    //
+    // There is one client per position, some sixty with campaign ATC on, and
+    // a server restart drops them all in the same instant. Same backoff, same
+    // instant: they came back together on every retry, for twelve hours on
+    // 23 Dec, and each logged its own copy of the failure. So the waits are
+    // jittered, and one client speaks for all that fail the same way.
+    const ALL: &str = " and any others on this server";
     const MIN_BACKOFF: Duration = Duration::from_secs(5);
     const MAX_BACKOFF: Duration = Duration::from_secs(120);
     // An SRS server that stays down for days (an instance that isn't run
@@ -1178,7 +1249,11 @@ fn manager_loop(c: Arc<Inner>) {
         };
         if held {
             // A real session that ended: reconnect promptly, say it once.
-            log::warn!("voice srs[{}]: {msg}; reconnecting", c.name);
+            if speaks_for(&c.addr, "lost", &msg, SAME_EVENT) {
+                log::warn!("voice srs[{}]{ALL}: {msg}; reconnecting", c.name);
+            } else {
+                log::debug!("voice srs[{}]: {msg}; reconnecting", c.name);
+            }
             failures = 0;
             backoff = MIN_BACKOFF;
             last_warn = None;
@@ -1188,11 +1263,18 @@ fn manager_loop(c: Arc<Inner>) {
             let down = down_since.get_or_insert(started).elapsed();
             let due = last_warn.is_none_or(|t| t.elapsed() >= remind_every(down));
             if failures == 1 {
-                log::warn!("voice srs[{}]: {msg}", c.name);
+                if speaks_for(&c.addr, "first", &msg, SAME_EVENT) {
+                    log::warn!("voice srs[{}]{ALL}: {msg}", c.name);
+                } else {
+                    log::debug!("voice srs[{}]: {msg}", c.name);
+                }
+                last_warn = Some(Instant::now());
+            } else if due && !speaks_for(&c.addr, "still", &msg, remind_every(down) / 2) {
+                log::debug!("voice srs[{}]: {msg} (attempt {failures})", c.name);
                 last_warn = Some(Instant::now());
             } else if due {
                 log::warn!(
-                    "voice srs[{}]: {msg} (still failing, {failures} attempts in a row, \
+                    "voice srs[{}]{ALL}: {msg} (still failing, {failures} attempts in a row, \
                      retrying every {}s)",
                     c.name,
                     backoff.as_secs()
@@ -1212,7 +1294,7 @@ fn manager_loop(c: Arc<Inner>) {
                 backoff = (backoff * 2).min(MAX_BACKOFF);
             }
         }
-        std::thread::sleep(backoff);
+        std::thread::sleep(jittered(backoff, &c.guid()));
     }
 
     fn remind_every(down: Duration) -> Duration {
@@ -1222,6 +1304,35 @@ fn manager_loop(c: Arc<Inner>) {
             REMIND_EVERY
         }
     }
+}
+
+/// Clients failing the same way within this long are one event: the server
+/// went away under all of them.
+const SAME_EVENT: Duration = Duration::from_secs(60);
+
+/// Whether this client should log `msg` for every client of `addr`: true once
+/// per `every` for the same kind of failure with the same text. A failure of
+/// its own (one coalition's password, say) has its own text, so is still said.
+fn speaks_for(addr: &str, kind: &'static str, msg: &str, every: Duration) -> bool {
+    type Said = HashMap<(String, &'static str, String), Instant>;
+    static SAID: Mutex<Option<Said>> = Mutex::new(None);
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    let said = said.get_or_insert_with(HashMap::new);
+    let key = (addr.to_string(), kind, msg.to_string());
+    if said.get(&key).is_some_and(|t| t.elapsed() < every) {
+        return false;
+    }
+    said.insert(key, Instant::now());
+    true
+}
+
+/// `wait` plus up to half again, by client: the GUID is random per client and
+/// changes with each failed session.
+fn jittered(wait: Duration, guid: &[u8]) -> Duration {
+    let h = guid.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+        (h ^ *b as u64).wrapping_mul(0x100_0000_01b3)
+    });
+    wait + wait.mul_f64((h >> 32) as f64 / u32::MAX as f64 / 2.0)
 }
 
 /// A session that lasted this long was a real one, not a reset-on-handshake.
@@ -1250,13 +1361,19 @@ fn new_guid() -> [u8; GUID_LEN] {
     // base57 alphabet (no 0/O/1/I/l) — SRS treats the GUID as an opaque ASCII
     // blob, so the exact alphabet only needs to be printable and well-spread.
     const ALPHA: &[u8] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+    // Clock and pid alone gave two clients made in the same clock tick the same
+    // GUID, and sixty of them rotate theirs at once when the server drops.
+    static N: AtomicU64 = AtomicU64::new(1);
+    let nth = N.fetch_add(1, Ordering::Relaxed);
     let mut g = [0u8; GUID_LEN];
     let mut seed = {
         let t = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        (t as u64) ^ (std::process::id() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        (t as u64)
+            ^ (std::process::id() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ nth.wrapping_mul(0xD6E8_FEB8_6659_FD93)
     };
     for b in &mut g {
         // xorshift64*
@@ -1271,9 +1388,65 @@ fn new_guid() -> [u8; GUID_LEN] {
 
 #[cfg(test)]
 mod tests {
-    use super::{learn_clients_into, tuned_in, ClientInfo, Radio};
+    use super::{
+        jittered, learn_clients_into, new_guid, private_copy, speaks_for, tuned_in,
+        ClientInfo, Radio,
+    };
     use serde_json::json;
-    use std::collections::HashMap;
+    use std::{
+        collections::{HashMap, HashSet},
+        time::Duration,
+    };
+
+    #[test]
+    fn opus_is_loaded_from_a_copy_so_srs_can_update_its_own() {
+        let root =
+            std::env::temp_dir().join(format!("bfdb-opus-test-{}", std::process::id()));
+        let (srs, ours) = (root.join("srs"), root.join("ours"));
+        std::fs::create_dir_all(&srs).unwrap();
+        std::fs::create_dir_all(&ours).unwrap();
+        let theirs = srs.join("opus.dll");
+        std::fs::write(&theirs, b"v1").unwrap();
+        let a = private_copy(&theirs, &ours).unwrap();
+        assert_eq!(a.parent(), Some(ours.as_path()));
+        assert_eq!(std::fs::read(&a).unwrap(), b"v1");
+        // the same file again is the same copy
+        assert_eq!(private_copy(&theirs, &ours).unwrap(), a);
+        // a damaged copy is not trusted
+        std::fs::write(&a, b"torn").unwrap();
+        assert_eq!(private_copy(&theirs, &ours).unwrap(), a);
+        assert_eq!(std::fs::read(&a).unwrap(), b"v1");
+        // SRS updated: a new copy, the old one gone, nothing left behind
+        std::fs::write(&theirs, b"v2").unwrap();
+        let b = private_copy(&theirs, &ours).unwrap();
+        assert_ne!(a, b);
+        assert_eq!(std::fs::read_dir(&ours).unwrap().count(), 1);
+        assert!(private_copy(&srs.join("missing.dll"), &ours).is_err());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn one_client_speaks_for_all_that_fail_alike() {
+        let min = Duration::from_secs(60);
+        assert!(speaks_for("t1:5002", "lost", "reset", min));
+        assert!(!speaks_for("t1:5002", "lost", "reset", min));
+        // another server, another stage or another reason is its own news
+        assert!(speaks_for("t1:5006", "lost", "reset", min));
+        assert!(speaks_for("t1:5002", "first", "reset", min));
+        assert!(speaks_for("t1:5002", "lost", "version mismatch", min));
+        assert!(speaks_for("t1:5002", "lost", "reset", Duration::ZERO));
+    }
+
+    #[test]
+    fn clients_dropped_together_come_back_apart() {
+        let guids: HashSet<_> = (0..500).map(|_| new_guid()).collect();
+        assert_eq!(guids.len(), 500);
+        let wait = Duration::from_secs(120);
+        let waits: HashSet<u64> =
+            guids.iter().map(|g| jittered(wait, g).as_secs()).collect();
+        assert!(waits.iter().all(|s| (120..=180).contains(s)));
+        assert!(waits.len() > 40, "only {} distinct waits", waits.len());
+    }
 
     fn client(guid: &str, name: &str, unit: u64, freqs: &[f64]) -> serde_json::Value {
         let radios: Vec<_> =

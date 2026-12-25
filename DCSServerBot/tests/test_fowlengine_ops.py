@@ -1630,6 +1630,8 @@ def test_an_unreadable_roster_makes_the_pass_grant_only():
     sync = _sync_role_kind_fn()
     cmd = _Role(5)
     applied = []
+    errors = []
+    quiet = types.SimpleNamespace(error=errors.append)
 
     async def fetch(cog, server, config):
         if server.name == "vs1":
@@ -1640,7 +1642,8 @@ def test_an_unreadable_roster_makes_the_pass_grant_only():
         applied.append(dict(g))
     servers = {n: types.SimpleNamespace(name=n) for n in ("vs1", "redstorm")}
     cog = types.SimpleNamespace(
-        bot=types.SimpleNamespace(servers=servers), log=log,
+        bot=types.SimpleNamespace(servers=servers), log=quiet,
+        _bfdb_failed=lambda url, where, ex: isinstance(ex, TimeoutError),
         get_config=lambda s: {"coalition_roles": {"commander": "Commander"}},
         _coalition_roles_cfg=lambda c: c["coalition_roles"],
         _is_range=lambda s: False,
@@ -1652,6 +1655,16 @@ def test_an_unreadable_roster_makes_the_pass_grant_only():
     asyncio.run(sync(cog, kind))
     assert len(applied) == 1 and applied[0]["complete"] is False
     assert applied[0]["sides"] == {"u1": {"Commander"}}  # still granted from what was read
+    assert errors == []  # bfdb being down is said once, by _bfdb_failed
+
+    # anything else is still an error, and still grant-only
+    async def broken(cog, server, config):
+        raise ValueError("bad roster")
+    kind["fetch"] = broken
+    applied.clear()
+    asyncio.run(sync(cog, kind))
+    assert len(errors) == 2 and "bad roster" in errors[0]
+    assert all(g["complete"] is False for g in applied)
 
     # every roster read: complete
     async def fine(cog, server, config):

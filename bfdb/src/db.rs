@@ -1082,13 +1082,17 @@ impl InstanceState {
                 );
             } else if g.0 > RPC_FAIL_THRESHOLD {
                 // Once open, only the probes land here (one per RPC_PROBE_SECS),
-                // so this is a reminder every ~5 minutes while it stays down.
-                let every = (300 / RPC_PROBE_SECS).max(1) as u32;
-                if (g.0 - RPC_FAIL_THRESHOLD).is_multiple_of(every) {
+                // so this is a reminder every ~5 minutes while it stays down,
+                // then hourly.
+                let probes = g.0 - RPC_FAIL_THRESHOLD;
+                let down = probes as u64 * RPC_PROBE_SECS;
+                let every =
+                    (crate::logs::outage_repeat_secs(down, 300) / RPC_PROBE_SECS).max(1);
+                if (probes as u64).is_multiple_of(every) {
                     warn!(
                         "[{}] engine RPCs still unanswered (~{}m, breaker open)",
                         self.id,
-                        (g.0 - RPC_FAIL_THRESHOLD) as u64 * RPC_PROBE_SECS / 60
+                        down / 60
                     );
                 }
             }
@@ -2374,10 +2378,12 @@ impl StatsDb {
         // instance says so clearly at startup instead of once every poll.
         let mut complained: Option<Scenario> = None;
         let mut absent_since: Option<std::time::Instant> = None;
+        let mut absent_warned: Option<std::time::Instant> = None;
         loop {
             match Self::discover_sortie(&resolver, &base).await {
                 Ok(Some(found)) => {
                     absent_since = None;
+                    absent_warned = None;
                     let changed = {
                         let mut cur = inst.discovered_sortie.lock().unwrap();
                         if cur.as_ref() == Some(&found) {
@@ -2419,7 +2425,10 @@ impl StatsDb {
                     // it would make every RPC fail with "no active sortie"
                     // during a routine mission reload.
                     let since = *absent_since.get_or_insert_with(std::time::Instant::now);
-                    if since.elapsed() > std::time::Duration::from_secs(300)
+                    let down = since.elapsed().as_secs();
+                    let every = crate::logs::outage_repeat_secs(down, 300);
+                    if down > 300
+                        && absent_warned.is_none_or(|t| t.elapsed().as_secs() > every)
                         && inst.discovered_sortie.lock().unwrap().is_none()
                     {
                         warn!(
@@ -2427,7 +2436,7 @@ impl StatsDb {
                              `netidx_base` does not match this instance's `base`",
                             inst.id, base
                         );
-                        absent_since = Some(std::time::Instant::now());
+                        absent_warned = Some(std::time::Instant::now());
                     }
                 }
                 Err(e) => debug!("[{}] sortie discovery failed: {e:?}", inst.id),
@@ -3079,9 +3088,10 @@ impl StatsDb {
             let read_result =
                 task::block_in_place(|| jsonl_step(&inst.id, &jsonl_path, cur));
             let quiet_for = quiet_since.elapsed().as_secs();
-            // Say it once, then at most once every JSONL_QUIET_WARN_SECS.
-            let warn_due = last_quiet_warn
-                .is_none_or(|t| t.elapsed().as_secs() >= JSONL_QUIET_WARN_SECS);
+            // Say it once, then at most once every JSONL_QUIET_WARN_SECS, and
+            // hourly once it has been an hour.
+            let every = crate::logs::outage_repeat_secs(quiet_for, JSONL_QUIET_WARN_SECS);
+            let warn_due = last_quiet_warn.is_none_or(|t| t.elapsed().as_secs() >= every);
             let step = match read_result {
                 Ok(step) => step,
                 Err(e) => {

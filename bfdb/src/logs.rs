@@ -6,6 +6,19 @@ use crate::*;
 // can hand back a meaningful window, not just the last few seconds.
 pub(crate) const LOG_HISTORY_CAP: usize = 10_000;
 
+/// How many seconds apart to repeat a warning about something that has been
+/// down for `down_secs`: every `base` at first, hourly once it has been down an
+/// hour. A second server left switched off for four days cost over a thousand
+/// repeats of each of these lines and buried the live server's own.
+pub(crate) fn outage_repeat_secs(down_secs: u64, base: u64) -> u64 {
+    const HOUR: u64 = 3600;
+    if down_secs >= HOUR {
+        base.max(HOUR)
+    } else {
+        base
+    }
+}
+
 pub(crate) type LogHistory = Arc<Mutex<VecDeque<String>>>;
 
 #[derive(Debug, Clone, Serialize)]
