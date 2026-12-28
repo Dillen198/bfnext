@@ -15,7 +15,7 @@ pub mod export;
 pub mod transaction;
 
 use anyhow::Result;
-pub use backend::{Db, Engine, IVec, OpenTree, RawIter, RawTree};
+pub use backend::{Change, Db, Engine, IVec, OpenTree, RawIter, RawTree, Watcher};
 use bincode::Options;
 pub use codec::Codec;
 pub use envelope::{Envelope, Versioned};

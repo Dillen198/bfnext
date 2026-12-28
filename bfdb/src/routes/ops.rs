@@ -131,6 +131,7 @@ pub(crate) async fn health(
             "size_bytes": db.sled().size_on_disk().ok(),
             "disk_free_bytes": DB_PATH.get().and_then(|p| maint::disk_free(p)),
         });
+        body["history"] = crate::history::status();
         body["build"] = build_info_json();
     }
     Ok(warp::reply::json(&body))

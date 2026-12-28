@@ -69,6 +69,7 @@ mod flightplans;
 mod gci;
 mod geo;
 mod groundfeed;
+mod history;
 mod hq_strategist;
 mod http;
 mod instance;
@@ -87,6 +88,7 @@ mod replay;
 #[cfg(test)]
 mod route_tests;
 mod routes;
+mod scan_stats;
 mod serve;
 mod shared_login;
 mod squadrons;
@@ -1181,6 +1183,7 @@ async fn main() -> Result<()> {
         log::warn!("database backups are OFF (--backup-interval-hours 0)");
     }
     maint::spawn_sweeps(db.clone());
+    scan_stats::spawn(db.clone());
 
     // Push the coalition recon markup onto the in-game F10 map every ~15s.
     // Fire-and-forget: the engine may be unreachable, and a failed push just
@@ -1457,6 +1460,8 @@ async fn main() -> Result<()> {
         bot_link_cfg.clone(),
         news_images.clone(),
     );
+    // The Postgres copy of the history. Off unless configured (history/mod.rs).
+    history::spawn(db.clone());
 
     let export_listen = ExportListenCfg {
         bind: args.export_bind,

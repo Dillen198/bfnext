@@ -2972,6 +2972,26 @@ def test_log_read_token_reaches_bfdb_through_its_environment(world, monkeypatch)
     assert oa.is_secret_key("log_read_token")
 
 
+def test_history_dsn_goes_to_bfdb_only_and_its_password_stays_hidden(world, monkeypatch):
+    monkeypatch.delenv("BFDB_HISTORY_PG_DSN", raising=False)
+    pm = world.cog.procman
+    assert "BFDB_HISTORY_PG_DSN" not in pm._bfdb_env()          # off unless set
+    dsn = "postgresql://fowl_history:not-real@127.0.0.1:5432/fowl_history"
+    world.cfg["bfdb"]["history_pg_dsn"] = dsn
+    pm.reload_config(world.cfg)
+    assert pm._bfdb_env()["BFDB_HISTORY_PG_DSN"] == dsn
+    assert "not-real" not in " ".join(pm._build_args("pw", False))
+    monkeypatch.setenv("BFDB_HISTORY_PG_DSN", dsn)
+    assert "BFDB_HISTORY_PG_DSN" not in pm._worker_env()
+    # The dashboard shows a mask, can save the page with it, cannot change it.
+    old = {"bfdb": {"history_pg_dsn": dsn}}
+    new = {"bfdb": {"history_pg_dsn": dsn}}
+    assert oa.mask_secrets(new) == 1 and "not-real" not in str(new)
+    oa.unmask_secrets(new, old)
+    assert new == old
+    assert oa.protected_changes({"bfdb": {"history_pg_dsn": "postgresql://elsewhere/x"}}, old)
+
+
 # ---- player bug reports (/fe_bug -> OPS bugs -> the auto-fix runner) ----------------
 
 

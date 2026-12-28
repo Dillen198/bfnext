@@ -49,6 +49,7 @@ use yats::Db;
 use yats::Tree;
 
 use crate::instance::{InstanceCfg, InstanceId, Registry};
+use crate::scan_stats::ScanTimer;
 
 db_id!(KillId);
 db_id!(RoundId);
@@ -5602,7 +5603,9 @@ impl StatsDb {
         // Kills, by the side of the credited shooter. The kills tree holds one
         // row per credited shooter, so dedupe by KillId.
         let mut seen: HashSet<KillId> = HashSet::new();
+        let mut timer = ScanTimer::start("round_report kills");
         for r in self.kills.iter() {
+            timer.row();
             let ((_, r_id, kid), dead) = r?;
             if r_id != rid || !seen.insert(kid) {
                 continue;
@@ -5622,6 +5625,7 @@ impl StatsDb {
                 _ => (),
             }
         }
+        drop(timer);
 
         // Captures, and ownership replayed through them.
         let mut caps: Vec<CaptureRecord> = Vec::new();
@@ -6036,6 +6040,22 @@ impl StatsDb {
         Ok(out)
     }
 
+    /// Rows in the trees `docs/plans/postgres-history.md` would copy. Walks
+    /// each one (sled keeps no count), so not for a request.
+    pub(crate) fn history_row_counts(&self) -> Vec<(&'static str, usize)> {
+        vec![
+            ("rounds", self.round.len()),
+            ("kills", self.kills.len()),
+            ("sorties", self.pilots.sortie.len()),
+            ("captures", self.captures.len()),
+            ("deploys", self.deploys.len()),
+            ("pilot_rounds", self.pilots.aggregates.len()),
+            ("pilots", self.pilots.pilots.len()),
+            ("combat_log", self.combat_log.len()),
+            ("dcs_kills", self.dcs_kills.len()),
+        ]
+    }
+
     pub(crate) fn recent_kills(&self, round: RoundId, limit: usize) -> Result<Vec<Dead>> {
         // The kills tree is keyed (killer EnId, round, KillId), so iterating it
         // (even reversed) orders by *killer*, not time -- a naive `.rev().take(n)`
@@ -6045,12 +6065,15 @@ impl StatsDb {
         let mut seen: std::collections::HashSet<KillId> =
             std::collections::HashSet::new();
         let mut kills = Vec::new();
+        let mut timer = ScanTimer::start("recent_kills");
         for r in self.kills.iter() {
+            timer.row();
             let ((_, rid, kid), dead) = r?;
             if rid == round && seen.insert(kid) {
                 kills.push(dead);
             }
         }
+        drop(timer);
         kills.sort_by_key(|a| std::cmp::Reverse(a.time));
         kills.truncate(limit);
         Ok(kills)
@@ -8123,6 +8146,10 @@ where
 #[cfg(test)]
 #[path = "storage/db_tests.rs"]
 mod storage_tests;
+
+#[cfg(test)]
+#[path = "history/db_tests.rs"]
+mod history_tests;
 
 #[cfg(test)]
 thread_local! {

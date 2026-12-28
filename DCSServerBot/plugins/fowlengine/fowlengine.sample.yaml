@@ -255,6 +255,10 @@ DEFAULT:
     admin_password: ""                           # -> bfdb --admin-password (falls back to the top-level admin_password)
     log_read_token: ""                           # -> bfdb's BFDB_LOG_READ_TOKEN: turns on /api/logs/* (the issue
                                                  #    report deploy/autofix and Claude read). A long random string.
+    # A copy of the history (rounds, kills, sorties, ...) in Postgres, for SQL
+    # reports. Off unless set. Needs a database of its own on this machine,
+    # never the bot's: set it up with deploy/postgres-history.md first.
+    # history_pg_dsn: "postgresql://fowl_history:PASSWORD@127.0.0.1:5432/fowl_history"   # secret -> BFDB_HISTORY_PG_DSN
     cors_origins:
       - "https://vectorstrike.org"
       - "https://dashboard.vectorstrike.org"

@@ -175,7 +175,8 @@ The root `Cargo.toml` workspace has 11 members: `dcso3`, `dcso3-core`,
   binaries were removed
 - **Location**: `bfdb/src/`
 - **Key files**: `main.rs` (routes), `db.rs` (Sled database), `db_id.rs`,
-  `range/` (training range API), `news*.rs`, `gci.rs`, `milatc/`, `voice/`, `replay/`
+  `range/` (training range API), `news*.rs`, `gci.rs`, `milatc/`, `voice/`, `replay/`,
+  `history/` (optional Postgres copy of the history, `deploy/postgres-history.md`)
 
 ### bfprotocols - Shared Protocol Types
 - **Purpose**: Data structures shared by bflib, bfrange and bfdb

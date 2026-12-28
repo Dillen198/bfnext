@@ -1501,6 +1501,11 @@ class Procman:
         log_token = self.cfg.get("log_read_token")
         if log_token:
             env["BFDB_LOG_READ_TOKEN"] = str(log_token)
+        # The Postgres copy of the history (bfdb/src/history): a connection
+        # string with a password in it.
+        history_dsn = self.cfg.get("history_pg_dsn")
+        if history_dsn:
+            env["BFDB_HISTORY_PG_DSN"] = str(history_dsn)
         image_key = self.cfg.get("news_image_key")
         if image_key:
             env["BFDB_NEWS_IMAGE_KEY"] = str(image_key)
@@ -1527,6 +1532,7 @@ class Procman:
         """The worker's environment: the bot's, plus the model, picture and
         voice keys, and nothing of bfdb's own (snapshot bucket, OPS key)."""
         env = dict(os.environ)
+        env.pop("BFDB_HISTORY_PG_DSN", None)
         for yaml_key, var in (("news_llm_key", "BFDB_NEWS_LLM_KEY"), ("atc_llm_key", "BFDB_ATC_LLM_KEY"),
                               ("atc_tts_key", "BFDB_ATC_TTS_KEY"), ("news_image_key", "BFDB_NEWS_IMAGE_KEY")):
             val = self.cfg.get(yaml_key)

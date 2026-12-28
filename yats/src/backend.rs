@@ -36,7 +36,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
-        Arc, Mutex, Weak,
+        Arc, Mutex, OnceLock, Weak,
     },
     time::Duration,
 };
@@ -72,11 +72,28 @@ type Def<'a> = TableDefinition<'a, &'static [u8], &'static [u8]>;
 pub(crate) type Reencoder =
     Arc<dyn Fn(&RawTree, bool) -> Result<crate::ReencodeStats> + Send + Sync>;
 
+/// What a [`Db::watch`] watcher is told: the key a write touched, or that the
+/// whole tree was cleared. Not the value: by the time anyone acts on it there
+/// may be a newer one, so read the tree.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change<'a> {
+    Key(&'a [u8]),
+    Cleared,
+}
+
+/// See [`Db::watch`].
+pub type Watcher = Box<dyn Fn(Change<'_>) + Send + Sync>;
+
+/// One tree's watcher, shared by every handle to the tree opened from the
+/// same [`Db`], so it can be set after they are open.
+type WatchSlot = Arc<OnceLock<Watcher>>;
+
 /// A database on either engine. Cheap to clone; clones share the database.
 #[derive(Clone)]
 pub struct Db {
     inner: DbInner,
     reencoders: Arc<Mutex<HashMap<String, Reencoder>>>,
+    watchers: Arc<Mutex<HashMap<Vec<u8>, WatchSlot>>>,
 }
 
 #[derive(Clone)]
@@ -96,7 +113,11 @@ impl fmt::Debug for Db {
 
 impl From<sled::Db> for Db {
     fn from(db: sled::Db) -> Self {
-        Self { inner: DbInner::Sled(db), reencoders: Default::default() }
+        Self {
+            inner: DbInner::Sled(db),
+            reencoders: Default::default(),
+            watchers: Default::default(),
+        }
     }
 }
 
@@ -163,7 +184,11 @@ impl Db {
         let _ = std::thread::Builder::new()
             .name("yats-redb-flush".into())
             .spawn(move || flush_loop(weak));
-        Self { inner: DbInner::Redb(store), reencoders: Default::default() }
+        Self {
+            inner: DbInner::Redb(store),
+            reencoders: Default::default(),
+            watchers: Default::default(),
+        }
     }
 
     pub fn engine(&self) -> Engine {
@@ -198,11 +223,33 @@ impl Db {
         }
     }
 
+    fn watch_slot(&self, name: &[u8]) -> WatchSlot {
+        let mut g = self.watchers.lock().unwrap_or_else(|e| e.into_inner());
+        g.entry(name.to_vec()).or_default().clone()
+    }
+
+    /// Call `f` after every successful write to the tree `name`, on the
+    /// writing thread: through any handle opened from this `Db` or a clone of
+    /// it, before or after this call. A batch reports each of its keys.
+    ///
+    /// `f` runs inside the write path, so it must be quick and must not write
+    /// to the same tree. Two threads' changes may be reported in either
+    /// order. One watcher per tree, for the life of the `Db`; a second is an
+    /// error. Writes made straight to sled (`as_sled`, transactions, merge
+    /// operators) are not seen.
+    pub fn watch(&self, name: impl AsRef<[u8]>, f: Watcher) -> Result<()> {
+        let name = name.as_ref();
+        self.watch_slot(name).set(f).map_err(|_| {
+            anyhow!("tree {:?} already has a watcher", String::from_utf8_lossy(name))
+        })
+    }
+
     /// Open (creating if needed) the raw tree `name`.
     pub fn open_tree(&self, name: impl AsRef<[u8]>) -> Result<RawTree> {
         let name = name.as_ref();
+        let slot = Some(self.watch_slot(name));
         match &self.inner {
-            DbInner::Sled(db) => Ok(RawTree(RawInner::Sled(db.open_tree(name)?))),
+            DbInner::Sled(db) => Ok(RawTree(RawInner::Sled(db.open_tree(name)?), slot)),
             DbInner::Redb(store) => {
                 let name = std::str::from_utf8(name)
                     .map_err(|_| anyhow!("redb tree names must be UTF-8"))?;
@@ -212,7 +259,7 @@ impl Db {
                 let t = RedbTree { store: store.clone(), name: Arc::from(name) };
                 // Create the table now, so readers always find it.
                 t.write(|_| Ok(()))?;
-                Ok(RawTree(RawInner::Redb(t)))
+                Ok(RawTree(RawInner::Redb(t), slot))
             }
         }
     }
@@ -443,7 +490,7 @@ impl OpenTree for sled::Db {
         &self,
         name: &str,
     ) -> Result<RawTree> {
-        Ok(RawTree(RawInner::Sled(self.open_tree(name)?)))
+        Ok(RawTree(RawInner::Sled(self.open_tree(name)?), None))
     }
 }
 
@@ -615,7 +662,7 @@ fn prefix_end(prefix: &[u8]) -> Bound<Vec<u8>> {
 /// shapes are sled's (`IVec` values, `AsRef<[u8]>` keys, `Into<IVec>` values),
 /// so code written against `sled::Tree` moves over by changing its import.
 #[derive(Clone)]
-pub struct RawTree(RawInner);
+pub struct RawTree(RawInner, Option<WatchSlot>);
 
 #[derive(Clone)]
 enum RawInner {
@@ -641,6 +688,16 @@ pub enum Op {
 }
 
 impl RawTree {
+    fn watcher(&self) -> Option<&Watcher> {
+        self.1.as_ref()?.get()
+    }
+
+    fn changed(&self, key: &[u8]) {
+        if let Some(w) = self.watcher() {
+            w(Change::Key(key))
+        }
+    }
+
     pub fn engine(&self) -> Engine {
         match &self.0 {
             RawInner::Sled(_) => Engine::Sled,
@@ -695,27 +752,33 @@ impl RawTree {
         key: K,
         value: V,
     ) -> Result<Option<IVec>> {
-        match &self.0 {
-            RawInner::Sled(t) => Ok(t.insert(key, value)?),
+        let key = key.as_ref();
+        let old = match &self.0 {
+            RawInner::Sled(t) => t.insert(key, value)?,
             RawInner::Redb(t) => {
                 let value: IVec = value.into();
                 t.write(|table| {
-                    Ok(table
-                        .insert(key.as_ref(), value.as_ref())?
-                        .map(|g| IVec::from(g.value())))
-                })
+                    Ok(table.insert(key, value.as_ref())?.map(|g| IVec::from(g.value())))
+                })?
             }
-        }
+        };
+        self.changed(key);
+        Ok(old)
     }
 
     /// Remove `key`, returning the value it had.
     pub fn remove<K: AsRef<[u8]>>(&self, key: K) -> Result<Option<IVec>> {
-        match &self.0 {
-            RawInner::Sled(t) => Ok(t.remove(key)?),
-            RawInner::Redb(t) => t.write(|table| {
-                Ok(table.remove(key.as_ref())?.map(|g| IVec::from(g.value())))
-            }),
+        let key = key.as_ref();
+        let old = match &self.0 {
+            RawInner::Sled(t) => t.remove(key)?,
+            RawInner::Redb(t) => {
+                t.write(|table| Ok(table.remove(key)?.map(|g| IVec::from(g.value()))))?
+            }
+        };
+        if old.is_some() {
+            self.changed(key);
         }
+        Ok(old)
     }
 
     /// Apply every op at once (one sled batch, one redb transaction).
@@ -723,6 +786,16 @@ impl RawTree {
         if ops.is_empty() {
             return Ok(());
         }
+        // Only worth copying the keys when someone is listening.
+        let keys: Vec<Vec<u8>> = match self.watcher() {
+            None => vec![],
+            Some(_) => ops
+                .iter()
+                .map(|op| match op {
+                    Op::Insert(k, _) | Op::Remove(k) => k.clone(),
+                })
+                .collect(),
+        };
         match &self.0 {
             RawInner::Sled(t) => {
                 let mut b = sled::Batch::default();
@@ -732,7 +805,7 @@ impl RawTree {
                         Op::Remove(k) => b.remove(k),
                     }
                 }
-                Ok(t.apply_batch(b)?)
+                t.apply_batch(b)?;
             }
             RawInner::Redb(t) => t.write(|table| {
                 for op in &ops {
@@ -746,8 +819,12 @@ impl RawTree {
                     }
                 }
                 Ok(())
-            }),
+            })?,
         }
+        for k in &keys {
+            self.changed(k);
+        }
+        Ok(())
     }
 
     /// Insert many pairs at once.
@@ -768,23 +845,31 @@ impl RawTree {
             RawInner::Sled(t) => {
                 let mut n = 0;
                 for (k, old, new) in rows {
-                    if t.compare_and_swap(k, Some(old), Some(new))?.is_ok() {
+                    if t.compare_and_swap(&k, Some(old), Some(new))?.is_ok() {
+                        self.changed(&k);
                         n += 1;
                     }
                 }
                 Ok(n)
             }
-            RawInner::Redb(t) => t.write(|table| {
-                let mut n = 0;
-                for (k, old, new) in &rows {
-                    let same = table.get(&k[..])?.is_some_and(|g| g.value() == &old[..]);
-                    if same {
-                        table.insert(&k[..], &new[..])?;
-                        n += 1;
+            RawInner::Redb(t) => {
+                let mut replaced = vec![];
+                t.write(|table| {
+                    for (k, old, new) in &rows {
+                        let same =
+                            table.get(&k[..])?.is_some_and(|g| g.value() == &old[..]);
+                        if same {
+                            table.insert(&k[..], &new[..])?;
+                            replaced.push(k);
+                        }
                     }
+                    Ok(())
+                })?;
+                for k in &replaced {
+                    self.changed(k);
                 }
-                Ok(n)
-            }),
+                Ok(replaced.len())
+            }
         }
     }
 
@@ -797,26 +882,31 @@ impl RawTree {
         old: Option<&[u8]>,
         new: Option<Vec<u8>>,
     ) -> Result<std::result::Result<(), Option<IVec>>> {
-        match &self.0 {
+        let key = key.as_ref();
+        let r = match &self.0 {
             RawInner::Sled(t) => {
-                Ok(t.compare_and_swap(key, old, new)?.map_err(|e| e.current))
+                t.compare_and_swap(key, old, new)?.map_err(|e| e.current)
             }
             RawInner::Redb(t) => t.write(|table| {
-                let cur = table.get(key.as_ref())?.map(|g| IVec::from(g.value()));
+                let cur = table.get(key)?.map(|g| IVec::from(g.value()));
                 if cur.as_deref() != old {
                     return Ok(Err(cur));
                 }
                 match &new {
                     Some(v) => {
-                        table.insert(key.as_ref(), &v[..])?;
+                        table.insert(key, &v[..])?;
                     }
                     None => {
-                        table.remove(key.as_ref())?;
+                        table.remove(key)?;
                     }
                 }
                 Ok(Ok(()))
-            }),
+            })?,
+        };
+        if r.is_ok() {
+            self.changed(key);
         }
+        Ok(r)
     }
 
     /// Atomic read-modify-write: `f` gets the current value and returns the
@@ -836,6 +926,9 @@ impl RawTree {
                     old = cur.map(IVec::from);
                     f(cur)
                 })?;
+                if old != new {
+                    self.changed(key);
+                }
                 Ok((old, new))
             }
             RawInner::Redb(_) => loop {
@@ -912,25 +1005,33 @@ impl RawTree {
     }
 
     pub fn pop_min(&self) -> Result<Option<(IVec, IVec)>> {
-        match &self.0 {
-            RawInner::Sled(t) => Ok(t.pop_min()?),
+        let popped = match &self.0 {
+            RawInner::Sled(t) => t.pop_min()?,
             RawInner::Redb(t) => t.write(|table| {
                 Ok(table
                     .pop_first()?
                     .map(|(k, v)| (IVec::from(k.value()), IVec::from(v.value()))))
-            }),
+            })?,
+        };
+        if let Some((k, _)) = &popped {
+            self.changed(k);
         }
+        Ok(popped)
     }
 
     pub fn pop_max(&self) -> Result<Option<(IVec, IVec)>> {
-        match &self.0 {
-            RawInner::Sled(t) => Ok(t.pop_max()?),
+        let popped = match &self.0 {
+            RawInner::Sled(t) => t.pop_max()?,
             RawInner::Redb(t) => t.write(|table| {
                 Ok(table
                     .pop_last()?
                     .map(|(k, v)| (IVec::from(k.value()), IVec::from(v.value()))))
-            }),
+            })?,
+        };
+        if let Some((k, _)) = &popped {
+            self.changed(k);
         }
+        Ok(popped)
     }
 
     pub fn len(&self) -> usize {
@@ -953,9 +1054,13 @@ impl RawTree {
     /// Remove every pair.
     pub fn clear(&self) -> Result<()> {
         match &self.0 {
-            RawInner::Sled(t) => Ok(t.clear()?),
-            RawInner::Redb(t) => t.write(|table| Ok(table.retain(|_, _| false)?)),
+            RawInner::Sled(t) => t.clear()?,
+            RawInner::Redb(t) => t.write(|table| Ok(table.retain(|_, _| false)?))?,
         }
+        if let Some(w) = self.watcher() {
+            w(Change::Cleared)
+        }
+        Ok(())
     }
 
     /// Make writes durable (the whole database's, on redb as on sled).
@@ -1107,6 +1212,87 @@ mod tests {
             assert!(t.compare_and_swap(b"k", Some(&[2]), None).unwrap().is_ok());
             assert!(t.get(b"k").unwrap().is_none());
         })
+    }
+
+    #[test]
+    fn a_watcher_hears_every_write() {
+        both(|db| {
+            // opened before the watcher is set, as bfdb's trees are
+            let typed = crate::Tree::<u32, u32>::open(&db, "t").unwrap();
+            let t = db.open_tree("t").unwrap();
+            let other = db.open_tree("other").unwrap();
+            t.insert(b"before", b"x").unwrap();
+            let seen: Arc<Mutex<Vec<Option<Vec<u8>>>>> = Default::default();
+            let s = seen.clone();
+            db.watch(
+                "t",
+                Box::new(move |c| {
+                    s.lock().unwrap().push(match c {
+                        Change::Key(k) => Some(k.to_vec()),
+                        Change::Cleared => None,
+                    })
+                }),
+            )
+            .unwrap();
+            assert!(db.watch("t", Box::new(|_| ())).is_err(), "one watcher a tree");
+            let took = || {
+                let mut v = std::mem::take(&mut *seen.lock().unwrap());
+                v.dedup();
+                v.into_iter()
+                    .map(|k| {
+                        k.map_or("CLEARED".into(), |k| {
+                            String::from_utf8_lossy(&k).into_owned()
+                        })
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let none: [&str; 0] = [];
+
+            t.insert(b"a", b"1").unwrap();
+            assert_eq!(took(), ["a"]);
+            t.remove(b"nope").unwrap();
+            assert_eq!(took(), none, "nothing was removed");
+            t.remove(b"a").unwrap();
+            assert_eq!(took(), ["a"]);
+            t.apply(vec![
+                Op::Insert(b"b".to_vec(), b"1".to_vec()),
+                Op::Remove(b"before".to_vec()),
+            ])
+            .unwrap();
+            assert_eq!(took(), ["b", "before"]);
+            t.insert_many(vec![(b"c".to_vec(), b"1".to_vec())]).unwrap();
+            assert_eq!(took(), ["c"]);
+            let swap = t.compare_and_swap(b"c", Some(b"wrong"), None).unwrap();
+            assert!(swap.is_err());
+            assert_eq!(took(), none, "a lost swap changed nothing");
+            t.compare_and_swap(b"c", Some(b"1"), Some(b"2".to_vec())).unwrap().unwrap();
+            assert_eq!(took(), ["c"]);
+            t.update(b"c", |v| v.map(Vec::from)).unwrap();
+            assert_eq!(took(), none, "an update to the same value");
+            t.update(b"c", |_| Some(b"3".to_vec())).unwrap();
+            assert_eq!(took(), ["c"]);
+            let rows = vec![
+                (b"c".to_vec(), b"3".to_vec(), b"4".to_vec()),
+                (b"b".to_vec(), b"wrong".to_vec(), b"4".to_vec()),
+            ];
+            assert_eq!(t.replace_unchanged(rows).unwrap(), 1);
+            assert_eq!(took(), ["c"]);
+            t.pop_min().unwrap();
+            t.pop_max().unwrap();
+            t.pop_max().unwrap();
+            assert_eq!(took(), ["b", "c"]);
+            t.clear().unwrap();
+            assert_eq!(took(), ["CLEARED"]);
+
+            // through the typed handle, and a tree opened from a clone
+            typed.fetch_and_update(&0x6162_6364, |_| Some(1)).unwrap();
+            assert_eq!(took(), ["abcd"]);
+            db.clone().open_tree("t").unwrap().insert(b"z", b"1").unwrap();
+            assert_eq!(took(), ["z"]);
+            other.insert(b"a", b"1").unwrap();
+            t.get(b"z").unwrap();
+            assert_eq!(took(), none, "another tree, or a read");
+        });
     }
 
     #[test]
