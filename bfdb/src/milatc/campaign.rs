@@ -160,8 +160,12 @@ pub(crate) struct FreqPlanCfg {
     /// "AM" (default above 108 MHz) or "FM".
     #[serde(default)]
     pub modulation: Option<String>,
-    /// Put each field's real-world VHF frequencies (`data/atc_realfreqs.json`)
-    /// first on its positions, ahead of its block's UHF one (on by default).
+    /// Put each field's Tower on DCS's own tower radio (VHF and UHF, as the
+    /// in-game ATIS panel gives it) and its other positions' real-world VHF
+    /// frequencies ahead of their block's UHF one, and staff Ground and
+    /// Clearance only where the research lists them, Tower doing their work
+    /// elsewhere (`data/atc_realfreqs.json`; on by default). Off, every field
+    /// is on its block alone, with every position in `positions`.
     #[serde(default = "d_true")]
     pub real_world: bool,
     /// More frequencies no real-world one may take, MHz, on top of the comms
@@ -218,8 +222,13 @@ pub(crate) struct CampaignAtcConfig {
     #[serde(default)]
     pub data_dir: Option<PathBuf>,
     /// Per-field overrides, by the name the campaign knows the field by.
+    /// FOBs take them too (their Tower only).
     #[serde(default)]
     pub fields: HashMap<String, CampaignFieldCfg>,
+    /// A Tower at every FOB the side holds, for helicopters, on its block's
+    /// Tower frequency (on by default).
+    #[serde(default = "d_true")]
+    pub fobs: bool,
     /// What Clearance Delivery clears departures to when they name nothing.
     #[serde(default = "d_clearance_limit")]
     pub clearance_limit: String,
@@ -266,30 +275,88 @@ impl CampaignAtcConfig {
 
 // ─── frequencies ───────────────────────────────────────────────────────────
 
-/// Fields' real-world VHF frequencies by position, primary first, built from
-/// `data/atc_frequencies` by `scripts/atc_freqdb.py --engine-out`: medium or
-/// high confidence only, airband only, and none two fields on one map share.
+/// Fields' frequencies by position, primary first, built from
+/// `data/atc_frequencies` by `scripts/atc_freqdb.py --engine-out`: Tower on
+/// DCS's own tower radio (VHF, UHF); the other positions' real-world VHF ones,
+/// medium or high confidence only, airband only; none two fields on one map
+/// share. With it, which positions the research lists for each field.
 const REAL_FREQS: &str = include_str!("../../data/atc_realfreqs.json");
+const NAVAIDS: &str = include_str!("../../data/atc_navaids.json");
 
-type RealFreqs = HashMap<String, HashMap<Pos, Vec<f64>>>;
+#[derive(Deserialize, Default)]
+struct NavaidFile {
+    #[serde(default)]
+    fields: HashMap<String, super::airport::Navaids>,
+}
 
-fn real_freqs() -> RealFreqs {
-    #[derive(Deserialize)]
-    struct File {
-        fields: RealFreqs,
-    }
-    match serde_json::from_str::<File>(REAL_FREQS) {
+/// Each field's TACAN, VOR and ILS, from DCS's terrain data.
+fn navaids() -> HashMap<String, super::airport::Navaids> {
+    match serde_json::from_str::<NavaidFile>(NAVAIDS) {
         Ok(f) => f.fields,
         Err(e) => {
-            log::error!("ATC: data/atc_realfreqs.json: {e}");
+            log::error!("ATC: data/atc_navaids.json: {e}");
             HashMap::new()
         }
     }
 }
 
+type RealFreqs = HashMap<String, HashMap<Pos, Vec<f64>>>;
+
+#[derive(Deserialize, Default)]
+struct RealFile {
+    fields: RealFreqs,
+    #[serde(default)]
+    researched: HashMap<String, Vec<Pos>>,
+    /// Each field's DCS tower VHF, whether it is on the air or not.
+    #[serde(default)]
+    tower_vhf: HashMap<String, f64>,
+}
+
+fn real_file() -> RealFile {
+    match serde_json::from_str::<RealFile>(REAL_FREQS) {
+        Ok(f) => f,
+        Err(e) => {
+            log::error!("ATC: data/atc_realfreqs.json: {e}");
+            RealFile::default()
+        }
+    }
+}
+
+#[cfg(test)]
+fn real_freqs() -> RealFreqs {
+    real_file().fields
+}
+
+/// A map keyed by field name: the exact name, else the same name in another
+/// case.
+fn by_name<'a, V>(m: &'a HashMap<String, V>, name: &str) -> Option<&'a V> {
+    m.get(name)
+        .or_else(|| m.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v))
+}
+
 /// The same channel: within a kHz.
 fn same_channel(a: f64, b: f64) -> bool {
     (a - b).abs() < 0.001
+}
+
+/// VHF, not UHF.
+fn is_vhf(mhz: f64) -> bool {
+    mhz < 200.
+}
+
+/// A made-up Tower VHF: the free airband channel nearest `near`, on 50 kHz
+/// steps from 118 to 136.95 MHz, clear of guard and of every channel in
+/// `used`.
+fn free_vhf(near: f64, used: &[f64]) -> Option<f64> {
+    const LO: f64 = 118.;
+    const STEP: f64 = 0.05;
+    let n = ((136.95 - LO) / STEP).round() as i64;
+    let at = ((near.clamp(LO, 136.95) - LO) / STEP).round() as i64;
+    (0..=n)
+        .flat_map(|d| [at + d, at - d])
+        .filter(|i| (0..=n).contains(i))
+        .map(|i| ((LO + STEP * i as f64) * 1000.).round() / 1000.)
+        .find(|m| (m - 121.5).abs() > 0.06 && !used.iter().any(|u| same_channel(*u, *m)))
 }
 
 /// Channels no field's real-world frequency may take: guard, the default
@@ -366,6 +433,10 @@ pub(crate) fn live_rows(inst: &str) -> Option<Vec<serde_json::Value>> {
             for f in &freqs {
                 let source = if overridden {
                     "override"
+                } else if pos == Pos::Tower
+                    && p.made_up.get(&name).is_some_and(|m| same_channel(*m, f.mhz))
+                {
+                    "made-up"
                 } else if p.is_real(&name, pos, f.mhz) {
                     "real-world"
                 } else {
@@ -390,6 +461,14 @@ pub(crate) struct FreqPlan {
     slots: HashMap<String, usize>,
     /// Real-world frequencies in use, by field name.
     real: RealFreqs,
+    /// The positions the research lists, by field name, when the real-world
+    /// plan is on: Ground and Clearance are staffed only where listed.
+    researched: Option<HashMap<String, Vec<Pos>>>,
+    /// Every channel a made-up Tower VHF must stay off: the taken ones, every
+    /// field's real and DCS frequencies, and the ones already made up.
+    used: Vec<f64>,
+    /// Made-up Tower VHFs, by field name.
+    made_up: HashMap<String, f64>,
 }
 
 impl FreqPlan {
@@ -402,11 +481,20 @@ impl FreqPlan {
         taken: &[f64],
     ) -> Vec<String> {
         self.real.clear();
+        self.researched = None;
+        self.used.clear();
+        self.made_up.clear();
         if !cfg.freq_plan.real_world {
             return vec![];
         }
         let mut left_out = vec![];
-        let mut real = real_freqs();
+        let RealFile { fields: mut real, researched, tower_vhf } = real_file();
+        self.researched = Some(researched);
+        // nothing made up may land on a channel any field has, on the air or
+        // not
+        self.used = taken.to_vec();
+        self.used.extend(real.values().flat_map(|p| p.values().flatten().copied()));
+        self.used.extend(tower_vhf.values().copied());
         for (name, positions) in &mut real {
             for (pos, mhz) in positions.iter_mut() {
                 mhz.retain(|m| {
@@ -419,10 +507,36 @@ impl FreqPlan {
             }
             positions.retain(|_, v| !v.is_empty());
         }
+        // a Tower whose DCS VHF is shared or taken gets a free one near it
+        let mut names: Vec<&String> = tower_vhf.keys().collect();
+        names.sort();
+        for name in names {
+            let tower = real.get(name).and_then(|p| p.get(&Pos::Tower));
+            if tower.is_some_and(|v| v.iter().any(|m| is_vhf(*m))) {
+                continue;
+            }
+            if let Some(m) = free_vhf(tower_vhf[name], &self.used) {
+                self.used.push(m);
+                self.made_up.insert(name.clone(), m);
+                real.entry(name.clone())
+                    .or_default()
+                    .entry(Pos::Tower)
+                    .or_default()
+                    .insert(0, m);
+            }
+        }
         real.retain(|_, p| !p.is_empty());
         left_out.sort();
         self.real = real;
         left_out
+    }
+
+    /// Made-up Tower VHFs, by field name, for the log.
+    pub(crate) fn made_up(&self) -> Vec<String> {
+        let mut v: Vec<String> =
+            self.made_up.iter().map(|(n, m)| format!("{n} {m:.2}")).collect();
+        v.sort();
+        v
     }
 
     /// The fields numbered so far, in slot order.
@@ -443,17 +557,65 @@ impl FreqPlan {
     }
 
     fn real_for(&self, name: &str, pos: Pos) -> &[f64] {
-        self.real
-            .get(name)
-            .or_else(|| {
-                self.real
-                    .iter()
-                    .find(|(k, _)| k.eq_ignore_ascii_case(name))
-                    .map(|(_, v)| v)
-            })
+        by_name(&self.real, name)
             .and_then(|p| p.get(&pos))
             .map(|v| v.as_slice())
             .unwrap_or(&[])
+    }
+
+    /// Whether Tower does this position's work at the field: Ground and
+    /// Clearance where the research lists none, with the real-world plan on.
+    fn tower_does(&self, name: &str, pos: Pos) -> bool {
+        matches!(pos, Pos::Ground | Pos::Clearance)
+            && self
+                .researched
+                .as_ref()
+                .is_some_and(|r| !by_name(r, name).is_some_and(|ps| ps.contains(&pos)))
+    }
+
+    /// A position's frequency in the field's block, if it is not past the top
+    /// of UHF.
+    fn block(&self, cfg: &CampaignAtcConfig, name: &str, pos: Pos) -> Option<FreqSpec> {
+        let plan = &cfg.freq_plan;
+        let slot = self.slots[name];
+        let off = plan.offsets.get(&pos).copied().unwrap_or_else(|| default_offset(pos));
+        let mhz = plan.base_mhz + plan.field_step_mhz * slot as f64 + off;
+        // whole kHz, so 300.1 is not 300.09999
+        let mhz = (mhz * 1000.).round() / 1000.;
+        (mhz <= 399.975).then(|| FreqSpec {
+            mhz,
+            modulation: plan.modulation.clone(),
+            label: None,
+        })
+    }
+
+    /// The field's made-up Tower VHF, made up now if it has none yet.
+    fn made_up_for(&mut self, name: &str) -> Option<f64> {
+        if let Some(m) = self.made_up.get(name) {
+            return Some(*m);
+        }
+        let m = free_vhf(118., &self.used)?;
+        self.used.push(m);
+        self.made_up.insert(name.to_string(), m);
+        Some(m)
+    }
+
+    /// A FOB's one frequency: its Tower, on its block's Tower frequency (a
+    /// FOB has no real-world one); a field override wins.
+    pub(crate) fn fob(&mut self, cfg: &CampaignAtcConfig, name: &str) -> Vec<FreqSpec> {
+        self.seed([name]);
+        if let Some(f) = cfg.fields.get(name).and_then(|o| o.positions.get(&Pos::Tower)) {
+            return f.clone();
+        }
+        match self.block(cfg, name, Pos::Tower) {
+            Some(f) => vec![f],
+            None => {
+                log::warn!(
+                    "ATC: FOB {name}'s Tower would be past the top of UHF; off the air (set freqPlan or a field override)"
+                );
+                vec![]
+            }
+        }
     }
 
     /// Number the fields not yet numbered, in name order after the ones that
@@ -467,16 +629,16 @@ impl FreqPlan {
         }
     }
 
-    /// The frequencies of a field's staffed positions: its real-world ones
-    /// first, then its block's; overrides win.
+    /// The frequencies of a field's staffed positions; overrides win. Tower is
+    /// on DCS's own tower radio when it has one, else on its block's. The
+    /// others have their real-world frequencies first, then their block's.
+    /// Ground and Clearance are left off where Tower does their work.
     pub(crate) fn positions(
         &mut self,
         cfg: &CampaignAtcConfig,
         name: &str,
     ) -> HashMap<Pos, Vec<FreqSpec>> {
         self.seed([name]);
-        let slot = self.slots[name];
-        let plan = &cfg.freq_plan;
         let over = cfg.fields.get(name);
         let mut out = HashMap::new();
         for pos in cfg.staffed() {
@@ -486,28 +648,39 @@ impl FreqPlan {
                 }
                 continue;
             }
+            if self.tower_does(name, pos) {
+                continue;
+            }
             let mut freqs: Vec<FreqSpec> = self
                 .real_for(name, pos)
                 .iter()
                 .map(|&mhz| FreqSpec { mhz, modulation: None, label: None })
                 .collect();
-            let off =
-                plan.offsets.get(&pos).copied().unwrap_or_else(|| default_offset(pos));
-            let mhz = plan.base_mhz + plan.field_step_mhz * slot as f64 + off;
-            // whole kHz, so 300.1 is not 300.09999
-            let mhz = (mhz * 1000.).round() / 1000.;
-            if mhz > 399.975 {
-                log::warn!(
-                    "ATC: {name} {} would be on {mhz:.3} MHz, past the top of UHF; {} (set freqPlan or a field override)",
-                    pos.title(),
-                    if freqs.is_empty() { "off the air" } else { "on its real-world frequency only" }
-                );
-            } else {
-                freqs.push(FreqSpec {
-                    mhz,
-                    modulation: plan.modulation.clone(),
-                    label: None,
-                });
+            // DCS's own tower radio is the Tower's whole story, unless it has
+            // no UHF left
+            if pos != Pos::Tower || !freqs.iter().any(|f| !is_vhf(f.mhz)) {
+                match self.block(cfg, name, pos) {
+                    Some(f) => freqs.push(f),
+                    None => log::warn!(
+                        "ATC: {name} {} would be past the top of UHF; {} (set freqPlan or a field override)",
+                        pos.title(),
+                        if freqs.is_empty() {
+                            "off the air"
+                        } else {
+                            "on its real-world frequency only"
+                        }
+                    ),
+                }
+            }
+            // a field DCS gives no tower radio has a made-up VHF Tower too,
+            // with the real-world plan on
+            if pos == Pos::Tower
+                && self.researched.is_some()
+                && !freqs.iter().any(|f| is_vhf(f.mhz))
+            {
+                if let Some(m) = self.made_up_for(name) {
+                    freqs.insert(0, FreqSpec { mhz: m, modulation: None, label: None });
+                }
             }
             if !freqs.is_empty() {
                 out.insert(pos, freqs);
@@ -604,6 +777,7 @@ fn airport_for(
         )?,
     };
     ap.positions = positions;
+    ap.navaids = by_name(&navaids(), &field.name).cloned();
     Ok(ap)
 }
 
@@ -671,6 +845,10 @@ fn wanted(cfg: &CampaignAtcConfig, f: &bfprotocols::atc::AtcAirfield) -> bool {
     f.kind == "airbase"
         && !f.runways.is_empty()
         && !cfg.fields.get(&f.name).is_some_and(|o| o.off)
+}
+
+fn wanted_fob(cfg: &CampaignAtcConfig, f: &bfprotocols::atc::AtcAirfield) -> bool {
+    cfg.fobs && f.kind == "fob" && !cfg.fields.get(&f.name).is_some_and(|o| o.off)
 }
 
 // ─── runtime ───────────────────────────────────────────────────────────────
@@ -747,7 +925,7 @@ pub(crate) async fn run(
         let mut p = plan.lock().unwrap();
         let left_out = p.use_real(&cfg, &taken_channels(&gci, &cfg));
         log::info!(
-            "[{}] ATC: real-world VHF frequencies for {} field(s){}",
+            "[{}] ATC: DCS tower and real-world frequencies for {} field(s){}",
             inst.id,
             p.real_fields(),
             if left_out.is_empty() {
@@ -759,16 +937,36 @@ pub(crate) async fn run(
                 )
             }
         );
+        let made = p.made_up();
+        if !made.is_empty() {
+            log::info!(
+                "[{}] ATC: made-up Tower VHF (DCS's is shared or a campaign channel): {}",
+                inst.id,
+                made.join(", ")
+            );
+        }
     }
     let mut seeded: HashSet<&str> = HashSet::new();
     let mut tries = 0u32;
+    let mut fobs: Vec<String> = vec![];
     while seeded.len() < sides.len() && tries < 30 {
         for side in &sides {
             if seeded.contains(side) {
                 continue;
             }
             if let Ok(p) = fetch(&inst, side).await {
-                plan.lock().unwrap().seed(p.airfields.iter().map(|a| a.name.as_str()));
+                plan.lock().unwrap().seed(
+                    p.airfields
+                        .iter()
+                        .filter(|a| a.kind != "fob")
+                        .map(|a| a.name.as_str()),
+                );
+                fobs.extend(
+                    p.airfields
+                        .iter()
+                        .filter(|a| a.kind == "fob")
+                        .map(|a| a.name.clone()),
+                );
                 seeded.insert(side);
             }
         }
@@ -777,6 +975,8 @@ pub(crate) async fn run(
             tokio::time::sleep(Duration::from_secs(2)).await;
         }
     }
+    // FOBs after every airfield, so a FOB does not move a field's block
+    plan.lock().unwrap().seed(fobs.iter().map(|n| n.as_str()));
 
     for side in sides {
         tokio::spawn(run_side(
@@ -913,6 +1113,12 @@ async fn run_side(
                     .filter(|f| wanted_carrier(&cfg, f))
                     .map(|f| (format!("carrier:{}", f.id), f)),
             )
+            .chain(
+                atc.airfields
+                    .iter()
+                    .filter(|f| wanted_fob(&cfg, f))
+                    .map(|f| (format!("fob:{}", f.id), f)),
+            )
             .collect();
         let lost: Vec<usize> = ctx
             .stations
@@ -920,7 +1126,9 @@ async fn run_side(
             .unwrap()
             .iter()
             .filter(|s| {
-                (s.key.starts_with("airfield:") || s.key.starts_with("carrier:"))
+                (s.key.starts_with("airfield:")
+                    || s.key.starts_with("carrier:")
+                    || s.key.starts_with("fob:"))
                     && !want.contains_key(&s.key)
             })
             .map(|s| s.index)
@@ -930,6 +1138,25 @@ async fn run_side(
         }
         for (key, f) in &want {
             if ctx.has(key) || failed.contains(key) {
+                continue;
+            }
+            if key.starts_with("fob:") {
+                let freqs = plan.lock().unwrap().fob(&cfg, &f.name);
+                if freqs.is_empty() {
+                    failed.insert(key.clone());
+                    continue;
+                }
+                let call = cfg
+                    .fields
+                    .get(&f.name)
+                    .and_then(|o| o.callsign.clone())
+                    .unwrap_or_else(|| f.name.clone());
+                log::info!(
+                    "[{board}] ATC: {} ({call} Tower {:.3})",
+                    f.name,
+                    freqs[0].mhz
+                );
+                ctx.add(key.clone(), Box::new(super::fob::Fob::new(f, &call, freqs)));
                 continue;
             }
             let positions = plan.lock().unwrap().positions(&cfg, &f.name);
@@ -1124,11 +1351,17 @@ mod tests {
             for (pos, mhz) in positions {
                 assert!(!mhz.is_empty(), "{name} {pos:?}");
                 for m in mhz {
+                    // Tower is DCS's own radio, VHF or UHF; the rest airband
+                    let ok = if *pos == Pos::Tower {
+                        (118. ..=156.).contains(m) || (225. ..=399.975).contains(m)
+                    } else {
+                        (118. ..=136.975).contains(m)
+                    };
+                    assert!(ok, "{name} {pos:?} {m}: out of band");
                     assert!(
-                        (118. ..=136.975).contains(m),
-                        "{name} {pos:?} {m}: not airband"
+                        !same_channel(*m, 121.5) && !same_channel(*m, 243.),
+                        "{name} {pos:?} is on guard"
                     );
-                    assert!(!same_channel(*m, 121.5), "{name} {pos:?} is on guard");
                     assert!(
                         !seen.iter().any(|s| same_channel(*s, *m)),
                         "{name} has {m} on two positions"
@@ -1139,31 +1372,116 @@ mod tests {
         }
     }
 
+    fn mhz(f: &[FreqSpec]) -> Vec<f64> {
+        f.iter().map(|f| f.mhz).collect()
+    }
+
     #[test]
-    fn real_world_frequencies_come_first() {
+    fn the_navaid_table_is_dcs_data() {
+        let n = navaids();
+        assert!(n.len() > 80, "{}", n.len());
+        let b = &n["Batumi"];
+        assert_eq!(b.tacan_channel().as_deref(), Some("16X"));
+        assert_eq!(b.ils_for("13").map(|i| i.mhz), Some(110.3));
+        // the localizers pydcs ties to no runway, from the kneeboard
+        let t = &n["Tbilisi-Lochini"];
+        assert_eq!(t.ils_for("31L").map(|i| i.mhz), Some(108.9));
+        assert_eq!(n["Ben Gurion"].ils_for("26").map(|i| i.mhz), Some(108.7));
+        // a VOR/DME's channel is no TACAN; a real TACAN is
+        assert!(n["Gazipasa"].tacan.is_none());
+        assert_eq!(n["Konya"].tacan_channel().as_deref(), Some("88X"));
+        // a field DCS gives nothing is known to have nothing
+        let t = &n["Tabqa"];
+        assert!(t.tacan.is_none() && t.vor.is_none() && t.ils.is_empty());
+    }
+
+    #[test]
+    fn tower_is_on_the_dcs_tower_radio() {
         let c = cfg("{}");
         let mut plan = FreqPlan::default();
         assert!(plan.use_real(&c, &[]).is_empty());
-        plan.seed(["Batumi", "Krymsk"]);
+        plan.seed(["Batumi", "Krymsk", "Tabqa"]);
         let b = plan.positions(&c, "Batumi");
-        let tower: Vec<f64> = b[&Pos::Tower].iter().map(|f| f.mhz).collect();
-        assert_eq!(tower, vec![118.6, 300.3], "real first, the block's UHF kept");
-        assert_eq!(b[&Pos::Approach][0].mhz, 124.425);
-        // no real Ground: the block's alone
-        assert_eq!(b[&Pos::Ground].len(), 1);
-        // a field nothing public is known for keeps its block
-        assert_eq!(plan.positions(&c, "Krymsk")[&Pos::Tower].len(), 1);
+        // DCS's VHF and UHF, as the ATIS panel gives them; no block UHF
+        assert_eq!(mhz(&b[&Pos::Tower]), vec![131.0, 260.0]);
+        // the others: real-world first, the block's UHF kept
+        assert_eq!(mhz(&b[&Pos::Approach]), vec![124.425, 300.5]);
+        assert_eq!(mhz(&b[&Pos::Atis]), vec![300.7]);
+        // a field nothing public is known for still has DCS's tower
+        assert_eq!(mhz(&plan.positions(&c, "Krymsk")[&Pos::Tower]), vec![124.0, 253.0]);
+        // a DCS VHF two fields on the map share (Tabqa and H4, 118.5) is
+        // left off both: each gets a made-up one near it, the UHF stays
+        let t = mhz(&plan.positions(&c, "Tabqa")[&Pos::Tower]);
+        let h = mhz(&plan.positions(&c, "H4 Emergency")[&Pos::Tower]);
+        assert_eq!((t.len(), t[1], h.len()), (2, 251.65, 2), "{t:?} {h:?}");
+        assert!(t[0] != 118.5 && h[0] != 118.5 && t[0] != h[0], "{t:?} {h:?}");
+        assert!((t[0] - 118.5).abs() < 1. && (h[0] - 118.5).abs() < 1., "{t:?} {h:?}");
         // names match whatever their case
-        assert_eq!(plan.positions(&c, "BATUMI")[&Pos::Tower][0].mhz, 118.6);
+        assert_eq!(plan.positions(&c, "BATUMI")[&Pos::Tower][0].mhz, 131.0);
+    }
+
+    #[test]
+    fn tower_does_ground_and_clearance_unless_research_lists_them() {
+        let c = cfg("{}");
+        let mut plan = FreqPlan::default();
+        plan.use_real(&c, &[]);
+        plan.seed(["Batumi", "Ben Gurion", "Gaziantep"]);
+        // Batumi: no Ground or Clearance anywhere in the research
+        let b = plan.positions(&c, "Batumi");
+        assert!(
+            !b.contains_key(&Pos::Ground) && !b.contains_key(&Pos::Clearance),
+            "{b:?}"
+        );
+        assert!(b.contains_key(&Pos::Tower) && b.contains_key(&Pos::Approach));
+        // Ben Gurion has both
+        let g = plan.positions(&c, "Ben Gurion");
+        assert_eq!(g[&Pos::Ground][0].mhz, 129.2);
+        // its researched Clearance (118.3) is King Hussein's DCS tower: the
+        // position stays, on its block
+        assert_eq!(mhz(&g[&Pos::Clearance]), vec![301.1]);
+        // Gaziantep has Ground researched but not Clearance
+        let z = plan.positions(&c, "Gaziantep");
+        assert!(z.contains_key(&Pos::Ground) && !z.contains_key(&Pos::Clearance));
+        // an override staffs a position anyway
+        let c = cfg(r#"{"fields":{"Batumi":{"positions":{"ground":[{"mhz":262.2}]}}}}"#);
+        let mut plan = FreqPlan::default();
+        plan.use_real(&c, &[]);
+        assert_eq!(plan.positions(&c, "Batumi")[&Pos::Ground][0].mhz, 262.2);
+    }
+
+    #[test]
+    fn a_fob_has_one_tower_frequency() {
+        let c = cfg("{}");
+        let mut plan = FreqPlan::default();
+        plan.use_real(&c, &[]);
+        plan.seed(["Batumi", "Krymsk"]);
+        // after the fields: the next block's Tower
+        assert_eq!(mhz(&plan.fob(&c, "FOB Alpha")), vec![302.3]);
+        assert_eq!(mhz(&plan.fob(&c, "FOB Alpha")), vec![302.3], "it keeps it");
+        let c = cfg(
+            r#"{"fields":{"FOB Alpha":{"positions":{"tower":[{"mhz":40.5,"modulation":"FM"}]}}}}"#,
+        );
+        assert_eq!(mhz(&plan.fob(&c, "FOB Alpha")), vec![40.5]);
+        // FOBs are on by default and come off with the switch or "off"
+        let mut f = field();
+        f.kind = "fob".into();
+        f.runways.clear();
+        assert!(wanted_fob(&cfg("{}"), &f) && !wanted(&cfg("{}"), &f));
+        assert!(!wanted_fob(&cfg(r#"{"fobs":false}"#), &f));
+        assert!(!wanted_fob(&cfg(r#"{"fields":{"Incirlik":{"off":true}}}"#), &f));
     }
 
     #[test]
     fn a_taken_channel_stays_off_a_field() {
         let c = cfg("{}");
         let mut plan = FreqPlan::default();
-        let out = plan.use_real(&c, &[118.6]);
-        assert!(out.contains(&"Batumi Tower 118.600".to_string()), "{out:?}");
-        assert_eq!(plan.positions(&c, "Batumi")[&Pos::Tower].len(), 1);
+        let out = plan.use_real(&c, &[131., 260.]);
+        assert!(out.contains(&"Batumi Tower 131.000".to_string()), "{out:?}");
+        // a Tower whose DCS VHF is taken gets a made-up one near it; its
+        // UHF taken too, it has its block's
+        let b = mhz(&plan.positions(&c, "Batumi")[&Pos::Tower]);
+        assert!(b.len() == 2 && b[0] != 131. && (b[0] - 131.).abs() <= 0.1, "{b:?}");
+        assert_eq!(b[1], 300.3);
         assert_eq!(plan.positions(&c, "Batumi")[&Pos::Approach][0].mhz, 124.425);
 
         // the comms plan, GCI, Control and guard are taken
@@ -1175,8 +1493,32 @@ mod tests {
         }
         let mut plan = FreqPlan::default();
         let out = plan.use_real(&c, &taken);
-        // Tbilisi's Tower is the comms plan's GCI VHF relay
-        assert!(out.contains(&"Tbilisi-Lochini Tower 119.000".to_string()), "{out:?}");
+        // Krymsk's DCS tower VHF is red GCI's
+        assert!(out.contains(&"Krymsk Tower 124.000".to_string()), "{out:?}");
+        // every Tower DCS gives a VHF still has one, on no taken channel and
+        // none two fields share
+        let names: Vec<String> = real_file().tower_vhf.into_keys().collect();
+        plan.seed(names.iter().map(|n| n.as_str()));
+        let mut vhfs = vec![];
+        for n in &names {
+            let t = mhz(&plan.positions(&c, n)[&Pos::Tower]);
+            let v =
+                *t.iter().find(|m| is_vhf(**m)).unwrap_or_else(|| panic!("{n}: {t:?}"));
+            assert!(!taken.iter().any(|x| same_channel(*x, v)), "{n}: {v}");
+            vhfs.push(v);
+        }
+        // the made-up ones are all different, and no field's DCS VHF
+        let file = real_file();
+        let made: Vec<f64> = plan.made_up.values().copied().collect();
+        assert!(made.len() >= 25, "{}", made.len());
+        for (i, m) in made.iter().enumerate() {
+            assert!(!made[i + 1..].iter().any(|x| same_channel(*x, *m)), "{m}");
+            assert!(!file.tower_vhf.values().any(|x| same_channel(*x, *m)), "{m}");
+        }
+        assert_eq!(vhfs.len(), names.len());
+        // a field with no DCS radio at all has a made-up VHF and its block
+        let n = mhz(&plan.positions(&c, "Nicosia")[&Pos::Tower]);
+        assert!(n.len() == 2 && is_vhf(n[0]) && !is_vhf(n[1]), "{n:?}");
     }
 
     #[test]
@@ -1185,7 +1527,10 @@ mod tests {
         let mut plan = FreqPlan::default();
         plan.use_real(&c, &[]);
         assert_eq!(plan.real_fields(), 0);
-        assert_eq!(plan.positions(&c, "Batumi")[&Pos::Tower].len(), 1);
+        let b = plan.positions(&c, "Batumi");
+        assert_eq!(mhz(&b[&Pos::Tower]), vec![300.3]);
+        // and every position is staffed again
+        assert!(b.contains_key(&Pos::Ground) && b.contains_key(&Pos::Clearance));
         // an override wins over the real-world frequency
         let c = cfg(r#"{"fields":{"Batumi":{"positions":{"tower":[{"mhz":251.1}]}}}}"#);
         let mut plan = FreqPlan::default();

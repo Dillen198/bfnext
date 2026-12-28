@@ -420,6 +420,66 @@ pub(crate) struct Airport {
     /// The shift applied to the file's geometry to match DCS, once known.
     pub aligned: Option<P2>,
     pub elev_ft: i32,
+    /// The field's TACAN, VOR and ILS from DCS's terrain data. `None` when
+    /// they are not known: then every approach is taken as available.
+    pub navaids: Option<Navaids>,
+}
+
+/// A field's navaids, as DCS has them (`data/atc_navaids.json`).
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+pub(crate) struct Navaids {
+    #[serde(default)]
+    pub tacan: Option<Tacan>,
+    #[serde(default)]
+    pub vor: Option<Vor>,
+    /// Localizers by the runway end they serve ("05").
+    #[serde(default)]
+    pub ils: HashMap<String, Ils>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub(crate) struct Tacan {
+    pub channel: u16,
+    #[serde(default = "d_band")]
+    pub band: String,
+    #[serde(default)]
+    pub ident: String,
+}
+
+fn d_band() -> String {
+    "X".into()
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub(crate) struct Vor {
+    pub mhz: f64,
+    #[serde(default)]
+    pub ident: String,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub(crate) struct Ils {
+    pub mhz: f64,
+    #[serde(default)]
+    pub ident: String,
+}
+
+impl Navaids {
+    /// The localizer for a runway end: "05R" by name, else "05" for "05R".
+    pub(crate) fn ils_for(&self, rwy: &str) -> Option<&Ils> {
+        self.ils.get(rwy).or_else(|| {
+            let d = direction_of(rwy);
+            self.ils
+                .iter()
+                .find(|(k, _)| direction_of(k) == d && k.len() == d.len())
+                .map(|(_, v)| v)
+        })
+    }
+
+    /// "21X".
+    pub(crate) fn tacan_channel(&self) -> Option<String> {
+        self.tacan.as_ref().map(|t| format!("{}{}", t.channel, t.band))
+    }
 }
 
 impl Airport {
@@ -558,6 +618,7 @@ impl Airport {
             k_lat,
             k_lon,
             aligned: None,
+            navaids: None,
             elev_ft: 0,
         })
     }

@@ -44,9 +44,23 @@ for comparison. `README.md` there is the readable table, with coverage and
 clashes against our GCI and Control channels; `frequencies.json` is the data;
 `sources/` holds the research and ATLAS inputs. Built by
 `scripts/atc_freqdb.py`, whose `--engine-out` distils from it
-`bfdb/data/atc_realfreqs.json`: the real-world VHF frequencies campaign ATC puts
-first on each field's positions, ahead of its UHF block (`freqPlan.realWorld`).
-Rebuild both after changing the research.
+`bfdb/data/atc_realfreqs.json`: each field's Tower on DCS's own tower radio
+(VHF and UHF), the real-world VHF frequencies campaign ATC puts ahead of the UHF
+block on its other positions, and which positions the research lists (Ground and
+Clearance are staffed only there; `freqPlan.realWorld`). Rebuild both after
+changing the research; `--db frequencies.json` rebuilds the engine table and the
+README from the database alone.
+
+`scripts/atc_navaids.py` builds `bfdb/data/atc_navaids.json` from the same
+field list: each field's TACAN, VOR and ILS (by runway end) from DCS's terrain
+data, which Approach checks requests against and holds arrivals at. It also
+writes the wiki's Airfield Navaids page. Its inputs (pydcs's airport tables and
+DCS Retribution's beacon dumps) are not kept; the script says where to get
+them. `sources/dimon_navaids.json` is DimOn's in-game-checked "Aerodrome Data
+and Frequencies" kneeboard (February 2026) for the Syria and Caucasus fields it
+covers: it decides which navaids those fields have and which runway end each
+ILS serves, which the dumps leave out for a dozen fields. The same kneeboard
+agrees with every DCS tower frequency in `frequencies.json`.
 
 ## weapondb-baseline.json
 

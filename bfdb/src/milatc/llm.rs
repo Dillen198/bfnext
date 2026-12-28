@@ -210,6 +210,8 @@ par, ils, tacan, asr, or \"\". option: full_stop, touch_and_go, low_approach, \
 option, or \"\". altitude_ft: an altitude the pilot reported or read back in \
 feet, else 0. squawk: a four-digit transponder code the pilot read back, else 0. \
 destination: a parking area or clearance limit the pilot named, else \"\". \
+full_procedure: true when the pilot will fly the approach on its own \
+navigation (\"full procedure\", \"own navigation\"), not radar vectors. \
 Speech recognition errors are common: interpret aviation phraseology \
 generously (\"tree\" is three, \"niner\" is nine, \"Anderson\" is Andersen).";
 
@@ -255,7 +257,7 @@ fn schema() -> serde_json::Value {
     serde_json::json!({
         "type": "object",
         "additionalProperties": false,
-        "required": ["intent", "callsign", "runway", "approach", "option", "altitude_ft", "squawk", "destination"],
+        "required": ["intent", "callsign", "runway", "approach", "option", "altitude_ft", "squawk", "destination", "full_procedure"],
         "properties": {
             "intent": { "type": "string", "enum": intents.to_vec() },
             "callsign": { "type": "string" },
@@ -265,6 +267,7 @@ fn schema() -> serde_json::Value {
             "altitude_ft": { "type": "integer" },
             "squawk": { "type": "integer" },
             "destination": { "type": "string" },
+            "full_procedure": { "type": "boolean" },
         }
     })
 }
@@ -288,6 +291,8 @@ struct Wire {
     squawk: i64,
     #[serde(default)]
     destination: String,
+    #[serde(default)]
+    full_procedure: bool,
 }
 
 impl Wire {
@@ -305,6 +310,7 @@ impl Wire {
         p.altitude_ft = self.altitude_ft.clamp(0, 60_000) as i32;
         p.squawk = if (0..=7777).contains(&self.squawk) { self.squawk as u16 } else { 0 };
         p.destination = self.destination.trim().to_string();
+        p.full_procedure = self.full_procedure;
         p
     }
 }

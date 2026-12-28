@@ -22,19 +22,31 @@ Researched frequencies that are also one of the campaign's own channels (GCI, Co
 
 ## What campaign ATC uses
 
-Campaign ATC puts a real-world VHF frequency first on 34 fields (`bfdb/data/atc_realfreqs.json`, built with `--engine-out`): medium or high confidence, 118-137 MHz, not guard. Every position keeps its UHF plan frequency too. At startup the engine also drops any that are a GCI, Control or comms-plan channel. Frequencies two fields on one map both list:
+Campaign ATC takes frequencies for 81 fields from here (`bfdb/data/atc_realfreqs.json`, built with `--engine-out`). Tower is on DCS's own tower radio, VHF and UHF, the same the in-game ATIS panel gives. The other positions get their real-world VHF frequencies (medium or high confidence, 118-137 MHz, not guard) ahead of their UHF plan frequency. Ground and Clearance are staffed only where the research lists them; elsewhere Tower gives clearances and taxi. At startup the engine also drops any frequency that is a GCI, Control or comms-plan channel. A Tower left without a VHF (below, or on one of those channels) gets a made-up one: the free channel nearest its DCS VHF, 50 kHz steps, 118-137 MHz; a field with no DCS radio gets one too, with its plan UHF. Frequencies two fields on one map both claim (none kept on a tie):
 
-- 119 (caucasus): kept for Tbilisi-Lochini (tower), dropped from Anapa-Vityazevo (ground), Krasnodar-Pashkovsky (ground), Sochi-Adler (ground)
-- 121.2 (caucasus): listed by Beslan (approach), Sochi-Adler (tower); dropped from all
-- 128 (caucasus): kept for Mineralnye Vody (tower), dropped from Tbilisi-Lochini (tower)
-- 118.1 (syria): kept for Marka (tower), dropped from Bassel Al Assad (tower), Deir ez-Zor (tower), Diyarbakir (tower)
-- 120.2 (syria): kept for Adana Sakirpasa (approach), dropped from Chukurova (approach)
-- 120.8 (syria): listed by Chukurova (tower), Paphos (ground); dropped from all
+- 119 (caucasus): listed by Anapa-Vityazevo (ground), Krasnodar-Pashkovsky (ground), Sochi-Adler (ground); dropped from all
+- 118.05 (syria): kept for Hama (tower), dropped from Ben Gurion (ground)
+- 118.1 (syria): listed by Bassel Al Assad (tower), Deir ez-Zor (tower), Jirah (tower), Marka (tower); dropped from all
+- 118.3 (syria): kept for King Hussein Air College (tower), dropped from Ben Gurion (clearance)
+- 118.4 (syria): listed by King Abdullah II (tower), Kiryat Shmona (tower), Sanliurfa (tower); dropped from all
+- 118.5 (syria): listed by H4 Emergency (tower), Tabqa (tower); dropped from all
+- 119.9 (syria): listed by Megiddo (tower), Paphos (tower), Zarqa (tower); dropped from all
+- 120.2 (syria): listed by Ercan (tower), Shayrat (tower), Adana Sakirpasa (approach), Chukurova (approach); dropped from all
+- 120.3 (syria): kept for Al Dumayr (tower), dropped from Beirut-Rafic Hariri (approach)
+- 120.5 (syria): listed by Kuweires (tower), Muwaffaq Salti (tower), Tiyas (tower), Wujah Al Hajar (tower), Ben Gurion (approach); dropped from all
+- 120.6 (syria): kept for Minakh (tower), dropped from Beirut-Rafic Hariri (atis)
+- 120.8 (syria): listed by Chukurova (tower), Marj Ruhayyil (tower), Paphos (ground); dropped from all
+- 121 (syria): listed by KingsField (tower), Rene Mouawad (tower); dropped from all
 - 121.7 (syria): listed by Hatay (ground), Marka (ground); dropped from all
 - 121.8 (syria): kept for Gazipasa (ground), dropped from Chukurova (ground)
-- 121.9 (syria): kept for Beirut-Rafic Hariri (ground), dropped from Adana Sakirpasa (ground), Gaziantep (ground), Sanliurfa (ground), Larnaca (ground)
-- 122.1 (syria): kept for Akrotiri (ground), dropped from Konya (approach)
-- 131.1 (syria): listed by Adana Sakirpasa (tower), Ben Gurion (approach); dropped from all
+- 121.9 (syria): kept for Palmyra (tower), dropped from Beirut-Rafic Hariri (ground), Adana Sakirpasa (ground), Gaziantep (ground), Sanliurfa (ground), Larnaca (ground)
+- 122.1 (syria): listed by H3 Northwest (tower), Ruwayshid (tower), Akrotiri (ground), Konya (approach); dropped from all
+- 122.6 (syria): listed by Prince Hassan (tower), Qabr as Sitt (tower); dropped from all
+- 123.5 (syria): listed by T2 (tower), Teyman (tower); dropped from all
+- 132.4 (syria): listed by Diyarbakir (tower), Konya (tower), Nevatim (tower); dropped from all
+- 225 (syria): listed by Diyarbakir (tower), Kahramanmaras (tower), Konya (tower), Nevatim (tower); dropped from all
+- 252.1 (syria): listed by Paphos (tower), Zarqa (tower); dropped from all
+- 255 (syria): listed by T2 (tower), Teyman (tower); dropped from all
 
 ## Fields
 

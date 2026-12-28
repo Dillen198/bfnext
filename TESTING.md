@@ -1056,6 +1056,79 @@ Campaign ATC now puts a field's real-world VHF frequencies first on each positio
 | 38.6 | Recovery | RTB through Control to a field with a real Approach | "Contact <field> Approach <real VHF>" at 40 nm | |
 | 38.7 | Off | `real_world: false` under `campaign_atc.freq_plan`, restart | Every field back on its block's UHF alone; no real-world line in the log | |
 
+## 39. ATC: DCS Tower Frequencies, Tower-Only Fields and FOBs
+
+Section 38 changed. A field's Tower is now on DCS's own tower radio, VHF and UHF: the numbers the in-game ATIS panel gives ("Tower Frequencies: ..."). It no longer pairs a researched VHF with the block's UHF. A DCS frequency that two fields on one map share is left off both (Syria repeats several: 118.1, 118.5, 120.5, 225.0 ...). Any that are GCI, Control or comms-plan channels are left off at startup (Krymsk's 124.0 is red GCI). A Tower left without a VHF (shared, or on a campaign channel) gets a made-up one, the free 50 kHz channel nearest its DCS VHF (Bassel 118.15, Kobuleti 133.05); one left without a UHF gets its block's; a field with no DCS radio gets a made-up VHF and its block's UHF. The startup log lists the made-up ones. Ground and Clearance are staffed only where the research lists them (Ben Gurion, Beirut, Akrotiri, Gaziantep ...); everywhere else Tower gives the clearance and the taxi. The other positions are unchanged: real-world VHF first, then the block's UHF. Every FOB a side holds now gets one Tower, for helicopters, on one generated frequency: the Tower slot of the next free block after the airfields. Needs the new bflib (it reports FOBs) and bfdb. The plan, the fold and the FOB Tower are unit-tested; the rest needs DCS and SRS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 39.1 | Log | Start bfdb with campaign ATC on | `ATC: DCS tower and real-world frequencies for N field(s)`, any left out listed (Krymsk Tower 124.000); one `FOB <name> (FOB <name> Tower 3xx.300)` line per FOB held | |
+| 39.2 | ATC RADIO page | Open the dashboard's ATC RADIO | A field like Gaziantep shows Tower `120.1 / 250.1` (DCS's, as on the ATIS panel), no 3xx block on Tower; Batumi has no Clearance or Ground row; Ben Gurion still has both; each FOB shows Tower alone | |
+| 39.3 | ATIS panel | Spawn at a held field, read the in-game ATIS panel | Its "Tower Frequencies" are the ones the ATC page shows for Tower (less any left out as shared) | |
+| 39.4 | Tower-only field | At a field with no Ground or Clearance row, call Tower: "request clearance", then "request taxi" | Tower answers both ("<field> Tower, ... cleared to ...", "taxi via ..."); nobody says "contact Ground" or "contact Clearance"; at the hold no "contact Tower" | |
+| 39.5 | Shared DCS VHF | Call Tabqa Tower on 118.5 | No answer (118.5 is shared with H4); its 251.65 answers | |
+| 39.6 | FOB: depart | In a helicopter at a FOB your side holds: "<FOB> Tower, Hog 1-1, request start-up", then "request departure" | Start-up approved with altimeter; then wind, altimeter, "cleared for departure"; past 2 nm "frequency change approved" | |
+| 39.7 | FOB: land | Inbound: "<FOB> Tower, Hog 1-1, 5 miles north, inbound for landing" | Wind, altimeter, "cleared to land", another helicopter in the circuit called as traffic; on the pad "welcome to <FOB>" | |
+| 39.8 | FOB lost | Lose the FOB | Its Tower goes off the air and off the page; retaken, it comes back on the same frequency | |
+| 39.9 | Off switches | `fobs: false` under `campaign_atc`, restart | No FOB Towers; `freq_plan.real_world: false` puts every field back on its block with all seven positions | |
+
+## 40. ATC Sequencing and Spacing (FAA 7110.65)
+
+Approach keeps arrivals in trail on the final: 3 nm, 5 nm behind a heavy, 4 nm heavy behind heavy, aiming 1.5 nm more. It slows a follower first ("number 2, reduce speed to 210"), then turns it 60° off its vector ("vectors for sequencing") until the gap is made. The ILS and TACAN clearance now gives the 7110.65 5-9-4 intercept: the turn heading, "maintain ... until established on the localizer / final approach course", then who to follow and "resume normal speed". When the wind turns the runway round, Tower and Approach broadcast "Attention all aircraft, runway ... now in use" and arrivals with Approach are told "expect runway ...". A departure behind a heavy off the same runway holds 2 minutes ("wake turbulence, departing KC-135, expect 2 minutes"). Unit-tested; needs two players (or a player and an AI heavy) in DCS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 40.1 | Speed | Two players ask Approach for the ILS, the second 3 nm behind the first | Second hears "number 2, reduce speed to 210" | |
+| 40.2 | Sequencing vector | Keep the second one closing | "turn left/right heading ..., vectors for sequencing", then turned back to join once 4.5 nm behind | |
+| 40.3 | Clearance | Let the second join | "N miles from the airport, turn ... heading ..., maintain ... until established on the localizer, cleared ILS runway ... approach, number 2, follow the <type> on a N mile final, resume normal speed, contact ... Tower" | |
+| 40.4 | Behind a heavy | Follow an AI tanker or transport on the approach | Spacing held at 5 nm, not 3 | |
+| 40.5 | Runway change | Change the wind (admin weather) so the runway turns round while someone is with Approach | Broadcast on Tower and Approach; the arrival hears "expect runway ..." and is vectored to the new runway | |
+| 40.6 | Wake departure | Call ready right after an AI heavy departs the same runway | "hold short ..., wake turbulence, departing <type>, expect 2 minutes"; cleared unprompted about 2 minutes after its lift-off, with "caution wake turbulence" | |
+
+## 41. ATC Formations (7110.65 2-1-13)
+
+Players of one flight ("Viper 1-1", "Viper 1-2") within 1 nm and 1,000 ft of each other in the air, or 400 m on the ground, are one formation. Its lead is whoever last asked for something (not a readback or radio check), else the lowest number. The controllers say "Viper 1-1 flight, ...". A wingman's strip takes the lead's clearances (taxi route, takeoff, approach, landing) and gets nothing unprompted; it is answered when it calls. A wingman never counts as traffic against its own flight, so a section takeoff or a formation landing is cleared. Past 3 nm or 3,000 ft (1,500 m on the ground) a wingman is its own flight again. Unit-tested; needs two players in one flight in DCS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 41.1 | Taxi | Two players in one flight (same callsign, 1-1 and 1-2) on the ramp; #1 asks Ground for taxi; both taxi | "Viper 1-1 flight, ... taxi via ..."; #2 is not told it taxies without a clearance or to give way to #1 | |
+| 41.2 | Section takeoff | Both line up together; #1 calls ready | "Viper 1-1 flight, ... cleared for takeoff", not "traffic on the runway" | |
+| 41.3 | Departure | Climb out together, #1 checks in | Departure works the flight; #2 hears nothing addressed to it | |
+| 41.4 | Approach | Recover together, #1 asks for the ILS | Vectors and the approach clearance to "Viper 1-1 flight"; the flight counts as one in the sequence | |
+| 41.5 | Formation landing | Land together | One landing clearance for the flight; no go-around for "traffic on the runway" because of #2 | |
+| 41.6 | Split | #2 breaks away more than 3 nm and calls Approach on its own | Worked as its own flight ("Viper 1-2, ...") | |
+| 41.7 | Wingman talks | #2 does the talking, #1 stays silent | #2 leads: "Viper 1-2 flight, ..." | |
+
+## 42. ATC Helicopter and FOB Procedures (7110.65 3-11)
+
+bflib now sends the controllers whether a player is in a helicopter and its type: before this every player was treated as fixed-wing. At an airfield a helicopter is cleared to "air-taxi", "cleared for takeoff from your present position, remain clear of runway ... final" (off its ramp, not the runway), and let go 4 nm out with "frequency change approved" if it stays below the Departure handoff height. Inbound, Tower sends it "proceed direct the <ramp>, remain clear of runway ... final, report short final" and clears it "cleared to land the <ramp>" (no wheels check) when it calls, or automatically inside 0.6 nm. At a FOB, inbound is "land into the wind, report short final"; inside 1 nm it is cleared to land (automatically too). A departure holds on the pad while another is on short final; an arrival continues while one lifts or follows the one ahead. "cleared for departure" became "cleared for takeoff". Unit-tested; needs a bflib and bfdb release and two helicopters in DCS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 42.1 | Helicopter seen | Take a UH-1 or UH-60 slot at a field; ATC RADIO page | Type shown as Huey / Black Hawk, not blank | |
+| 42.2 | Air-taxi | Ask Ground for taxi | "... air-taxi via ..." | |
+| 42.3 | Takeoff off the ramp | Call Tower ready on the ramp | "cleared for takeoff from your present position, remain clear of runway ... final"; a jet on final is called | |
+| 42.4 | Leaving low | Fly out below 1,500 ft AGL | "frequency change approved" about 4 nm out | |
+| 42.5 | Inbound to a ramp | Call Tower inbound from 5 nm | "proceed direct the <ramp>, remain clear of runway ... final, report short final" | |
+| 42.6 | Landing | Don't call; fly to the ramp | "cleared to land the <ramp>" inside about 0.6 nm, no "check wheels down" | |
+| 42.7 | FOB inbound | Call a FOB Tower inbound from 5 nm | "land into the wind, report short final"; "cleared to land" inside 1 nm without calling | |
+| 42.8 | FOB pad held | Second helicopter calls ready while the first is on short final | "hold on the pad, traffic, <type> on short final", then cleared for takeoff once the first is down | |
+| 42.9 | FOB continue | Call short final while another lifts off | "continue, traffic, <type> lifting from the pads", then cleared to land | |
+
+## 43. ATC Instrument Approaches and Holding
+
+Each campaign field now has its TACAN, VOR and ILS from DCS's terrain data (`bfdb/data/atc_navaids.json`, built by `scripts/atc_navaids.py`; the wiki's Airfield Navaids page lists them). Approach refuses an ILS on a runway with no localizer and a TACAN approach at a field without one, and says what is available. "Expect" lines name the localizer frequency or TACAN channel. "Full procedure" / "own navigation" gives "cleared direct the <field> TACAN, cross ... at or above ..., cleared <kind> runway ... approach" with no vectors, then Tower once established. With three on the approach or the runway closed, Approach holds an arrival 12 nm or more out at the field's TACAN/VOR, stacked 1,000 ft apart, with an expect further clearance time, and lets the lowest go when there is room. Unit-tested; needs DCS.
+
+| # | Item | Steps | Expected | Pass |
+|---|------|-------|----------|------|
+| 43.1 | Data | Check Batumi on the Airfield Navaids page against the F10 map / kneeboard | TACAN 16X BTM, ILS 13 110.3 ILU | |
+| 43.2 | Unable | At a field with no ILS on the runway in use, ask Approach for the ILS | "unable ILS runway ..., no ILS that runway, ... available, say approach request" | |
+| 43.3 | Expect | Ask for the ILS where there is one | "... expect the ILS runway ..., localizer ..."; the frequency works in the jet | |
+| 43.4 | Full procedure | Ask "request TACAN, full procedure" | Cleared direct the field TACAN, no headings afterwards; "contact Tower" once established inbound | |
+| 43.5 | Hold | Four players (or three AI and one player) arrive together | The fourth: "hold <direction> of the <field> TACAN on the ... radial, right turns, 5 mile legs, maintain ..., expect further clearance at ..." | |
+| 43.6 | Release | Let two land | "depart the <field> TACAN heading ..., descend and maintain ..., vectors ..." | |
+| 43.7 | No navaid | Same at a field with no TACAN or VOR | No hold (sequencing vectors instead); "full procedure" gets vectors | |
+
 ## Sign-off Table
 
 | Section | Tested By | Date | Pass/Fail | Notes |
@@ -1113,3 +1186,8 @@ Campaign ATC now puts a field's real-world VHF frequencies first on each positio
 | 36. Threat Radius | | | | |
 | 37. One THREAT Call per Group | | | | |
 | 38. Real-World ATC Frequencies | | | | |
+| 39. ATC: DCS Tower Frequencies and FOBs | | | | |
+| 40. ATC Sequencing and Spacing | | | | |
+| 41. ATC Formations | | | | |
+| 42. ATC Helicopter and FOB Procedures | | | | |
+| 43. ATC Instrument Approaches and Holding | | | | |

@@ -127,6 +127,10 @@ pub(crate) struct Parsed {
     /// A named destination: a ramp for taxi-in, a clearance limit.
     #[serde(default)]
     pub destination: String,
+    /// The pilot will fly the instrument approach on its own navigation
+    /// ("full procedure"), not on radar vectors.
+    #[serde(default)]
+    pub full_procedure: bool,
 }
 
 impl Parsed {
@@ -140,6 +144,7 @@ impl Parsed {
             altitude_ft: 0,
             squawk: 0,
             destination: String::new(),
+            full_procedure: false,
         }
     }
 }
@@ -909,6 +914,18 @@ pub(crate) fn parse(text: &str, facility: &str) -> Option<Parsed> {
     p.option = option_kind(t);
     p.altitude_ft = altitude(text).unwrap_or(0);
     p.squawk = squawk(text).unwrap_or(0);
+    p.full_procedure = any(
+        t,
+        &[
+            "full procedure",
+            "own navigation",
+            "own nav",
+            "pilot nav",
+            "non radar",
+            "non-radar",
+            "published approach",
+        ],
+    );
     // "inbound for the overhead" is an approach request on a radar frequency
     if p.intent == CheckIn && p.approach != Approach::Unspecified {
         p.intent = RequestApproach;
@@ -922,6 +939,18 @@ mod tests {
 
     fn p(s: &str) -> Parsed {
         parse(s, "Andersen").unwrap_or_else(|| panic!("no parse: {s}"))
+    }
+
+    #[test]
+    fn full_procedure_is_heard() {
+        assert!(
+            p("Andersen Approach, Viper 11, request TACAN, full procedure")
+                .full_procedure
+        );
+        assert!(
+            p("Andersen Approach, Viper 11, request ILS, own navigation").full_procedure
+        );
+        assert!(!p("Andersen Approach, Viper 11, request ILS").full_procedure);
     }
 
     #[test]

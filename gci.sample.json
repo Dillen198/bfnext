@@ -123,6 +123,7 @@
   "_section_campaign_atc": "======== FULL MILITARY ATC (campaign) ========",
   "_campaign_atc_note": "Every field a coalition holds gets ATIS, Clearance, Ground, Tower, Departure, Approach and PAR Final, each on its own frequency, answering by voice (needs whisper above). When enabled it REPLACES the atc block above (that tower is then not started). Optional for players: controllers only speak to pilots who have called them. Departure hands released traffic to the side's GCI on its first frequency.",
   "_campaign_atc_freq_note": "Each field gets a block of fieldStepMhz from baseMhz, numbered by field name: Clearance +0.1, Ground +0.2, Tower +0.3, Departure +0.4, Approach +0.5, Final +0.6, ATIS +0.7 (never a whole MHz, so clear of the comms plan's channels and flight frequencies). Control: Sentry 299.0 (blue), Bastion 298.0 (red). A field keeps its block across capture. Check the blocks are clear of your comms plan, and brief them to players. Pin any position under fields.<name>.positions (an empty list switches it off). A carrier group gets a block too: Marshal on its Tower slot (or a \"marshal\" override), Approach and Paddles on its Approach slot; its controllers answer by the ship's name (CVN_72 is Lincoln) unless fields.<name>.callsign says otherwise.",
+  "_campaign_atc_dcs_note": "freqPlan.realWorld (default on): each field's Tower is on DCS's own tower radio, VHF and UHF, the frequencies the in-game ATIS panel gives (bfdb/data/atc_realfreqs.json; one two fields on a map share is left off both, and a Tower left with none goes back to its block). The other positions put the field's real-world VHF frequency ahead of their block's. Ground and Clearance are staffed only where the research lists them: elsewhere Tower gives clearances and taxi. Off, every field is on its block alone with every position in positions. fobs (default on): every FOB a side holds gets one Tower, for helicopters, on the next free block's Tower frequency after the airfields.",
   "_campaign_atc_data_note": "dataDir: a folder of airfield files (scripts/atc_field_from_osm.py) for real taxi routes. Fields without one taxi 'to and hold short of' the runway.",
   "campaignAtc": {
     "enabled": false,
@@ -135,6 +136,7 @@
       "reserved": []
     },
     "dataDir": "",
+    "fobs": true,
     "clearanceLimit": "the operating area",
     "handoffToGci": true,
     "control": {

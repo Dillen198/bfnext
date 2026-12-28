@@ -1,0 +1,553 @@
+{
+ "_about": "Each campaign airfield's TACAN, VOR and ILS (by runway end) from DCS's terrain data, built by scripts/atc_navaids.py. A field listed with nothing has no navaid in DCS; a field not listed is unknown and its controllers do not check approach requests.",
+ "fields": {
+  "Adana Sakirpasa": {
+   "vor": {
+    "mhz": 112.7,
+    "ident": "ADA"
+   },
+   "ils": {
+    "05": {
+     "mhz": 108.7,
+     "ident": "IADA"
+    }
+   }
+  },
+  "Akrotiri": {
+   "tacan": {
+    "channel": 107,
+    "band": "X",
+    "ident": "AKR"
+   },
+   "ils": {
+    "28": {
+     "mhz": 109.7,
+     "ident": "IAK"
+    }
+   }
+  },
+  "Al Dumayr": {},
+  "Al Qusayr": {},
+  "Aleppo": {
+   "vor": {
+    "mhz": 114.5,
+    "ident": "ALE"
+   }
+  },
+  "An Nasiriyah": {},
+  "Anapa-Vityazevo": {},
+  "Bassel Al Assad": {
+   "vor": {
+    "mhz": 114.8,
+    "ident": "LTK"
+   },
+   "ils": {
+    "17R": {
+     "mhz": 109.1,
+     "ident": "IBA"
+    }
+   }
+  },
+  "Batumi": {
+   "tacan": {
+    "channel": 16,
+    "band": "X",
+    "ident": "BTM"
+   },
+   "ils": {
+    "13": {
+     "mhz": 110.3,
+     "ident": "ILU"
+    }
+   }
+  },
+  "Beirut-Rafic Hariri": {
+   "vor": {
+    "mhz": 112.6,
+    "ident": "KAD"
+   },
+   "ils": {
+    "03": {
+     "mhz": 110.7,
+     "ident": "IKK"
+    },
+    "16": {
+     "mhz": 110.1,
+     "ident": "IBB"
+    },
+    "17": {
+     "mhz": 109.5,
+     "ident": "BIL"
+    }
+   }
+  },
+  "Ben Gurion": {
+   "vor": {
+    "mhz": 113.5,
+    "ident": "BGN"
+   },
+   "ils": {
+    "08": {
+     "mhz": 110.9,
+     "ident": "BA"
+    },
+    "12": {
+     "mhz": 110.3,
+     "ident": "BG"
+    },
+    "21": {
+     "mhz": 109.7,
+     "ident": "BN"
+    },
+    "26": {
+     "mhz": 108.7,
+     "ident": "BA"
+    },
+    "30": {
+     "mhz": 111.9,
+     "ident": "BD"
+    }
+   }
+  },
+  "Beslan": {
+   "ils": {
+    "10": {
+     "mhz": 110.5,
+     "ident": "ICH"
+    }
+   }
+  },
+  "Chukurova": {
+   "vor": {
+    "mhz": 113.7,
+    "ident": "CKR"
+   }
+  },
+  "Deir ez-Zor": {
+   "vor": {
+    "mhz": 117.0,
+    "ident": "DRZ"
+   }
+  },
+  "Diyarbakir": {
+   "tacan": {
+    "channel": 37,
+    "band": "X",
+    "ident": "DIY"
+   },
+   "ils": {
+    "16L": {
+     "mhz": 109.4,
+     "ident": "IDD"
+    },
+    "34R": {
+     "mhz": 109.2,
+     "ident": "IDI"
+    }
+   }
+  },
+  "Ercan": {
+   "vor": {
+    "mhz": 117.0,
+    "ident": "ECN"
+   },
+   "ils": {
+    "29": {
+     "mhz": 108.3,
+     "ident": "IECR"
+    }
+   }
+  },
+  "Eyn Shemer": {
+   "vor": {
+    "mhz": 112.4,
+    "ident": "NAT"
+   }
+  },
+  "Gaziantep": {
+   "vor": {
+    "mhz": 116.7,
+    "ident": "GAZ"
+   },
+   "ils": {
+    "28": {
+     "mhz": 109.1,
+     "ident": "IGNP"
+    }
+   }
+  },
+  "Gazipasa": {
+   "vor": {
+    "mhz": 114.2,
+    "ident": "GZP"
+   },
+   "ils": {
+    "08": {
+     "mhz": 108.5,
+     "ident": "IGZP"
+    }
+   }
+  },
+  "Gecitkale": {
+   "vor": {
+    "mhz": 114.3,
+    "ident": "GKE"
+   }
+  },
+  "Gelendzhik": {
+   "vor": {
+    "mhz": 114.3,
+    "ident": "GN"
+   }
+  },
+  "Gudauta": {},
+  "H3": {},
+  "H3 Northwest": {},
+  "H3 Southwest": {},
+  "H4 Emergency": {},
+  "Haifa": {},
+  "Hama": {},
+  "Hatay": {
+   "vor": {
+    "mhz": 112.05,
+    "ident": "HTY"
+   },
+   "ils": {
+    "04": {
+     "mhz": 108.9,
+     "ident": "IHAT"
+    }
+   }
+  },
+  "Hatzor": {
+   "ils": {
+    "05": {
+     "mhz": 108.5,
+     "ident": "HZR"
+    }
+   }
+  },
+  "Herzliya": {},
+  "Jirah": {},
+  "Kahramanmaras": {},
+  "Kedem": {},
+  "Khalkhalah": {},
+  "King Abdullah II": {
+   "ils": {
+    "31": {
+     "mhz": 109.1,
+     "ident": ""
+    }
+   }
+  },
+  "King Hussein Air College": {},
+  "KingsField": {},
+  "Kiryat Shmona": {},
+  "Kobuleti": {
+   "tacan": {
+    "channel": 67,
+    "band": "X",
+    "ident": "KBL"
+   },
+   "ils": {
+    "07": {
+     "mhz": 111.5,
+     "ident": "IKB"
+    }
+   }
+  },
+  "Konya": {
+   "vor": {
+    "mhz": 111.2,
+    "ident": "KNY"
+   },
+   "ils": {
+    "01L": {
+     "mhz": 108.9,
+     "ident": "IKNY"
+    }
+   },
+   "tacan": {
+    "channel": 88,
+    "band": "X",
+    "ident": "KON"
+   }
+  },
+  "Krasnodar-Center": {},
+  "Krasnodar-Pashkovsky": {
+   "vor": {
+    "mhz": 115.8,
+    "ident": "KN"
+   }
+  },
+  "Krymsk": {},
+  "Kutaisi": {
+   "tacan": {
+    "channel": 44,
+    "band": "X",
+    "ident": "KTS"
+   },
+   "vor": {
+    "mhz": 113.6,
+    "ident": "KT"
+   },
+   "ils": {
+    "07": {
+     "mhz": 109.75,
+     "ident": "IKS"
+    }
+   }
+  },
+  "Kuweires": {},
+  "Larnaca": {
+   "vor": {
+    "mhz": 112.8,
+    "ident": "LCA"
+   },
+   "ils": {
+    "22": {
+     "mhz": 110.3,
+     "ident": "ILC"
+    }
+   }
+  },
+  "Marj Ruhayyil": {},
+  "Marka": {
+   "vor": {
+    "mhz": 116.3,
+    "ident": "AMN"
+   },
+   "ils": {
+    "24": {
+     "mhz": 109.5,
+     "ident": "IAMN"
+    }
+   }
+  },
+  "Maykop-Khanskaya": {},
+  "Megiddo": {},
+  "Mezzeh": {},
+  "Minakh": {},
+  "Mineralnye Vody": {
+   "vor": {
+    "mhz": 117.1,
+    "ident": "MN"
+   },
+   "ils": {
+    "12": {
+     "mhz": 111.7,
+     "ident": "IMD"
+    },
+    "30": {
+     "mhz": 109.3,
+     "ident": "IMW"
+    }
+   }
+  },
+  "Mozdok": {},
+  "Muwaffaq Salti": {
+   "tacan": {
+    "channel": 85,
+    "band": "X",
+    "ident": "GHI"
+   },
+   "vor": {
+    "mhz": 113.8,
+    "ident": "GHI"
+   },
+   "ils": {
+    "26": {
+     "mhz": 109.7,
+     "ident": "IGHS"
+    }
+   }
+  },
+  "Nalchik": {
+   "ils": {
+    "24": {
+     "mhz": 110.5,
+     "ident": "INL"
+    }
+   }
+  },
+  "Nevatim": {
+   "vor": {
+    "mhz": 111.5,
+    "ident": "NGV"
+   },
+   "ils": {
+    "08L": {
+     "mhz": 108.3,
+     "ident": "GR"
+    },
+    "07": {
+     "mhz": 111.5,
+     "ident": "GR"
+    }
+   }
+  },
+  "Palmachim": {},
+  "Palmyra": {},
+  "Paphos": {
+   "tacan": {
+    "channel": 79,
+    "band": "X",
+    "ident": "PHA"
+   },
+   "vor": {
+    "mhz": 117.9,
+    "ident": "PHA"
+   },
+   "ils": {
+    "29": {
+     "mhz": 108.9,
+     "ident": "IPA"
+    }
+   }
+  },
+  "Prince Hassan": {
+   "tacan": {
+    "channel": 106,
+    "band": "X",
+    "ident": "ABC"
+   },
+   "vor": {
+    "mhz": 115.9,
+    "ident": "ABC"
+   },
+   "ils": {
+    "31": {
+     "mhz": 111.7,
+     "ident": "ABC"
+    }
+   }
+  },
+  "Qabr as Sitt": {},
+  "Ramat David": {
+   "tacan": {
+    "channel": 84,
+    "band": "X",
+    "ident": "RMD"
+   },
+   "vor": {
+    "mhz": 113.7,
+    "ident": "RMD"
+   },
+   "ils": {
+    "33": {
+     "mhz": 111.1,
+     "ident": "RMD"
+    }
+   }
+  },
+  "Rayak": {},
+  "Rene Mouawad": {},
+  "Rosh Pina": {
+   "vor": {
+    "mhz": 115.3,
+    "ident": "ROP"
+   }
+  },
+  "Ruwayshid": {},
+  "Sanliurfa": {
+   "vor": {
+    "mhz": 113.2,
+    "ident": "GAP"
+   },
+   "ils": {
+    "04": {
+     "mhz": 111.9,
+     "ident": "ISUR"
+    }
+   }
+  },
+  "Sayqal": {},
+  "Senaki-Kolkhi": {
+   "tacan": {
+    "channel": 31,
+    "band": "X",
+    "ident": "TSK"
+   },
+   "ils": {
+    "09": {
+     "mhz": 108.9,
+     "ident": "ITS"
+    }
+   }
+  },
+  "Shayrat": {},
+  "Sochi-Adler": {
+   "ils": {
+    "06": {
+     "mhz": 111.1,
+     "ident": "ISO"
+    }
+   }
+  },
+  "Sukhumi-Babushara": {},
+  "T2": {},
+  "Tabqa": {},
+  "Taftanaz": {},
+  "Tbilisi-Lochini": {
+   "tacan": {
+    "channel": 25,
+    "band": "X",
+    "ident": "GTB"
+   },
+   "vor": {
+    "mhz": 113.7,
+    "ident": "TB"
+   },
+   "ils": {
+    "13R": {
+     "mhz": 110.3,
+     "ident": "IVP"
+    },
+    "31L": {
+     "mhz": 108.9,
+     "ident": "INA"
+    }
+   }
+  },
+  "Tel Nof": {
+   "ils": {
+    "36": {
+     "mhz": 109.1,
+     "ident": "AKR"
+    }
+   }
+  },
+  "Teyman": {
+   "vor": {
+    "mhz": 114.3,
+    "ident": "BSA"
+   }
+  },
+  "Tha'lah": {},
+  "Tiyas": {},
+  "Vaziani": {
+   "tacan": {
+    "channel": 22,
+    "band": "X",
+    "ident": "VAS"
+   },
+   "ils": {
+    "13": {
+     "mhz": 108.75,
+     "ident": "IVZ"
+    },
+    "31": {
+     "mhz": 108.75,
+     "ident": "IVI"
+    }
+   }
+  },
+  "Wujah Al Hajar": {
+   "vor": {
+    "mhz": 116.2,
+    "ident": "CAK"
+   }
+  },
+  "Zarqa": {}
+ }
+}

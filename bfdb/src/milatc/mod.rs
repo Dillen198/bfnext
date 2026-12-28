@@ -45,6 +45,7 @@ pub(crate) mod carrier;
 pub(crate) mod control;
 pub(crate) mod controller;
 pub(crate) mod facility;
+pub(crate) mod fob;
 pub(crate) mod intent;
 pub(crate) mod live;
 pub(crate) mod llm;

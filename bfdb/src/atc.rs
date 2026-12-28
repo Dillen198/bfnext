@@ -898,6 +898,11 @@ async fn fetch_atc(inst: &EngineHost, side: &'static str) -> Result<AtcPicture, 
     .await;
     match res {
         Ok(Ok(json)) => serde_json::from_str::<AtcPicture>(&json)
+            .map(|mut p| {
+                // towers for runways only: FOBs are campaign ATC's
+                p.airfields.retain(|a| a.kind != "fob");
+                p
+            })
             .map_err(|e| format!("bad query-atc JSON: {e}")),
         Ok(Err(e)) => Err(format!("query-atc RPC error: {e:?}")),
         Err(_) => Err("query-atc timed out".to_string()),

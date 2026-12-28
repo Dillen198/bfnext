@@ -235,6 +235,7 @@ _CAMPAIGN_ATC_KEY_MAP = {
     # {Incirlik: {off: true | callsign: .. | data: path | positions: {tower: [{mhz: 360.1}]}}}
     # -- inner keys are single words and pass through.
     "fields": "fields",
+    "fobs": "fobs",            # a Tower at every FOB, for helicopters (default on)
     "clearance_limit": "clearanceLimit",
     "handoff_to_gci": "handoffToGci",
     "require_clearance": "requireClearance",
@@ -247,7 +248,7 @@ _CAMPAIGN_FREQ_PLAN_KEY_MAP = {
     "field_step_mhz": "fieldStepMhz",
     "offsets": "offsets",        # {tower: 0.3}
     "modulation": "modulation",
-    "real_world": "realWorld",   # real-world VHF first on each position (default on)
+    "real_world": "realWorld",   # Tower on DCS's tower radio, real-world VHF on the rest (default on)
     "reserved": "reserved",      # [mhz] no real-world frequency may take
 }
 _CAMPAIGN_CONTROL_KEY_MAP = {
