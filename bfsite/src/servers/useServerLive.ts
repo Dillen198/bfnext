@@ -11,7 +11,7 @@ import { useNotices } from '../status'
 export function useServerLive(profile: ServerProfile) {
   const { rows } = useServerStates()
   const { forServer } = useNotices()
-  const row: ServerRow | undefined = profile.instanceId ? rows.find(r => r.theatre.key === profile.instanceId) : undefined
+  const row: ServerRow | undefined = rows.find(r => r.theatre.profile?.slug === profile.slug)
   const up = row?.state === 'live' || row?.state === 'standby'
   const { front, frontLoading, airborne, objectives } = useTheatreLive(up ? row?.theatre.instance : undefined)
   const round = up ? row?.theatre.instance?.active_round ?? undefined : undefined

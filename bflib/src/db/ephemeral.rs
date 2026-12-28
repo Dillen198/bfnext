@@ -281,6 +281,9 @@ pub struct Ephemeral {
     /// (hub, destination) roads a convoy could not drive even after its
     /// re-routes, and until when the dispatcher treats them as cut.
     pub(super) impassable_roads: FxHashMap<(ObjectiveId, ObjectiveId), DateTime<Utc>>,
+    /// (hub, destination): can trucks drive there at all? Asked of DCS once
+    /// for each pair; the map's roads don't change.
+    pub(super) drivable: FxHashMap<(ObjectiveId, ObjectiveId), bool>,
     /// Ship groups told to fire a naval strike: their cruise-missile count
     /// then, and when. A count that hasn't dropped by the next strike means
     /// DCS won't fire those missiles at land (anti-ship weapons reported in
@@ -382,6 +385,9 @@ pub struct Ephemeral {
     /// ObjectiveId. Entries expire after ARTY_WAKE_SECS seconds and cause the
     /// objective's units to be (re)spawned so they are present to absorb fire.
     pub(crate) artillery_targeted: FxHashMap<ObjectiveId, DateTime<Utc>>,
+    /// Objectives kept spawned until the given time because their own units
+    /// have been sent into action (`modern_war::blockade`).
+    pub(crate) on_alert: FxHashMap<ObjectiveId, DateTime<Utc>>,
     pub(super) production_by_side: FxHashMap<Side, Arc<Production>>,
     pub(super) actions_taken: FxHashMap<Side, FxHashMap<String, u32>>,
     /// Side -> action name -> when it was last used, for `Action::cooldown_secs`.
@@ -553,6 +559,10 @@ pub struct Ephemeral {
     /// sweep (`sweep_ghost_ships`), and when that sweep ran.
     pub(super) ghost_ships: FxHashSet<DcsOid<ClassUnit>>,
     pub(super) ghost_ship_sweep: Option<DateTime<Utc>>,
+    /// Carrier groups on their way somewhere, watched for stopping short
+    /// (`tend_carriers`), and when that last looked.
+    pub(super) carrier_lookouts: FxHashMap<ObjectiveId, crate::sea::Lookout>,
+    pub(super) carriers_tended: Option<DateTime<Utc>>,
     /// When the last emergency repair crate landed at each objective, for
     /// its per-objective cooldown. Not persisted -- a restart clears it.
     pub(crate) emergency_repair_last: FxHashMap<ObjectiveId, DateTime<Utc>>,
@@ -674,6 +684,7 @@ impl Default for Ephemeral {
             last_convoy_spawn: FxHashMap::default(),
             last_dispatch_to: FxHashMap::default(),
             impassable_roads: FxHashMap::default(),
+            drivable: FxHashMap::default(),
             naval_strike_fired: FxHashMap::default(),
             naval_no_land_attack: FxHashSet::default(),
             convoy_counter: 0,
@@ -719,6 +730,7 @@ impl Default for Ephemeral {
             ground_fire: FxHashMap::default(),
             units_potentially_close_to_enemies: FxHashSet::default(),
             artillery_targeted: FxHashMap::default(),
+            on_alert: FxHashMap::default(),
             production_by_side: FxHashMap::default(),
             actions_taken: FxHashMap::default(),
             actions_last_used: FxHashMap::default(),
@@ -780,6 +792,8 @@ impl Default for Ephemeral {
             carrier_repair_crates: FxHashMap::default(),
             ghost_ships: FxHashSet::default(),
             ghost_ship_sweep: None,
+            carrier_lookouts: FxHashMap::default(),
+            carriers_tended: None,
             emergency_repair_last: FxHashMap::default(),
             capture_total_secs: FxHashMap::default(),
             intel_db: IntelDatabase::default(),
@@ -2501,7 +2515,29 @@ impl Ephemeral {
                 }
             }
 
-            // Set each unit's position in the cloned template to the saved position.
+            // Where each ship spawns: where it was saved, but no escort ahead
+            // of the lead (see `sea::astern`).
+            let stations: FxHashMap<std::string::String, Vector2> = {
+                let units =
+                    miz_template.group.units().context("getting carrier miz units")?;
+                let mut names = vec![];
+                let mut saved = vec![];
+                let mut heading = 0.;
+                for i in 1..=(units.len() as i64) {
+                    let Ok(unit) = units.get(i) else { continue };
+                    let name = unit.name()?;
+                    let Some(su) = by_tname.get(name.as_str()) else { continue };
+                    if saved.is_empty() {
+                        heading = su.heading;
+                    }
+                    names.push(name.to_string());
+                    saved.push(su.pos);
+                }
+                let at = crate::sea::astern_of(spctx.lua(), heading, &saved);
+                names.into_iter().zip(at).collect()
+            };
+
+            // Set each unit's position in the cloned template to that position.
             // Also update the group centroid and route waypoints to prevent circling.
             {
                 let units =
@@ -2523,10 +2559,14 @@ impl Ephemeral {
                                 su.pos.y,
                                 dist
                             );
-                            unit.set_pos(su.pos)?;
+                            let pos = stations
+                                .get(unit_name.as_str())
+                                .copied()
+                                .unwrap_or(su.pos);
+                            unit.set_pos(pos)?;
                             unit.set_heading(su.heading)?;
-                            centroid_x += su.pos.x;
-                            centroid_y += su.pos.y;
+                            centroid_x += pos.x;
+                            centroid_y += pos.y;
                             count += 1;
                         }
                     }
@@ -2646,7 +2686,10 @@ impl Ephemeral {
                                             // but setPosition is attempted as a fallback if not.
                                             match dcs_unit.get_ground_position() {
                                                 Ok(actual) => {
-                                                    let expected = unit.pos;
+                                                    let expected = stations
+                                                        .get(unit.template_name.as_str())
+                                                        .copied()
+                                                        .unwrap_or(unit.pos);
                                                     let dist = na::distance(
                                                         &na::Point2::new(
                                                             actual.0.x, actual.0.y,
@@ -2790,7 +2833,19 @@ impl Ephemeral {
                     }
                 });
 
-            if let Some(target) = waypoint_pos {
+            // round land, not straight at it
+            let course = waypoint_pos.and_then(|to| {
+                let course =
+                    super::objective::carrier_course(spctx.lua(), persisted, group, to);
+                if course.is_none() {
+                    warn!(
+                        "[CARRIER_SPAWN] {} has no way by sea to ({:.0}, {:.0}), it stays put",
+                        group.template_name, to.x, to.y
+                    );
+                }
+                Some((to, course?))
+            });
+            if let Some((target, course)) = course {
                 let speed = if needs_repositioning {
                     self.cfg
                         .carrier
@@ -2813,26 +2868,7 @@ impl Ephemeral {
                     .set_command(dcso3::controller::Command::StopRoute(false))
                     .context("re-enabling carrier route")?;
                 controller
-                    .set_task(dcso3::controller::Task::Mission {
-                        route: vec![MissionPoint {
-                            action: None,
-                            airdrome_id: None,
-                            helipad: None,
-                            typ: PointType::TurningPoint,
-                            time_re_fu_ar: None,
-                            link_unit: None,
-                            pos: LuaVec2(target),
-                            alt: 0.,
-                            alt_typ: None,
-                            speed,
-                            speed_locked: None,
-                            eta: None,
-                            eta_locked: None,
-                            name: Some(dcso3::String::from("restore_waypoint")),
-                            task: Box::new(dcso3::controller::Task::ComboTask(vec![])),
-                        }],
-                        airborne: Some(false),
-                    })
+                    .set_task(crate::sea::sail_task(&course, speed))
                     .context("setting carrier waypoint restore task")?;
                 info!(
                     "[CARRIER_SPAWN] Waypoint task set successfully for {}",

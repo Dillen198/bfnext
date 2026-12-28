@@ -106,7 +106,7 @@ __all__ = ["OpsApi", "mask_secrets", "unmask_secrets", "SECRET_MASK", "is_secret
 
 SECRET_MASK = "__SECRET__"
 _SECRET_HINTS = ("password", "secret", "api_key", "apikey", "token", "webhook", "llm_key", "image_key", "tts_key",
-                 "access_key")
+                 "access_key", "pg_dsn")
 CONFIG_BACKUPS_KEEP = 20
 LOG_FILES = ("bot", "service", "bfdb", "bfdb_boot", "netidx")
 _LOG_LABELS = {"bot": "DCSServerBot", "service": "Bot service wrapper", "bfdb": "bfdb",
@@ -197,6 +197,8 @@ _PROTECTED_EXACT = {
     # Which service the saved news_image_key is sent to: switching the
     # provider (or the fallback) would hand a Cloudflare token to someone else.
     "news_image_provider", "news_image_fallback", "news_image_cf_account_id",
+    # Which database bfdb writes its history to.
+    "history_pg_dsn",
 }
 _PROTECTED_SUFFIXES = (
     "_exe", "_cmd", "_command", "_path", "_dir", "_url", "_uri", "_config", "_jsonl", "_file",

@@ -39,6 +39,12 @@ export interface ServerProfile {
    * id. The range runs on its own box, behind its own bfdb, so it has none.
    */
   instanceId?: string
+  /**
+   * The mission's name in DCS. For a campaign that takes over another's
+   * server: while the server runs this mission it wears this profile, not
+   * the one its id has (`runningProfile`).
+   */
+  sortie?: string
   theme: ServerTheme
   label: string
   /** The campaign's own name, for the page masthead. */
@@ -95,6 +101,28 @@ export const SERVERS: ServerProfile[] = [
     redLabel: 'RSII',
     flags: ['nato', 'rsii'],
     site: { label: 'Campaign dashboard', url: VS_URLS.dashboard },
+  },
+  {
+    // Takes over Levant Ablaze's server, with the same look. At go-live: give
+    // it `instanceId: 'vs1'`, drop `upcoming`, and take the entry above out
+    // (miz/Scenarios/Gulf Ablaze/GULF_ABLAZE.md, "Going live").
+    slug: 'gulf',
+    sortie: 'GULF',
+    theme: 'desert',
+    label: 'Modern · Persian Gulf',
+    title: 'Gulf Ablaze',
+    era: 'Modern day',
+    summary:
+      'The RSII has closed the Strait of Hormuz, and NATO has come to open it. Coast ' +
+      'against coast, with the islands between them, and merchant ships running the ' +
+      'blockade under missiles and fast boats.',
+    browserName: '[VS] Vector Strike | Dynamic Campaign PVP Modern',
+    livesEnforced: false,
+    blueLabel: 'NATO',
+    redLabel: 'RSII',
+    flags: ['nato', 'rsii'],
+    site: { label: 'Campaign dashboard', url: VS_URLS.dashboard },
+    upcoming: true,
   },
   {
     slug: 'southern-flank',
@@ -156,5 +184,9 @@ export const SERVERS: ServerProfile[] = [
 
 /** The servers that run a campaign on this site's bfdb. */
 export const CAMPAIGNS = SERVERS.filter((s): s is ServerProfile & { instanceId: string } => !!s.instanceId)
+
+/** The profile a running server wears: its mission's own if it has one, else its id's. */
+export const runningProfile = (instanceId: string | undefined, sortie?: string | null) =>
+  (sortie ? SERVERS.find(s => s.sortie === sortie) : undefined) ?? SERVERS.find(s => !!s.instanceId && s.instanceId === instanceId)
 
 export const serverBySlug = (slug: string | undefined) => SERVERS.find(s => s.slug === slug)

@@ -28,6 +28,9 @@ for more details.
 //!   front, moves supplies between bases, or forms a formation from its
 //!   deployed units.
 //!
+//! With `ships_every_secs` set, both sides' carrier groups and a hunter group
+//! each are sent by sea to bases a long way off, round whatever is between.
+//!
 //! Every minute it logs what it did, what was refused and whether the
 //! simulation is keeping up with the clock (game seconds per real second);
 //! the engine's own perf tables follow every ten minutes. Never on a live
@@ -94,6 +97,8 @@ pub(crate) struct LoadTest {
     /// The simulated players have joined (once a mission, even when there
     /// are none, as in a baseline run).
     joined: bool,
+    /// When the ships were last sent somewhere.
+    ships_sent: Option<DateTime<Utc>>,
 }
 
 impl LoadTest {
@@ -125,9 +130,66 @@ pub(crate) fn tick(
         ctx.loadtest.joined = true;
         join(ctx, &cfg, now);
     }
+    ships(lua, ctx, &cfg, now);
     fly(lua, ctx, perf, &cfg, now);
     act(lua, ctx, perf, &cfg, now);
     report(lua, ctx, now);
+}
+
+/// Send both sides' ships on long voyages, as the command map's Sail does.
+fn ships(lua: MizLua, ctx: &mut Context, cfg: &LoadTestCfg, now: DateTime<Utc>) {
+    let every = cfg.ships_every_secs as i64;
+    if every == 0
+        || ctx.loadtest.ships_sent.is_some_and(|t| (now - t).num_seconds() < every)
+    {
+        return;
+    }
+    // the first time only starts the clock: the ships are still spawning
+    if ctx.loadtest.ships_sent.replace(now).is_none() {
+        ctx.loadtest.ships_sent = Some(now - Duration::seconds(every - 60));
+        return;
+    }
+    for side in [Side::Blue, Side::Red] {
+        let mut groups: Vec<(GroupId, Vector2)> = vec![];
+        let mut places: Vec<Vector2> = vec![];
+        for (_, o) in ctx.db.objectives() {
+            if !o.kind().is_carrier_group() {
+                places.push(o.pos());
+            } else if o.owner() == side
+                && let Some(gid) =
+                    o.groups().get(&side).and_then(|g| g.into_iter().next())
+            {
+                groups.push((*gid, o.pos()));
+            }
+        }
+        let far_from = |p: Vector2| {
+            (0..50).find_map(|_| {
+                let to = *places.choose(&mut thread_rng())?;
+                let to = crate::sea::put_to_sea(lua, to, crate::sea::SHIP_ROOM_M)?;
+                ((to - p).norm() > 100_000.).then_some(to)
+            })
+        };
+        for (gid, at) in groups {
+            let Some(to) = far_from(at) else { continue };
+            let r = ctx.db.send_carrier(lua, side, gid, to);
+            info!(
+                "[LOAD_TEST] {side:?} carrier group to ({:.0}, {:.0}): {r:?}",
+                to.x, to.y
+            );
+            // a target right outside the port is refused: try others
+            for _ in 0..5 {
+                let Some(to) = far_from(at) else { break };
+                let r = crate::command::hunt(lua, ctx, side, to, now);
+                info!(
+                    "[LOAD_TEST] {side:?} hunters to ({:.0}, {:.0}): {r:?}",
+                    to.x, to.y
+                );
+                if r.is_ok() {
+                    break;
+                }
+            }
+        }
+    }
 }
 
 /// Register the simulated players, half a side each.

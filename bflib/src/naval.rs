@@ -22,14 +22,14 @@ for more details.
 //! `respawn_minutes` later; one whose base changes hands is withdrawn and
 //! the new owner's ships sail the same loop.
 
-use crate::{Context, airlife::alive, db::logistics::ship_route};
+use crate::{Context, airlife::alive, sea};
 use bfprotocols::{
     cfg::NavalPatrol,
     db::{group::GroupId, objective::ObjectiveId},
 };
 use chrono::{Duration, prelude::*};
 use compact_str::format_compact;
-use dcso3::{MizLua, Vector2, coalition::Side, controller::Task, group::Group};
+use dcso3::{MizLua, Vector2, coalition::Side, group::Group};
 use fxhash::FxHashMap;
 use log::{info, warn};
 
@@ -48,6 +48,7 @@ struct Patrol {
     /// The loop it was given, in open water; it starts and ends at path[0].
     path: Vec<Vector2>,
     lap_started: DateTime<Utc>,
+    lookout: sea::Lookout,
 }
 
 #[derive(Debug, Default)]
@@ -151,9 +152,16 @@ pub(crate) fn tick(lua: MizLua, ctx: &mut Context, now: DateTime<Utc>) {
             Ok((gid, path)) => {
                 info!("[NAVAL_PATROL] {} ({side:?}) at sea with {template}", p.name);
                 ctx.naval.next_sail.remove(&p.name);
-                ctx.naval
-                    .at_sea
-                    .insert(p.name.clone(), Patrol { gid, side, path, lap_started: now });
+                ctx.naval.at_sea.insert(
+                    p.name.clone(),
+                    Patrol {
+                        gid,
+                        side,
+                        path,
+                        lap_started: now,
+                        lookout: sea::Lookout::default(),
+                    },
+                );
             }
             Err(e) => {
                 warn!("[NAVAL_PATROL] {} could not sail {template}: {e:?}", p.name);
@@ -163,36 +171,71 @@ pub(crate) fn tick(lua: MizLua, ctx: &mut Context, now: DateTime<Utc>) {
     }
 }
 
-/// Back at the start of the loop: go round again.
+/// What is left of the loop `path` for ships at `at`: from the end of the
+/// leg they are nearest to.
+fn rest_of(path: &[Vector2], at: Vector2) -> &[Vector2] {
+    let off = |w: &[Vector2]| {
+        let d = w[1] - w[0];
+        let len2 = d.norm_squared();
+        let t = if len2 > 0. { ((at - w[0]).dot(&d) / len2).clamp(0., 1.) } else { 0. };
+        (at - (w[0] + d * t)).norm()
+    };
+    let leg = path
+        .windows(2)
+        .enumerate()
+        .min_by(|(_, a), (_, b)| off(a).total_cmp(&off(b)))
+        .map_or(0, |(i, _)| i);
+    &path[(leg + 1).min(path.len())..]
+}
+
+/// Back at the start of the loop: go round again. Stopped on the way: carry
+/// on from there by a new course, and if that doesn't free them, sail a new
+/// patrol instead.
 fn next_lap(lua: MizLua, ctx: &mut Context, p: &NavalPatrol, now: DateTime<Utc>) {
-    let Some(cur) = ctx.naval.at_sea.get(&p.name) else { return };
-    if (now - cur.lap_started).num_seconds() < LAP_MIN_SECS {
-        return;
-    }
-    let Some(name) = ctx.db.persisted.groups.get(&cur.gid).map(|g| g.name.clone()) else {
+    let Some(cur) = ctx.naval.at_sea.get_mut(&p.name) else { return };
+    let gid = cur.gid;
+    let Some(name) = ctx.db.persisted.groups.get(&gid).map(|g| g.name.clone()) else {
         return;
     };
     let Some(end) = cur.path.last().copied() else { return };
-    let lapped = (|| -> anyhow::Result<bool> {
-        let g = Group::get_by_name(lua, name.as_str())?;
-        let at = g.get_unit(1)?.get_point()?;
-        if (Vector2::new(at.x, at.z) - end).norm() > LAP_DONE_M {
-            return Ok(false);
-        }
-        g.get_controller()?.set_task(Task::Mission {
-            route: ship_route(&cur.path, p.speed_kph),
-            airborne: None,
-        })?;
-        Ok(true)
-    })();
-    match lapped {
-        Ok(true) => {
-            if let Some(cur) = ctx.naval.at_sea.get_mut(&p.name) {
-                cur.lap_started = now;
+    let Ok(ships) = Group::get_by_name(lua, name.as_str()) else { return };
+    let Ok(at) = ships.get_unit(1).and_then(|u| u.get_point()) else { return };
+    let at = Vector2::new(at.x, at.z);
+    let lapped = (now - cur.lap_started).num_seconds() >= LAP_MIN_SECS
+        && (at - end).norm() <= LAP_DONE_M;
+    let ahead = if lapped {
+        cur.lookout.clear();
+        &cur.path[..]
+    } else {
+        match cur.lookout.stuck(at, now) {
+            None => return,
+            Some(1 | 2) => rest_of(&cur.path, at),
+            Some(_) => {
+                warn!(
+                    "[NAVAL_PATROL] {} is stuck at ({:.0}, {:.0}), replaced",
+                    p.name, at.x, at.y
+                );
+                ctx.naval.at_sea.remove(&p.name);
+                let _ = ctx.db.delete_group(&gid);
+                return;
             }
         }
-        Ok(false) => (),
-        Err(e) => warn!("[NAVAL_PATROL] {}: could not start the next lap: {e:?}", p.name),
+    };
+    let stops: Vec<Vector2> = std::iter::once(at).chain(ahead.iter().copied()).collect();
+    let (course, _) = sea::route_stops(lua, &stops, sea::SHIP_ROOM_M, p.name.as_str());
+    if course.len() < 2 {
+        return;
+    }
+    let sent = ships
+        .get_controller()
+        .and_then(|c| c.set_task(sea::sail_task(&course, p.speed_kph / 3.6)));
+    match sent {
+        Ok(()) if lapped => cur.lap_started = now,
+        Ok(()) => info!(
+            "[NAVAL_PATROL] {} had stopped at ({:.0}, {:.0}), given a new course",
+            p.name, at.x, at.y
+        ),
+        Err(e) => warn!("[NAVAL_PATROL] {}: no new course: {e:?}", p.name),
     }
 }
 
@@ -205,5 +248,13 @@ mod tests {
         let l = lap(&[(0., 0.), (1_000., 0.), (1_000., 1_000.)]);
         assert_eq!(l.len(), 4);
         assert_eq!(l[0], l[3]);
+    }
+
+    #[test]
+    fn a_patrol_carries_on_from_the_leg_it_is_on() {
+        let l = lap(&[(0., 0.), (9_000., 0.), (9_000., 9_000.)]);
+        assert_eq!(rest_of(&l, Vector2::new(4_000., 100.)), &l[1..]);
+        assert_eq!(rest_of(&l, Vector2::new(8_900., 5_000.)), &l[2..]);
+        assert_eq!(rest_of(&l, Vector2::new(4_000., 4_200.)), &l[3..]);
     }
 }

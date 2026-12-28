@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useOffline, type ServerLastState } from '@shared/web/snapshot'
 import { api, roundNo, snapshot, type Health, type ServerInstance } from './api'
-import { CAMPAIGNS, SERVERS, type ServerProfile } from './config/servers'
+import { CAMPAIGNS, runningProfile, type ServerProfile } from './config/servers'
 import { useNotices, type Notice, type ServerState } from './status'
 
 /** A theatre as the page shows it: the static pitch, plus the live instance when bfdb answers. */
@@ -28,7 +28,7 @@ export function useTheatres() {
   const instances = q.data?.instances ?? []
   const theatres: Theatre[] = instances.length
     ? instances.map(i => {
-        const profile = SERVERS.find(s => s.instanceId === i.id)
+        const profile = runningProfile(i.id, i.sortie ?? i.active_round?.scenario)
         return {
           key: i.id,
           profile,

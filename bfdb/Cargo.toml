@@ -78,6 +78,8 @@ flate2 = "1"
 # Both were already in the build through the TLS stack.
 sha2 = "0.10"
 hmac = "0.12"
+# The Postgres copy of the history (src/history), off unless configured.
+tokio-postgres = "0.7.19"
 
 [lints]
 workspace = true

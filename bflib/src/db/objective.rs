@@ -47,9 +47,11 @@ use dcso3::{
     airbase::Airbase,
     azumith2d_to, centroid2d,
     coalition::Side,
+    controller::Command,
     coord::Coord,
     cvt_err,
     env::miz::{GroupKind, MizIndex},
+    group::Group,
     land::Land,
     net::Ucid,
     object::{DcsObject, DcsOid},
@@ -2043,6 +2045,11 @@ impl Db {
                     CompactString::from("enemy artillery targeting it")
                 });
             }
+            // Its own units have a job to do (a coastal battery and a ship).
+            if self.ephemeral.on_alert.get(oid).is_some_and(|until| now < *until) {
+                spawn = true;
+                why.get_or_insert_with(|| CompactString::from("called into action"));
+            }
             // If any enemy-side player-deployed unit (troop, vehicle, or dismount) is
             // within 10 km of this objective, keep it spawned.  Unlike the main
             // check_close_units path, this covers deployed units that have been
@@ -2228,6 +2235,7 @@ impl Db {
         self.ephemeral
             .artillery_targeted
             .retain(|_, t| now - *t <= Duration::seconds(ARTY_WAKE_SECS));
+        self.ephemeral.on_alert.retain(|_, until| now < *until);
         for oid in scenery_dirty {
             self.sync_scenery_markers(oid);
         }
@@ -4502,7 +4510,6 @@ impl Db {
         near: Vector2,
         offsets: &[Vector2],
     ) -> Option<(Vector2, String)> {
-        let land = Land::singleton(lua).ok()?;
         let parent = match &self.persisted.objectives.get(cg)?.kind {
             ObjectiveKind::CarrierGroup { parent_naval_base, .. } => *parent_naval_base,
             _ => None,
@@ -4519,16 +4526,111 @@ impl Db {
             .collect();
         // The parent base first, then the rest nearest the station.
         bases.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
-        let water = |p: Vector2| {
-            matches!(
-                land.get_surface_type(LuaVec2(p)),
-                Ok(dcso3::land::SurfaceType::Water)
-            )
-        };
-        bases
+        let room = ships_room(offsets.iter().map(|o| o.norm()));
+        bases.into_iter().take(3).find_map(|(_, _, p, name)| {
+            crate::sea::put_to_sea(lua, p, room).map(|s| (s, name))
+        })
+    }
+
+    /// The points carrier group `gid` sails from where its lead ship is to
+    /// `to`, going round land. `None` if there is no way by sea.
+    pub(super) fn carrier_course(
+        &self,
+        lua: MizLua,
+        gid: &GroupId,
+        to: Vector2,
+    ) -> Option<Vec<Vector2>> {
+        carrier_course(lua, &self.persisted, self.persisted.groups.get(gid)?, to)
+    }
+
+    /// Keep the carrier groups that have somewhere to go moving. One that has
+    /// stopped short of its station for five minutes gets a new course from
+    /// where it lies, and its side is told if that doesn't help.
+    pub fn tend_carriers(&mut self, lua: MizLua, now: DateTime<Utc>) {
+        const EVERY_SECS: i64 = 30;
+        const THERE_M: f64 = 2_000.;
+        if self
+            .ephemeral
+            .carriers_tended
+            .is_some_and(|t| (now - t).num_seconds() < EVERY_SECS)
+        {
+            return;
+        }
+        self.ephemeral.carriers_tended = Some(now);
+        let sailing: SmallVec<[(ObjectiveId, GroupId, Vector2); 4]> = self
+            .persisted
+            .objectives
             .into_iter()
-            .take(3)
-            .find_map(|(_, _, p, name)| sea_spot(p, offsets, water).map(|s| (s, name)))
+            .filter_map(|(id, o)| match &o.kind {
+                ObjectiveKind::CarrierGroup { waypoint: Some(to), .. } => {
+                    let gid = o.groups.get(&o.owner)?.into_iter().next()?;
+                    Some((*id, *gid, *to))
+                }
+                _ => None,
+            })
+            .collect();
+        self.ephemeral
+            .carrier_lookouts
+            .retain(|id, _| sailing.iter().any(|(s, _, _)| s == id));
+        let speed = self.ephemeral.cfg.carrier.as_ref().map_or(5., |c| c.movement_speed);
+        for (oid, gid, to) in sailing {
+            let Some(template) =
+                self.persisted.groups.get(&gid).map(|g| g.template_name.clone())
+            else {
+                continue;
+            };
+            let Ok(ships) = Group::get_by_name(lua, &template) else { continue };
+            let Ok(at) = ships.get_unit(1).and_then(|u| u.get_point()) else { continue };
+            let at = Vector2::new(at.x, at.z);
+            let lookout = self.ephemeral.carrier_lookouts.entry(oid).or_default();
+            if (at - to).norm() <= THERE_M {
+                lookout.clear();
+                continue;
+            }
+            let Some(times) = lookout.stuck(at, now) else { continue };
+            let room = self
+                .persisted
+                .groups
+                .get(&gid)
+                .and_then(|g| ships_at(&self.persisted, g))
+                .map_or(crate::sea::SHIP_ROOM_M, |(_, room)| room);
+            let Some(path) = crate::sea::route(lua, at, to, room) else {
+                warn!("[CARRIER_COURSE] {template}: no way by sea to its station");
+                continue;
+            };
+            if crate::sea::length(&path) <= THERE_M {
+                // as near as the sea goes
+                continue;
+            }
+            info!(
+                "[CARRIER_COURSE] {template} has stopped {:.0} km short at ({:.0}, {:.0}), \
+                 new course no. {times}",
+                crate::sea::length(&path) / 1000.,
+                at.x,
+                at.y
+            );
+            let sent = ships.get_controller().and_then(|c| {
+                c.set_command(Command::StopRoute(false))?;
+                c.set_task(crate::sea::sail_task(&path, speed))
+            });
+            if let Err(e) = sent {
+                warn!("[CARRIER_COURSE] {template}: {e:?}");
+            }
+            if times == 3
+                && let Some((name, owner)) =
+                    self.persisted.objectives.get(&oid).map(|o| (o.name.clone(), o.owner))
+            {
+                self.ephemeral.msgs().panel_to_side(
+                    20,
+                    false,
+                    owner,
+                    format_compact!(
+                        "{name} has stopped short of its station and isn't answering. \
+                         Order it somewhere else, or repair it if it is damaged."
+                    ),
+                );
+            }
+        }
     }
 
     /// Ensure carrier objective `oid` has a ship group set for `owner`,
@@ -5043,61 +5145,33 @@ impl Db {
     }
 }
 
-/// The nearest point to `center` (a naval base) with open water under it and
-/// under every ship of a formation laid out by `offsets` around it, with a
-/// fifth again of margin so the escorts aren't parked on the beach. Searched
-/// in rings out to 30 km.
-pub(super) fn sea_spot(
-    center: Vector2,
-    offsets: &[Vector2],
-    is_water: impl Fn(Vector2) -> bool,
-) -> Option<Vector2> {
-    const STEP_M: f64 = 1_500.;
-    const MAX_R_M: f64 = 30_000.;
-    const BEARINGS: usize = 16;
-    let mut r = STEP_M;
-    while r <= MAX_R_M {
-        for i in 0..BEARINGS {
-            let a = i as f64 * std::f64::consts::TAU / BEARINGS as f64;
-            let p = center + Vector2::new(a.cos(), a.sin()) * r;
-            if is_water(p) && offsets.iter().all(|o| is_water(p + o * 1.2)) {
-                return Some(p);
-            }
-        }
-        r += STEP_M;
-    }
-    None
+/// The room a formation needs, its ships `out` metres from its middle: a
+/// fifth again, so the escorts aren't on the beach.
+fn ships_room(out: impl Iterator<Item = f64>) -> f64 {
+    (out.fold(0., f64::max) * 1.2).max(crate::sea::SHIP_ROOM_M)
 }
 
-/// Where the straight run from `from` to `to` first leaves open water,
-/// checked every 250 m up to and including `to`, or `None` if it is water
-/// all the way. A DCS ship group steams straight at its waypoint and does not
-/// steer round land: a carrier sent across a headland runs into the coast and
-/// stops there. The first kilometre is not checked, so a ship lying close
-/// inshore can still sail.
-pub(super) fn land_on_sea_path(
-    from: Vector2,
+/// Where ship group `g`'s first living ship is, and the room they all need.
+fn ships_at(
+    persisted: &super::persisted::Persisted,
+    g: &SpawnedGroup,
+) -> Option<(Vector2, f64)> {
+    let mut afloat =
+        g.units.into_iter().filter_map(|u| persisted.units.get(u)).filter(|u| !u.dead);
+    let lead = afloat.next()?;
+    let room = ships_room(afloat.map(|u| (u.pos - lead.pos).norm()));
+    Some((lead.pos, room))
+}
+
+/// `Db::carrier_course` for a group on its way into DCS.
+pub(super) fn carrier_course(
+    lua: MizLua,
+    persisted: &super::persisted::Persisted,
+    g: &SpawnedGroup,
     to: Vector2,
-    is_water: impl Fn(Vector2) -> bool,
-) -> Option<Vector2> {
-    const STEP_M: f64 = 250.;
-    const SKIP_M: f64 = 1_000.;
-    let len = (to - from).norm();
-    if len < 1. {
-        return None;
-    }
-    let dir = (to - from) / len;
-    let mut d = SKIP_M.min(len);
-    loop {
-        let p = from + dir * d;
-        if !is_water(p) {
-            return Some(p);
-        }
-        if d >= len {
-            return None;
-        }
-        d = (d + STEP_M).min(len);
-    }
+) -> Option<Vec<Vector2>> {
+    let (from, room) = ships_at(persisted, g)?;
+    crate::sea::route(lua, from, to, room)
 }
 
 /// A squad a player bought and carried in, as opposed to an AI assault
@@ -5312,34 +5386,10 @@ mod tests {
     }
 
     #[test]
-    fn carriers_put_to_sea_clear_of_the_coast() {
-        // Coastline along x = 2000: land west of it, sea east.
-        let water = |p: Vector2| p.x > 2_000.;
-        let formation = [Vector2::new(-1_000., 0.), Vector2::new(1_000., 0.)];
-        let p =
-            sea_spot(Vector2::new(0., 0.), &formation, water).expect("open sea nearby");
-        assert!(p.x - 1_200. > 2_000., "escort would be ashore at {p:?}");
-        // Nothing but land: no departure point.
-        assert!(sea_spot(Vector2::new(0., 0.), &formation, |_| false).is_none());
-    }
-
-    #[test]
-    fn a_carrier_course_across_a_headland_is_caught() {
-        // Open sea, with a headland (land for 5 < x < 8 km, y < 3 km).
-        let water = |p: Vector2| !(p.x > 5_000. && p.x < 8_000. && p.y < 3_000.);
-        let v = Vector2::new;
-        // straight across it: aground where it meets the headland
-        let p = land_on_sea_path(v(0., 0.), v(12_000., 0.), water).expect("aground");
-        assert!(p.x > 5_000. && p.x < 5_300., "{p:?}");
-        // round its tip: clear
-        assert_eq!(land_on_sea_path(v(0., 5_000.), v(12_000., 5_000.), water), None);
-        // a destination ashore is caught even when the run there is short
-        assert!(land_on_sea_path(v(4_000., 0.), v(6_000., 0.), water).is_some());
-        // lying close inshore: the first kilometre is not held against it
-        let beach = |p: Vector2| p.x > 500.;
-        assert_eq!(land_on_sea_path(v(0., 0.), v(10_000., 0.), beach), None);
-        // already there
-        assert_eq!(land_on_sea_path(v(0., 0.), v(0., 0.), |_| false), None);
+    fn a_formation_has_room_for_its_widest_ship() {
+        assert_eq!(ships_room([500., 2_000., 100.].into_iter()), 2_400.);
+        // a ship on her own still keeps off the shore
+        assert_eq!(ships_room(std::iter::empty()), crate::sea::SHIP_ROOM_M);
     }
 
     #[test]

@@ -14,7 +14,7 @@ FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero Public License
 for more details.
 */
 
-//! The modern-war systems: EW, rail, SAM stock, raids, tempo, wingmen, AI packages, civil traffic.
+//! The modern-war systems: EW, rail, blockade, SAM stock, raids, tempo, wingmen, AI packages, civil traffic.
 
 use super::*;
 
@@ -34,6 +34,141 @@ pub struct ModernWarCfg {
     pub tempo: Option<TempoCfg>,
     #[serde(default)]
     pub rail: Option<RailCfg>,
+    #[serde(default)]
+    pub blockade: Option<BlockadeCfg>,
+}
+
+/// A blockaded strait: merchant ships bound for the `blockader`'s enemy sail
+/// `lane`, and the blockader's coastal missile batteries and fast boats go
+/// for them. A ship that gets through pays its side, one that is sunk pays
+/// the blockader, and players who stayed near it share in it. With no live
+/// battery or boat base left in reach the strait is open and traffic picks
+/// up; retaking one closes it again.
+///
+/// The ships fly the escorting side's flag: DCS's AI does not shoot at
+/// neutral ones (`CivilTrafficCfg::ships`).
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct BlockadeCfg {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// Sail and attack with nobody in an aircraft.
+    #[serde(default)]
+    pub run_when_empty: bool,
+    /// What players are told is closed or open.
+    #[serde(default = "default_blockade_name")]
+    pub name: String,
+    #[serde(default = "default_blockader")]
+    pub blockader: Side,
+    /// The shipping lane, (x, y) map metres, in open water all the way.
+    pub lane: Vec<(f64, f64)>,
+    /// Ships sail it from either end. Default true.
+    #[serde(default = "default_true")]
+    pub both_ways: bool,
+    #[serde(default = "default_civil_ships")]
+    pub ships: Vec<CivilShipCfg>,
+    /// Merchant ships in the lane at once. Default 4.
+    #[serde(default = "default_blockade_max_ships")]
+    pub max_ships: u32,
+    /// Seconds between sailings (jittered). Default 1500.
+    #[serde(default = "default_blockade_ship_interval")]
+    pub ship_interval_secs: u32,
+    /// `ship_interval_secs` is multiplied by this while the strait is open.
+    #[serde(default = "default_blockade_open_factor")]
+    pub open_interval_factor: f64,
+    /// Unit types that count as a coastal battery.
+    #[serde(default = "default_blockade_batteries")]
+    pub battery_types: Vec<String>,
+    /// How far a battery is sent after a ship, metres. Default 90 km.
+    #[serde(default = "default_blockade_missile_range")]
+    pub missile_range_m: f64,
+    /// Seconds between missile attacks on one ship (jittered). Default 1500.
+    #[serde(default = "default_blockade_missile_interval")]
+    pub missile_interval_secs: u32,
+    /// Objectives the fast boats come from while the blockader holds them.
+    /// Empty: its naval bases.
+    #[serde(default)]
+    pub boat_bases: Vec<String>,
+    /// Seconds between boat attacks on one ship (jittered). Default 1800.
+    #[serde(default = "default_blockade_boat_interval")]
+    pub boat_interval_secs: u32,
+    /// The boats themselves. `interval_secs` and `run_when_empty` are not
+    /// used here.
+    #[serde(default = "default_blockade_boats")]
+    pub boats: BoatRaidsCfg,
+    /// A player within this of a ship is escorting it. Default 40 km.
+    #[serde(default = "default_blockade_escort_radius")]
+    pub escort_radius_m: f64,
+    /// Time spent escorting that earns `escort_points`. Default 600.
+    #[serde(default = "default_blockade_escort_secs")]
+    pub escort_min_secs: u32,
+    /// Points for each escort when the ship gets through. Default 50.
+    #[serde(default = "default_blockade_points")]
+    pub escort_points: i32,
+    /// Points for the blockader's player who sinks one. Default 50.
+    #[serde(default = "default_blockade_points")]
+    pub sink_points: i32,
+    /// Points taken from a player who sinks their own side's. Default 500.
+    #[serde(default = "default_civil_shootdown_points")]
+    pub friendly_fire_points: i32,
+    /// Treasury for the ship's side when it gets through. Default 500.
+    #[serde(default = "default_blockade_treasury")]
+    pub passage_treasury: i64,
+    /// Treasury for the blockader when one is sunk. Default 500.
+    #[serde(default = "default_blockade_treasury")]
+    pub sunk_treasury: i64,
+}
+
+pub(super) fn default_blockade_name() -> String {
+    "The strait".into()
+}
+pub(super) fn default_blockader() -> Side {
+    Side::Red
+}
+pub(super) fn default_blockade_max_ships() -> u32 {
+    4
+}
+pub(super) fn default_blockade_ship_interval() -> u32 {
+    1500
+}
+pub(super) fn default_blockade_open_factor() -> f64 {
+    0.5
+}
+pub(super) fn default_blockade_batteries() -> Vec<String> {
+    vec!["hy_launcher".into()]
+}
+pub(super) fn default_blockade_missile_range() -> f64 {
+    90_000.0
+}
+pub(super) fn default_blockade_missile_interval() -> u32 {
+    1500
+}
+pub(super) fn default_blockade_boat_interval() -> u32 {
+    1800
+}
+pub(super) fn default_blockade_boats() -> BoatRaidsCfg {
+    BoatRaidsCfg {
+        enabled: true,
+        run_when_empty: false,
+        interval_secs: default_boat_interval(),
+        boats_per_raid: 4,
+        boat_type: default_boat_type(),
+        speed_ms: default_boat_speed(),
+        warhead_kg: 150.0,
+        trigger_radius_m: default_boat_trigger(),
+        max_range_m: 45_000.0,
+    }
+}
+pub(super) fn default_blockade_escort_radius() -> f64 {
+    40_000.0
+}
+pub(super) fn default_blockade_escort_secs() -> u32 {
+    600
+}
+pub(super) fn default_blockade_points() -> i32 {
+    50
+}
+pub(super) fn default_blockade_treasury() -> i64 {
+    500
 }
 
 /// Rail logistics: supply trains between the side's objectives that sit on a
@@ -592,6 +727,10 @@ pub struct LoadTestCfg {
     /// deploys another. Default 3.
     #[serde(default = "default_lt_deployed")]
     pub deployed_per_player: u32,
+    /// Seconds between orders sending every carrier group, and a hunter
+    /// group a side, by sea to somewhere far off. Default 0: never.
+    #[serde(default)]
+    pub ships_every_secs: u32,
 }
 
 pub(super) fn default_lt_players() -> u32 {

@@ -9,7 +9,7 @@ use bfprotocols::{cfg::UnitTags, shots::Shot, stats::Unit as StatUnit};
 use dcso3::object::DcsOid;
 use std::{collections::BTreeMap, marker::PhantomData};
 
-fn scratch(name: &str) -> PathBuf {
+pub(super) fn scratch(name: &str) -> PathBuf {
     let dir =
         std::env::temp_dir().join(format!("bfdb-storage-{name}-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -19,7 +19,7 @@ fn scratch(name: &str) -> PathBuf {
 /// `StatsDb` on `backend` with the startup migrations, but none of the
 /// background tasks `new` spawns: those hold the database open for the rest
 /// of the test, and these tests reopen it.
-fn open_quiet(path: &Path, backend: Backend) -> StatsDb {
+pub(super) fn open_quiet(path: &Path, backend: Backend) -> StatsDb {
     let cfg: InstanceCfg = serde_json::from_value(
         serde_json::json!({ "id": crate::instance::DEFAULT_INSTANCE }),
     )
@@ -33,11 +33,11 @@ fn open_quiet(path: &Path, backend: Backend) -> StatsDb {
     t
 }
 
-fn ucid(n: u8) -> Ucid {
+pub(super) fn ucid(n: u8) -> Ucid {
     format!("{n:02x}{}", "0123456789abcdef0123456789abcd").parse().unwrap()
 }
 
-fn t(secs: i64) -> DateTime<Utc> {
+pub(super) fn t(secs: i64) -> DateTime<Utc> {
     Utc.timestamp_opt(1_760_000_000 + secs, 0).unwrap()
 }
 
@@ -45,7 +45,7 @@ fn oid(id: u64) -> DcsOid<dcso3::unit::ClassUnit> {
     DcsOid { id, class: "Unit".into(), t: PhantomData }
 }
 
-fn dead(at: DateTime<Utc>, shooter: Ucid) -> Dead {
+pub(super) fn dead(at: DateTime<Utc>, shooter: Ucid) -> Dead {
     let ai = Who::AI {
         unit: oid(5),
         side: Side::Red,
@@ -77,7 +77,17 @@ fn dead(at: DateTime<Utc>, shooter: Ucid) -> Dead {
 
 /// A short round through the stats pipeline, plus the stores the API
 /// writes directly. Deterministic: fixed times, ids from a fresh database.
-fn drive(db: &StatsDb) {
+pub(super) fn drive(db: &StatsDb) {
+    drive_from(db, 0)
+}
+
+/// `drive`'s round a second time, a day later.
+pub(super) fn drive_again(db: &StatsDb) {
+    drive_from(db, 86_400)
+}
+
+fn drive_from(db: &StatsDb, day: i64) {
+    let t = |secs: i64| t(day + secs);
     let inst = db.state(&InstanceId::from(crate::instance::DEFAULT_INSTANCE));
     let mut ctx = StatCtx::default();
     let (u1, u2) = (ucid(1), ucid(2));
@@ -248,6 +258,21 @@ async fn same_operations_same_results_on_both_engines() {
         let db = open_quiet(&dir.join(format!("db-{backend}")), backend);
         assert_eq!(db.sled().engine().to_string(), backend.to_string());
         drive(&db);
+        assert_eq!(
+            db.history_row_counts(),
+            [
+                ("rounds", 1),
+                ("kills", 1),
+                ("sorties", 1),
+                ("captures", 1),
+                ("deploys", 0),
+                ("pilot_rounds", 1),
+                ("pilots", 2),
+                ("combat_log", 0),
+                ("dcs_kills", 0),
+            ],
+            "{backend}"
+        );
         seen.push((observe(&db), all_keys(db.sled())));
     }
     let (sled, redb) = (&seen[0], &seen[1]);

@@ -161,6 +161,11 @@ their load. Add a `load_test` block to a **test copy** of the campaign config
 }
 ```
 
+`"ships_every_secs": 1200` also sends both sides' carrier groups, and a hunter
+group each, by sea to bases a long way off every 20 minutes, to see that no
+ship runs aground (the log says where to). Use it with `"players_per_side": 0`
+to test only the ships.
+
 Each simulated player registers on its side and:
 
 - flies an AI copy of a player aircraft (a slot template, the same one a

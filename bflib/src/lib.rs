@@ -46,6 +46,7 @@ mod navaids;
 mod naval;
 mod rules;
 mod runway;
+mod sea;
 mod shots;
 mod situation;
 mod spawnctx;
@@ -1558,12 +1559,19 @@ fn on_hit(
             }
             return Ok(());
         }
-        // Sea drones aren't campaign units either.
-        if target
-            .get_name()
-            .map(|n| modern_war::is_unmanaged(n.as_str()))
-            .unwrap_or(false)
+        // Sea drones and blockade runners aren't campaign units either.
+        if let Ok(name) = target.get_name()
+            && modern_war::is_unmanaged(name.as_str())
         {
+            if modern_war::blockade::is_runner(name.as_str()) {
+                let shooter = e
+                    .initiator
+                    .as_ref()
+                    .and_then(|u| u.as_unit().ok())
+                    .and_then(|u| u.object_id().ok())
+                    .and_then(|oid| ctx.db.player_in_unit(false, &oid));
+                modern_war::blockade::hit(ctx, name.as_str(), shooter, start_ts);
+            }
             return Ok(());
         }
         // An AI helo mission taking hits re-routes (no-op for anything else).
@@ -6174,6 +6182,10 @@ fn slow_phase_2(
         if let Err(e) = ctx.db.sweep_ghost_ships(lua, ts) {
             error!("could not sweep for ghost ships {e:?}")
         }
+    });
+    step(lua, ctx, "carrier courses", |ctx| {
+        let ts = ctx.now();
+        ctx.db.tend_carriers(lua, ts);
     });
     step(lua, ctx, "carrier capture", |ctx| {
         let ts = ctx.now();

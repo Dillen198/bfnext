@@ -143,7 +143,7 @@ use dcso3::{
 mod orders;
 pub(crate) mod prices;
 pub(crate) use orders::HUNTER_PREFIX;
-pub(crate) use orders::{Hunters, tick_hunters};
+pub(crate) use orders::{Hunters, hunt, tick_hunters};
 
 const ORDERS_PER_MIN: usize = 20;
 const ORDER_GAP_MS: i64 = 1500;

@@ -6,6 +6,7 @@
 import { SERVERS, type ServerProfile } from '@shared/servers/profiles'
 import type { Orders } from '@shared/servers/types'
 import * as syria from '@shared/servers/syria'
+import * as gulf from '@shared/servers/gulf'
 import * as redstorm from '@shared/servers/redstorm'
 import { STORY, WILL_COSTS } from '@shared/servers/redstormStory'
 import * as germany91 from '@shared/servers/germany91'
@@ -94,6 +95,53 @@ const GUIDES: Guide[] = [
       { slug: 'gameplay/war-economy', label: 'The war economy' },
       { slug: 'gameplay/gci', label: 'Live GCI' },
       { slug: 'reference/aircraft-roster', label: 'Aircraft roster' },
+    ],
+  },
+  {
+    profile: bySlug('gulf'),
+    kicker: 'Field guide · Modern day · The Persian Gulf',
+    sides: [
+      { tone: 'b', name: gulf.SIDES.blue.name, members: gulf.SIDES.blue.members, note: `From ${gulf.SIDES.blue.ground}`, flag: gulf.SIDES.blue.flag },
+      { tone: 'r', name: gulf.SIDES.red.name, members: gulf.SIDES.red.members, note: `From ${gulf.SIDES.red.ground}`, flag: gulf.SIDES.red.flag },
+    ],
+    flash: gulf.FLASH,
+    situation: gulf.SITUATION,
+    glance: gulf.GLANCE,
+    orders: gulf.ORDERS,
+    ending: { text: gulf.ENDING, costs: WILL_COSTS },
+    story: {
+      title: 'Turning points',
+      intro: 'Thirteen moments the war can turn on. None runs on a clock: each fires once, when players or the AI make its condition true, and is announced to both sides with the names of the pilots who did it.',
+      events: gulf.TURNING_POINTS,
+    },
+    rules: [
+      {
+        title: 'The blockade of the Strait',
+        body:
+          'Up to four merchant ships at a time sail a 155 km lane through the Strait. RSII coastal batteries and ' +
+          'fast boats attack them. A ship that gets through pays NATO’s treasury 500, and 50 points to every NATO ' +
+          'pilot who flew within 40 km of it for ten minutes. A ship that is sunk pays the RSII’s treasury 500, ' +
+          'and 50 points to the RSII pilot who sank it. Sinking a ship of your own side costs 500 points.',
+      },
+      {
+        title: 'Opening the Strait',
+        body:
+          'Four batteries reach the lane: Larak, Qeshm, Kuhestak and Mogham. The boats sail from Larak, Suza, ' +
+          'Salakh, Seerik and Tunb Island. Destroy the batteries and take the five bases, and the Strait is ' +
+          'announced open: ships sail twice as often. A rebuilt battery or a retaken base closes it again.',
+      },
+      ...gulf.FRONTS.map(f => ({ title: f.name, body: f.body })),
+      { title: 'Hidden air defence', body: `${gulf.SAMS.blue.count} NATO sites (${gulf.SAMS.blue.types}) and ${gulf.SAMS.red.count} RSII sites (${gulf.SAMS.red.types}). ${gulf.SAMS.note}` },
+    ],
+    tables: [
+      { title: 'Objectives at the start of a round', head: ['Kind', 'NATO', 'RSII'], rows: gulf.OOB.map(([k, b, r]) => ({ cells: [k, String(b), String(r)] })) },
+    ],
+    related: [
+      { slug: 'gameplay/objectives', label: 'Objectives' },
+      { slug: 'gameplay/war-economy', label: 'The war economy' },
+      { slug: 'advanced/modern-war', label: 'Modern war and the air defence network' },
+      { slug: 'gameplay/round-rules', label: 'Round rules and how a round ends' },
+      { slug: 'gameplay/carrier-ops', label: 'Carrier operations' },
     ],
   },
   {

@@ -34,6 +34,16 @@ describe('lookProfile', () => {
     expect(lookProfile('a-test-box')?.instanceId).toBe('vs1')
     expect(lookProfile('redstorm')).toBeUndefined()
   })
+  it('names the campaign by the mission the server runs, in the same look', () => {
+    const gulf = lookProfile('vs1', { sortie: 'GULF', label: 'Modern' })
+    expect(gulf?.title).toBe('Gulf Ablaze')
+    expect(gulf?.theme).toBe('desert')
+    expect(gulf?.instanceId).toBe('vs1')
+    expect(lookProfile('vs1', { sortie: 'SYRIA' })?.title).toBe('Levant Ablaze')
+    expect(lookProfile('vs1', { sortie: null })?.title).toBe('Levant Ablaze')
+    // a mission of that name on Red Storm's server does not bring it here
+    expect(lookProfile('redstorm', { sortie: 'GULF' })).toBeUndefined()
+  })
   it("lets a server's own config dress it, with no profile in code", () => {
     const p = lookProfile('blacksea', { theme: 'Curtain', brand_name: ' Black Sea 1991 ', label: 'Black Sea' })
     expect(p?.theme).toBe('curtain')

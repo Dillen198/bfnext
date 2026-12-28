@@ -146,6 +146,14 @@ const MAX_ROUTE_POINTS: usize = 50;
 /// A road path this much longer than the straight line is a detour around
 /// half the map; drive across country instead.
 const ROAD_DETOUR_FACTOR: f64 = 2.5;
+/// Open water at least this wide on a cross-country leg can't be crossed: a
+/// strait or a lake, not a river or a canal.
+const MAX_WATER_M: f64 = 600.;
+/// Spacing of the points `crosses_water` looks at.
+const WATER_STEP_M: f64 = 200.;
+/// Water this close to either end of a leg doesn't count: a port's centre is
+/// often in its harbour.
+const WATER_END_M: f64 = 750.;
 /// Live units whose positions are read from DCS per tick.
 const SYNC_UNITS_PER_TICK: usize = 48;
 /// Map pins are redrawn at most this often per formation.
@@ -676,6 +684,39 @@ fn ring_slot(center: Vector2, i: usize) -> Vector2 {
     let ring = (i / 8) as f64;
     let a = (i % 8) as f64 * std::f64::consts::TAU / 8. + ring * 0.4;
     center + Vector2::new(a.cos(), a.sin()) * (80. + ring * 60.)
+}
+
+/// Does the straight line from `a` to `b` cross `MAX_WATER_M` of open water?
+fn crosses_water(a: Vector2, b: Vector2, is_water: impl Fn(Vector2) -> bool) -> bool {
+    let d = dist(a, b);
+    let n = (d / WATER_STEP_M).ceil().max(1.) as usize;
+    let step = d / n as f64;
+    let mut run = 0.;
+    for i in 0..=n {
+        let at = step * i as f64;
+        if at < WATER_END_M || d - at < WATER_END_M {
+            continue;
+        }
+        if is_water(a + (b - a) * (i as f64 / n as f64)) {
+            run += step;
+            if run >= MAX_WATER_M - 1e-6 {
+                return true;
+            }
+        } else {
+            run = 0.;
+        }
+    }
+    false
+}
+
+/// `crosses_water` on the DCS map.
+pub(super) fn wet(land: &Land, a: Vector2, b: Vector2) -> bool {
+    crosses_water(a, b, |p| {
+        matches!(
+            land.get_surface_type(LuaVec2(p)),
+            Ok(SurfaceType::Water | SurfaceType::ShallowWater)
+        )
+    })
 }
 
 /// Thin a road polyline to about `spacing` metres between points, always
@@ -1755,7 +1796,9 @@ impl Db {
     }
 
     /// The road from `from` to `to` as map points, or a straight line
-    /// across country (`true`) when there's no sensible road.
+    /// across country (`true`) when there's no sensible road. An error when
+    /// the only way there is over open water: DCS would drive the vehicles
+    /// into the sea.
     fn plan_path(
         &self,
         lua: MizLua,
@@ -1764,26 +1807,41 @@ impl Db {
     ) -> Result<(Vec<Vector2>, bool)> {
         let land = Land::singleton(lua)?;
         let straight = dist(from, to);
-        if straight < 3_000. {
+        if straight < 3_000. && !wet(&land, from, to) {
             return Ok((vec![to], true));
         }
+        let mut long_way = None;
         if let Ok(seq) =
             land.find_path_on_roads(RoadType::Road, LuaVec2(from), LuaVec2(to))
         {
             let mut pts: Vec<Vector2> =
                 seq.into_iter().filter_map(|p| p.ok()).map(|p| p.0).collect();
-            if pts.len() >= 2 {
+            // The road may stop at the shore nearest `to`: the hops on and
+            // off it have to be dry as well.
+            if pts.len() >= 2
+                && !wet(&land, from, pts[0])
+                && !wet(&land, pts[pts.len() - 1], to)
+            {
                 let mut len = dist(from, pts[0]);
                 for w in pts.windows(2) {
                     len += dist(w[0], w[1]);
                 }
+                pts.push(to);
+                let path = decimate(&pts, PATH_SPACING_M);
                 if len <= straight * ROAD_DETOUR_FACTOR + 5_000. {
-                    pts.push(to);
-                    return Ok((decimate(&pts, PATH_SPACING_M), false));
+                    return Ok((path, false));
                 }
+                long_way = Some(path);
             }
         }
-        Ok((vec![to], true))
+        if !wet(&land, from, to) {
+            return Ok((vec![to], true));
+        }
+        // Water in between: the long way round by road, if there is one.
+        match long_way {
+            Some(path) => Ok((path, false)),
+            None => bail!("there is open water in between and no road round it"),
+        }
     }
 
     /// Give formation `id` an order. `by` is the player giving it, `None` for
@@ -2693,7 +2751,11 @@ impl Db {
             let Some(dest) = dest else { continue };
             let replanned = match attempt {
                 1 => self.plan_path(lua, pos, dest).ok(),
-                2 => Some((vec![dest], true)),
+                // Straight there, unless that is into the sea.
+                2 => Land::singleton(lua)
+                    .ok()
+                    .filter(|land| !wet(land, pos, dest))
+                    .map(|_| (vec![dest], true)),
                 _ => None,
             };
             let Some(f) = self.persisted.formations.get_mut_cow(&id) else { continue };
@@ -4630,15 +4692,25 @@ impl Db {
                 .map(|o| o.name.clone())
                 .unwrap_or_default();
             info!("ground war: {side:?} {name} has broken, falling back to {dname}");
+            let mut doing = format_compact!("is falling back to {dname}");
             if let Err(e) =
                 self.order_formation(rt, lua, id, Order::Withdraw(dest), None, now)
             {
-                warn!("ground war: {name} falling back: {e:?}");
+                // Cut off, e.g. on an island whose last base has gone: it
+                // stops where it is rather than carry on with its attack.
+                warn!("ground war: {name} can't fall back, holding: {e:?}");
+                doing = "has no way back and is holding where it stands".into();
+                if let Some(f) = self.persisted.formations.get_mut_cow(&id) {
+                    f.order = Order::Hold;
+                    f.posture = Posture::Holding;
+                    f.path = vec![];
+                    rt.route_dirty.insert(id);
+                }
             }
             rt.event(
                 side,
                 "broken",
-                format_compact!("{name} has broken and is falling back to {dname}"),
+                format_compact!("{name} has broken and {doing}"),
                 Some(pos),
                 Some(id),
                 now,
@@ -4655,9 +4727,7 @@ impl Db {
                 15,
                 false,
                 side,
-                format_compact!(
-                    "{name} has broken under fire and is falling back to {dname}."
-                ),
+                format_compact!("{name} has broken under fire and {doing}."),
             );
         }
         self.ephemeral.dirty();
@@ -4858,6 +4928,35 @@ mod tests {
         // A big company forms two ranks, the second behind the first.
         let back = line_slot(Vector2::new(0., 0.), 0., 9, 12);
         assert!(back.x < -100.);
+    }
+
+    #[test]
+    fn a_strait_stops_a_formation_and_a_river_does_not() {
+        let a = Vector2::new(0., 0.);
+        // Abu Musa to the lesser Tunb, 42 km with a 1 km island at each end.
+        let b = Vector2::new(42_000., 0.);
+        assert!(crosses_water(a, b, |p| p.x > 1_000. && p.x < 41_000.));
+        assert!(!crosses_water(a, b, |_| false));
+        // A 400 m river anywhere on the way is not a strait.
+        for at in (2_000..40_000).step_by(130) {
+            let at = at as f64;
+            assert!(!crosses_water(a, b, |p| p.x > at && p.x < at + 400.), "{at}");
+        }
+        // A 1 km channel is, wherever the samples fall.
+        for at in (2_000..40_000).step_by(130) {
+            let at = at as f64;
+            assert!(crosses_water(a, b, |p| p.x > at && p.x < at + 1_000.), "{at}");
+        }
+    }
+
+    #[test]
+    fn a_port_with_its_centre_in_the_harbour_can_be_reached() {
+        let a = Vector2::new(0., 0.);
+        let b = Vector2::new(20_000., 0.);
+        assert!(!crosses_water(a, b, |p| p.x > 19_300.));
+        // Short hops and no hop at all are never a crossing.
+        assert!(!crosses_water(a, Vector2::new(1_000., 0.), |_| true));
+        assert!(!crosses_water(a, a, |_| true));
     }
 
     #[test]

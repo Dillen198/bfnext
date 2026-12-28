@@ -926,13 +926,14 @@ async fn public_health_keeps_internals_for_admins() {
     let v = body_json(r);
     assert_eq!(v["engine"]["reachable"], false);
     assert!(v["engine"]["error"].is_string());
-    for k in ["db", "build", "ingest"] {
+    for k in ["db", "build", "ingest", "history"] {
         assert!(v.get(k).is_none(), "public /api/health shows {k}");
     }
     assert_eq!(h.get("/api/admin/health", None).await.status(), 401);
     let ops = h.session_with(false, admin::Role::OPS);
     let v = body_json(h.get("/api/admin/health", Some(&ops)).await);
     assert!(v["db"].is_object() && v["build"].is_object() && v["ingest"].is_object());
+    assert_eq!(v["history"]["configured"], false);
 }
 
 #[tokio::test(flavor = "multi_thread")]

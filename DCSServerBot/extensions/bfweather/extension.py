@@ -111,7 +111,8 @@ class BFWeather(Extension):
     The ICAO is the whole weather configuration: the station's decoded METAR
     is the surface layer, and its own coordinates are where the winds aloft
     are sampled. Pick a station that is also an airfield on the map you're
-    running -- UGKO (Kutaisi) for Caucasus, OSDI (Damascus) for Syria -- so
+    running -- UGKO (Kutaisi) for Caucasus, OSDI (Damascus) for Syria,
+    OMDB (Dubai) for the Persian Gulf -- so
     the reported conditions are the conditions over the fight.
     """
 

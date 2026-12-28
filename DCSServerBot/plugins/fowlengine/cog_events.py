@@ -16,7 +16,7 @@ import asyncio
 from collections import deque
 from typing import Optional
 from .icons import icon, render as render_icons
-from . import roundresult
+from . import roundresult, storyfeed
 from .common import (ACHIEVEMENT_THRESHOLDS, CAMPAIGN_POLL_SECS, CAMPAIGN_RECONNECT_SECS, ENGINE_LOG_ALERT_DEDUPE,
                      ENGINE_LOG_FLUSH_SECS, ENGINE_LOG_LEVEL_RE, ENGINE_LOG_RECONNECT_SECS, ENGINE_LOG_TAIL_LINES,
                      NO_PINGS, OWNER_CONFIRM_POLLS, WEAK_CLEAR_HEALTH, WEAK_HEALTH, bfdb_login, srv_params, srv_path)
@@ -54,13 +54,13 @@ class EventsMixin:
     @tasks.loop(seconds=15.0)
     async def supervise_campaign_events(self):
         """Starts/stops one poll task per active server that has alerts_channel
-        and/or achievements_channel configured."""
+        and/or achievements_channel and/or story_channel configured."""
         active = set()
         for server in self.bot.servers.values():
             if server.status not in [Status.RUNNING, Status.PAUSED]:
                 continue
             config = self.get_config(server) or {}
-            if not config.get('alerts_channel') and not config.get('achievements_channel'):
+            if not any(config.get(k) for k in ('alerts_channel', 'achievements_channel', 'story_channel')):
                 continue
             if self._is_range(server):
                 # objective alerts and kill streaks are campaign events; the
@@ -142,6 +142,7 @@ class EventsMixin:
         active_round = stats.get('active_round')
         if not active_round:
             return
+        await self._post_story(server_name, stats.get('story'))
         rid = active_round.get('id')
         if rid is None:
             return
@@ -172,6 +173,28 @@ class EventsMixin:
             self._kill_streaks.setdefault(server_name, {}).clear()
             self._kill_announced.setdefault(server_name, {}).clear()
             await self._announce_rotation(server_name, rid)
+
+    async def _post_story(self, server_name: str, story) -> None:
+        """Post the round's new turning points to `story_channel`, each once
+        (storyfeed.py). The first look only records where the list stands."""
+        first = server_name not in self._story_cursor
+        fresh, self._story_cursor[server_name] = storyfeed.new_events(
+            story, self._story_cursor.get(server_name))
+        server = self.bot.servers.get(server_name)
+        if first or not fresh or server is None:
+            return
+        config = self.get_config(server) or {}
+        channel = self._channel_for(config, 'story_channel', server_name)
+        if channel is None:
+            return
+        for e in fresh:
+            embed = self._embed_from_dict(storyfeed.build_embed(
+                e, config.get('dashboard_url'), self._instance_id(server), server_name))
+            try:
+                await channel.send(embed=embed, allowed_mentions=NO_PINGS)
+            except discord.HTTPException as ex:
+                self.log.error(f"FowlEngine: posting \"{e.get('title')}\" for {server_name} "
+                               f"to {channel.id} failed: {ex}")
 
     async def _announce_round_result(self, session, api_url, server_name):
         """Post the rundown of the server's last won round, once per round.

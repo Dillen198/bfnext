@@ -213,7 +213,8 @@ Everything happens in DCS. Nothing is decided on the map instead:
   submarine) sails out from your nearest naval base or carrier group to the
   point and attacks the enemy ships it finds with its own anti-ship missiles.
   It costs {{cfg:command.hunters.cost|300}} before the server's price scale,
-  sails up to {{cfg:command.hunters.range_m|400000}} m from where it set out,
+  sails up to {{cfg:command.hunters.range_m|400000}} m from where it set out
+  (a point within 2 km of its way out of port is refused),
   and a side can have {{cfg:command.hunters.max_per_side|2}} at sea at once.
   It shows on your map; **Sail** sends it elsewhere. It heads home after
   {{cfg:command.hunters.lifetime_secs|5400}} seconds. If it is sunk, your

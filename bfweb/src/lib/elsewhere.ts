@@ -1,4 +1,4 @@
-import { SERVERS, type ServerProfile, type ServerTheme } from '@shared/servers/profiles'
+import { SERVERS, runningProfile, type ServerProfile, type ServerTheme } from '@shared/servers/profiles'
 import { VS_URLS } from '@shared/web/urls'
 
 /** The campaigns this dashboard is the dashboard of (Levant Ablaze, Germany '91). */
@@ -15,6 +15,8 @@ export interface InstanceLook {
   theme?: string | null
   brand_name?: string | null
   label?: string
+  /** The mission it runs, which may have a profile of its own (Gulf Ablaze on Levant Ablaze's server). */
+  sortie?: string | null
 }
 
 /**
@@ -22,21 +24,22 @@ export interface InstanceLook {
  * dashboard elsewhere (Red Storm) gets none, the plain look. Otherwise the
  * server's own config comes first: its `theme` (one of DASH_THEMES) and
  * `brand_name` dress it, over the profile in shared/servers/profiles.ts for
- * its id if there is one, else over the modern campaign's. So a new
+ * its mission or its id if there is one, else over the modern campaign's. So a new
  * campaign needs no code to look like itself, only a theme and a name in
  * its bfdb instance config. With neither, or no choice yet, the modern
  * campaign's look.
  */
 export function lookProfile(instanceId: string | undefined, inst?: InstanceLook): ServerProfile | undefined {
   if (elsewhere(instanceId)) return undefined
-  const known = HERE.find(s => s.instanceId === instanceId)
+  const running = runningProfile(instanceId, inst?.sortie)
+  const known = running && running.site.url === VS_URLS.dashboard ? running : undefined
   const wanted = inst?.theme?.trim().toLowerCase()
   const theme = DASH_THEMES.find(t => t === wanted)
   const brand = inst?.brand_name?.trim()
   const base = known ?? MODERN
   // a profile whose look this dashboard has no stylesheet for wears the modern campaign's
   const worn = (t: ServerTheme) => (DASH_THEMES.includes(t) ? t : MODERN?.theme ?? t)
-  if (!theme && !brand) return base && { ...base, theme: worn(base.theme) }
+  if (!theme && !brand) return base && { ...base, instanceId: known ? instanceId ?? base.instanceId : base.instanceId, theme: worn(base.theme) }
   if (!base) return undefined
   return {
     ...base,

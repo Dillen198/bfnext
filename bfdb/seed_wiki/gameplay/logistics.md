@@ -106,11 +106,12 @@ load is lost; a convoy that can't arrive within
 and its load returns to the naval base. Lanes run along the coast, so expect
 air defences ashore and the escort's own guns.
 
-DCS ships don't steer round land, so the engine plans the route for them:
-every turning point keeps the whole convoy at least 500 m off the shore, and a
-leg that would cut across a headland gets a detour out to sea. A convoy that
-still runs aground and sits still for ten minutes is called off: close to its
-anchorage it unloads there, otherwise its load goes back to the naval base.
+DCS ships don't steer round land, so the engine plots the course for them: the
+whole convoy keeps about 1 km off the shore, 500 m in a narrows, stays in water
+at least 16 m deep and goes round islands and headlands. A convoy that still
+stops short is given a new course from where it lies; if that doesn't help it is
+called off: close to its anchorage it unloads there, otherwise its load goes
+back to the naval base.
 
 **Naval patrols** guard the waters off the naval bases: warship groups sailing
 a fixed loop for whichever side holds the base, and taken over by the other
@@ -127,6 +128,9 @@ noticed after a few minutes and given a fresh road route, then a
 cross-country one; if it is still stuck after that, it is withdrawn and its
 load goes back to the hub. One that stalls where its road ends, close to the
 base, counts as delivered.
+
+No truck convoy is sent where only water leads, such as an island: aircraft or
+ships carry that base's supply instead.
 
 ### Routing follows the front line
 

@@ -1080,6 +1080,30 @@ mod load_tests {
     }
 
     #[test]
+    fn a_blockade_needs_a_lane_and_takes_defaults_for_the_rest() {
+        let blockade = |v: serde_json::Value| {
+            let mut cfg = Cfg::default();
+            cfg.modern_war = Some(ModernWarCfg {
+                blockade: Some(serde_json::from_value(v).unwrap()),
+                ..Default::default()
+            });
+            cfg
+        };
+        let cfg = blockade(serde_json::json!({ "lane": [[0., 0.], [90000., 0.]] }));
+        cfg.validate().unwrap();
+        let b = cfg.modern_war.unwrap().blockade.unwrap();
+        assert_eq!(b.blockader, Side::Red);
+        assert_eq!(b.battery_types, vec![String::from("hy_launcher")]);
+        assert!(!b.ships.is_empty() && b.boats.enabled);
+        assert!(blockade(serde_json::json!({ "lane": [[0., 0.]] })).validate().is_err());
+        assert!(blockade(serde_json::json!({
+            "lane": [[0., 0.], [90000., 0.]], "blockader": "Neutral"
+        }))
+        .validate()
+        .is_err());
+    }
+
+    #[test]
     fn modern_war_empty_blocks_take_defaults() {
         let mw: ModernWarCfg = serde_json::from_value(serde_json::json!({
             "ew": {}, "sam_stock": {}, "raids": {}, "boat_raids": {}, "tempo": {}
@@ -1694,6 +1718,28 @@ impl Cfg {
             if let Some(t) = mw.tempo.as_ref().filter(|t| t.enabled) {
                 if t.offensive_hours <= 0. || t.regroup_hours <= 0. {
                     bail!("modern_war.tempo: offensive_hours and regroup_hours must be positive")
+                }
+            }
+            if let Some(b) = mw.blockade.as_ref().filter(|b| b.enabled) {
+                if b.lane.len() < 2 {
+                    bail!("modern_war.blockade.lane needs at least two points")
+                }
+                if b.blockader == Side::Neutral {
+                    bail!("modern_war.blockade.blockader must be Red or Blue")
+                }
+                if b.ships.is_empty() {
+                    bail!("modern_war.blockade.ships is empty")
+                }
+                if b.ships.iter().any(|s| s.speed_ms <= 0.) || b.boats.speed_ms <= 0. {
+                    bail!("modern_war.blockade: ships and boats need a positive speed_ms")
+                }
+                if b.open_interval_factor <= 0. {
+                    bail!("modern_war.blockade.open_interval_factor must be positive")
+                }
+                for t in &b.battery_types {
+                    if !cfg.unit_classification.contains_key(t.as_str()) {
+                        warn!("modern_war.blockade: battery type {t} is not in unit_classification")
+                    }
                 }
             }
         }

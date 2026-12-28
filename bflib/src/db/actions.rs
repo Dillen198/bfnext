@@ -2001,6 +2001,18 @@ impl Db {
         Ok(Some(gid))
     }
 
+    /// TESTING ONLY (`loadtest`): the order a player gives with Sail.
+    pub(crate) fn send_carrier(
+        &mut self,
+        lua: MizLua,
+        side: Side,
+        group: GroupId,
+        pos: Vector2,
+    ) -> Result<()> {
+        self.carrier_waypoint(lua, side, WithPosAndGroup { cfg: (), pos, group })
+            .map(|_| ())
+    }
+
     fn carrier_waypoint(
         &mut self,
         lua: MizLua,
@@ -2049,47 +2061,25 @@ impl Db {
 
         if let Some((obj_id, template)) = carrier_info {
             // DCS ships steam straight at the waypoint and don't steer round
-            // land: a course across a headland ran the task force into the
-            // coast, where it sat for good. Refuse it and say where.
-            let lead = self.persisted.groups.get(&args.group).and_then(|g| {
-                g.units
-                    .into_iter()
-                    .filter_map(|u| self.persisted.units.get(u))
-                    .find(|u| !u.dead)
-                    .map(|u| u.pos)
-            });
-            if let Some(from) = lead {
-                let land = Land::singleton(lua)?;
-                let water = |p: Vector2| {
-                    matches!(
-                        land.get_surface_type(LuaVec2(p)),
-                        std::result::Result::Ok(dcso3::land::SurfaceType::Water)
-                    )
-                };
-                if let Some(p) = super::objective::land_on_sea_path(from, args.pos, water)
-                {
-                    let out_km = (p - from).norm() / 1000.;
-                    warn!(
-                        "[CARRIER_WAYPOINT] refused: the course from ({:.0}, {:.0}) to \
-                         ({:.0}, {:.0}) leaves open water {out_km:.1} km out at ({:.0}, {:.0})",
-                        from.x, from.y, args.pos.x, args.pos.y, p.x, p.y
-                    );
-                    bail!(
-                        "the carrier group can't steer round land: that course leaves open water \
-                         about {out_km:.0} km out. Pick a point with open sea all the way, or \
-                         move it in legs"
-                    )
-                }
-            }
+            // land, so the course goes round it for them.
+            let Some(course) = self.carrier_course(lua, &args.group, args.pos) else {
+                warn!(
+                    "[CARRIER_WAYPOINT] refused: no way by sea to ({:.0}, {:.0})",
+                    args.pos.x, args.pos.y
+                );
+                bail!("the carrier group can't get there by sea")
+            };
+            let to = course.last().copied().unwrap_or(args.pos);
             info!(
                 "[CARRIER_WAYPOINT] Setting waypoint for carrier template: {}",
                 template
             );
+            self.ephemeral.carrier_lookouts.remove(&obj_id);
             // Update waypoint in database
             if let Some(obj) = self.persisted.objectives.get_mut_cow(&obj_id)
                 && let ObjectiveKind::CarrierGroup { waypoint, .. } = &mut obj.kind
             {
-                *waypoint = Some(args.pos);
+                *waypoint = Some(to);
             }
 
             // Command carrier group to move
@@ -2176,30 +2166,16 @@ impl Db {
                     }
 
                     info!(
-                        "[CARRIER_WAYPOINT] Found group {}, commanding move to {:?} at speed {}",
-                        template, args.pos, speed
+                        "[CARRIER_WAYPOINT] Found group {}, commanding move to {:?} at speed {} in {} legs",
+                        template,
+                        to,
+                        speed,
+                        course.len() - 1
                     );
                     let controller = dcs_group.get_controller()?;
-                    controller.set_task(Task::Mission {
-                        route: vec![MissionPoint {
-                            action: None,
-                            airdrome_id: None,
-                            helipad: None,
-                            typ: PointType::TurningPoint,
-                            time_re_fu_ar: None,
-                            link_unit: None,
-                            pos: LuaVec2(args.pos),
-                            alt: 0.,
-                            alt_typ: None,
-                            speed,
-                            speed_locked: None,
-                            eta: None,
-                            eta_locked: None,
-                            name: Some(dcso3::String::from("waypoint")),
-                            task: Box::new(Task::ComboTask(vec![])),
-                        }],
-                        airborne: Some(false),
-                    })?;
+                    // it was told to stop following its route when it spawned
+                    controller.set_command(Command::StopRoute(false))?;
+                    controller.set_task(crate::sea::sail_task(&course, speed))?;
                     info!(
                         "[CARRIER_WAYPOINT] Successfully set waypoint task for carrier group"
                     );
