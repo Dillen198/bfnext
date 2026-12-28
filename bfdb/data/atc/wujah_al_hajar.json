@@ -1,0 +1,86 @@
+{
+ "icao": "Z19O",
+ "dcsName": "Wujah Al Hajar",
+ "callsign": "Wujah Al Hajar",
+ "source": "OpenStreetMap contributors (ODbL), aeroway=taxiway/runway/apron",
+ "runways": [
+  {
+   "name": "02",
+   "pair": "02/20",
+   "thrLat": 34.2745485,
+   "thrLon": 35.6758302,
+   "hdgTrue": 27.4,
+   "lengthM": 1722,
+   "widthM": 45
+  },
+  {
+   "name": "20",
+   "pair": "02/20",
+   "thrLat": 34.2883044,
+   "thrLon": 35.6844573,
+   "hdgTrue": 207.4,
+   "lengthM": 1722,
+   "widthM": 45
+  }
+ ],
+ "nodes": [
+  [
+   34.2849659,
+   35.678962
+  ],
+  [
+   34.2824583,
+   35.6807907
+  ],
+  [
+   34.2831445,
+   35.6802903
+  ]
+ ],
+ "edges": [
+  {
+   "a": 0,
+   "b": 2,
+   "name": ""
+  },
+  {
+   "a": 2,
+   "b": 1,
+   "name": "",
+   "runway": "02/20"
+  }
+ ],
+ "holds": [
+  {
+   "node": 2,
+   "runway": "02/20",
+   "taxiway": "",
+   "nearEnd": "20",
+   "fromThrM": 686
+  },
+  {
+   "node": 2,
+   "runway": "02/20",
+   "taxiway": "",
+   "nearEnd": "02",
+   "fromThrM": 1037
+  }
+ ],
+ "ramps": [
+  {
+   "name": "\u0642\u0627\u0639\u062f\u0629 \u062d\u0627\u0645\u0627\u062a \u0627\u0644\u062c\u0648\u064a\u0629",
+   "lat": 34.2852303,
+   "lon": 35.6786347,
+   "areaM2": 11944
+  }
+ ],
+ "elevFt": 651,
+ "departure": {
+  "clearanceLimit": "the operating area",
+  "initialAltFt": 4000
+ },
+ "arrival": {
+  "patternAltFt": 2200,
+  "approachAltFt": 3500
+ }
+}

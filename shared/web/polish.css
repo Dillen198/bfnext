@@ -1,0 +1,103 @@
+/* Polish every front end shares (imported last by each app's main.tsx).
+ *
+ * These are safety nets over what each app's own CSS does, so they use
+ * :where() (no specificity) and !important only where a component's inline
+ * style would otherwise win. */
+
+/* ── Keyboard focus is always visible ───────────────────────────────────────
+ * Plenty of inputs and rows set `outline: none` and show focus another way;
+ * some don't. :focus-visible is keyboard-only for buttons and links, so a
+ * mouse click still draws nothing. */
+:where(a, button, summary, select, textarea, input, [tabindex], [role="button"], [role="tab"],
+       [role="row"], [role="option"], [role="menuitem"], [role="link"]):focus-visible {
+  outline: 2px solid var(--accent, var(--ball, currentColor)) !important;
+  outline-offset: 2px;
+}
+:where(input, textarea, select):focus-visible { outline-offset: -1px; }
+
+/* ── Data reads unambiguously ───────────────────────────────────────────────
+ * Frequencies, TACANs, laser codes and grids: a slashed (or dotted) zero
+ * never reads as O, and tabular figures keep columns aligned. Applies to the
+ * monospace data face; fonts without a zero variant ignore it. */
+:where(code, kbd, samp, pre, .mono, .font-mono, .tnum, [style*="font-mono"], [style*="monospace"]) {
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+/* ── Fingers, not cursors ───────────────────────────────────────────────────
+ * On touch screens controls get a 44 px target (Apple's minimum). */
+@media (pointer: coarse) {
+  :where(button, select, [role="button"], [role="tab"], nav a,
+         input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"])) {
+    min-height: 44px;
+  }
+  :where(input[type="checkbox"], input[type="radio"]) { width: 20px; height: 20px; }
+}
+
+/* Bars that grow by transform (scaleX), so a changing figure never re-lays
+   out the page. A split bar stacks its sides as full-width layers: one grows
+   from the left edge, the other (.vs-end) from the right. */
+.vs-seg { position: absolute; inset: 0; transform-origin: left center; }
+.vs-seg.vs-end { transform-origin: right center; }
+
+/* Screen-reader-only text (the real value behind an animation). */
+.vs-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ── Motion ─────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Pulse to confirm: one soft ring out from what was just done. */
+@keyframes vs-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, #6c6) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+.vs-pulse { animation: vs-pulse 0.6s ease-out 1; }
+
+/* Checkmark draw (CheckDraw.tsx). */
+@keyframes vs-check-draw { to { stroke-dashoffset: 0; } }
+@keyframes vs-check-pop { 0% { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+.vs-check { animation: vs-check-pop 0.35s cubic-bezier(.2,.9,.3,1.2) both; }
+.vs-check path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: vs-check-draw 0.4s 0.12s ease-out forwards; }
+
+/* Number odometer (Odometer.tsx): each digit is a column of 0-9 that slides. */
+.vs-odo { display: inline-flex; font-variant-numeric: tabular-nums; line-height: 1; vertical-align: baseline; }
+.vs-odo-col { display: inline-block; height: 1em; overflow: hidden; position: relative; }
+.vs-odo-strip { display: flex; flex-direction: column; transition: transform 0.7s cubic-bezier(.2,.8,.2,1); }
+.vs-odo-strip > span { height: 1em; display: block; text-align: center; }
+.vs-odo-sym { display: inline-block; }
+
+/* Toast stack (toast.tsx): newest in front, older ones tucked behind until hovered. */
+.vs-toasts {
+  position: fixed; z-index: 1000; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(360px, calc(100vw - 32px)); pointer-events: none;
+}
+.vs-toast {
+  position: absolute; right: 0; bottom: 0; width: 100%; pointer-events: auto;
+  display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
+  background: var(--bg-elevated, var(--panel, #11161a)); color: var(--text, #e8e8e0);
+  border: 1px solid var(--border, #2a3036); border-left: 3px solid var(--accent, #6c6); border-radius: 4px;
+  box-shadow: 0 8px 24px color-mix(in srgb, #000 45%, transparent);
+  font-size: 0.75rem; line-height: 1.45;
+  transform: translateY(calc(var(--i) * -10px)) scale(calc(1 - var(--i) * 0.05));
+  opacity: calc(1 - var(--i) * 0.25);
+  transition: transform 0.3s cubic-bezier(.2,.8,.2,1), opacity 0.3s;
+  animation: vs-toast-in 0.3s cubic-bezier(.2,.8,.2,1);
+}
+.vs-toasts:hover .vs-toast, .vs-toasts:focus-within .vs-toast {
+  transform: translateY(calc(var(--i) * -100% - var(--i) * 8px)); opacity: 1;
+}
+.vs-toast[data-kind="error"] { border-left-color: #e5484d; }
+.vs-toast[data-kind="warn"] { border-left-color: #f5a524; }
+.vs-toast-x { margin-left: auto; background: none; border: none; color: inherit; opacity: 0.6; cursor: pointer; padding: 0 2px; font-size: 1rem; line-height: 1; min-height: 0; }
+@keyframes vs-toast-in { from { transform: translateY(16px); opacity: 0; } }
+
+/* Delete collapse: the row fades, then its height closes, so the list slides up. */
+.vs-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.28s ease 0.12s, opacity 0.16s ease; }
+.vs-collapse > * { min-height: 0; overflow: hidden; }
+.vs-collapse[data-gone="true"] { grid-template-rows: 0fr; opacity: 0; }

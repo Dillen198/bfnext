@@ -1,0 +1,85 @@
+/* Germany '91's situation map (GermanyMap.tsx). Colours and faces from
+   whoever draws it: --gm-paper (the Germanies' ground), --gm-abroad (their
+   neighbours), --gm-sea, --gm-ink (lines), --gm-label, --gm-blue, --gm-red,
+   --gm-post (the border posts), --gm-flood (the lit fence), --gm-frame,
+   --gm-hold-opacity, and --gm-font-label / --gm-font-display. The
+   fallbacks are the Iron Curtain's (themes.css .srv-curtain). */
+
+.gm {
+  display: block; width: 100%; height: auto; overflow: hidden;
+  --_paper: var(--gm-paper, #2f3336); --_abroad: var(--gm-abroad, #161819); --_sea: var(--gm-sea, #101820);
+  --_ink: var(--gm-ink, #6a7178); --_label: var(--gm-label, #e7e5df);
+  --_blue: var(--gm-blue, #4b8bd9); --_red: var(--gm-red, #d6402f);
+  --_post: var(--gm-post, #e8b923); --_flood: var(--gm-flood, #f4f1e6);
+  --_lbl-font: var(--gm-font-label, 'Saira Condensed', 'Arial Narrow', sans-serif);
+  --_disp-font: var(--gm-font-display, 'Saira Stencil One', 'Bebas Neue', sans-serif);
+}
+
+.gm-abroad { fill: var(--_abroad); }
+.gm-land { fill: var(--_paper); }
+.gm-hold { opacity: var(--gm-hold-opacity, 0.13); }
+.gm-hold.nato { fill: var(--_blue); }
+.gm-hold.pact { fill: var(--_red); }
+.gm-sea { fill: var(--_sea); }
+.gm-coast { fill: none; stroke: color-mix(in srgb, var(--_ink) 70%, var(--_sea)); stroke-width: 0.9; stroke-linejoin: round; }
+.gm-river { fill: none; stroke: color-mix(in srgb, var(--_sea) 30%, var(--_blue)); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; }
+.gm-frontier path { fill: none; stroke: var(--_ink); stroke-width: 1; stroke-dasharray: 7 2.5 1.5 2.5; stroke-linejoin: round; opacity: 0.75; }
+
+.gm-grid line { stroke: var(--_ink); stroke-width: 0.5; opacity: 0.18; }
+.gm-grid text { font-family: var(--_lbl-font); font-size: 8px; letter-spacing: 0.06em; fill: var(--_ink); }
+
+/* The border: the raked control strip, the floodlit fence, the striped posts. */
+.gm-igb-strip { fill: none; stroke: color-mix(in srgb, var(--_flood) 14%, var(--_abroad)); stroke-width: 8; stroke-linejoin: round; stroke-linecap: round; }
+.gm-igb-fence { fill: none; stroke: var(--_flood); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--_flood) 70%, transparent)); }
+.gm-igb-posts { fill: none; stroke: var(--_post); stroke-width: 6; stroke-dasharray: 1.8 17; stroke-linejoin: round; }
+
+.gm-berlin circle { fill: color-mix(in srgb, var(--_blue) 30%, var(--_paper)); stroke: var(--_blue); stroke-width: 1.6; stroke-dasharray: 3 2; }
+
+/* The Pact's thrusts, NATO's hold lines. */
+.gm-arrows path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.gm-thrust path { stroke: var(--_red); stroke-width: 4.4; }
+.gm-thrust path.head { fill: var(--_red); stroke-width: 1.5; }
+.gm-hold-line path { stroke: var(--_blue); stroke-width: 3; }
+.gm-hold-line .teeth { stroke-width: 5; stroke-dasharray: 1.4 3.6; stroke-linecap: butt; opacity: 0.75; }
+.gm-code circle { fill: var(--_paper); stroke: var(--_red); stroke-width: 1.6; }
+.gm-code text { font-family: var(--_disp-font); font-size: 11px; fill: var(--_label); }
+
+/* Objectives: NATO a rectangle, the Pact a diamond. */
+.gm-sym rect, .gm-sym > path { stroke-width: 1.3; stroke-linejoin: round; }
+.gm-sym.nato rect { fill: color-mix(in srgb, var(--_blue) 28%, var(--_paper)); stroke: var(--_blue); }
+.gm-sym.pact > path { fill: color-mix(in srgb, var(--_red) 28%, var(--_paper)); stroke: var(--_red); }
+.gm-mark { fill: none; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.gm-sym .gm-mark { stroke: var(--_label); }
+.gm-sym .gm-mark.fill { fill: var(--_label); }
+.gm-obj.live, .gm-berlin[role="button"] { cursor: pointer; outline: none; }
+.gm-obj.live:hover, .gm-obj.on, .gm-obj.live:focus-visible { filter: drop-shadow(0 0 4px var(--_flood)); }
+.gm-obj.on .gm-sym rect, .gm-obj.on .gm-sym > path { stroke-width: 2.2; }
+.gm-berlin[role="button"]:hover circle, .gm-berlin[role="button"]:focus-visible circle, .gm-berlin circle.on { stroke-width: 2.6; }
+
+.gm-lbl {
+  font-family: var(--_lbl-font); font-weight: 600; font-size: 11px; letter-spacing: 0.04em; fill: var(--_label); pointer-events: none;
+  paint-order: stroke; stroke: var(--_paper); stroke-width: 3px; stroke-linejoin: round;
+}
+.gm-lbl.nato { fill: color-mix(in srgb, var(--_blue) 40%, var(--_label)); }
+.gm-lbl.pact { fill: color-mix(in srgb, var(--_red) 35%, var(--_label)); }
+
+.gm-place text { font-family: var(--_lbl-font); font-size: 13px; letter-spacing: 0.34em; text-transform: uppercase; fill: var(--_ink); }
+.gm-place text.sea { fill: color-mix(in srgb, var(--_blue) 50%, var(--_ink)); font-size: 14px; }
+.gm-place text.land { font-family: var(--_disp-font); font-size: 16px; letter-spacing: 0.3em; fill: var(--_label); opacity: 0.16; }
+.gm-place text.small { font-size: 10px; letter-spacing: 0.26em; }
+.gm-place text.river { font-size: 9px; letter-spacing: 0.2em; fill: color-mix(in srgb, var(--_blue) 45%, var(--_ink)); }
+
+.gm-cartouche rect { fill: var(--_abroad); stroke: var(--_ink); stroke-width: 0.8; }
+.gm-cartouche text { font-family: var(--_lbl-font); font-size: 8.5px; letter-spacing: 0.06em; fill: var(--_label); }
+.gm-cartouche text.t { font-family: var(--_disp-font); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; fill: var(--_post); }
+.gm-cartouche .scale { fill: none; stroke: var(--_label); stroke-width: 1.2; }
+.gm-frame { fill: none; stroke: var(--gm-frame, var(--_ink)); stroke-width: 1; }
+
+@media (max-width: 600px) {
+  .gm:not(.gm-mini) .gm-lbl { font-size: 12.5px; }
+  .gm:not(.gm-mini) .gm-lbl.minor { display: none; }
+}
+
+/* The tile's strip. */
+.gm-mini .gm-lbl { font-size: 10.5px; }
+.gm-mini .gm-thrust path { stroke-width: 4; }

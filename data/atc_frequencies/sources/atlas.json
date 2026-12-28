@@ -1,0 +1,3008 @@
+{
+ "Caucasus": [
+  {
+   "ch": {
+    "ATIS": [
+     125.4
+    ],
+    "Approach": [
+     118.7
+    ],
+    "Clearance": [
+     119.8
+    ],
+    "Departure": [
+     118.7
+    ],
+    "Ground": [
+     119.8
+    ],
+    "Tower": [
+     119.8
+    ]
+   },
+   "code": "URKA",
+   "name": "Anapa-Vityazevo"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     129.5
+    ],
+    "Approach": [
+     124.425
+    ],
+    "Clearance": [
+     118.6
+    ],
+    "Departure": [
+     124.425
+    ],
+    "Ground": [
+     118.6
+    ],
+    "Tower": [
+     118.6
+    ]
+   },
+   "code": "UGSB",
+   "name": "Batumi"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     118.5
+    ],
+    "Approach": [
+     121.2
+    ],
+    "Clearance": [
+     121.2
+    ],
+    "Departure": [
+     121.2
+    ],
+    "Ground": [
+     121.2
+    ],
+    "Tower": [
+     121.2
+    ]
+   },
+   "code": "URMO",
+   "name": "Beslan"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     134.875
+    ],
+    "Approach": [
+     122.7
+    ],
+    "Clearance": [
+     121
+    ],
+    "Departure": [
+     122.7
+    ],
+    "Ground": [
+     121
+    ],
+    "Tower": [
+     121
+    ]
+   },
+   "code": "URKG",
+   "name": "Gelendzhik"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     259.5
+    ],
+    "Approach": [
+     259.4
+    ],
+    "Arrival ATIS": [
+     259.6
+    ],
+    "Clearance": [
+     259.2
+    ],
+    "Departure": [
+     259.3
+    ],
+    "Departure ATIS": [
+     259.7
+    ],
+    "Ground": [
+     259.1
+    ],
+    "Tower": [
+     259
+    ]
+   },
+   "code": "UG23",
+   "name": "Gudauta"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     262.5
+    ],
+    "Approach": [
+     262.4
+    ],
+    "Arrival ATIS": [
+     262.6
+    ],
+    "Clearance": [
+     262.2
+    ],
+    "Departure": [
+     262.3
+    ],
+    "Departure ATIS": [
+     262.7
+    ],
+    "Ground": [
+     262.1
+    ],
+    "Tower": [
+     262,
+     133
+    ]
+   },
+   "code": "UG5X",
+   "name": "Kobuleti"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     251.5
+    ],
+    "Approach": [
+     251.4
+    ],
+    "Arrival ATIS": [
+     251.6
+    ],
+    "Clearance": [
+     251.2
+    ],
+    "Departure": [
+     251.3
+    ],
+    "Departure ATIS": [
+     251.7
+    ],
+    "Ground": [
+     251.1
+    ],
+    "Tower": [
+     251
+    ]
+   },
+   "code": "URKL",
+   "name": "Krasnodar-Center"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     122.45
+    ],
+    "Approach": [
+     127.7,
+     129.6,
+     121.3
+    ],
+    "Clearance": [
+     119
+    ],
+    "Departure": [
+     127.7,
+     129.6
+    ],
+    "Ground": [
+     119
+    ],
+    "Tower": [
+     118.2
+    ]
+   },
+   "code": "URKK",
+   "name": "Krasnodar-Pashkovsky"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     253.5
+    ],
+    "Approach": [
+     253.4
+    ],
+    "Arrival ATIS": [
+     253.6
+    ],
+    "Clearance": [
+     253.2
+    ],
+    "Departure": [
+     253.3
+    ],
+    "Departure ATIS": [
+     253.7
+    ],
+    "Ground": [
+     253.1
+    ],
+    "Tower": [
+     253
+    ]
+   },
+   "code": "URKW",
+   "name": "Krymsk"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     119.95
+    ],
+    "Approach": [
+     127.1
+    ],
+    "Clearance": [
+     125.5
+    ],
+    "Departure": [
+     127.1
+    ],
+    "Ground": [
+     125.5
+    ],
+    "Tower": [
+     125.5
+    ]
+   },
+   "code": "UGKO",
+   "name": "Kutaisi"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     254.5
+    ],
+    "Approach": [
+     254.4
+    ],
+    "Arrival ATIS": [
+     254.6
+    ],
+    "Clearance": [
+     254.2
+    ],
+    "Departure": [
+     254.3
+    ],
+    "Departure ATIS": [
+     254.7
+    ],
+    "Ground": [
+     254.1
+    ],
+    "Tower": [
+     254
+    ]
+   },
+   "code": "URKH",
+   "name": "Maykop-Khanskaya"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     125.25
+    ],
+    "Approach": [
+     125.9,
+     120.7
+    ],
+    "Clearance": [
+     121.9
+    ],
+    "Departure": [
+     120.7
+    ],
+    "Ground": [
+     121.9
+    ],
+    "Tower": [
+     128
+    ]
+   },
+   "code": "URMM",
+   "name": "Mineralnye Vody"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     266.5
+    ],
+    "Approach": [
+     266.4
+    ],
+    "Arrival ATIS": [
+     266.6
+    ],
+    "Clearance": [
+     266.2
+    ],
+    "Departure": [
+     266.3
+    ],
+    "Departure ATIS": [
+     266.7
+    ],
+    "Ground": [
+     266.1
+    ],
+    "Tower": [
+     266
+    ]
+   },
+   "code": "XRMF",
+   "name": "Mozdok"
+  },
+  {
+   "ch": {
+    "Approach": [
+     126.9
+    ],
+    "Clearance": [
+     118.3
+    ],
+    "Departure": [
+     126.9
+    ],
+    "Ground": [
+     118.3
+    ],
+    "Tower": [
+     118.3
+    ]
+   },
+   "code": "URMN",
+   "name": "Nalchik"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     252.5
+    ],
+    "Approach": [
+     252.4
+    ],
+    "Arrival ATIS": [
+     252.6
+    ],
+    "Clearance": [
+     252.2
+    ],
+    "Departure": [
+     252.3
+    ],
+    "Departure ATIS": [
+     252.7
+    ],
+    "Ground": [
+     252.1
+    ],
+    "Tower": [
+     252
+    ]
+   },
+   "code": "URKN",
+   "name": "Novorossiysk"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     261.5
+    ],
+    "Approach": [
+     261.4
+    ],
+    "Arrival ATIS": [
+     261.6
+    ],
+    "Clearance": [
+     261.2
+    ],
+    "Departure": [
+     261.3
+    ],
+    "Departure ATIS": [
+     261.7
+    ],
+    "Ground": [
+     261.1
+    ],
+    "Tower": [
+     261,
+     132
+    ]
+   },
+   "code": "UGKS",
+   "name": "Senaki-Kolkhi"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     129.375
+    ],
+    "Approach": [
+     124.6,
+     119.7
+    ],
+    "Clearance": [
+     132.7
+    ],
+    "Departure": [
+     124.6
+    ],
+    "Ground": [
+     119
+    ],
+    "Tower": [
+     121.2,
+     135.8
+    ]
+   },
+   "code": "URSS",
+   "name": "Sochi-Adler"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     268.5
+    ],
+    "Approach": [
+     268.4
+    ],
+    "Arrival ATIS": [
+     268.6
+    ],
+    "Clearance": [
+     268.2
+    ],
+    "Departure": [
+     268.3
+    ],
+    "Departure ATIS": [
+     268.7
+    ],
+    "Ground": [
+     268.1
+    ],
+    "Tower": [
+     268
+    ]
+   },
+   "code": "UG24",
+   "name": "Soganlug"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     258.5
+    ],
+    "Approach": [
+     258.4
+    ],
+    "Arrival ATIS": [
+     258.6
+    ],
+    "Clearance": [
+     258.2
+    ],
+    "Departure": [
+     258.3
+    ],
+    "Departure ATIS": [
+     258.7
+    ],
+    "Ground": [
+     258.1
+    ],
+    "Tower": [
+     258
+    ]
+   },
+   "code": "UGSS",
+   "name": "Sukhumi-Babushara"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     132.8,
+     267.5
+    ],
+    "Approach": [
+     134.6,
+     127.2,
+     267.4
+    ],
+    "Arrival ATIS": [
+     132.8,
+     267.6
+    ],
+    "Clearance": [
+     119,
+     128,
+     138,
+     267,
+     267.2
+    ],
+    "Departure": [
+     134.6,
+     127.2,
+     267.3
+    ],
+    "Departure ATIS": [
+     132.8,
+     267.7
+    ],
+    "Ground": [
+     119,
+     128,
+     138,
+     267,
+     267.1
+    ],
+    "Tower": [
+     119,
+     128,
+     138,
+     267
+    ]
+   },
+   "code": "UGTB",
+   "name": "Tbilisi-Lochini"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     269.5
+    ],
+    "Approach": [
+     269.4
+    ],
+    "Arrival ATIS": [
+     269.6
+    ],
+    "Clearance": [
+     269.2
+    ],
+    "Departure": [
+     269.3
+    ],
+    "Departure ATIS": [
+     269.7
+    ],
+    "Ground": [
+     269.1
+    ],
+    "Tower": [
+     269
+    ]
+   },
+   "code": "UG27",
+   "name": "Vaziani"
+  }
+ ],
+ "Syria": [
+  {
+   "ch": {
+    "ATIS": [
+     251.025
+    ],
+    "Approach": [
+     250.925
+    ],
+    "Arrival ATIS": [
+     251.125
+    ],
+    "Clearance": [
+     250.725
+    ],
+    "Departure": [
+     250.825
+    ],
+    "Departure ATIS": [
+     251.225
+    ],
+    "Ground": [
+     250.625
+    ],
+    "Tower": [
+     250.5
+    ]
+   },
+   "code": "ATLAS-SYRIA-001",
+   "name": "Abu al-Duhur"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     251.775
+    ],
+    "Approach": [
+     251.675
+    ],
+    "Arrival ATIS": [
+     251.875
+    ],
+    "Clearance": [
+     251.475
+    ],
+    "Departure": [
+     251.575
+    ],
+    "Departure ATIS": [
+     251.975
+    ],
+    "Ground": [
+     251.375
+    ],
+    "Tower": [
+     251.25
+    ]
+   },
+   "code": "LTAF",
+   "name": "Adana Sakirpasa"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     350.475
+    ],
+    "Approach": [
+     350.375
+    ],
+    "Arrival ATIS": [
+     350.575
+    ],
+    "Clearance": [
+     350.175
+    ],
+    "Departure": [
+     350.275
+    ],
+    "Departure ATIS": [
+     350.675
+    ],
+    "Ground": [
+     350.075
+    ],
+    "Tower": [
+     349.975
+    ]
+   },
+   "code": "LTCP",
+   "name": "Adiyaman"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     125
+    ],
+    "Approach": [
+     235.05,
+     123.6
+    ],
+    "Clearance": [
+     240.1,
+     122.1
+    ],
+    "Departure": [
+     235.05,
+     123.6
+    ],
+    "Ground": [
+     240.1,
+     122.1
+    ],
+    "Tower": [
+     339.85,
+     130.075,
+     125.7,
+     355
+    ]
+   },
+   "code": "LCRA",
+   "name": "Akrotiri"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     252.375
+    ],
+    "Approach": [
+     252.275
+    ],
+    "Arrival ATIS": [
+     252.45
+    ],
+    "Clearance": [
+     252.025
+    ],
+    "Departure": [
+     252.175
+    ],
+    "Departure ATIS": [
+     252.475
+    ],
+    "Ground": [
+     251.825
+    ],
+    "Tower": [
+     251.8
+    ]
+   },
+   "code": "ATLAS-SYRIA-003",
+   "name": "Al Qusayr"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     254.225
+    ],
+    "Approach": [
+     254.2
+    ],
+    "Arrival ATIS": [
+     254.25
+    ],
+    "Clearance": [
+     254.15
+    ],
+    "Departure": [
+     254.175
+    ],
+    "Departure ATIS": [
+     254.275
+    ],
+    "Ground": [
+     254.125
+    ],
+    "Tower": [
+     253.35
+    ]
+   },
+   "code": "ATLAS-SYRIA-009",
+   "name": "Al-Dumayr"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     246.925
+    ],
+    "Approach": [
+     246.95
+    ],
+    "Arrival ATIS": [
+     246.9
+    ],
+    "Clearance": [
+     247
+    ],
+    "Departure": [
+     246.975
+    ],
+    "Departure ATIS": [
+     256.725
+    ],
+    "Ground": [
+     247.025
+    ],
+    "Tower": [
+     251.1
+    ]
+   },
+   "code": "OSAP",
+   "name": "Aleppo"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     252.825
+    ],
+    "Approach": [
+     252.775
+    ],
+    "Arrival ATIS": [
+     252.9
+    ],
+    "Clearance": [
+     252.675
+    ],
+    "Departure": [
+     252.75
+    ],
+    "Departure ATIS": [
+     253.025
+    ],
+    "Ground": [
+     252.575
+    ],
+    "Tower": [
+     252.3
+    ]
+   },
+   "code": "ATLAS-SYRIA-004",
+   "name": "An Nasiriyah"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     247.975
+    ],
+    "Approach": [
+     248
+    ],
+    "Arrival ATIS": [
+     247.95
+    ],
+    "Clearance": [
+     248.05
+    ],
+    "Departure": [
+     248.025
+    ],
+    "Departure ATIS": [
+     247.925
+    ],
+    "Ground": [
+     248.075
+    ],
+    "Tower": [
+     250.6
+    ]
+   },
+   "code": "OSLK",
+   "name": "Bassel Al-Assad"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     253.725
+    ],
+    "Approach": [
+     253.625
+    ],
+    "Arrival ATIS": [
+     253.825
+    ],
+    "Clearance": [
+     253.45
+    ],
+    "Departure": [
+     253.475
+    ],
+    "Departure ATIS": [
+     253.9
+    ],
+    "Ground": [
+     253.375
+    ],
+    "Tower": [
+     253.2
+    ]
+   },
+   "code": "OLBA",
+   "name": "Beirut-Rafic Hariri"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     251.175
+    ],
+    "Approach": [
+     251.075
+    ],
+    "Arrival ATIS": [
+     251.325
+    ],
+    "Clearance": [
+     250.875
+    ],
+    "Departure": [
+     250.975
+    ],
+    "Departure ATIS": [
+     251.425
+    ],
+    "Ground": [
+     250.775
+    ],
+    "Tower": [
+     250.7
+    ]
+   },
+   "code": "LLBG",
+   "name": "Ben Gurion"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     245.5
+    ],
+    "Approach": [
+     245.4
+    ],
+    "Arrival ATIS": [
+     245.6
+    ],
+    "Clearance": [
+     245.2
+    ],
+    "Departure": [
+     245.3
+    ],
+    "Departure ATIS": [
+     245.7
+    ],
+    "Ground": [
+     245.1
+    ],
+    "Tower": [
+     245
+    ]
+   },
+   "code": "LTDB",
+   "name": "Chukurova"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     253.75
+    ],
+    "Approach": [
+     253.675
+    ],
+    "Arrival ATIS": [
+     253.85
+    ],
+    "Clearance": [
+     253.575
+    ],
+    "Departure": [
+     253.65
+    ],
+    "Departure ATIS": [
+     253.95
+    ],
+    "Ground": [
+     253.55
+    ],
+    "Tower": [
+     253.25
+    ]
+   },
+   "code": "OSDI",
+   "name": "Damascus"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     251.525
+    ],
+    "Approach": [
+     253.075
+    ],
+    "Arrival ATIS": [
+     253.775
+    ],
+    "Clearance": [
+     251.625
+    ],
+    "Departure": [
+     252.875
+    ],
+    "Departure ATIS": [
+     253.875
+    ],
+    "Ground": [
+     251.725
+    ],
+    "Tower": [
+     251.95
+    ]
+   },
+   "code": "OSDZ",
+   "name": "Deir ez-Zor"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     225.55
+    ],
+    "Approach": [
+     225.45
+    ],
+    "Arrival ATIS": [
+     225.65
+    ],
+    "Clearance": [
+     225.25
+    ],
+    "Departure": [
+     225.35
+    ],
+    "Departure ATIS": [
+     225.75
+    ],
+    "Ground": [
+     225.15
+    ],
+    "Tower": [
+     225.05
+    ]
+   },
+   "code": "LTCC",
+   "name": "Diyarbakir"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     254.35
+    ],
+    "Approach": [
+     254.325
+    ],
+    "Arrival ATIS": [
+     254.375
+    ],
+    "Clearance": [
+     250.675
+    ],
+    "Departure": [
+     254.3
+    ],
+    "Departure ATIS": [
+     254.4
+    ],
+    "Ground": [
+     251.275
+    ],
+    "Tower": [
+     252.25
+    ]
+   },
+   "code": "LCEN",
+   "name": "Ercan"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     250.575
+    ],
+    "Approach": [
+     250.475
+    ],
+    "Arrival ATIS": [
+     250.525
+    ],
+    "Clearance": [
+     250.275
+    ],
+    "Departure": [
+     250.375
+    ],
+    "Departure ATIS": [
+     250.425
+    ],
+    "Ground": [
+     250.175
+    ],
+    "Tower": [
+     250.05
+    ]
+   },
+   "code": "LLES",
+   "name": "Eyn Shemer"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     250.025
+    ],
+    "Approach": [
+     250.075
+    ],
+    "Arrival ATIS": [
+     249.975
+    ],
+    "Clearance": [
+     250.325
+    ],
+    "Departure": [
+     250.125
+    ],
+    "Departure ATIS": [
+     249.95
+    ],
+    "Ground": [
+     250.225
+    ],
+    "Tower": [
+     250.1
+    ]
+   },
+   "code": "LTAJ",
+   "name": "Gaziantep"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     254.475
+    ],
+    "Approach": [
+     254.45
+    ],
+    "Arrival ATIS": [
+     254.5
+    ],
+    "Clearance": [
+     249.9
+    ],
+    "Departure": [
+     254.425
+    ],
+    "Departure ATIS": [
+     254.525
+    ],
+    "Ground": [
+     249.925
+    ],
+    "Tower": [
+     251.9
+    ]
+   },
+   "code": "LTFG",
+   "name": "Gazipasa"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     254.65
+    ],
+    "Approach": [
+     254.625
+    ],
+    "Arrival ATIS": [
+     254.675
+    ],
+    "Clearance": [
+     254.575
+    ],
+    "Departure": [
+     254.6
+    ],
+    "Departure ATIS": [
+     254.7
+    ],
+    "Ground": [
+     254.55
+    ],
+    "Tower": [
+     252.35
+    ]
+   },
+   "code": "LCGK",
+   "name": "Gecitkale"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     350.525
+    ],
+    "Approach": [
+     350.425
+    ],
+    "Arrival ATIS": [
+     350.625
+    ],
+    "Clearance": [
+     350.225
+    ],
+    "Departure": [
+     350.325
+    ],
+    "Departure ATIS": [
+     350.725
+    ],
+    "Ground": [
+     350.125
+    ],
+    "Tower": [
+     350.025
+    ]
+   },
+   "code": "ATLAS-SYRIA-216",
+   "name": "Gulechoba"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     254.825
+    ],
+    "Approach": [
+     254.8
+    ],
+    "Arrival ATIS": [
+     254.85
+    ],
+    "Clearance": [
+     254.75
+    ],
+    "Departure": [
+     254.775
+    ],
+    "Departure ATIS": [
+     254.875
+    ],
+    "Ground": [
+     254.725
+    ],
+    "Tower": [
+     252.5
+    ]
+   },
+   "code": "ATLAS-SYRIA-053",
+   "name": "H3"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     255.05
+    ],
+    "Approach": [
+     254.975
+    ],
+    "Arrival ATIS": [
+     255.075
+    ],
+    "Clearance": [
+     254.925
+    ],
+    "Departure": [
+     254.95
+    ],
+    "Departure ATIS": [
+     255.1
+    ],
+    "Ground": [
+     254.9
+    ],
+    "Tower": [
+     252.55
+    ]
+   },
+   "code": "ATLAS-SYRIA-054",
+   "name": "H3 Northwest"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     255.225
+    ],
+    "Approach": [
+     255.2
+    ],
+    "Arrival ATIS": [
+     255.25
+    ],
+    "Clearance": [
+     255.15
+    ],
+    "Departure": [
+     255.175
+    ],
+    "Departure ATIS": [
+     255.275
+    ],
+    "Ground": [
+     255.125
+    ],
+    "Tower": [
+     252.6
+    ]
+   },
+   "code": "ATLAS-SYRIA-055",
+   "name": "H3 Southwest"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     249.775
+    ],
+    "Approach": [
+     249.8
+    ],
+    "Arrival ATIS": [
+     249.75
+    ],
+    "Clearance": [
+     249.85
+    ],
+    "Departure": [
+     249.825
+    ],
+    "Departure ATIS": [
+     249.725
+    ],
+    "Ground": [
+     249.875
+    ],
+    "Tower": [
+     250.15
+    ]
+   },
+   "code": "OJHR",
+   "name": "H4"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     249.6
+    ],
+    "Approach": [
+     249.625
+    ],
+    "Arrival ATIS": [
+     249.575
+    ],
+    "Clearance": [
+     249.675
+    ],
+    "Departure": [
+     249.65
+    ],
+    "Departure ATIS": [
+     249.55
+    ],
+    "Ground": [
+     249.7
+    ],
+    "Tower": [
+     250
+    ]
+   },
+   "code": "ATLAS-SYRIA-061",
+   "name": "H4 Emergency"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     249.4
+    ],
+    "Approach": [
+     249.425
+    ],
+    "Arrival ATIS": [
+     249.375
+    ],
+    "Clearance": [
+     249.475
+    ],
+    "Departure": [
+     249.45
+    ],
+    "Departure ATIS": [
+     249.35
+    ],
+    "Ground": [
+     249.525
+    ],
+    "Tower": [
+     250.2
+    ]
+   },
+   "code": "LLHA",
+   "name": "Haifa"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     249.225
+    ],
+    "Approach": [
+     249.25
+    ],
+    "Arrival ATIS": [
+     249.2
+    ],
+    "Clearance": [
+     249.3
+    ],
+    "Departure": [
+     249.275
+    ],
+    "Departure ATIS": [
+     249.175
+    ],
+    "Ground": [
+     249.325
+    ],
+    "Tower": [
+     250.25
+    ]
+   },
+   "code": "ATLAS-SYRIA-014",
+   "name": "Hama"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     249.05
+    ],
+    "Approach": [
+     249.075
+    ],
+    "Arrival ATIS": [
+     249.025
+    ],
+    "Clearance": [
+     249.125
+    ],
+    "Departure": [
+     249.1
+    ],
+    "Departure ATIS": [
+     248.975
+    ],
+    "Ground": [
+     249.15
+    ],
+    "Tower": [
+     250.3
+    ]
+   },
+   "code": "LTDA",
+   "name": "Hatay"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     259.5
+    ],
+    "Approach": [
+     259.4
+    ],
+    "Arrival ATIS": [
+     259.6
+    ],
+    "Clearance": [
+     259.2
+    ],
+    "Departure": [
+     259.3
+    ],
+    "Departure ATIS": [
+     259.7
+    ],
+    "Ground": [
+     259.1
+    ],
+    "Tower": [
+     259
+    ]
+   },
+   "code": "LLHB",
+   "name": "Hatzerim"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     248.85
+    ],
+    "Approach": [
+     248.875
+    ],
+    "Arrival ATIS": [
+     248.825
+    ],
+    "Clearance": [
+     248.925
+    ],
+    "Departure": [
+     248.9
+    ],
+    "Departure ATIS": [
+     248.8
+    ],
+    "Ground": [
+     248.95
+    ],
+    "Tower": [
+     250.75
+    ]
+   },
+   "code": "LLHS",
+   "name": "Hatzor"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     255.4
+    ],
+    "Approach": [
+     255.375
+    ],
+    "Arrival ATIS": [
+     255.425
+    ],
+    "Clearance": [
+     255.325
+    ],
+    "Departure": [
+     255.35
+    ],
+    "Departure ATIS": [
+     255.45
+    ],
+    "Ground": [
+     255.3
+    ],
+    "Tower": [
+     253.05
+    ]
+   },
+   "code": "LLHZ",
+   "name": "Herzliya"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     360.6
+    ],
+    "Approach": [
+     360.5
+    ],
+    "Arrival ATIS": [
+     360.7
+    ],
+    "Clearance": [
+     360.3
+    ],
+    "Departure": [
+     360.4
+    ],
+    "Departure ATIS": [
+     360.8
+    ],
+    "Ground": [
+     360.2
+    ],
+    "Tower": [
+     360.1
+    ]
+   },
+   "code": "LTAG",
+   "name": "Incirlik"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     248.675
+    ],
+    "Approach": [
+     248.7
+    ],
+    "Arrival ATIS": [
+     248.65
+    ],
+    "Clearance": [
+     248.75
+    ],
+    "Departure": [
+     248.725
+    ],
+    "Departure ATIS": [
+     248.625
+    ],
+    "Ground": [
+     248.775
+    ],
+    "Tower": [
+     250.35
+    ]
+   },
+   "code": "ATLAS-SYRIA-017",
+   "name": "Jirah"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     225.525
+    ],
+    "Approach": [
+     225.425
+    ],
+    "Arrival ATIS": [
+     225.625
+    ],
+    "Clearance": [
+     225.225
+    ],
+    "Departure": [
+     225.325
+    ],
+    "Departure ATIS": [
+     225.725
+    ],
+    "Ground": [
+     225.125
+    ],
+    "Tower": [
+     225.025
+    ]
+   },
+   "code": "LTCN",
+   "name": "Kahramanmaras"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     256.5
+    ],
+    "Approach": [
+     256.4
+    ],
+    "Arrival ATIS": [
+     256.6
+    ],
+    "Clearance": [
+     256.2
+    ],
+    "Departure": [
+     256.3
+    ],
+    "Departure ATIS": [
+     256.7
+    ],
+    "Ground": [
+     256.1
+    ],
+    "Tower": [
+     256
+    ]
+   },
+   "code": "ATLAS-SYRIA-088",
+   "name": "Kedem"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     248.5
+    ],
+    "Approach": [
+     248.525
+    ],
+    "Arrival ATIS": [
+     248.475
+    ],
+    "Clearance": [
+     248.575
+    ],
+    "Departure": [
+     248.55
+    ],
+    "Departure ATIS": [
+     248.45
+    ],
+    "Ground": [
+     248.6
+    ],
+    "Tower": [
+     250.4
+    ]
+   },
+   "code": "ATLAS-SYRIA-018",
+   "name": "Khalkhalah"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     255.75
+    ],
+    "Approach": [
+     255.725
+    ],
+    "Arrival ATIS": [
+     255.775
+    ],
+    "Clearance": [
+     255.675
+    ],
+    "Departure": [
+     255.7
+    ],
+    "Departure ATIS": [
+     255.8
+    ],
+    "Ground": [
+     255.65
+    ],
+    "Tower": [
+     253
+    ]
+   },
+   "code": "ATLAS-SYRIA-065",
+   "name": "King Abdullah II"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     248.325
+    ],
+    "Approach": [
+     248.35
+    ],
+    "Arrival ATIS": [
+     248.3
+    ],
+    "Clearance": [
+     248.4
+    ],
+    "Departure": [
+     248.375
+    ],
+    "Departure ATIS": [
+     248.275
+    ],
+    "Ground": [
+     248.425
+    ],
+    "Tower": [
+     250.45
+    ]
+   },
+   "code": "OJMF",
+   "name": "King Hussein Air College"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     255.925
+    ],
+    "Approach": [
+     255.9
+    ],
+    "Arrival ATIS": [
+     255.95
+    ],
+    "Clearance": [
+     255.85
+    ],
+    "Departure": [
+     255.875
+    ],
+    "Departure ATIS": [
+     255.975
+    ],
+    "Ground": [
+     255.825
+    ],
+    "Tower": [
+     252.05
+    ]
+   },
+   "code": "LCRE",
+   "name": "Kingsfield"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     248.15
+    ],
+    "Approach": [
+     248.175
+    ],
+    "Arrival ATIS": [
+     248.125
+    ],
+    "Clearance": [
+     248.225
+    ],
+    "Departure": [
+     248.2
+    ],
+    "Departure ATIS": [
+     248.1
+    ],
+    "Ground": [
+     248.25
+    ],
+    "Tower": [
+     250.55
+    ]
+   },
+   "code": "LLKS",
+   "name": "Kiryat Shmona"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     225.575
+    ],
+    "Approach": [
+     225.475
+    ],
+    "Arrival ATIS": [
+     225.675
+    ],
+    "Clearance": [
+     225.275
+    ],
+    "Departure": [
+     225.375
+    ],
+    "Departure ATIS": [
+     225.775
+    ],
+    "Ground": [
+     225.175
+    ],
+    "Tower": [
+     225.075
+    ]
+   },
+   "code": "LTAN",
+   "name": "Konya"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     257.275
+    ],
+    "Approach": [
+     246.275
+    ],
+    "Arrival ATIS": [
+     257.3
+    ],
+    "Clearance": [
+     246.325
+    ],
+    "Departure": [
+     246.3
+    ],
+    "Departure ATIS": [
+     257.325
+    ],
+    "Ground": [
+     246.35
+    ],
+    "Tower": [
+     251.35
+    ]
+   },
+   "code": "ATLAS-SYRIA-031",
+   "name": "Kuweires"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     256.15
+    ],
+    "Approach": [
+     256.125
+    ],
+    "Arrival ATIS": [
+     256.175
+    ],
+    "Clearance": [
+     256.05
+    ],
+    "Departure": [
+     256.075
+    ],
+    "Departure ATIS": [
+     256.225
+    ],
+    "Ground": [
+     256.025
+    ],
+    "Tower": [
+     252.2
+    ]
+   },
+   "code": "ATLAS-SYRIA-048",
+   "name": "Lakatamia"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     126.55
+    ],
+    "Approach": [
+     130.2,
+     130.205,
+     353.8
+    ],
+    "Clearance": [
+     120.575,
+     120.58
+    ],
+    "Departure": [
+     121.2,
+     121.205,
+     353.8
+    ],
+    "Ground": [
+     121.9,
+     121.905
+    ],
+    "Tower": [
+     121.2,
+     121.205,
+     353.8
+    ]
+   },
+   "code": "LCLK",
+   "name": "Larnaca"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     247.8
+    ],
+    "Approach": [
+     247.825
+    ],
+    "Arrival ATIS": [
+     247.775
+    ],
+    "Clearance": [
+     247.875
+    ],
+    "Departure": [
+     247.85
+    ],
+    "Departure ATIS": [
+     247.75
+    ],
+    "Ground": [
+     247.9
+    ],
+    "Tower": [
+     250.85
+    ]
+   },
+   "code": "ATLAS-SYRIA-022",
+   "name": "Marj as Sultan North"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     254.05
+    ],
+    "Approach": [
+     254.025
+    ],
+    "Arrival ATIS": [
+     254.075
+    ],
+    "Clearance": [
+     253.975
+    ],
+    "Departure": [
+     254
+    ],
+    "Departure ATIS": [
+     254.1
+    ],
+    "Ground": [
+     253.925
+    ],
+    "Tower": [
+     253.3
+    ]
+   },
+   "code": "ATLAS-SYRIA-008",
+   "name": "Marj as Sultan South"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     247.625
+    ],
+    "Approach": [
+     247.65
+    ],
+    "Arrival ATIS": [
+     247.6
+    ],
+    "Clearance": [
+     247.7
+    ],
+    "Departure": [
+     247.675
+    ],
+    "Departure ATIS": [
+     247.575
+    ],
+    "Ground": [
+     247.725
+    ],
+    "Tower": [
+     250.9
+    ]
+   },
+   "code": "ATLAS-SYRIA-023",
+   "name": "Marj Ruhayyil"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     253.6
+    ],
+    "Approach": [
+     253.5
+    ],
+    "Arrival ATIS": [
+     253.7
+    ],
+    "Clearance": [
+     253.325
+    ],
+    "Departure": [
+     253.4
+    ],
+    "Departure ATIS": [
+     253.8
+    ],
+    "Ground": [
+     253.225
+    ],
+    "Tower": [
+     253.1
+    ]
+   },
+   "code": "OJAM",
+   "name": "Marka"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     247.45
+    ],
+    "Approach": [
+     247.475
+    ],
+    "Arrival ATIS": [
+     247.425
+    ],
+    "Clearance": [
+     247.525
+    ],
+    "Departure": [
+     247.5
+    ],
+    "Departure ATIS": [
+     247.4
+    ],
+    "Ground": [
+     247.55
+    ],
+    "Tower": [
+     250.95
+    ]
+   },
+   "code": "LLMG",
+   "name": "Megiddo"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     247.275
+    ],
+    "Approach": [
+     247.3
+    ],
+    "Arrival ATIS": [
+     247.25
+    ],
+    "Clearance": [
+     247.35
+    ],
+    "Departure": [
+     247.325
+    ],
+    "Departure ATIS": [
+     247.225
+    ],
+    "Ground": [
+     247.375
+    ],
+    "Tower": [
+     251
+    ]
+   },
+   "code": "ATLAS-SYRIA-025",
+   "name": "Mezzeh"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     247.1
+    ],
+    "Approach": [
+     247.125
+    ],
+    "Arrival ATIS": [
+     247.075
+    ],
+    "Clearance": [
+     247.175
+    ],
+    "Departure": [
+     247.15
+    ],
+    "Departure ATIS": [
+     247.05
+    ],
+    "Ground": [
+     247.2
+    ],
+    "Tower": [
+     251.05
+    ]
+   },
+   "code": "ATLAS-SYRIA-026",
+   "name": "Minakh"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     256.625
+    ],
+    "Approach": [
+     256.575
+    ],
+    "Arrival ATIS": [
+     256.65
+    ],
+    "Clearance": [
+     256.525
+    ],
+    "Departure": [
+     256.55
+    ],
+    "Departure ATIS": [
+     256.675
+    ],
+    "Ground": [
+     256.475
+    ],
+    "Tower": [
+     253.15
+    ]
+   },
+   "code": "OJMS",
+   "name": "Muwaffaq Salti"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     225.5
+    ],
+    "Approach": [
+     225.4
+    ],
+    "Arrival ATIS": [
+     225.6
+    ],
+    "Clearance": [
+     225.2
+    ],
+    "Departure": [
+     225.3
+    ],
+    "Departure ATIS": [
+     225.7
+    ],
+    "Ground": [
+     225.1
+    ],
+    "Tower": [
+     225
+    ]
+   },
+   "code": "LLNV",
+   "name": "Nevatim"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     350.5
+    ],
+    "Approach": [
+     350.4
+    ],
+    "Arrival ATIS": [
+     350.6
+    ],
+    "Clearance": [
+     350.2
+    ],
+    "Departure": [
+     350.3
+    ],
+    "Departure ATIS": [
+     350.7
+    ],
+    "Ground": [
+     350.1
+    ],
+    "Tower": [
+     350
+    ]
+   },
+   "code": "ATLAS-SYRIA-043",
+   "name": "Nicosia"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     246.775
+    ],
+    "Approach": [
+     246.8
+    ],
+    "Arrival ATIS": [
+     246.75
+    ],
+    "Clearance": [
+     246.85
+    ],
+    "Departure": [
+     246.825
+    ],
+    "Departure ATIS": [
+     246.725
+    ],
+    "Ground": [
+     246.875
+    ],
+    "Tower": [
+     250.8
+    ]
+   },
+   "code": "ATLAS-SYRIA-223",
+   "name": "Palmachim"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     246.6
+    ],
+    "Approach": [
+     246.625
+    ],
+    "Arrival ATIS": [
+     256.75
+    ],
+    "Clearance": [
+     246.675
+    ],
+    "Departure": [
+     246.65
+    ],
+    "Departure ATIS": [
+     256.775
+    ],
+    "Ground": [
+     246.7
+    ],
+    "Tower": [
+     251.15
+    ]
+   },
+   "code": "OSPR",
+   "name": "Palmyra"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     256.9
+    ],
+    "Approach": [
+     256.875
+    ],
+    "Arrival ATIS": [
+     256.925
+    ],
+    "Clearance": [
+     256.825
+    ],
+    "Departure": [
+     256.85
+    ],
+    "Departure ATIS": [
+     256.95
+    ],
+    "Ground": [
+     256.8
+    ],
+    "Tower": [
+     252.1
+    ]
+   },
+   "code": "LCPH",
+   "name": "Paphos"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     255.575
+    ],
+    "Approach": [
+     255.55
+    ],
+    "Arrival ATIS": [
+     255.6
+    ],
+    "Clearance": [
+     255.5
+    ],
+    "Departure": [
+     255.525
+    ],
+    "Departure ATIS": [
+     255.625
+    ],
+    "Ground": [
+     255.475
+    ],
+    "Tower": [
+     252.4
+    ]
+   },
+   "code": "ATLAS-SYRIA-051",
+   "name": "Pinarbashi"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     257.075
+    ],
+    "Approach": [
+     257.05
+    ],
+    "Arrival ATIS": [
+     257.1
+    ],
+    "Clearance": [
+     257
+    ],
+    "Departure": [
+     257.025
+    ],
+    "Departure ATIS": [
+     257.125
+    ],
+    "Ground": [
+     256.975
+    ],
+    "Tower": [
+     252.95
+    ]
+   },
+   "code": "OJPH",
+   "name": "Prince Hassan"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     246.475
+    ],
+    "Approach": [
+     246.5
+    ],
+    "Arrival ATIS": [
+     257.15
+    ],
+    "Clearance": [
+     246.55
+    ],
+    "Departure": [
+     246.525
+    ],
+    "Departure ATIS": [
+     257.175
+    ],
+    "Ground": [
+     246.575
+    ],
+    "Tower": [
+     251.2
+    ]
+   },
+   "code": "ATLAS-SYRIA-029",
+   "name": "Qabr as Sitt"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     257.2
+    ],
+    "Approach": [
+     246.375
+    ],
+    "Arrival ATIS": [
+     257.225
+    ],
+    "Clearance": [
+     246.425
+    ],
+    "Departure": [
+     246.4
+    ],
+    "Departure ATIS": [
+     257.25
+    ],
+    "Ground": [
+     246.45
+    ],
+    "Tower": [
+     251.3
+    ]
+   },
+   "code": "LLRD",
+   "name": "Ramat David"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     257.375
+    ],
+    "Approach": [
+     257.35
+    ],
+    "Arrival ATIS": [
+     257.4
+    ],
+    "Clearance": [
+     246.225
+    ],
+    "Departure": [
+     246.2
+    ],
+    "Departure ATIS": [
+     257.425
+    ],
+    "Ground": [
+     246.25
+    ],
+    "Tower": [
+     251.4
+    ]
+   },
+   "code": "ATLAS-SYRIA-032",
+   "name": "Rayak"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     257.475
+    ],
+    "Approach": [
+     257.45
+    ],
+    "Arrival ATIS": [
+     257.5
+    ],
+    "Clearance": [
+     246.15
+    ],
+    "Departure": [
+     246.125
+    ],
+    "Departure ATIS": [
+     257.525
+    ],
+    "Ground": [
+     246.175
+    ],
+    "Tower": [
+     251.45
+    ]
+   },
+   "code": "OLKA",
+   "name": "Rene Mouawad"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     257.6
+    ],
+    "Approach": [
+     257.575
+    ],
+    "Arrival ATIS": [
+     257.625
+    ],
+    "Clearance": [
+     246.075
+    ],
+    "Departure": [
+     257.55
+    ],
+    "Departure ATIS": [
+     257.65
+    ],
+    "Ground": [
+     246.1
+    ],
+    "Tower": [
+     251.5
+    ]
+   },
+   "code": "LLIB",
+   "name": "Rosh Pina"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     257.775
+    ],
+    "Approach": [
+     257.75
+    ],
+    "Arrival ATIS": [
+     257.8
+    ],
+    "Clearance": [
+     257.7
+    ],
+    "Departure": [
+     257.725
+    ],
+    "Departure ATIS": [
+     257.825
+    ],
+    "Ground": [
+     257.675
+    ],
+    "Tower": [
+     252.65
+    ]
+   },
+   "code": "ATLAS-SYRIA-057",
+   "name": "Ruwayshid"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     257.95
+    ],
+    "Approach": [
+     257.925
+    ],
+    "Arrival ATIS": [
+     257.975
+    ],
+    "Clearance": [
+     257.875
+    ],
+    "Departure": [
+     257.9
+    ],
+    "Departure ATIS": [
+     258
+    ],
+    "Ground": [
+     257.85
+    ],
+    "Tower": [
+     252.7
+    ]
+   },
+   "code": "ATLAS-SYRIA-058",
+   "name": "Sanliurfa"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     258.025
+    ],
+    "Approach": [
+     245.975
+    ],
+    "Arrival ATIS": [
+     258.05
+    ],
+    "Clearance": [
+     246.025
+    ],
+    "Departure": [
+     246
+    ],
+    "Departure ATIS": [
+     258.075
+    ],
+    "Ground": [
+     246.05
+    ],
+    "Tower": [
+     251.55
+    ]
+   },
+   "code": "ATLAS-SYRIA-035",
+   "name": "Sayqal"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     258.125
+    ],
+    "Approach": [
+     258.1
+    ],
+    "Arrival ATIS": [
+     258.15
+    ],
+    "Clearance": [
+     245.925
+    ],
+    "Departure": [
+     245.9
+    ],
+    "Departure ATIS": [
+     258.175
+    ],
+    "Ground": [
+     245.95
+    ],
+    "Tower": [
+     251.6
+    ]
+   },
+   "code": "ATLAS-SYRIA-036",
+   "name": "Shayrat"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     258.3
+    ],
+    "Approach": [
+     258.275
+    ],
+    "Arrival ATIS": [
+     258.325
+    ],
+    "Clearance": [
+     258.225
+    ],
+    "Departure": [
+     258.25
+    ],
+    "Departure ATIS": [
+     258.35
+    ],
+    "Ground": [
+     258.2
+    ],
+    "Tower": [
+     255.025
+    ]
+   },
+   "code": "ATLAS-SYRIA-225",
+   "name": "T2"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     258.45
+    ],
+    "Approach": [
+     258.425
+    ],
+    "Arrival ATIS": [
+     258.475
+    ],
+    "Clearance": [
+     258.375
+    ],
+    "Departure": [
+     258.4
+    ],
+    "Departure ATIS": [
+     258.5
+    ],
+    "Ground": [
+     245.875
+    ],
+    "Tower": [
+     251.925
+    ]
+   },
+   "code": "ATLAS-SYRIA-226",
+   "name": "T3"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     258.525
+    ],
+    "Approach": [
+     245.775
+    ],
+    "Arrival ATIS": [
+     258.55
+    ],
+    "Clearance": [
+     245.825
+    ],
+    "Departure": [
+     245.8
+    ],
+    "Departure ATIS": [
+     258.575
+    ],
+    "Ground": [
+     245.85
+    ],
+    "Tower": [
+     251.65
+    ]
+   },
+   "code": "ATLAS-SYRIA-037",
+   "name": "Tabqa"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     258.6
+    ],
+    "Approach": [
+     245.65
+    ],
+    "Arrival ATIS": [
+     258.625
+    ],
+    "Clearance": [
+     245.725
+    ],
+    "Departure": [
+     245.675
+    ],
+    "Departure ATIS": [
+     258.65
+    ],
+    "Ground": [
+     245.75
+    ],
+    "Tower": [
+     251.7
+    ]
+   },
+   "code": "ATLAS-SYRIA-038",
+   "name": "Taftanaz"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     258.775
+    ],
+    "Approach": [
+     258.75
+    ],
+    "Arrival ATIS": [
+     258.8
+    ],
+    "Clearance": [
+     258.7
+    ],
+    "Departure": [
+     258.725
+    ],
+    "Departure ATIS": [
+     258.825
+    ],
+    "Ground": [
+     258.675
+    ],
+    "Tower": [
+     252.85
+    ]
+   },
+   "code": "ATLAS-SYRIA-060",
+   "name": "Tal Siman"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     245.475
+    ],
+    "Approach": [
+     245.525
+    ],
+    "Arrival ATIS": [
+     245.45
+    ],
+    "Clearance": [
+     245.575
+    ],
+    "Departure": [
+     245.55
+    ],
+    "Departure ATIS": [
+     245.425
+    ],
+    "Ground": [
+     245.625
+    ],
+    "Tower": [
+     250.65
+    ]
+   },
+   "code": "LLEK",
+   "name": "Tel Nof"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     258.95
+    ],
+    "Approach": [
+     258.925
+    ],
+    "Arrival ATIS": [
+     258.975
+    ],
+    "Clearance": [
+     258.875
+    ],
+    "Departure": [
+     258.9
+    ],
+    "Departure ATIS": [
+     259.025
+    ],
+    "Ground": [
+     258.85
+    ],
+    "Tower": [
+     255
+    ]
+   },
+   "code": "LLBS",
+   "name": "Teyman"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     253.275
+    ],
+    "Approach": [
+     253.175
+    ],
+    "Arrival ATIS": [
+     253.425
+    ],
+    "Clearance": [
+     252.975
+    ],
+    "Departure": [
+     253.125
+    ],
+    "Departure ATIS": [
+     253.525
+    ],
+    "Ground": [
+     252.925
+    ],
+    "Tower": [
+     252.8
+    ]
+   },
+   "code": "ATLAS-SYRIA-005",
+   "name": "Tha'lah"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     259.05
+    ],
+    "Approach": [
+     245.275
+    ],
+    "Arrival ATIS": [
+     259.075
+    ],
+    "Clearance": [
+     245.35
+    ],
+    "Departure": [
+     245.325
+    ],
+    "Departure ATIS": [
+     259.125
+    ],
+    "Ground": [
+     245.375
+    ],
+    "Tower": [
+     251.75
+    ]
+   },
+   "code": "ATLAS-SYRIA-039",
+   "name": "Tiyas"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     259.175
+    ],
+    "Approach": [
+     259.15
+    ],
+    "Arrival ATIS": [
+     259.225
+    ],
+    "Clearance": [
+     245.225
+    ],
+    "Departure": [
+     245.175
+    ],
+    "Departure ATIS": [
+     259.25
+    ],
+    "Ground": [
+     245.25
+    ],
+    "Tower": [
+     251.85
+    ]
+   },
+   "code": "ATLAS-SYRIA-040",
+   "name": "Wujah Al Hajar"
+  },
+  {
+   "ch": {
+    "ATIS": [
+     259.425
+    ],
+    "Approach": [
+     259.375
+    ],
+    "Arrival ATIS": [
+     259.45
+    ],
+    "Clearance": [
+     259.325
+    ],
+    "Departure": [
+     259.35
+    ],
+    "Departure ATIS": [
+     259.475
+    ],
+    "Ground": [
+     259.275
+    ],
+    "Tower": [
+     252.125
+    ]
+   },
+   "code": "ATLAS-SYRIA-056",
+   "name": "Zarqa"
+  }
+ ]
+}

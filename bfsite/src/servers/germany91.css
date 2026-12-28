@@ -1,0 +1,312 @@
+/* Germany '91: the Iron Curtain. The inner-German border at night: raw
+   concrete slabs and steel, barbed wire between the sections, the
+   black-and-yellow striped border posts for tabs, rules and the FLASH,
+   enamel warning signs off the fence, stencil heads lit white by the
+   floodlights. NATO blue and Pact red for the sides. The palette is
+   .srv-curtain in shared/servers/themes.css; dark in either site theme. */
+
+.ic { position: relative; overflow: clip; }
+.ic ::selection { background: rgba(232,185,35,0.4); color: #fff; }
+
+/* the striped pole across the top, under the site bar */
+.ic-posts { margin-top: 64px; height: 12px; background: var(--stripes); box-shadow: 0 2px 0 rgba(0,0,0,0.5); }
+
+/* Barbed wire: the rule between sections. */
+.ic-section {
+  padding: 60px 0; scroll-margin-top: 72px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='14'%3E%3Cg fill='none' stroke='%236a7178' stroke-linecap='round'%3E%3Cpath d='M0 6.4 H48 M0 7.6 H48' stroke-width='0.9'/%3E%3Cpath d='M9 2.5 L15 11.5 M15 2.5 L9 11.5' stroke-width='1.3'/%3E%3Cpath d='M33 2.5 L39 11.5 M39 2.5 L33 11.5' stroke-width='1.3'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 48px 14px repeat-x;
+}
+@media (min-width: 768px) { .ic-section { padding: 76px 0; } }
+
+/* ── masthead: the floodlights over the strip ── */
+.ic-hero {
+  position: relative; padding: 40px 0 12px;
+  background:
+    radial-gradient(ellipse 55% 60% at 78% -5%, rgba(244,241,230,0.13), transparent 70%),
+    radial-gradient(ellipse 40% 50% at 12% -10%, rgba(244,241,230,0.07), transparent 70%);
+}
+.ic-hero-grid { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 960px) { .ic-hero-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; } }
+.ic-eyebrow { font-family: var(--ic-label); font-weight: 600; font-size: 0.9rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--chalk-dim); }
+.ic-title {
+  margin: 10px 0 0; font-family: var(--ic-display); font-weight: 400; font-size: clamp(3rem, 9vw, 6rem); line-height: 0.9; text-transform: uppercase;
+  color: var(--flood); text-shadow: 0 0 28px rgba(244,241,230,0.28), 0 2px 0 rgba(0,0,0,0.6);
+}
+.ic-title span { color: var(--post); text-shadow: 0 0 24px rgba(232,185,35,0.3), 0 2px 0 rgba(0,0,0,0.6); }
+.ic-dtg { margin-top: 12px; font-family: var(--ic-label); font-weight: 600; font-size: 0.95rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--chalk-2); }
+/* The FLASH on the striped tape. */
+.ic-flash { margin: 18px 0 0; max-width: 62ch; padding: 5px; background: var(--stripes); }
+.ic-flash span {
+  display: block; padding: 9px 14px; background: var(--post-ink);
+  font-family: var(--ic-label); font-weight: 700; font-size: 0.95rem; line-height: 1.5; letter-spacing: 0.06em; color: var(--post-bright);
+}
+.ic-lede { margin: 18px 0 0; max-width: 58ch; font-size: 1.05rem; line-height: 1.7; color: var(--chalk-2); }
+
+.ic-sides { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-top: 20px; }
+.ic-side {
+  flex: 1 1 180px; display: grid; gap: 2px; padding: 10px 14px;
+  background: linear-gradient(180deg, var(--concrete-3), var(--concrete-2)); border: 1px solid var(--wire); border-top: 4px solid var(--side);
+}
+.ic-side.b { --side: var(--nato); } .ic-side.r { --side: var(--pact); }
+.ic-side strong { font-family: var(--ic-display); font-weight: 400; font-size: 1.45rem; line-height: 1; text-transform: uppercase; color: var(--side); }
+.ic-side span { font-size: 0.86rem; color: var(--chalk-2); }
+.ic-vs { align-self: center; font-family: var(--ic-display); font-size: 1.2rem; text-transform: uppercase; color: var(--chalk-dim); }
+@media (max-width: 480px) { .ic-vs { display: none; } }
+
+.ic-ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.ic-btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px;
+  font-family: var(--ic-label); font-weight: 700; font-size: 1.02rem; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none;
+  color: var(--post-ink); background: var(--post); border: 2px solid var(--post);
+}
+.ic-btn:hover { background: var(--post-bright); border-color: var(--post-bright); }
+.ic-btn:focus-visible { outline: 2px solid var(--flood); outline-offset: 3px; }
+.ic-btn.ghost { color: var(--chalk); background: transparent; border-color: var(--steel-2); }
+.ic-btn.ghost:hover { color: var(--post); border-color: var(--post); }
+
+/* ── warning signs: enamel plates, bolted on ── */
+.ic-sign {
+  position: relative; display: inline-grid; gap: 2px; padding: 9px 24px 8px; text-align: center;
+  border: 3px solid currentColor; box-shadow: 0 6px 18px -8px rgba(0,0,0,0.8);
+  background-image:
+    radial-gradient(circle at 8px 8px, rgba(0,0,0,0.45) 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 8px) 8px, rgba(0,0,0,0.45) 2px, transparent 2.5px),
+    radial-gradient(circle at 8px calc(100% - 8px), rgba(0,0,0,0.45) 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 8px) calc(100% - 8px), rgba(0,0,0,0.45) 2px, transparent 2.5px);
+}
+.ic-sign strong { font-family: var(--ic-display); font-weight: 400; font-size: 1.35rem; line-height: 1.05; letter-spacing: 0.06em; text-transform: uppercase; }
+.ic-sign span { font-family: var(--ic-label); font-weight: 600; font-size: 0.74rem; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.9; }
+.ic-sign.red { color: #fff; background-color: #b8281c; border-color: #fff; outline: 2px solid #b8281c; }
+.ic-sign.yellow { color: var(--post-ink); background-color: var(--post); border-color: var(--post-ink); outline: 2px solid var(--post); }
+
+.ic-hero-side { display: grid; gap: 16px; justify-items: end; min-width: 0; }
+@media (max-width: 959px) { .ic-hero-side { justify-items: start; } }
+
+/* ── the map: a lit board behind steel ── */
+.ic-map { margin: 0; width: min(100%, 560px); }
+.ic-map > svg {
+  --gm-paper: var(--concrete-3); --gm-abroad: #161819; --gm-sea: #101820; --gm-ink: var(--steel-2); --gm-label: var(--chalk);
+  --gm-blue: var(--nato); --gm-red: var(--pact); --gm-post: var(--post); --gm-flood: var(--flood); --gm-frame: var(--steel);
+  --gm-hold-opacity: 0.13;
+  border: 1px solid var(--steel); box-shadow: 0 0 0 4px var(--concrete-2), 0 0 0 5px var(--wire), 0 24px 50px -24px rgba(0,0,0,0.9);
+}
+.ic-map figcaption { margin-top: 12px; display: grid; gap: 8px; }
+.ic-read { min-height: 1.5em; font-size: 0.86rem; color: var(--chalk-2); }
+.ic-read b { margin-right: 6px; font-family: var(--ic-label); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--flood); }
+.ic-key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-family: var(--ic-label); font-weight: 600; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--chalk-dim); }
+.ic-key li { display: inline-flex; align-items: center; gap: 6px; }
+.ic-key svg { width: 24px; height: 14px; overflow: visible; }
+.ic-key .k-b { fill: color-mix(in srgb, var(--nato) 25%, var(--concrete-3)); stroke: var(--nato); stroke-width: 1.5; }
+.ic-key .k-r { fill: color-mix(in srgb, var(--pact) 25%, var(--concrete-3)); stroke: var(--pact); stroke-width: 1.5; }
+.ic-key .k-strip { fill: none; stroke: #4a4c4c; stroke-width: 7; }
+.ic-key .k-fence { fill: none; stroke: var(--flood); stroke-width: 1.3; }
+.ic-key .k-posts { fill: none; stroke: var(--post); stroke-width: 6; stroke-dasharray: 2 7; }
+.ic-key .k-thrust { fill: none; stroke: var(--pact); stroke-width: 3; }
+.ic-key .k-head { fill: var(--pact); }
+.ic-key .k-hold { fill: none; stroke: var(--nato); stroke-width: 2.6; stroke-linecap: round; }
+.ic-key .k-mark { fill: var(--chalk-2); stroke: var(--chalk-2); stroke-width: 1.2; stroke-linejoin: round; }
+
+/* ── the checkpoint board ── */
+.ic-sitrep {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 28px; padding: 12px 16px 12px 28px; position: relative;
+  background: var(--concrete-2); border: 1px solid var(--wire); font-size: 0.9rem; color: var(--chalk-2);
+}
+.ic-sitrep::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: var(--stripes); }
+.ic-k { font-family: var(--ic-label); font-weight: 700; font-size: 0.82rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--post); }
+.ic-terr { flex: 1 1 220px; min-width: 0; }
+.ic-soon { flex: 1 1 260px; color: var(--chalk-dim); font-style: italic; }
+.ic-note { margin: 10px 0 0; font-size: 0.86rem; color: var(--chalk-dim); }
+.ic-hero .notice { margin-top: 10px; }
+
+.ic-toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.ic-toc a {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px;
+  font-family: var(--ic-label); font-weight: 600; font-size: 0.92rem; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none;
+  color: var(--chalk-2); background: var(--concrete-2); border: 1px solid var(--wire);
+}
+.ic-toc a span { padding: 0 6px; font-weight: 700; color: var(--post-ink); background: var(--post); }
+.ic-toc a:hover, .ic-toc a:focus-visible { color: var(--flood); border-color: var(--post); outline: none; }
+
+/* ── section heads: stencil under the floodlight, the number on a post's plate ── */
+.ic-h {
+  display: flex; align-items: center; gap: 14px; margin: 0 0 22px;
+  font-family: var(--ic-display); font-weight: 400; font-size: clamp(1.8rem, 4.2vw, 2.7rem); line-height: 1; text-transform: uppercase;
+  color: var(--flood); text-shadow: 0 0 22px rgba(244,241,230,0.22);
+}
+.ic-h > span {
+  flex-shrink: 0; padding: 4px 8px 2px; font-size: 0.55em; line-height: 1; letter-spacing: 0.04em;
+  color: var(--post-ink); background: var(--post); text-shadow: none; box-shadow: 0 0 0 2px var(--post-ink), 0 0 0 4px var(--post);
+}
+.ic-head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 22px; }
+.ic-head-row .ic-h { margin: 0; }
+.ic-intro { max-width: 70ch; margin: -6px 0 24px; line-height: 1.7; color: var(--chalk-2); }
+
+/* A slab of the wall: cast concrete with a lit top edge. */
+.ic-slab, .ic-card {
+  min-width: 0; background: linear-gradient(180deg, var(--concrete-3) 0, var(--concrete-2) 160px);
+  border: 1px solid var(--wire); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 18px 34px -24px rgba(0,0,0,0.9);
+}
+.ic-slab { padding: 26px 22px; }
+@media (min-width: 768px) { .ic-slab { padding: 32px 36px; } }
+.ic-para { margin: 0 0 14px; max-width: 72ch; line-height: 1.75; color: var(--chalk-2); }
+.ic-para b { color: var(--flood); font-weight: 600; }
+.ic-card { padding: 18px 20px; }
+.ic-card-h { margin: 0 0 12px; font-family: var(--ic-label); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--post); }
+.ic-card p { margin: 0; font-size: 0.93rem; line-height: 1.65; color: var(--chalk-2); }
+
+.ic-sit, .ic-ends, .ic-oob { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 960px) {
+  .ic-sit, .ic-oob { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .ic-ends { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.ic-glance dl { margin: 0; display: grid; gap: 10px; }
+.ic-glance dl > div { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--wire); }
+.ic-glance dl > div:last-child { border-bottom: none; padding-bottom: 0; }
+.ic-glance dt { font-family: var(--ic-label); font-weight: 700; font-size: 0.84rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--chalk-dim); }
+.ic-glance dd { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--chalk); }
+.ic-sep { color: var(--chalk-dim); }
+.ic-more { margin-top: 16px; }
+
+/* ── fronts: each corridor a steel plate with its letter and a heat sign ── */
+.ic-fronts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.ic-front {
+  display: grid; gap: 10px; align-content: start; padding: 16px;
+  background: linear-gradient(180deg, var(--concrete-3), var(--concrete-2)); border: 1px solid var(--wire); border-top: 4px solid var(--heat);
+}
+.ic-front.hot { --heat: var(--pact); } .ic-front.warm { --heat: var(--post); } .ic-front.cold { --heat: var(--steel-2); }
+.ic-front-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ic-code {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  font-family: var(--ic-display); font-size: 1.15rem; color: var(--flood); border: 2px solid var(--heat); background: var(--concrete);
+}
+.ic-heat { padding: 1px 8px; font-family: var(--ic-label); font-weight: 700; font-size: 0.76rem; letter-spacing: 0.18em; text-transform: uppercase; }
+.ic-front.hot .ic-heat { color: #fff; background: #b8281c; }
+.ic-front.warm .ic-heat { color: var(--post-ink); background: var(--post); }
+.ic-front.cold .ic-heat { color: var(--chalk-2); border: 1px solid var(--steel-2); }
+.ic-front h3 { margin: 0; font-family: var(--ic-display); font-weight: 400; font-size: 1.25rem; line-height: 1.1; text-transform: uppercase; color: var(--flood); }
+.ic-front p { margin: 0; font-size: 0.9rem; line-height: 1.6; color: var(--chalk-2); }
+
+/* ── order of battle ── */
+.ic-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.ic-table th, .ic-table td { padding: 9px 0; border-bottom: 1px solid var(--wire); text-align: left; vertical-align: middle; }
+.ic-table thead th { font-family: var(--ic-label); font-weight: 700; font-size: 0.82rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--chalk-dim); border-bottom: 2px solid var(--steel); }
+.ic-table thead th.nato { color: var(--nato); } .ic-table thead th.pact { color: var(--pact); }
+.ic-table tbody th { font-weight: 500; padding-right: 14px; white-space: nowrap; color: var(--chalk); }
+.ic-table td.n { width: 34%; padding-right: 12px; }
+.ic-table td.n > span:last-child { display: inline-block; min-width: 2.2ch; margin-left: 8px; font-family: var(--ic-label); font-weight: 700; font-size: 1rem; font-variant-numeric: tabular-nums; vertical-align: middle; color: var(--chalk); }
+.ic-table td.b { --side: var(--nato); } .ic-table td.r { --side: var(--pact); }
+.ic-bar { display: inline-block; max-width: calc(100% - 4ch); height: 10px; vertical-align: middle; background: var(--side); box-shadow: 0 0 10px -2px var(--side); }
+
+/* ── orders ── */
+.ic-orders { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.ic-order {
+  padding: 22px; background: linear-gradient(180deg, var(--concrete-3), var(--concrete-2) 200px);
+  border: 1px solid var(--wire); border-top: 6px solid var(--side);
+}
+.ic-order.b { --side: var(--nato); } .ic-order.r { --side: var(--pact); }
+.ic-order-from { font-family: var(--ic-label); font-weight: 700; font-size: 0.9rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--side); }
+.ic-order h3 { margin: 8px 0 14px; font-family: var(--ic-display); font-weight: 400; font-size: 1.6rem; line-height: 1.1; text-transform: uppercase; color: var(--flood); }
+.ic-order ol { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 10px; line-height: 1.6; font-size: 0.94rem; color: var(--chalk-2); }
+.ic-order ol b { color: var(--chalk); }
+.ic-order li::marker { font-family: var(--ic-label); font-weight: 700; color: var(--side); }
+.ic-closing { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--wire); font-size: 0.9rem; font-style: italic; line-height: 1.6; color: var(--chalk-dim); }
+
+/* ── story: the message traffic, one file for each side ── */
+.ic-evgroup + .ic-evgroup { margin-top: 34px; }
+.ic-evgroup-h {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 14px; padding-bottom: 8px;
+  font-family: var(--ic-display); font-weight: 400; font-size: 1.45rem; text-transform: uppercase; color: var(--side);
+  border-bottom: 2px solid color-mix(in srgb, var(--side) 45%, var(--wire));
+}
+.ic-evgroup.b { --side: var(--nato); } .ic-evgroup.r { --side: var(--pact); }
+.ic-evgroup-h small { font-family: var(--ic-label); font-size: 0.82rem; letter-spacing: 0.12em; color: var(--chalk-dim); }
+.ic-events { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.ic-ev {
+  display: grid; gap: 8px; align-content: start; padding: 14px 16px 16px;
+  background: var(--concrete-2); border: 1px solid var(--wire); border-left: 4px solid var(--side);
+}
+.ic-ev.b { --side: var(--nato); } .ic-ev.r { --side: var(--pact); }
+.ic-ev-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--ic-label); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--chalk-dim); }
+.ic-flash-tag { padding: 1px 8px; color: var(--post-ink); background: var(--post); }
+.ic-ev h4 { margin: 0; font-family: var(--ic-display); font-weight: 400; font-size: 1.2rem; line-height: 1.1; text-transform: uppercase; color: var(--flood); }
+.ic-when { margin: 0; font-size: 0.82rem; color: var(--chalk-dim); }
+.ic-when span { margin-right: 4px; font-family: var(--ic-label); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--post); }
+.ic-ev-text { margin: 0; font-size: 0.9rem; line-height: 1.6; color: var(--chalk-2); }
+.ic-by { display: inline-block; padding: 0 6px; margin: 0 1px; font-family: var(--ic-label); font-weight: 700; font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.55; color: var(--concrete); background: var(--chalk); }
+.ic-effs { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.ic-effs li { font-size: 0.74rem; padding: 2px 7px; color: var(--chalk-2); background: var(--concrete); border: 1px solid var(--wire); }
+
+/* ── how it ends ── */
+.ic-will { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.ic-will td { padding: 8px 0; border-bottom: 1px solid var(--wire); vertical-align: top; color: var(--chalk-2); }
+.ic-cost { text-align: right; white-space: nowrap; padding-left: 12px; font-family: var(--ic-label); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--post) !important; }
+
+/* ── flying ── */
+.ic-rules { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.ic-air { display: grid; gap: 22px; margin-top: 30px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.ic-aircol h3 { margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-family: var(--ic-display); font-weight: 400; font-size: 1.35rem; text-transform: uppercase; color: var(--flood); }
+.ic-aircol h3 small { font-family: var(--ic-label); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: none; color: var(--chalk-dim); }
+.ic-aircol.b h3 { color: var(--nato); } .ic-aircol.r h3 { color: var(--pact); }
+.ic-aircol ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.ic-aircol li { font-family: var(--ic-label); font-weight: 600; font-size: 0.86rem; letter-spacing: 0.04em; padding: 3px 9px; color: var(--chalk); background: var(--concrete-2); border: 1px solid var(--wire); }
+.ic-aircol.b li { border-color: color-mix(in srgb, var(--nato) 50%, var(--wire)); }
+.ic-aircol.r li { border-color: color-mix(in srgb, var(--pact) 50%, var(--wire)); }
+
+/* The join box, framed in the striped tape. */
+.ic-join {
+  display: grid; gap: 22px; margin-top: 34px; padding: 22px; grid-template-columns: minmax(0, 1fr);
+  border: 6px solid transparent; background: linear-gradient(var(--concrete-2), var(--concrete-2)) padding-box, var(--stripes) border-box;
+}
+@media (min-width: 900px) { .ic-join { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; } }
+.ic-join .ic-k { margin-bottom: 8px; }
+.ic-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ic-links a {
+  display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+  font-family: var(--ic-label); font-weight: 700; font-size: 1.02rem; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--chalk); border-bottom: 1px solid var(--steel);
+}
+.ic-links a:hover { color: var(--post); border-color: var(--post); }
+
+.ic-others { padding-top: 40px; }
+
+/* ── pictures: the dashboard's aircraft art, cold and floodlit
+   (scripts/germany91_art.py) ── */
+.ic-faceoff { position: relative; margin: 34px 0 0; border: 1px solid var(--wire); background: var(--concrete); box-shadow: 0 18px 40px rgba(0,0,0,0.45); }
+.ic-faceoff img { display: block; width: 100%; height: clamp(170px, 30vw, 380px); object-fit: cover; object-position: 50% 42%; }
+/* floodlight falling off into the concrete at the foot */
+.ic-faceoff::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 55%, rgba(18,20,22,0.7)); }
+.ic-faceoff figcaption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; justify-content: space-between; gap: 10px; padding: 12px; }
+.ic-faceoff figcaption span {
+  padding: 4px 10px; background: var(--post-ink); border-left: 4px solid var(--side);
+  font-family: var(--ic-label); font-weight: 700; font-size: 0.82rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--chalk);
+}
+.ic-faceoff .b { --side: var(--nato); } .ic-faceoff .r { --side: var(--pact); border-left: 0; border-right: 4px solid var(--side); }
+@media (max-width: 560px) { .ic-faceoff figcaption span { font-size: 0.7rem; letter-spacing: 0.1em; } }
+
+.ic-planes { list-style: none; margin: 30px 0 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+.ic-planes li { position: relative; background: var(--concrete-2); border: 1px solid var(--wire); border-top: 3px solid var(--side); }
+.ic-planes li.b { --side: var(--nato); } .ic-planes li.r { --side: var(--pact); }
+.ic-planes img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.ic-planes div { display: grid; gap: 1px; padding: 8px 12px 10px; }
+.ic-planes strong { font-family: var(--ic-display); font-weight: 400; font-size: 1.3rem; line-height: 1; text-transform: uppercase; color: var(--flood); }
+.ic-planes span { font-family: var(--ic-label); font-weight: 600; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--chalk-dim); }
+
+/* ── the site's own bar, footer and banner on this page (Germany91Page
+   sets the class): the look's type, and its yellow for the green ── */
+:root.look-curtain {
+  --font-display: 'Saira Condensed', 'Arial Narrow', sans-serif;
+  --font-mono: 'Saira Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'Saira', system-ui, sans-serif;
+  --accent: #e8b923; --accent-dim: #b8911a; --accent-bright: #f6cd45;
+  --accent-glow: rgba(232,185,35,0.10); --accent-border: rgba(232,185,35,0.3); --accent-fg: #121212;
+  --grid-line: rgba(231,229,223,0.03); --scrollbar-h: rgba(232,185,35,0.35);
+}
+:root.look-curtain[data-theme="light"] {
+  --accent: #8a6a00; --accent-dim: #6e5500; --accent-bright: #6e5500;
+  --accent-glow: rgba(138,106,0,0.12); --accent-border: rgba(138,106,0,0.4); --accent-fg: #ffffff;
+}
+/* the button glow is written in the green, not the variable */
+:root.look-curtain .vs-btn:hover { box-shadow: 0 0 18px rgba(232,185,35,0.3); }
+:root.look-curtain .nav-brand-name { font-family: 'Saira Stencil One', 'Bebas Neue', sans-serif; letter-spacing: 0.12em; }
+:root.look-curtain .nav-link, :root.look-curtain .vs-btn { font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+:root.look-curtain .footer h4, :root.look-curtain .nav-brand-sub { font-weight: 600; }

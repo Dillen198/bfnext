@@ -1,0 +1,182 @@
+{
+ "Al Dumayr": [],
+ "Al Qusayr": [],
+ "An Nasiriyah": [],
+ "Hama": [],
+ "Jirah": [],
+ "Khalkhalah": [],
+ "Kuweires": [],
+ "Marj Ruhayyil": [],
+ "Mezzeh": [],
+ "Minakh": [],
+ "Qabr as Sitt": [],
+ "Sayqal": [],
+ "Shayrat": [],
+ "Taftanaz": [],
+ "Tiyas": [],
+ "Tha'lah": [],
+ "Wujah Al Hajar": [],
+ "Aleppo": [
+  {
+   "type": "TWR",
+   "mhz": 119.1,
+   "desc": "Aleppo Tower",
+   "source": "https://skyvector.com/airport/OSAP (also OurAirports)",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 120.0,
+   "desc": "Approach (listed under DAM Approach, likely Damascus-based)",
+   "source": "https://skyvector.com/airport/OSAP",
+   "as_of": "",
+   "confidence": "low"
+  }
+ ],
+ "Bassel Al Assad": [
+  {
+   "type": "TWR",
+   "mhz": 118.1,
+   "desc": "Bassel Al-Assad Tower",
+   "source": "https://skyvector.com/airport/OSLK; learn-atc.com/tools/aerodrome/oslk",
+   "as_of": "",
+   "confidence": "medium"
+  },
+  {
+   "type": "APP",
+   "mhz": 120.0,
+   "desc": "Approach",
+   "source": "https://skyvector.com/airport/OSLK",
+   "as_of": "",
+   "confidence": "low"
+  }
+ ],
+ "Deir ez-Zor": [
+  {
+   "type": "TWR",
+   "mhz": 118.1,
+   "desc": "Deir ez-Zor Tower",
+   "source": "https://skyvector.com/airport/OSDZ",
+   "as_of": "",
+   "confidence": "medium"
+  }
+ ],
+ "Palmyra": [
+  {
+   "type": "TWR",
+   "mhz": 121.9,
+   "desc": "Palmyra Tower",
+   "source": "https://skyvector.com/airport/OSPR",
+   "as_of": "",
+   "confidence": "low"
+  }
+ ],
+ "Tabqa": [
+  {
+   "type": "TWR",
+   "mhz": 118.5,
+   "desc": "Tabqa Tower (OurAirports only, unconfirmed)",
+   "source": "ourairports.com SY-0035",
+   "as_of": "",
+   "confidence": "low"
+  }
+ ],
+ "Beirut-Rafic Hariri": [
+  {
+   "type": "TWR",
+   "mhz": 118.9,
+   "desc": "Beirut Hariri Tower",
+   "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+   "as_of": "AIP 2021",
+   "confidence": "high"
+  },
+  {
+   "type": "GND",
+   "mhz": 121.9,
+   "desc": "Beirut Hariri Ground (SMC)",
+   "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+   "as_of": "AIP 2021",
+   "confidence": "high"
+  },
+  {
+   "type": "APP",
+   "mhz": 120.3,
+   "desc": "Beirut Approach",
+   "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+   "as_of": "AIP 2021",
+   "confidence": "high"
+  },
+  {
+   "type": "ATIS",
+   "mhz": 120.6,
+   "desc": "Beirut ATIS (DATIS)",
+   "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+   "as_of": "AIP 2021",
+   "confidence": "high"
+  },
+  {
+   "type": "OTHER",
+   "mhz": 119.3,
+   "desc": "Beirut Control (ACC)",
+   "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+   "as_of": "AIP 2021",
+   "confidence": "high"
+  },
+  {
+   "type": "OTHER",
+   "mhz": 121.5,
+   "desc": "Emergency",
+   "source": "Lebanon AIP AD 2.OLBA (DGCA, via lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLBA-en-GB.pdf)",
+   "as_of": "AIP 2021",
+   "confidence": "high"
+  }
+ ],
+ "Rayak": [
+  {
+   "type": "TWR",
+   "mhz": 124.4,
+   "desc": "Rayak Tower (Ministry of Defence)",
+   "source": "Lebanon AIP AD 2.OLRA AD 2.18 (https://lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLRA-en-GB.pdf); also skyvector.com/airport/OLRA",
+   "as_of": "AIP 25 MAR 2021",
+   "confidence": "high"
+  }
+ ],
+ "Rene Mouawad": [
+  {
+   "type": "TWR",
+   "mhz": 121.0,
+   "desc": "Kleyate Tower (military aerodrome service, ATZ Class G)",
+   "source": "Lebanon AIP AD 2.OLKA AD 2.18 (https://lb.ivao.aero/wp-content/uploads/2023/12/LB-AD-2.OLKA-en-GB.pdf)",
+   "as_of": "AIP 25 MAR 2021",
+   "confidence": "high"
+  }
+ ],
+ "_notes": {
+  "Aleppo": "No Syrian AIP reachable. TWR 119.1 per SkyVector/OurAirports; OurAirports APP 119.1 duplicates tower so omitted. SkyVector APP 120.0 appears to be a shared Damascus-region approach (same figure on OSLK), low confidence. Airport may be unstaffed.",
+  "Al Dumayr": "Military; no public frequencies found. DCS-only data.",
+  "Al Qusayr": "Military; nothing public found.",
+  "An Nasiriyah": "Military; nothing public found.",
+  "Bassel Al Assad": "TWR 118.1 and APP 120.0 from SkyVector; Syrian AIP not obtained. One X-Plane-oriented source lists 121.9/129.6, treated as unreliable.",
+  "Deir ez-Zor": "TWR 118.1 per SkyVector/OurAirports; no AIP confirmation.",
+  "Hama": "Military; nothing public found.",
+  "Jirah": "OurAirports TWR 118.1 is labelled 'DEIR ZZOR TWR' (copy of Deir ez-Zor), believed wrong; omitted.",
+  "Khalkhalah": "Military; nothing public found.",
+  "Kuweires": "Military (Rasm Al-Abboud); nothing public found.",
+  "Marj Ruhayyil": "Military; nothing public found.",
+  "Mezzeh": "Military/closed; nothing public found. Damascus Intl (not in list) is reported at 118.075/121.9 by a secondary source.",
+  "Minakh": "No ICAO, no data found.",
+  "Palmyra": "TWR 121.9 from SkyVector/OurAirports only; 121.9 is a ground-type frequency, low confidence.",
+  "Qabr as Sitt": "No ICAO, no data found.",
+  "Sayqal": "No ICAO, military; nothing found.",
+  "Shayrat": "Military; nothing public found.",
+  "Tabqa": "OurAirports 118.5 could not be confirmed anywhere; kept as low confidence.",
+  "Taftanaz": "Nothing found.",
+  "Tiyas": "Military (T4); nothing public found.",
+  "Tha'lah": "No ICAO, nothing found.",
+  "Wujah Al Hajar": "Nothing found.",
+  "Beirut-Rafic Hariri": "All OurAirports values (TWR 118.9, GND 121.9, APP 120.3, ATIS 120.6) confirmed by Lebanon AIP AD 2.18 dated 2021. The AIP table text is garbled in PDF extraction; mapping ATIS 120.6 / SMC 121.9 follows the order and matches SkyVector. Another aggregator's ATIS 112.6 and a SkyVector comment claiming tower 122.7 are unsupported.",
+  "Rayak": "OurAirports TWR 119.7 (also on learn-atc, world-airport-codes) conflicts with the AIP, which gives Rayak Tower 124.400. AIP and SkyVector agree on 124.4; 119.7 believed wrong, omitted.",
+  "Rene Mouawad": "OurAirports TWR 119.5 contradicts AIP (Kleyate Tower 121.000, military, Class G ATZ); 119.5 believed wrong, omitted."
+ }
+}

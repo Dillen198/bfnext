@@ -1,0 +1,164 @@
+{
+ "icao": "LLKS",
+ "dcsName": "Kiryat Shmona",
+ "callsign": "Kiryat Shmona",
+ "source": "OpenStreetMap contributors (ODbL), aeroway=taxiway/runway/apron",
+ "runways": [
+  {
+   "name": "03",
+   "pair": "03/21",
+   "thrLat": 33.2114146,
+   "thrLon": 35.5919373,
+   "hdgTrue": 36.3,
+   "lengthM": 1315,
+   "widthM": 30
+  },
+  {
+   "name": "21",
+   "pair": "03/21",
+   "thrLat": 33.2209573,
+   "thrLon": 35.6002893,
+   "hdgTrue": 216.3,
+   "lengthM": 1315,
+   "widthM": 30
+  }
+ ],
+ "nodes": [
+  [
+   33.2119036,
+   35.5924086
+  ],
+  [
+   33.2139384,
+   35.5942468
+  ],
+  [
+   33.2143126,
+   35.5934283
+  ],
+  [
+   33.212248,
+   35.5915829
+  ],
+  [
+   33.2130607,
+   35.5922975
+  ],
+  [
+   33.2141706,
+   35.5932856
+  ],
+  [
+   33.2126214,
+   35.5905537
+  ],
+  [
+   33.2123889,
+   35.589438
+  ],
+  [
+   33.2143017,
+   35.5934522
+  ],
+  [
+   33.2122261,
+   35.5916355
+  ]
+ ],
+ "edges": [
+  {
+   "a": 3,
+   "b": 4,
+   "name": ""
+  },
+  {
+   "a": 4,
+   "b": 5,
+   "name": ""
+  },
+  {
+   "a": 5,
+   "b": 2,
+   "name": ""
+  },
+  {
+   "a": 2,
+   "b": 8,
+   "name": ""
+  },
+  {
+   "a": 8,
+   "b": 1,
+   "name": "",
+   "runway": "03/21"
+  },
+  {
+   "a": 0,
+   "b": 9,
+   "name": "",
+   "runway": "03/21"
+  },
+  {
+   "a": 9,
+   "b": 3,
+   "name": ""
+  },
+  {
+   "a": 3,
+   "b": 6,
+   "name": ""
+  },
+  {
+   "a": 6,
+   "b": 7,
+   "name": ""
+  }
+ ],
+ "holds": [
+  {
+   "node": 8,
+   "runway": "03/21",
+   "taxiway": "",
+   "nearEnd": "03",
+   "fromThrM": 342
+  },
+  {
+   "node": 9,
+   "runway": "03/21",
+   "taxiway": "",
+   "nearEnd": "03",
+   "fromThrM": 56
+  },
+  {
+   "node": 8,
+   "runway": "03/21",
+   "taxiway": "",
+   "nearEnd": "21",
+   "fromThrM": 973
+  },
+  {
+   "node": 9,
+   "runway": "03/21",
+   "taxiway": "",
+   "nearEnd": "21",
+   "fromThrM": 1259
+  }
+ ],
+ "ramps": [
+  {
+   "name": "north ramp",
+   "lat": 33.2138461,
+   "lon": 35.5925354,
+   "areaM2": 6887
+  }
+ ],
+ "elevFt": 345,
+ "departure": {
+  "clearanceLimit": "the operating area",
+  "initialAltFt": 4000
+ },
+ "arrival": {
+  "patternAltFt": 1900,
+  "approachAltFt": 3000
+ }
+}

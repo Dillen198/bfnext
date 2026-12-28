@@ -1,0 +1,37 @@
+{
+ "H3": [],
+ "H3 Northwest": [],
+ "H3 Southwest": [],
+ "H4 Emergency": [],
+ "King Abdullah II": [],
+ "King Hussein Air College": [],
+ "Marka": [
+  {"type":"TWR","mhz":118.1,"desc":"Amman/Marka Tower (primary)","source":"Jordan CARC AIP AD 2 OJAM (via search summary); https://skyvector.com/airport/OJAM/Amman-Airport; https://www.learn-atc.com/tools/aerodrome/OJAM","as_of":"","confidence":"high"},
+  {"type":"GND","mhz":121.7,"desc":"Amman Ground / surface movement (AIP lists 121.7 H24, remark 'for aircraft'; secondary TWR in some listings)","source":"https://skyvector.com/airport/OJAM/Amman-Airport; https://www.learn-atc.com/tools/aerodrome/OJAM","as_of":"","confidence":"medium"},
+  {"type":"APP","mhz":128.9,"desc":"Amman Approach (single AMM_APP position covering OJAI and OJAM)","source":"https://www.learn-atc.com/tools/aerodrome/OJAM; VATIL-JorvACC LOA 2026 lists 128.900 for inbound Amman TMA (https://wiki.vatil.org.il/books/sop/page/vatil-jorvacc-loa)","as_of":"2026","confidence":"medium"},
+  {"type":"OTHER","mhz":128.5,"desc":"Amman Control (OJAC CTR, ACC) - not Marka-specific","source":"https://wiki.vatil.org.il/books/sop/page/vatil-jorvacc-loa (VATSIM LOA)","as_of":"2026","confidence":"low"}
+ ],
+ "Muwaffaq Salti": [],
+ "Prince Hassan": [
+  {"type":"TWR","mhz":122.6,"desc":"Prince Hassan Tower (VHF)","source":"https://skyvector.com/airport/OJHF/Prince-Hassan-Airport (SkyVector lists the field as OJHF)","as_of":"","confidence":"medium"},
+  {"type":"TWR","mhz":301.9,"desc":"Prince Hassan Tower (UHF)","source":"https://skyvector.com/airport/OJHF/Prince-Hassan-Airport","as_of":"","confidence":"medium"},
+  {"type":"APP","mhz":128.9,"desc":"Amman Approach (OurAirports lists as the only contact; PPR field)","source":"https://sprinkle.com/airport/OJPH (OurAirports data)","as_of":"","confidence":"low"}
+ ],
+ "Ruwayshid": [],
+ "Zarqa": [],
+ "T2": [],
+ "_notes": {
+  "H3": "Iraqi H-3 Air Base (Al Walid complex), western Iraq, former Iraqi AF base. No public frequency data found anywhere (OurAirports empty, Iraq AIP not retrievable, no charts). Do not invent.",
+  "H3 Northwest": "H-3 Northwest dispersal airfield (Iraq), disused/former military. No public frequencies found.",
+  "H3 Southwest": "H-3 Southwest dispersal airfield (Iraq), former military. Aggregators say 'no frequency data available'. Nothing found.",
+  "H4 Emergency": "DCS-only name; H-4 is a pumping station/strip in western Iraq on the Kirkuk-Haifa pipeline, no ICAO and no known published frequencies. Nothing found.",
+  "King Abdullah II": "OJKA, King Abdullah II Air Base, Marka/Zarqa area, Royal Jordanian AF (RJAF special ops/helicopters, heliport per some listings). Universal Weather has tower/ground/ATIS fields but behind paywall; OurAirports, airportguide have none. Nothing public found.",
+  "King Hussein Air College": "Mafraq, King Hussein Air Base / King Hussein Air College (OJMF, also listed as OJKH by Universal Weather), RJAF flight academy. OurAirports page states 'No communications frequencies known' (updated 2016). Universal Weather frequencies paywalled. Nothing public found.",
+  "Marka": "Amman Civil / Marka International (OJAM, ADJ). OurAirports entries (TWR 118.1, GND 121.7, APP 128.9) confirmed by SkyVector, Learn-ATC and the CARC AIP summary. SkyVector also lists a second Amman Tower 121.6 which looks like a typo for 121.7 and was left out. ATIS: POSCON says no ATIS at OJAM; the CARC GEN 3.4 lists an ATIS service by phone/with no frequency; none recorded. Direct fetches of the carc.gov.jo AIP PDFs failed (connection refused), so AIP values come from search summaries and aggregators.",
+  "Muwaffaq Salti": "OJMS, RJAF base at Azraq (Azraq, east of Amman). Only navaid GHI VOT 113.80 published; no ATC frequencies in SkyVector/OurAirports/aggregators. Nothing public found.",
+  "Prince Hassan": "Prince Hassan Air Base = former H-5 (Safawi, Mafraq Gov.), RJAF; SkyVector uses ICAO OJHF, OurAirports OJPH. SkyVector tower 122.60 / 301.90 (UHF) taken at medium confidence (no AIRAC date given). OurAirports 'AMMAN APP 128.9' is likely just the Amman Approach centre and is low confidence; kept but flagged. PPR required.",
+  "Ruwayshid": "Ruwayshid Air Base, western Iraq near Jordanian border, minor former Iraqi AF dispersal field. No public frequency data found.",
+  "Zarqa": "Zarqa Airport OJ38 (OurAirports, small/minor field near Zarqa, Jordan). No tower frequency found in any source; not in CARC AIP results. Possibly uncontrolled; do not assume Amman frequencies.",
+  "T2": "DCS-only name: T-2 pumping station airstrip (Iraq/Syria pipeline, Kirkuk-Haifa line) in the Levant/Iraq border area. No ICAO and no known published frequencies. Nothing found."
+ }
+}

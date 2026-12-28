@@ -1,0 +1,70 @@
+{
+  "Ben Gurion": [
+    {"type": "ATIS", "mhz": 132.5, "desc": "ATIS (Tel Aviv information)", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; OurAirports; learn-atc.com", "as_of": "", "confidence": "high"},
+    {"type": "ATIS", "mhz": 132.8, "desc": "ATIS (second broadcast, departure info)", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; learn-atc.com", "as_of": "", "confidence": "medium"},
+    {"type": "DEL", "mhz": 118.3, "desc": "Clearance Delivery", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport", "as_of": "", "confidence": "medium"},
+    {"type": "DEL", "mhz": 129.2, "desc": "Clearance / Pre-Taxi (OurAirports: Ground/Delivery)", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; OurAirports", "as_of": "", "confidence": "medium"},
+    {"type": "GND", "mhz": 118.05, "desc": "Ground (primary)", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; OurAirports", "as_of": "", "confidence": "high"},
+    {"type": "GND", "mhz": 129.2, "desc": "Ground (second, shared with pre-taxi clearance)", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport", "as_of": "", "confidence": "medium"},
+    {"type": "TWR", "mhz": 134.6, "desc": "Tower (primary)", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; OurAirports; learn-atc.com", "as_of": "", "confidence": "high"},
+    {"type": "TWR", "mhz": 132.1, "desc": "Tower (secondary)", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport", "as_of": "", "confidence": "medium"},
+    {"type": "APP", "mhz": 120.5, "desc": "Approach (Tel Aviv Approach)", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; OurAirports; learn-atc.com", "as_of": "", "confidence": "high"},
+    {"type": "APP", "mhz": 131.1, "desc": "Approach (secondary)", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport", "as_of": "", "confidence": "medium"},
+    {"type": "APP", "mhz": 119.5, "desc": "TMA / Tel Aviv Approach", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport; learn-atc.com", "as_of": "", "confidence": "medium"},
+    {"type": "OTHER", "mhz": 121.4, "desc": "Tel Aviv Control (area)", "source": "OurAirports; learn-atc.com (also listed for Haifa)", "as_of": "", "confidence": "medium"},
+    {"type": "OTHER", "mhz": 121.5, "desc": "Emergency (guard)", "source": "https://skyvector.com/airport/LLBG/Tel-Aviv-Ben-Gurion-Airport", "as_of": "", "confidence": "high"}
+  ],
+  "Haifa": [
+    {"type": "ATIS", "mhz": 135.4, "desc": "Haifa ATIS", "source": "https://skyvector.com/airport/LLHA; learn-atc.com; OurAirports", "as_of": "", "confidence": "high"},
+    {"type": "TWR", "mhz": 133.0, "desc": "Tower (primary)", "source": "https://skyvector.com/airport/LLHA; learn-atc.com; OurAirports", "as_of": "", "confidence": "high"},
+    {"type": "TWR", "mhz": 127.8, "desc": "Tower (secondary)", "source": "https://skyvector.com/airport/LLHA; OurAirports", "as_of": "", "confidence": "high"},
+    {"type": "OTHER", "mhz": 121.5, "desc": "Emergency (guard)", "source": "https://skyvector.com/airport/LLHA", "as_of": "", "confidence": "high"},
+    {"type": "OTHER", "mhz": 121.4, "desc": "Tel Aviv Control (area, adjacent)", "source": "https://www.learn-atc.com/tools/aerodrome/LLHA", "as_of": "", "confidence": "low"},
+    {"type": "OTHER", "mhz": 124.3, "desc": "Tel Aviv (area, adjacent)", "source": "https://www.learn-atc.com/tools/aerodrome/LLHA", "as_of": "", "confidence": "low"}
+  ],
+  "Hatzor": [],
+  "Herzliya": [
+    {"type": "TWR", "mhz": 122.2, "desc": "Tower (primary)", "source": "https://www.skyvector.com/airport/LLHZ/Herzlia-Airport; OurAirports", "as_of": "", "confidence": "high"},
+    {"type": "TWR", "mhz": 129.4, "desc": "Tower (secondary, per OurAirports)", "source": "OurAirports; flightplandatabase.com (also lists clearance 130.85)", "as_of": "", "confidence": "low"},
+    {"type": "TWR", "mhz": 124.5, "desc": "Tower (secondary, per SkyVector)", "source": "https://www.skyvector.com/airport/LLHZ/Herzlia-Airport", "as_of": "", "confidence": "low"},
+    {"type": "DEL", "mhz": 130.85, "desc": "Clearance", "source": "flightplandatabase.com/airport/LLHZ (via search snippet)", "as_of": "", "confidence": "low"}
+  ],
+  "Kiryat Shmona": [],
+  "Megiddo": [],
+  "Nevatim": [
+    {"type": "ATIS", "mhz": 119.2, "desc": "Negev ATIS", "source": "https://skyvector.com/airport/LLNV", "as_of": "", "confidence": "low"},
+    {"type": "GND", "mhz": 121.65, "desc": "Negev Ground", "source": "https://skyvector.com/airport/LLNV", "as_of": "", "confidence": "low"},
+    {"type": "TWR", "mhz": 120.1, "desc": "Negev Tower", "source": "https://skyvector.com/airport/LLNV", "as_of": "", "confidence": "low"},
+    {"type": "TWR", "mhz": 132.4, "desc": "Negev Tower (secondary; matches DCS VHF 132.4)", "source": "https://skyvector.com/airport/LLNV", "as_of": "", "confidence": "low"}
+  ],
+  "Palmachim": [],
+  "Ramat David": [
+    {"type": "TWR", "mhz": 118.6, "desc": "Tower", "source": "OurAirports; multiple airport databases (sprinkle.com, airportguide.com listings)", "as_of": "", "confidence": "medium"},
+    {"type": "APP", "mhz": 125.8, "desc": "Approach (Tel Aviv control)", "source": "OurAirports; airport databases", "as_of": "", "confidence": "medium"}
+  ],
+  "Rosh Pina": [
+    {"type": "TWR", "mhz": 118.45, "desc": "Tower (OurAirports; matches DCS 118.45)", "source": "OurAirports; airport-lookup mirror", "as_of": "", "confidence": "medium"},
+    {"type": "TWR", "mhz": 118.4, "desc": "Tower (SkyVector value; likely same channel, 118.40 vs 118.45 rounding)", "source": "https://skyvector.com/airport/LLIB", "as_of": "", "confidence": "low"}
+  ],
+  "Tel Nof": [],
+  "Teyman": [],
+  "Eyn Shemer": [],
+  "Kedem": [],
+  "_notes": {
+    "Ben Gurion": "Real AIP (gov.il eAIP) not reachable (403). SkyVector gives the richest list and agrees with OurAirports on APP 120.5, ATIS 132.5, GND 118.05, TWR 134.6, GND/DEL 129.2. Extras (118.3 delivery, 132.1 tower, 131.1 approach, 132.8 ATIS) are SkyVector-only, so medium. learn-atc.com showed 121.55/121.75/121.95 delivery/ground and 122.85 ACC; these look like sim-community values and were omitted. VATIL/IVAO sources not readable. OurAirports CTR 121.4 kept as OTHER (Tel Aviv Control).",
+    "Haifa": "All three sources agree on ATIS 135.4, TWR 133.0 and 127.8. No ground/approach published (Tel Aviv Control handles it).",
+    "Hatzor": "Military base, no public frequencies found. OurAirports lists 'TEL AVIV APP 120.9' on Hatzor, Nevatim, Palmachim, Tel Nof and Teyman identically; this looks like a generic area frequency, not field-specific, and could not be confirmed anywhere, so omitted.",
+    "Herzliya": "122.2 confirmed by both. 129.4 (OurAirports) and 124.5 (SkyVector) conflict for the second tower frequency; neither confirmed by AIP. Clearance 130.85 from one aggregator only.",
+    "Kiryat Shmona": "OurAirports CTAF 126.9 could not be confirmed by any other source (SkyVector page not served); omitted. Small airfield, probably CTAF/air-ground only.",
+    "Megiddo": "OurAirports CTAF 124.4 appears on aggregators (sprinkle.com etc.) but those all derive from OurAirports, so not independently confirmed; omitted. The same aggregator listed ACC 124.3 and Tel Aviv control 132.05 (unverified). Megiddo is an IAF-used strip (Shachar 7).",
+    "Nevatim": "SkyVector lists 'Negev' ATIS 119.2, Ground 121.65, Tower 120.1 and 132.4. Likely older Jeppesen/DAFIF data, hence low. 132.4 matches the DCS VHF value. OurAirports Tel Aviv APP 120.9 not confirmed; omitted.",
+    "Palmachim": "Military; nothing public found. OurAirports 120.9 unconfirmed; omitted.",
+    "Ramat David": "TWR 118.6 and APP 125.8 (labelled Tel Aviv) repeated across multiple databases, but all trace to OurAirports/DAFIF-type data, so medium. One database also lists Tower 123.5 and 'Tel Aviv' 124.3, unconfirmed, omitted. NDB RMD 368 kHz (navaid only).",
+    "Rosh Pina": "OurAirports 118.45 vs SkyVector 118.40: likely same 25 kHz channel rendered differently. OurAirports ATIS 132.45 and second tower 119.65 not confirmed elsewhere (a civil field this small is unlikely to have ATIS); omitted. VOR ROP 115.3.",
+    "Tel Nof": "Military, nothing public found. OurAirports 120.9 unconfirmed; omitted.",
+    "Teyman": "Beersheba/Teyman, nothing public found. OurAirports 120.9 unconfirmed; omitted. Beer Sheba VOR BSA 114.3 (navaid).",
+    "Eyn Shemer": "No frequency found (civil/IAF-gliding airfield; learn-atc, SkyVector offered none).",
+    "Kedem": "Not a real-world published airfield (no ICAO/coordinates); nothing found.",
+    "_general": "Israeli eAIP on gov.il and VATIL/IVAO pages returned 403/404 to automated fetch, so no field was confirmed against the official AIP. Israeli military UHF is not public. Sources used: SkyVector, learn-atc.com, OurAirports and mirrors."
+  }
+}

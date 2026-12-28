@@ -1,0 +1,379 @@
+{
+  "_note": "Story events for Gulf Ablaze, the modern Persian Gulf campaign (sortie GULF). Written by Missions/Vector/gulf/tools/gulf_story.py: change it there. Every event is set off by something players or the AI do, never by a clock, fires once per round, and none ends the round. Placeholder in text: {by} (who caused it).",
+  "story": {
+    "enabled": true,
+    "events": [
+      {
+        "id": "gate_opens",
+        "title": "The gate opens",
+        "side": "Red",
+        "text": "{by} have taken Abu Musa. NATO has its first island, and the Tunbs are 42 km away.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Abu Musa Island",
+            "by": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -2
+            }
+          },
+          {
+            "Points": {
+              "points": 100
+            }
+          },
+          {
+            "Message": {
+              "side": "Red",
+              "text": "Abu Musa has fallen. Cover the Tunbs and Sirri."
+            }
+          }
+        ]
+      },
+      {
+        "id": "tunbs_fall",
+        "title": "The Tunbs fall",
+        "side": "Red",
+        "text": "{by} have taken Greater Tunb. One of the RSII's boat bases is gone, and Bandar Lengeh is next.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Tunb Island AFB",
+            "by": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -2
+            }
+          },
+          {
+            "Points": {
+              "points": 100
+            }
+          }
+        ]
+      },
+      {
+        "id": "qeshm_ashore",
+        "title": "Ashore on Qeshm",
+        "side": "Red",
+        "text": "NATO troops with {by} hold Qeshm's airfield. The guns of Bandar Abbas are across the channel.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Qeshm Island",
+            "by": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -4
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ]
+      },
+      {
+        "id": "the_landing",
+        "title": "The landing",
+        "side": "Red",
+        "text": "Bandar Lengeh is in NATO hands behind {by}. For the first time the war is on the Iranian mainland.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Bandar Lengeh",
+            "by": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -5
+            }
+          },
+          {
+            "Points": {
+              "points": 200
+            }
+          },
+          {
+            "Message": {
+              "side": "Blue",
+              "text": "We are ashore at Bandar Lengeh. Bring in armour and hold it."
+            }
+          }
+        ]
+      },
+      {
+        "id": "bandar_abbas_closed",
+        "title": "Bandar Abbas closed",
+        "side": "Red",
+        "text": "The naval base at Bandar Abbas is out of the war after {by} struck it. The islands' supply ships have nowhere to load.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "Bandar Abbas Naval Base",
+            "owner": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -3
+            }
+          },
+          {
+            "Production": {
+              "side": "Red",
+              "fuel_pct": -15
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ]
+      },
+      {
+        "id": "shield_blind",
+        "title": "The shield goes blind",
+        "side": "Red",
+        "text": "{by} have knocked out Isin HQ. The batteries round the Strait lose their picture and fight on their own.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "Isin HQ",
+            "owner": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -3
+            }
+          },
+          {
+            "RevealIntel": {
+              "side": "Blue",
+              "objective": "Isin HQ",
+              "radius_m": 60000
+            }
+          },
+          {
+            "Points": {
+              "points": 200
+            }
+          }
+        ]
+      },
+      {
+        "id": "sarkhun_burns",
+        "title": "Sarkhun burns",
+        "side": "Red",
+        "text": "{by} have put the Sarkhun gas plant out of action. The RSII's jets on the coast will feel it.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "Sarkhun Gas Plant",
+            "owner": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Production": {
+              "side": "Red",
+              "fuel_pct": -20
+            }
+          },
+          {
+            "Points": {
+              "points": 100
+            }
+          }
+        ]
+      },
+      {
+        "id": "musandam_lost",
+        "title": "Musandam lost",
+        "side": "Blue",
+        "text": "The RSII has crossed the Strait. {by} have taken Khasab, and both shores of Hormuz are theirs.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Khasab",
+            "by": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -4
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          },
+          {
+            "Message": {
+              "side": "Blue",
+              "text": "Khasab has fallen. Hold Ras Al Khaimah."
+            }
+          }
+        ]
+      },
+      {
+        "id": "emirates_breached",
+        "title": "The Emirates breached",
+        "side": "Blue",
+        "text": "RSII troops with {by} are in Ras Al Khaimah. The road to Dubai is open.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Ras Al Khaimah Intl",
+            "by": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -5
+            }
+          },
+          {
+            "Points": {
+              "points": 200
+            }
+          }
+        ]
+      },
+      {
+        "id": "jebel_ali_hit",
+        "title": "Jebel Ali hit",
+        "side": "Blue",
+        "text": "The port of Jebel Ali is out of action after a strike by {by}. NATO's convoys in the Gulf stop.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "Jebel Ali Port",
+            "owner": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -3
+            }
+          },
+          {
+            "Production": {
+              "side": "Blue",
+              "fuel_pct": -15
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ]
+      },
+      {
+        "id": "magic_quiet",
+        "title": "Magic goes quiet",
+        "side": "Blue",
+        "text": "{by} have knocked out Al Awir HQ. NATO's batteries round Dubai lose their picture and fight alone.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "Al Awir HQ",
+            "owner": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -3
+            }
+          },
+          {
+            "RevealIntel": {
+              "side": "Red",
+              "objective": "Al Awir HQ",
+              "radius_m": 60000
+            }
+          },
+          {
+            "Points": {
+              "points": 200
+            }
+          }
+        ]
+      },
+      {
+        "id": "red_convoys_sunk",
+        "title": "Convoys on the bottom",
+        "side": "Red",
+        "text": "{by} and others have stopped five of the RSII's supply runs in an hour. Its forward bases are on what they have.",
+        "trigger": {
+          "SupplyRoutesDestroyed": {
+            "count": 5,
+            "window_minutes": 60,
+            "side": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -2
+            }
+          },
+          {
+            "Points": {
+              "points": 100
+            }
+          }
+        ]
+      },
+      {
+        "id": "blue_convoys_sunk",
+        "title": "NATO's supply cut",
+        "side": "Blue",
+        "text": "{by} and others have stopped five of NATO's supply runs in an hour. Its forward bases are on what they have.",
+        "trigger": {
+          "SupplyRoutesDestroyed": {
+            "count": 5,
+            "window_minutes": 60,
+            "side": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -2
+            }
+          },
+          {
+            "Points": {
+              "points": 100
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

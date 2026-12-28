@@ -1,0 +1,659 @@
+{
+  "_note": "Story events for Germany '91 (Cold War Germany, Gulf War rules). Spliced into the campaign config by the build's build_cfg.py. Every event is set off by something players or the AI do, never by a clock, and fires once per round. Objective names are the proposed OOB's (GERMANY91.md section 1) and must match the mission; action names must match the config's actions. War will moves but never ends a round (threshold 0, no EndRound effects), as on Levant and Red Storm. Placeholders in text: {by}, {objective}, {side}, {enemy}. Keys starting with _ are notes and are ignored; an event's _when is how the site and wiki word its trigger (scripts/story_ts.py).",
+  "story": {
+    "enabled": true,
+    "_locked_actions_note": "Actions that start each round locked until an event unlocks them.",
+    "locked_actions": {
+      "Blue": [
+        "F-117 Strike"
+      ],
+      "Red": [
+        "Tu-22M3 Attack"
+      ]
+    },
+    "events": [
+      {
+        "id": "iads_cracked",
+        "title": "The shield cracks",
+        "side": "Red",
+        "_when": "10 Pact SAM and early-warning radars destroyed in 2 hours",
+        "text": "{by} have knocked out ten Pact radars in two hours. NATO's planners call it the opening the Gulf taught them to make, and the stealth wing at Ramstein is cleared to fly.",
+        "trigger": {
+          "Kills": {
+            "count": 10,
+            "window_minutes": 120,
+            "types": [
+              "S-300PS 40B6M tr",
+              "S-300PS 40B6MD sr",
+              "S-300PS 64H6E sr",
+              "SA-11 Buk SR 9S18M1",
+              "Kub 1S91 str",
+              "SNR_75V",
+              "snr s-125 tr",
+              "p-19 s-125 sr",
+              "RPC_5N62V",
+              "1L13 EWR",
+              "55G6 EWR",
+              "RLS_19J6",
+              "Dog Ear radar"
+            ],
+            "side": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -2
+            }
+          },
+          {
+            "UnlockAction": {
+              "side": "Blue",
+              "action": "F-117 Strike"
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          },
+          {
+            "Message": {
+              "side": "Blue",
+              "text": "Stealth strikes authorised: F-117 Strike is available."
+            }
+          }
+        ]
+      },
+      {
+        "id": "wunsdorf_dark",
+        "title": "Wünsdorf goes dark",
+        "side": "Red",
+        "text": "The Western Group of Forces' headquarters at Wünsdorf is out of the war after a strike by {by}. Pact batteries and divisions lose their picture and fight on their own.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "Wunsdorf HQ",
+            "owner": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -4
+            }
+          },
+          {
+            "RevealIntel": {
+              "side": "Blue",
+              "objective": "Wunsdorf HQ",
+              "radius_m": 60000
+            }
+          },
+          {
+            "Points": {
+              "points": 200
+            }
+          }
+        ]
+      },
+      {
+        "id": "fulcrums_down",
+        "title": "The Fulcrums are bleeding",
+        "side": "Red",
+        "_when": "8 Pact MiG-29s shot down in 2 hours",
+        "text": "Eight MiG-29s down in two hours, {by} among the pilots credited. Pact regiments are told to husband what they have left.",
+        "trigger": {
+          "Kills": {
+            "count": 8,
+            "window_minutes": 120,
+            "types": [
+              "MiG-29A",
+              "MiG-29G",
+              "MiG-29S",
+              "MiG-29 Fulcrum"
+            ],
+            "side": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -2
+            }
+          },
+          {
+            "Points": {
+              "points": 100
+            }
+          }
+        ]
+      },
+      {
+        "id": "convoys_burn",
+        "title": "The roads west burn",
+        "side": "Red",
+        "_when": "6 Pact supply columns destroyed in an hour",
+        "text": "Six Pact supply columns destroyed within the hour by {by}. The autobahn from Magdeburg is lined with burning trucks.",
+        "trigger": {
+          "SupplyRoutesDestroyed": {
+            "count": 6,
+            "window_minutes": 60,
+            "side": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -2
+            }
+          },
+          {
+            "Points": {
+              "points": 100
+            }
+          }
+        ]
+      },
+      {
+        "id": "leuna_burns",
+        "title": "Leuna burns",
+        "side": "Red",
+        "text": "The Leuna chemical works are burning after a strike by {by}. The Pact's fuel output is cut and its air armies are told to cover Schwedt.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "Leuna",
+            "owner": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Production": {
+              "side": "Red",
+              "fuel_pct": -25
+            }
+          },
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -3
+            }
+          },
+          {
+            "Hq": {
+              "side": "Red",
+              "defend": [
+                "Schwedt Refinery"
+              ],
+              "weights": {
+                "air": 1.3
+              },
+              "intent": "Cover the refinery we have left.",
+              "hours": 6
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ]
+      },
+      {
+        "id": "schwedt_burns",
+        "title": "Schwedt burns",
+        "side": "Red",
+        "text": "The PCK refinery at Schwedt is out of action, struck by {by}. Oil from the Druzhba pipeline has nowhere to go.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "Schwedt Refinery",
+            "owner": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Production": {
+              "side": "Red",
+              "fuel_pct": -25
+            }
+          },
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -3
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ]
+      },
+      {
+        "id": "pact_runs_dry",
+        "title": "The Pact runs dry",
+        "side": "Red",
+        "_when": "Leuna and Schwedt both burning, then Pact fuel below 30%",
+        "text": "With Leuna and Schwedt both down, Pact fuel stocks are below a third. Armour moves only on the main effort.",
+        "trigger": {
+          "FuelBelow": {
+            "side": "Red",
+            "pct": 30
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -4
+            }
+          },
+          {
+            "Message": {
+              "side": "Red",
+              "text": "Fuel is rationed: commit armour only on the main effort."
+            }
+          }
+        ],
+        "requires": [
+          "leuna_burns",
+          "schwedt_burns"
+        ]
+      },
+      {
+        "id": "rostock_closed",
+        "title": "Rostock closed",
+        "side": "Red",
+        "text": "The Baltic Fleet's base at Rostock is out of the war after {by} struck it. The sea lane to the Pact's northern flank is cut.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "Rostock",
+            "owner": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -3
+            }
+          },
+          {
+            "Production": {
+              "side": "Red",
+              "fuel_pct": -10
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ]
+      },
+      {
+        "id": "magdeburg_falls",
+        "title": "Magdeburg falls",
+        "side": "Red",
+        "text": "NATO armour is in Magdeburg, {by} among the crews credited. The Elbe bridges are in NATO hands and every Pact unit west of them fights with what it carries.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Magdeburg",
+            "by": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -5
+            }
+          },
+          {
+            "Stock": {
+              "side": "Red",
+              "item": "fuel",
+              "pct": 20
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ]
+      },
+      {
+        "id": "road_to_berlin",
+        "title": "The road to Berlin",
+        "side": "Red",
+        "_when": "NATO captures Altes Lager, after Magdeburg",
+        "text": "{by} have taken Altes Lager. Wünsdorf is within artillery range and the Western Group of Forces pulls back to cover it.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Altes Lager",
+            "by": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Red",
+              "delta": -4
+            }
+          },
+          {
+            "Hq": {
+              "side": "Red",
+              "posture": "defensive",
+              "defend": [
+                "Wunsdorf HQ",
+                "East Berlin"
+              ],
+              "intent": "Hold the approaches to Berlin.",
+              "hours": 8
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ],
+        "requires": [
+          "magdeburg_falls"
+        ]
+      },
+      {
+        "id": "fulda_gap_open",
+        "title": "The Fulda Gap opens",
+        "side": "Blue",
+        "text": "Pact troops under {by} are in Fulda. V Corps falls back on Fritzlar, and Long Range Aviation joins the offensive.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Fulda",
+            "by": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -3
+            }
+          },
+          {
+            "UnlockAction": {
+              "side": "Red",
+              "action": "Tu-22M3 Attack"
+            }
+          },
+          {
+            "Hq": {
+              "side": "Blue",
+              "defend": [
+                "Fritzlar"
+              ],
+              "intent": "Hold Fritzlar.",
+              "hours": 6
+            }
+          },
+          {
+            "Points": {
+              "points": 100
+            }
+          },
+          {
+            "Message": {
+              "side": "Blue",
+              "text": "Fulda has fallen. Hold Fritzlar."
+            }
+          }
+        ]
+      },
+      {
+        "id": "fritzlar_falls",
+        "title": "Fritzlar falls",
+        "side": "Blue",
+        "_when": "The Pact captures Fritzlar, after Fulda",
+        "text": "{by} have taken Fritzlar. The Gap is open and Frankfurt is in reach.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Fritzlar",
+            "by": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -4
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          },
+          {
+            "Message": {
+              "side": "Blue",
+              "text": "Fritzlar has fallen. Cover Frankfurt."
+            }
+          }
+        ],
+        "requires": [
+          "fulda_gap_open"
+        ]
+      },
+      {
+        "id": "heath_lost",
+        "title": "The Heath is lost",
+        "side": "Blue",
+        "text": "Pact armour under {by} has broken through to Lüneburg. Hamburg is the next objective.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Luneburg",
+            "by": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -2
+            }
+          },
+          {
+            "Points": {
+              "points": 100
+            }
+          },
+          {
+            "Message": {
+              "side": "Blue",
+              "text": "Lüneburg has fallen. Cover Hamburg."
+            }
+          }
+        ]
+      },
+      {
+        "id": "hamburg_falls",
+        "title": "Hamburg falls",
+        "side": "Blue",
+        "text": "Hamburg is in Pact hands, {by} among the crews credited. NORTHAG's port and its factories are behind the line.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Hamburg",
+            "by": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -5
+            }
+          },
+          {
+            "Production": {
+              "side": "Blue",
+              "equipment_pct": -15
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ]
+      },
+      {
+        "id": "hannover_falls",
+        "title": "Hannover falls",
+        "side": "Blue",
+        "text": "{by} have taken Hannover. The corridor to the Weser is open.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Hannover",
+            "by": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -5
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ]
+      },
+      {
+        "id": "wolfsburg_hit",
+        "title": "Wolfsburg hit",
+        "side": "Blue",
+        "text": "The works at Wolfsburg are out of action after a strike by {by}. NATO's vehicle repairs slow.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "Wolfsburg",
+            "owner": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Production": {
+              "side": "Blue",
+              "equipment_pct": -15
+            }
+          },
+          {
+            "Points": {
+              "points": 100
+            }
+          }
+        ]
+      },
+      {
+        "id": "centag_hit",
+        "title": "CENTAG blinded",
+        "side": "Blue",
+        "text": "CENTAG's headquarters at Heidelberg is down after a strike led by {by}. NATO's southern batteries lose their picture.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "CENTAG HQ",
+            "owner": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -4
+            }
+          },
+          {
+            "RevealIntel": {
+              "side": "Red",
+              "objective": "CENTAG HQ",
+              "radius_m": 60000
+            }
+          },
+          {
+            "Points": {
+              "points": 200
+            }
+          }
+        ]
+      },
+      {
+        "id": "rhein_main_hit",
+        "title": "Rhein-Main burns",
+        "side": "Blue",
+        "text": "The airlift hub at Rhein-Main is burning after {by} struck it. Fuel brought in for the reinforcements goes up with it.",
+        "trigger": {
+          "ObjectiveDestroyed": {
+            "objective": "Frankfurt",
+            "owner": "Blue"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -2
+            }
+          },
+          {
+            "Stock": {
+              "side": "Blue",
+              "objective": "Frankfurt",
+              "item": "fuel",
+              "pct": 40
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ]
+      },
+      {
+        "id": "berlin_falls",
+        "title": "West Berlin falls",
+        "side": "Blue",
+        "_when": "The Pact captures Tempelhof, in West Berlin",
+        "text": "Pact troops under {by} are in Tempelhof. The city NATO held through the Cold War is lost.",
+        "trigger": {
+          "ObjectiveCaptured": {
+            "objective": "Tempelhof",
+            "by": "Red"
+          }
+        },
+        "effects": [
+          {
+            "Will": {
+              "side": "Blue",
+              "delta": -5
+            }
+          },
+          {
+            "Points": {
+              "points": 150
+            }
+          }
+        ],
+        "_note": "Only meaningful if NATO starts holding the West Berlin pocket (GERMANY91.md, open question 1)."
+      }
+    ]
+  }
+}
