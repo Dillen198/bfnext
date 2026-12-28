@@ -4,7 +4,7 @@ import { api, instanceStore, type ServerInstance } from '../api'
 import { useInstanceSelection, type InstanceSelection } from '@shared/web/instance'
 import { useAuth } from './AuthContext'
 import { campaign } from '../config/campaign'
-import { SERVERS } from '@shared/servers/profiles'
+import { runningProfile } from '@shared/servers/profiles'
 import { elsewhere, handOffUrl, onAdminPage } from '../lib/elsewhere'
 
 // A server with a dashboard of its own (Red Storm: bfrsr-web) is on this
@@ -64,7 +64,7 @@ function applySideLabels(inst: ServerInstance | undefined): string {
   // A server with a page on the site goes by the short names that page gives
   // its sides (NATO and RSII, NATO and Soviet), the ones a scoreboard can
   // carry; the instance's own may be prose ("the Soviet Union").
-  const profile = inst && SERVERS.find(s => s.instanceId === inst.id)
+  const profile = inst && runningProfile(inst.id, inst.sortie ?? inst.active_round?.scenario)
   campaign.blueLabel = profile?.blueLabel || inst?.blue_label || configLabels.blue
   campaign.redLabel = profile?.redLabel || inst?.red_label || configLabels.red
   return `${campaign.blueLabel}|${campaign.redLabel}`

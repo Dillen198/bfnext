@@ -66,9 +66,10 @@ export function useDashLook(): DashLook {
   const { current, selected } = useInstance()
   const id = current?.id ?? selected
   const theme = current?.theme, brand = current?.brand_name, label = current?.label, rawArt = current?.art
+  const sortie = current?.sortie ?? current?.active_round?.scenario
   const profile = useMemo(
-    () => lookProfile(id, { theme, brand_name: brand, label }),
-    [id, theme, brand, label],
+    () => lookProfile(id, { theme, brand_name: brand, label, sortie }),
+    [id, theme, brand, label, sortie],
   )
   useFonts(profile && FONTS[profile.theme])
   const ownArt = !rawArt?.trim() && !!profile?.art

@@ -10,6 +10,7 @@ type PageComponent = LazyExoticComponent<ComponentType<{ profile: ServerProfile 
 // Germany '91 share the staff paper but are different pages.
 const PAGES: Record<string, PageComponent> = {
   syria: lazy(() => import('../servers/SyriaPage')),
+  gulf: lazy(() => import('../servers/GulfPage')),
   'southern-flank': lazy(() => import('../servers/RedStormPage')),
   'germany-91': lazy(() => import('../servers/Germany91Page')),
   range: lazy(() => import('../servers/RangePage')),

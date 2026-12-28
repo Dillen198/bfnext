@@ -31,6 +31,7 @@ import { useOffline, useOfflineText } from '@shared/web/snapshot'
  */
 const BANNER: Record<string, string> = {
   syria: 'Levant Ablaze · Operation Bronze Helm · NATO v RSII',
+  gulf: 'Gulf Ablaze · The Strait is shut · NATO v RSII',
   'southern-flank': 'Secret · Southern Flank 1985 · Red Storm Rising',
   'germany-91': "Halt! Grenzgebiet · Germany '91 · The Central Front · NATO v Pact",
   range: 'Range control · Mariana Islands · 13°N 145°E',

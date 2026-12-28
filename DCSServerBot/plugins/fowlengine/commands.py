@@ -170,6 +170,7 @@ class FowlEngine(EventsMixin, CoalitionMixin, PlayerCommandsMixin,
         self._kill_streaks = {}         # server name -> {ucid: consecutive kill count}
         self._kill_announced = {}       # server name -> {ucid: highest threshold already announced}
         self._capture_cursor = {}       # server name -> last-processed capture-event ISO timestamp
+        self._story_cursor = {}         # server name -> time of the last turning point seen
         self._active_round = {}         # server name -> last-seen active round id
         self._round_number = {}         # server name -> that round's number on its server
         # bfdb.exe + netidx resolver process manager (replaces bfsystem.ps1).
@@ -396,7 +397,7 @@ class FowlEngine(EventsMixin, CoalitionMixin, PlayerCommandsMixin,
         'engine_log_channel', 'perf_channel', 'gci_transcript_channel',
         'server_info_channel', 'blue_briefing_channel', 'red_briefing_channel',
         'range_status_channel', 'range_results_channel', 'greenie_channel',
-        'news_channel',
+        'news_channel', 'story_channel',
     )
 
     def _warn_shared_channels(self) -> None:

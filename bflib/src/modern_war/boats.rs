@@ -25,19 +25,18 @@ for more details.
 //! campaign db; their names start with `USV_PREFIX`, which the birth handler
 //! leaves alone.
 
-use super::{humans, water_near};
-use crate::{Context, airlife::dist};
+use super::humans;
+use crate::{Context, airlife::dist, sea};
+use anyhow::bail;
 use bfprotocols::cfg::{BoatRaidsCfg, TempoCfg, UnitTag};
 use chrono::{Duration, prelude::*};
 use compact_str::format_compact;
 use dcso3::{
-    LuaEnv, LuaVec2, LuaVec3, MizLua, String, Vector2, Vector3,
+    LuaEnv, LuaVec3, MizLua, String, Vector2, Vector3,
     coalition::{Coalition, Side},
-    controller::{MissionPoint, PointType, Task},
     country::Country,
     env::miz,
     group::{Group, GroupCategory},
-    land::Land,
     trigger::Trigger,
     unit::Unit,
 };
@@ -53,6 +52,8 @@ struct Boat {
     group: String,
     raid: u32,
     expires: DateTime<Utc>,
+    /// The points it was last given. The ship it runs at was at the end.
+    course: Vec<Vector2>,
 }
 
 #[derive(Debug)]
@@ -66,6 +67,10 @@ struct BoatRaid {
     pending: u32,
     hits: u32,
     warned: bool,
+    cfg: BoatRaidsCfg,
+    /// Sent after a merchant ship by the blockade, not by this module's own
+    /// clock.
+    blockade: bool,
 }
 
 #[derive(Debug, Default)]
@@ -90,44 +95,28 @@ impl Boats {
     }
 }
 
-fn point(p: Vector2, speed: f64) -> MissionPoint {
-    MissionPoint {
-        typ: PointType::TurningPoint,
-        airdrome_id: None,
-        time_re_fu_ar: None,
-        helipad: None,
-        link_unit: None,
-        action: None,
-        pos: LuaVec2(p),
-        alt: 0.,
-        alt_typ: None,
-        speed,
-        speed_locked: None,
-        eta: None,
-        eta_locked: None,
-        name: None,
-        task: Box::new(Task::ComboTask(vec![])),
-    }
-}
-
-fn unit_pos(lua: MizLua, name: &str) -> Option<Vector2> {
+pub(super) fn unit_pos(lua: MizLua, name: &str) -> Option<Vector2> {
     let p = Unit::get_by_name(lua, name).ok()?.get_point().ok()?;
     Some(Vector2::new(p.x, p.z))
 }
 
-fn spawn_boat(
+/// Put one ship of `typ` in DCS at the start of `path`, sailing it. It is not
+/// in the campaign db: its name must be one `is_unmanaged` knows.
+pub(super) fn spawn_ship(
     lua: MizLua,
     side: Side,
     name: &str,
     typ: &str,
-    at: Vector2,
-    to: Vector2,
+    path: &[Vector2],
     speed: f64,
 ) -> anyhow::Result<()> {
+    let [at, to, ..] = path else { bail!("a ship needs somewhere to sail") };
+    let (at, to) = (*at, *to);
     let l = lua.inner();
     let pts = l.create_table()?;
-    pts.raw_set(1, point(at, speed))?;
-    pts.raw_set(2, point(to, speed))?;
+    for (i, p) in sea::points(path, speed).into_iter().enumerate() {
+        pts.raw_set(i + 1, p)?;
+    }
     let route = l.create_table()?;
     route.raw_set("points", pts)?;
     let unit = l.create_table()?;
@@ -152,15 +141,26 @@ fn spawn_boat(
     Ok(())
 }
 
+/// How boats from `base` get to a ship at `target` by sea, if it is in reach.
+pub(super) fn course(
+    lua: MizLua,
+    cfg: &BoatRaidsCfg,
+    base: Vector2,
+    target: Vector2,
+) -> Option<Vec<Vector2>> {
+    let start = sea::boats_put_to_sea(lua, base)?;
+    sea::attack_route(lua, start, target)
+        .filter(|p| p.len() > 1 && sea::length(p) <= cfg.max_range_m)
+}
+
 /// An enemy ship `side` can reach from one of its naval bases: (target unit
-/// name, label, launch point).
+/// name, label, the way there).
 fn pick_target(
     lua: MizLua,
     ctx: &Context,
     cfg: &BoatRaidsCfg,
     side: Side,
-) -> Option<(String, String, Vector2)> {
-    let land = Land::singleton(lua).ok()?;
+) -> Option<(String, String, Vec<Vector2>)> {
     let bases: Vec<Vector2> = ctx
         .db
         .objectives()
@@ -176,7 +176,7 @@ fn pick_target(
     if bases.is_empty() {
         return None;
     }
-    let mut best: Option<(String, String, Vector2, f64)> = None;
+    let mut near: Vec<(String, String, Vector2, Vector2, f64)> = vec![];
     for (_, u) in ctx.db.persisted.units.into_iter() {
         if u.side != side.opposite() || u.dead || !u.tags.contains(UnitTag::Boat) {
             continue;
@@ -189,25 +189,95 @@ fn pick_target(
         else {
             continue;
         };
-        let Some(start) = water_near(&land, base, 15_000.) else { continue };
-        let d = dist(start, tpos);
-        if d > cfg.max_range_m {
-            continue;
-        }
-        if best.as_ref().map(|b| d < b.3).unwrap_or(true) {
-            best = Some((u.name.clone(), String::from(u.typ.0.as_str()), start, d));
+        let d = dist(base, tpos);
+        if d <= cfg.max_range_m {
+            near.push((u.name.clone(), String::from(u.typ.0.as_str()), base, tpos, d));
         }
     }
-    best.map(|(n, l, s, _)| (n, l, s))
+    near.sort_by(|a, b| a.4.total_cmp(&b.4));
+    near.into_iter()
+        .take(3)
+        .find_map(|(n, l, base, at, _)| Some((n, l, course(lua, cfg, base, at)?)))
 }
 
-pub(crate) fn tick(
+/// Send a pack of boats along `course` at the ship unit `target_unit`, now at
+/// its end. False if none could be spawned.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn launch(
     lua: MizLua,
     ctx: &mut Context,
     cfg: &BoatRaidsCfg,
-    tempo: Option<&TempoCfg>,
+    side: Side,
+    target_unit: String,
+    label: String,
+    course: &[Vector2],
+    blockade: bool,
     now: DateTime<Utc>,
-) {
+) -> bool {
+    let [start, _, ..] = course else { return false };
+    let start = *start;
+    ctx.modern_war.boats.seq += 1;
+    let id = ctx.modern_war.boats.seq;
+    let dir = crate::sea::sets_out(course);
+    let lateral = Vector2::new(-dir.y, dir.x);
+    let mut launched = 0;
+    for n in 0..cfg.boats_per_raid {
+        let at =
+            start + lateral * ((n as f64 - (cfg.boats_per_raid as f64 - 1.) / 2.) * 200.);
+        let name = format_compact!("{USV_PREFIX}{id}-{n}");
+        let mut course = course.to_vec();
+        course[0] = at;
+        match spawn_ship(
+            lua,
+            side,
+            name.as_str(),
+            cfg.boat_type.as_str(),
+            &course,
+            cfg.speed_ms,
+        ) {
+            Ok(()) => {
+                launched += 1;
+                let secs = cfg.max_range_m / cfg.speed_ms.max(1.) * 1.5;
+                ctx.modern_war.boats.boats.push(Boat {
+                    group: String::from(name.as_str()),
+                    raid: id,
+                    expires: now + Duration::seconds(secs as i64),
+                    course,
+                });
+            }
+            Err(e) => warn!("boats: sea drone would not spawn: {e:?}"),
+        }
+    }
+    if launched == 0 {
+        return false;
+    }
+    info!("boats: {side:?} raid {id}: {launched} boats at {label} ({target_unit})");
+    ctx.db.ephemeral.msgs().panel_to_side(
+        15,
+        false,
+        side,
+        format_compact!(
+            "Sea drones launched: {launched} boats running at an enemy {label}."
+        ),
+    );
+    ctx.modern_war.boats.raids.push(BoatRaid {
+        id,
+        side,
+        target_unit,
+        target_label: label,
+        launched,
+        pending: launched,
+        hits: 0,
+        warned: false,
+        cfg: cfg.clone(),
+        blockade,
+    });
+    true
+}
+
+/// Steer the boats under way and settle the raids that are over, whoever
+/// launched them.
+pub(super) fn advance(lua: MizLua, ctx: &mut Context, now: DateTime<Utc>) {
     // Boats under way.
     let mut i = 0;
     while i < ctx.modern_war.boats.boats.len() {
@@ -221,6 +291,7 @@ pub(crate) fn tick(
             continue;
         };
         let target_unit = ctx.modern_war.boats.raids[ri].target_unit.clone();
+        let cfg = ctx.modern_war.boats.raids[ri].cfg.clone();
         let group = Group::get_by_name(lua, gname.as_str()).ok();
         let here = group
             .as_ref()
@@ -251,15 +322,19 @@ pub(crate) fn tick(
                     let _ = g.destroy();
                     Some(false)
                 } else {
-                    // The target moves: steer at where it is now.
-                    if let Ok(c) = g.get_controller() {
-                        let _ = c.set_task(Task::Mission {
-                            airborne: None,
-                            route: vec![
-                                point(here, cfg.speed_ms),
-                                point(target, cfg.speed_ms),
-                            ],
-                        });
+                    // The target moves: steer for where it is now, round any
+                    // land in between. Far off, only once it has moved some.
+                    let b = &mut ctx.modern_war.boats.boats[i];
+                    let moved = b.course.last().map_or(f64::MAX, |p| dist(*p, target));
+                    if moved > (d / 10.).max(100.) {
+                        if let Some(course) = sea::attack_route(lua, here, target) {
+                            if let Ok(c) = g.get_controller() {
+                                let _ = c.set_task(sea::sail_task(&course, cfg.speed_ms));
+                            }
+                            b.course = course;
+                        }
+                        // what it is after, even if it can't get right up to it
+                        b.course.push(target);
                     }
                     let r = &mut ctx.modern_war.boats.raids[ri];
                     if d <= 15_000. && !r.warned {
@@ -325,7 +400,16 @@ pub(crate) fn tick(
             ),
         );
     }
-    // New raids.
+}
+
+/// Launch this module's own raids: warships, on a timer.
+pub(crate) fn tick(
+    lua: MizLua,
+    ctx: &mut Context,
+    cfg: &BoatRaidsCfg,
+    tempo: Option<&TempoCfg>,
+    now: DateTime<Utc>,
+) {
     if humans(ctx) == 0 && !cfg.run_when_empty {
         return;
     }
@@ -339,66 +423,15 @@ pub(crate) fn tick(
             ctx.modern_war.boats.next.insert(side, now + wait / 2);
             continue;
         };
-        if now < next || ctx.modern_war.boats.raids.iter().any(|r| r.side == side) {
+        if now < next
+            || ctx.modern_war.boats.raids.iter().any(|r| r.side == side && !r.blockade)
+        {
             continue;
         }
         ctx.modern_war.boats.next.insert(side, now + wait);
-        let Some((target_unit, label, start)) = pick_target(lua, ctx, cfg, side) else {
+        let Some((target_unit, label, course)) = pick_target(lua, ctx, cfg, side) else {
             continue;
         };
-        let Some(tpos) = unit_pos(lua, target_unit.as_str()) else { continue };
-        ctx.modern_war.boats.seq += 1;
-        let id = ctx.modern_war.boats.seq;
-        let dir = (tpos - start).normalize();
-        let lateral = Vector2::new(-dir.y, dir.x);
-        let mut launched = 0;
-        for n in 0..cfg.boats_per_raid {
-            let at = start
-                + lateral * ((n as f64 - (cfg.boats_per_raid as f64 - 1.) / 2.) * 200.);
-            let name = format_compact!("{USV_PREFIX}{id}-{n}");
-            match spawn_boat(
-                lua,
-                side,
-                name.as_str(),
-                cfg.boat_type.as_str(),
-                at,
-                tpos,
-                cfg.speed_ms,
-            ) {
-                Ok(()) => {
-                    launched += 1;
-                    let secs = cfg.max_range_m / cfg.speed_ms.max(1.) * 1.5;
-                    ctx.modern_war.boats.boats.push(Boat {
-                        group: String::from(name.as_str()),
-                        raid: id,
-                        expires: now + Duration::seconds(secs as i64),
-                    });
-                }
-                Err(e) => warn!("boats: sea drone would not spawn: {e:?}"),
-            }
-        }
-        if launched > 0 {
-            info!(
-                "boats: {side:?} raid {id}: {launched} boats at {label} ({target_unit})"
-            );
-            ctx.db.ephemeral.msgs().panel_to_side(
-                15,
-                false,
-                side,
-                format_compact!(
-                    "Sea drones launched: {launched} boats running at an enemy {label}."
-                ),
-            );
-            ctx.modern_war.boats.raids.push(BoatRaid {
-                id,
-                side,
-                target_unit,
-                target_label: label,
-                launched,
-                pending: launched,
-                hits: 0,
-                warned: false,
-            });
-        }
+        launch(lua, ctx, cfg, side, target_unit, label, &course, false, now);
     }
 }

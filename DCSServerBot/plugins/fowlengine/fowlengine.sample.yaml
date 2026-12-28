@@ -426,6 +426,8 @@ DEFAULT:
     #     # Russo-Georgian war) and the theatre; style falls back to
     #     # bfdb.news_image_style.
     #     # news_image_setting: "a present-day war in Syria and the Levant"
+    #     #   (Gulf Ablaze: "a present-day war over the Strait of Hormuz: bare
+    #     #   brown mountains falling into the sea, desert airbases, tankers")
     #     # news_image_style: ""
     #     # The campaign's look on the dashboard and in Discord: theme
     #     # "redstorm" (1985 Southern Flank) or unset (Vector Strike), and
@@ -882,7 +884,7 @@ DEFAULT:
   # rotation:
   #   channel: 123456789012345678
   #   theatres:
-  #     - "Syria -- Operation Fowl Intent"
+  #     - "Persian Gulf -- Gulf Ablaze"
   #     - "Caucasus -- Northern Front"
 
   # ---------------------------------------------
@@ -899,6 +901,16 @@ DEFAULT:
   # no backfill. Public data -- no admin login needed. Per server: put it in
   # the per-server sections with several servers. Unset = off.
   # news_channel: 123456789012345678
+
+  # ---------------------------------------------
+  # Turning points
+  # ---------------------------------------------
+  # (Optional) The campaign's story events ("The gate opens: Abu Musa taken by
+  # ...") are posted here as they happen, once each, with what they changed.
+  # On a map with a blockaded strait (Gulf Ablaze) so is the strait opening or
+  # closing. Nothing from before the bot started is posted. Per server. Unset =
+  # off.
+  # story_channel: 123456789012345678
 
   # ---------------------------------------------
   # Coalition roles, mirrored from the engine
@@ -995,6 +1007,7 @@ DEFAULT:
 #   # Coalition briefings -- ALWAYS per server, never in DEFAULT.
 #   blue_briefing_channel: 100000000000000008
 #   red_briefing_channel: 100000000000000009
+#   story_channel: 100000000000000014         # turning points as they happen
 #   news_channel: 100000000000000012          # the war diary, one post per filed day
 #   round_channel: 100000000000000013         # round over: who won and the rundown (also posted to news_ and alerts_channel)
 #   coalition_roles:

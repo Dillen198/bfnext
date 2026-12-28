@@ -35,6 +35,7 @@ use crate::{
         markup::objective_visible_to,
         order_supply::OrderBaseErr,
     },
+    sea,
     spawnctx::SpawnCtx,
 };
 use bfprotocols::{
@@ -55,7 +56,7 @@ use compact_str::{CompactString, format_compact};
 use dcso3::{
     LuaEnv, LuaVec2, MizLua, Vector2,
     coalition::{Coalition, Side},
-    controller::{AiOption, GroundRoe, MissionPoint, NavalOption, PointType, Task},
+    controller::{AiOption, GroundRoe, NavalOption},
     coord::Coord,
     country::Country,
     env::miz,
@@ -1335,6 +1336,7 @@ pub(crate) struct Hunter {
     going_home: bool,
     speed: f64,
     label: String,
+    lookout: sea::Lookout,
 }
 
 #[derive(Debug, Default)]
@@ -1344,41 +1346,29 @@ pub(crate) struct Hunters {
     last_tick: Option<DateTime<Utc>>,
 }
 
-fn sea_point(p: Vector2, speed: f64) -> MissionPoint {
-    MissionPoint {
-        typ: PointType::TurningPoint,
-        airdrome_id: None,
-        time_re_fu_ar: None,
-        helipad: None,
-        link_unit: None,
-        action: None,
-        pos: LuaVec2(p),
-        alt: 0.,
-        alt_typ: None,
-        speed,
-        speed_locked: None,
-        eta: None,
-        eta_locked: None,
-        name: None,
-        task: Box::new(Task::ComboTask(vec![])),
-    }
+/// The room a group of `n` hunters needs: they sail 600 m apart, one astern of
+/// the other.
+fn hunter_room(n: usize) -> f64 {
+    sea::SHIP_ROOM_M + n.saturating_sub(1) as f64 * HUNTER_GAP_M
 }
 
+/// Sail hunter group `name` from where it is to `to`, round any land. Returns
+/// where that takes it.
 fn sail(
     lua: MizLua,
     name: &str,
     from: Vector2,
     to: Vector2,
     speed: f64,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<Vector2> {
     let group = Group::get_by_name(lua, name)?;
     let con = group.get_controller()?;
     con.set_option(AiOption::Naval(NavalOption::Roe(GroundRoe::WeaponFree)))?;
-    con.set_task(Task::Mission {
-        airborne: Some(false),
-        route: vec![sea_point(from, speed), sea_point(to, speed)],
-    })?;
-    Ok(())
+    let room = hunter_room(group.get_units()?.into_iter().count());
+    let path = sea::route(lua, from, to, room)
+        .ok_or_else(|| anyhow::anyhow!("there is no way there by sea"))?;
+    con.set_task(sea::sail_task(&path, speed))?;
+    Ok(path.last().copied().unwrap_or(to))
 }
 
 /// Group and unit name prefix of the ships a surface action group or a
@@ -1387,29 +1377,36 @@ fn sail(
 /// dynamic slots, they were destroyed the moment they spawned and the order
 /// reported "has been lost" straight away.
 pub(crate) const HUNTER_PREFIX: &str = "HUNTER ";
+/// Metres between the ships of a group.
+const HUNTER_GAP_M: f64 = 600.;
+/// The shortest voyage worth sending hunters on.
+const HUNTER_MIN_M: f64 = 2_000.;
 
 fn spawn_hunter(
     lua: MizLua,
     side: Side,
     name: &str,
     types: &[String],
-    at: Vector2,
-    to: Vector2,
+    path: &[Vector2],
     speed: f64,
 ) -> anyhow::Result<()> {
+    let [at, _, ..] = path else { anyhow::bail!("nowhere to sail") };
+    let at = *at;
     let l = lua.inner();
     let pts = l.create_table()?;
-    pts.raw_set(1, sea_point(at, speed))?;
-    pts.raw_set(2, sea_point(to, speed))?;
+    for (i, p) in sea::points(path, speed).into_iter().enumerate() {
+        pts.raw_set(i + 1, p)?;
+    }
     let route = l.create_table()?;
     route.raw_set("points", pts)?;
     let units = l.create_table()?;
-    let dir = (to - at).normalize();
+    let dir = sea::sets_out(path);
     let heading = dir.y.atan2(dir.x);
     let across = Vector2::new(-dir.y, dir.x);
     for (i, typ) in types.iter().enumerate() {
-        // Line abreast, 600 m apart.
-        let p = at + across * ((i as f64 - (types.len() as f64 - 1.) / 2.) * 600.);
+        // Line astern, a little to the right: DCS locks a group up that has
+        // a ship level with its lead or ahead (`sea::astern`).
+        let p = at - dir * (i as f64 * HUNTER_GAP_M) + across * (i as f64 * 200.);
         let unit = l.create_table()?;
         unit.raw_set("name", format_compact!("{name}-{}", i + 1).as_str())?;
         unit.raw_set("type", typ.as_str())?;
@@ -1432,7 +1429,7 @@ fn spawn_hunter(
     Ok(())
 }
 
-fn hunt(
+pub(crate) fn hunt(
     lua: MizLua,
     ctx: &mut Context,
     side: Side,
@@ -1474,13 +1471,23 @@ fn hunt(
             h.range_m / 1000.
         ));
     };
-    let start = crate::modern_war::water_near(&land, home, 15_000.)
+    let room = hunter_room(types.len());
+    let start = sea::put_to_sea(lua, home, room)
         .ok_or_else(|| format_compact!("no open water near {home_name} to sail from"))?;
+    let path = sea::route(lua, start, to, room).ok_or_else(|| {
+        format_compact!("there is no way by sea from {home_name} to that point")
+    })?;
+    if sea::length(&path) < HUNTER_MIN_M {
+        return Err(format_compact!(
+            "that point is right outside {home_name}: pick one farther out"
+        ));
+    }
+    let to = path.last().copied().unwrap_or(to);
     ctx.hunters.seq += 1;
     let id = ctx.hunters.seq;
     let name = format!("{HUNTER_PREFIX}{side:?} {id}");
     let speed = h.speed_kts.max(5.) * KTS;
-    spawn_hunter(lua, side, &name, &types, start, to, speed).map_err(err)?;
+    spawn_hunter(lua, side, &name, &types, &path, speed).map_err(err)?;
     let label = if side == Side::Red {
         format!("Submarine group {id}")
     } else {
@@ -1496,12 +1503,13 @@ fn hunt(
         going_home: false,
         speed,
         label: label.clone(),
+        lookout: sea::Lookout::default(),
     });
     pay(ctx, side, cost);
     info!("command: {side:?} {label} ({}) sailing from {home_name}", types.join(", "));
     Ok(format_compact!(
         "{label} sailing from {home_name}, {:.0} km at {:.0} kts ({cost} from the treasury)",
-        dist(start, to) / 1000.,
+        sea::length(&path) / 1000.,
         h.speed_kts
     ))
 }
@@ -1542,8 +1550,32 @@ pub(crate) fn tick_hunters(lua: MizLua, ctx: &mut Context, now: DateTime<Utc>) {
         };
         if !h.going_home && now >= h.until {
             h.going_home = true;
+            h.lookout.clear();
             if let Err(e) = sail(lua, &h.name, pos, h.home, h.speed) {
                 warn!("command: {} heading home: {e:?}", h.label);
+            }
+        }
+        let to = if h.going_home { h.home } else { h.target };
+        if dist(pos, to) < 3_000. {
+            h.lookout.clear();
+        } else if let Some(times) = h.lookout.stuck(pos, now) {
+            info!(
+                "command: {} has stopped {:.0} km short at ({:.0}, {:.0})",
+                h.label,
+                dist(pos, to) / 1000.,
+                pos.x,
+                pos.y
+            );
+            if times > 3 && h.going_home {
+                // aground on the way in: nothing more to be had from it
+                if let Ok(g) = Group::get_by_name(lua, &h.name) {
+                    let _ = g.destroy();
+                }
+                gone.push(i);
+                continue;
+            }
+            if let Err(e) = sail(lua, &h.name, pos, to, h.speed) {
+                warn!("command: {}: no new course: {e:?}", h.label);
             }
         }
         if h.going_home && dist(pos, h.home) < 3_000. {
@@ -1574,8 +1606,8 @@ pub(super) fn retask_hunter(
         .ok_or_else(|| CompactString::from("no such hunter group"))?;
     let pos = lead_pos(lua, &h.name)
         .ok_or_else(|| CompactString::from("that group has been lost"))?;
-    sail(lua, &h.name, pos, to, h.speed).map_err(err)?;
-    h.target = to;
+    h.target = sail(lua, &h.name, pos, to, h.speed).map_err(err)?;
+    h.lookout.clear();
     h.going_home = false;
     Ok(format_compact!("{} heading for the new point", h.label))
 }

@@ -1850,6 +1850,11 @@ fn spawn_civil_ship(
         debug!("air_life: no open-water lane found this time");
         return Ok(());
     };
+    // the lane was only looked at every 2 km: go round what that missed
+    let Some(path) = crate::sea::merchant_route(lua, a, b).filter(|p| p.len() > 1) else {
+        return Ok(());
+    };
+    let (a, b) = (path[0], path[path.len() - 1]);
     let mut rng = thread_rng();
     let ship = cfg
         .ships
@@ -1865,27 +1870,11 @@ fn spawn_civil_ship(
     if ctx.airlife.civ.contains_key(&gname) {
         return Ok(());
     }
-    let wp = |p: Vector2| MissionPoint {
-        typ: PointType::TurningPoint,
-        airdrome_id: None,
-        time_re_fu_ar: None,
-        helipad: None,
-        link_unit: None,
-        action: None,
-        pos: LuaVec2(p),
-        alt: 0.,
-        alt_typ: None,
-        speed: ship.speed_ms,
-        speed_locked: None,
-        eta: None,
-        eta_locked: None,
-        name: None,
-        task: Box::new(Task::ComboTask(vec![])),
-    };
     let l = lua.inner();
     let pts = l.create_table()?;
-    pts.raw_set(1, wp(a))?;
-    pts.raw_set(2, wp(b))?;
+    for (i, p) in crate::sea::points(&path, ship.speed_ms).into_iter().enumerate() {
+        pts.raw_set(i + 1, p)?;
+    }
     let route = l.create_table()?;
     route.raw_set("points", pts)?;
     let unit = l.create_table()?;
@@ -1893,7 +1882,7 @@ fn spawn_civil_ship(
     unit.raw_set("type", ship.typ.as_str())?;
     unit.raw_set("x", a.x)?;
     unit.raw_set("y", a.y)?;
-    unit.raw_set("heading", heading_of(b - a))?;
+    unit.raw_set("heading", heading_of(path[1] - a))?;
     unit.raw_set("skill", "Average")?;
     let units = l.create_table()?;
     units.raw_set(1, unit)?;
@@ -1907,7 +1896,7 @@ fn spawn_civil_ship(
         .with_context(|| {
             format_compact!("spawning merchant {callsign} ({})", ship.typ)
         })?;
-    let voyage = dist(a, b) / ship.speed_ms.max(1.) * 1.3 + 600.;
+    let voyage = crate::sea::length(&path) / ship.speed_ms.max(1.) * 1.3 + 600.;
     info!(
         "air_life: merchant {callsign} ({}) sailing {:.0} km",
         ship.typ,

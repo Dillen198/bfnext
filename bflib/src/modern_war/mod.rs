@@ -26,6 +26,8 @@ for more details.
 //! - `raids`: drone and missile raids on infrastructure cut supply and halt
 //!   factories.
 //! - `boats`: sea-drone attacks on enemy ships.
+//! - `blockade`: merchant ships run a strait past coastal batteries and
+//!   fast boats.
 //! - `tempo`: each side alternates offensives and regroups, which set how
 //!   often the rest of it fires and where.
 //! - `rail`: supply trains between stations on the railway; a train
@@ -34,6 +36,7 @@ for more details.
 //! All of it is session state; the groups it spawns are `EventSpawn` or live
 //! outside the campaign db, so a restart starts it clean.
 
+pub(crate) mod blockade;
 pub(crate) mod boats;
 pub(crate) mod ew;
 pub(crate) mod raids;
@@ -56,6 +59,7 @@ pub(crate) struct ModernWar {
     pub(crate) sam: sam_stock::SamStock,
     pub(crate) raids: raids::Raids,
     pub(crate) boats: boats::Boats,
+    pub(crate) blockade: blockade::Blockade,
     pub(crate) tempo: tempo::Tempo,
     pub(crate) rail: rail::Rail,
 }
@@ -121,23 +125,6 @@ pub(crate) fn land_near(land: &Land, center: Vector2, max_r: f64) -> Option<Vect
     None
 }
 
-/// A point on open water within `max_r` of `center`, searched in rings.
-pub(crate) fn water_near(land: &Land, center: Vector2, max_r: f64) -> Option<Vector2> {
-    use dcso3::land::SurfaceType;
-    let mut r = 500.;
-    while r <= max_r {
-        for i in 0..16 {
-            let a = i as f64 * std::f64::consts::TAU / 16.;
-            let p = center + Vector2::new(a.cos(), a.sin()) * r;
-            if matches!(land.get_surface_type(LuaVec2(p)), Ok(SurfaceType::Water)) {
-                return Some(p);
-            }
-        }
-        r += 500.;
-    }
-    None
-}
-
 /// The objective a group belongs to, or the nearest one its side owns.
 pub(crate) fn home_objective(ctx: &Context, gid: &GroupId) -> Option<ObjectiveId> {
     use crate::db::group::DeployKind;
@@ -172,10 +159,11 @@ pub(crate) fn comms_jammed(ctx: &Context, side: Side, pos: Vector2) -> bool {
 }
 
 /// Group names the engine spawns outside the campaign db (sea drones,
-/// supply trains). The birth handler must leave them alone, the same as
+/// blockade runners, supply trains). The birth handler must leave them alone, the same as
 /// civil traffic.
 pub(crate) fn is_unmanaged(name: &str) -> bool {
     name.starts_with(boats::USV_PREFIX)
+        || blockade::is_runner(name)
         || name.starts_with(rail::RAIL_PREFIX)
         || name.starts_with(crate::command::HUNTER_PREFIX)
 }
@@ -199,6 +187,10 @@ pub(crate) fn tick(
     }
     if let Some(c) = cfg.raids.as_ref().filter(|c| c.enabled) {
         raids::tick(lua, ctx, perf, c, cfg.tempo.as_ref(), now);
+    }
+    boats::advance(lua, ctx, now);
+    if let Some(c) = cfg.blockade.as_ref().filter(|c| c.enabled) {
+        blockade::tick(lua, ctx, c, now);
     }
     if let Some(c) = cfg.boat_raids.as_ref().filter(|c| c.enabled) {
         boats::tick(lua, ctx, c, cfg.tempo.as_ref(), now);

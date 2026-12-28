@@ -298,6 +298,7 @@ so two instances sharing one alerts channel would also end up with two sets of
 threads in it.
 
 Per server: `status_channel`, `alerts_channel`, `achievements_channel`,
+`story_channel`, `news_channel`,
 `engine_log_channel`, `perf_channel`, `gci_transcript_channel`,
 `server_info_channel`. Guild-wide: `welcome_channel` (with `welcome_server` to
 choose which server it describes) and `ops_channel` (there is only one bfdb).

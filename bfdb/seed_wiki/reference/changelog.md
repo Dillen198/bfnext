@@ -1,10 +1,40 @@
 # Changelog
 
-What changed for players, newest first. Current version: **v3.25**. Each update
+What changed for players, newest first. Current version: **v3.26**. Each update
 gets the next number. Below v2.0 is the list of what this engine does
 differently from stock Fowl Engine. Where an entry gives a campaign number, it
 is read from the server selected at the top of the page; where a later entry or
 a linked page says otherwise, the later one is right.
+
+## v3.26 — December 28, 2026
+
+**Ships go round land**
+- Carrier groups, hunter groups, patrols, sea convoys, merchant ships and fast
+  boats now sail round islands and headlands and stay out of water too shallow
+  for them. They used to steer straight at their mark and stop at the shore or
+  on a shoal.
+- You can send a carrier group behind a headland with one mark. A mark on land
+  or in shallow water takes it to the nearest sea deep enough. See
+  [Carrier operations](../gameplay/carrier-ops.md).
+- Carrier groups no longer lock up in a turn: the escorts keep station behind
+  the carrier.
+- A ship that still stops short gets a new course after five minutes.
+- A hunter group can't be sent to a point right outside its own port.
+
+**Ground forces and water**
+- AI ground formations no longer set off across a strait or a lake. They take
+  the road round it, or leave that target alone. One cut off on an island holds
+  where it stands instead of retreating into the sea.
+- The supply hub no longer sends trucks to an island. Aircraft or ships go.
+
+**Blockade of a strait**
+- New on servers that use it: merchant ships run a strait under coastal missiles
+  and fast boats, and both sides are paid for how it ends. See
+  [Blockade of a strait](../advanced/modern-war.md#blockade-of-a-strait).
+
+**Next campaign: Gulf Ablaze**
+- The Persian Gulf campaign you voted for takes over from Levant Ablaze once
+  its current round is over. Its field guide is on the wiki now.
 
 ## v3.25 — December 25, 2026
 

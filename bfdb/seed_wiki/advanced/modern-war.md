@@ -202,8 +202,8 @@ When nothing hit, the result reads `no damage`; a factory hit adds
 ## Sea drones
 
 A side with a naval base sends packs of fast boats at enemy ships. They leave
-friendly water near the base, run at the nearest enemy ship in reach and
-detonate alongside it. Boats steer at where the ship is now, so a ship that
+friendly water near the base, go round any land on the way to the nearest enemy
+ship in reach and detonate alongside it. Boats steer at where the ship is now, so a ship that
 runs only buys time.
 
 ```dcsmessage
@@ -219,6 +219,37 @@ over both sides get the result
 
 Sea drones are spawned outside the campaign's records, so sinking one is not
 scored as a kill.
+
+## Blockade of a strait
+
+On a server that runs one, one side keeps a strait shut and merchant ships
+bound for the other side try to get through it. Gulf Ablaze has the Strait of
+Hormuz, held by the RSII.
+
+- **The ships.** Tankers and freighters sail a lane through the strait, up to
+  {{cfg:modern_war.blockade.max_ships|4}} at once, from either end. Both sides
+  are told when one sets out: `The Strait of Hormuz: MV Sea Pearl is making the
+  passage. Escort it.` to its own side, `... is trying to get through. Stop it.`
+  to the other.
+- **Coastal missiles.** Anti-ship batteries ashore are ordered to fire on a
+  ship in their reach, again and again until it is through or sunk. A battery
+  that is destroyed or captured stays silent.
+- **Fast boats.** Packs of boats set out from the blockading side's bases near
+  the lane and blow up alongside, as [sea drones](#sea-drones) do.
+- **What it pays.** A ship that gets through pays its side's treasury
+  {{cfg:modern_war.blockade.passage_treasury|500}}, and
+  {{cfg:modern_war.blockade.escort_points|50}} points to every pilot of that
+  side who flew near it for ten minutes. One that is sunk pays the blockading
+  side's treasury {{cfg:modern_war.blockade.sunk_treasury|500}}, and
+  {{cfg:modern_war.blockade.sink_points|50}} points to its pilot who sank it.
+  Sinking a ship of your own side costs you
+  {{cfg:modern_war.blockade.friendly_fire_points|500}} points.
+- **Opening the strait.** Destroy every battery in reach of the lane and take
+  every base the boats sail from, and the strait is announced open: ships sail
+  more often. A rebuilt battery or a retaken base closes it again.
+
+Nobody defending a ship usually means losing it, so the batteries and the
+boats' bases are worth more than any one escort sortie.
 
 ## Supply by rail and road
 
@@ -316,6 +347,9 @@ is the separate `iadn` block, and needs `radar_physics` as well.
   `missile_types` and have `artillery.units` ranges. `run_when_empty` lets
   raids run with nobody on; `hours` set to null allows raids at any time.
 - **`boat_raids`** needs a naval base on the raiding side.
+- **`blockade`** needs a `lane` of at least two points in open water, 35 m deep
+  or more all the way, and coastal missile launchers of a type in
+  `battery_types`. `boat_bases` names the objectives the boats sail from.
 - **`rail`** needs railways on the map; the train consists are set per side.
 - **`tempo`** needs nothing.
 - **`iadn.anti_radiation_weapons`** must list the ARM weapon types (for

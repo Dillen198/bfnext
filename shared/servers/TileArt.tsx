@@ -23,7 +23,7 @@ export function TileArt({ p }: { p: ServerProfile }) {
   if (p.theme === 'desert') {
     return (
       <div className="tile-art" aria-hidden="true">
-        <span className="ta-tape">Operation Bronze Helm</span>
+        <span className="ta-tape">{p.slug === 'gulf' ? 'The Strait is shut' : 'Operation Bronze Helm'}</span>
       </div>
     )
   }

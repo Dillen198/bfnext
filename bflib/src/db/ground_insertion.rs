@@ -189,7 +189,12 @@ fn can_send_vehicle(kind: &ObjectiveKind) -> bool {
 /// Whether a road polyline actually connects `from` to the target: DCS
 /// happily returns a path between the road points nearest each end even
 /// when those are 30 km away across a sea or a mountain range.
-fn road_reaches(path: &[Vector2], from: Vector2, to: Vector2, to_radius: f64) -> bool {
+pub(super) fn road_reaches(
+    path: &[Vector2],
+    from: Vector2,
+    to: Vector2,
+    to_radius: f64,
+) -> bool {
     match (path.first(), path.last()) {
         (Some(first), Some(last)) => {
             (first - from).norm() <= ROAD_ACCESS_M
